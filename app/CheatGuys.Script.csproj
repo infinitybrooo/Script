@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup>
+  <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF>
+  <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>CheatGuys.Script</AssemblyName>
+  <Version>1.0.0</Version><ApplicationIcon>Assets/cheatguys-script.ico</ApplicationIcon><Description>Editor nativo de guiones CheatGuys</Description>
+ </PropertyGroup>
+ <ItemGroup><Resource Include="Assets/cheatguys-script.ico" /><Resource Include="Assets/cheatguys-script.png" /></ItemGroup>
+ <ItemGroup><Content Include="Notices/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
+ <ItemGroup><Compile Remove="Core/**/*.cs;Tests/**/*.cs" /><EmbeddedResource Include="Characters.json" /><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" /><PackageReference Include="WPF-UI" Version="4.3.0" /><ProjectReference Include="Core/CheatGuys.Script.Core.csproj" /><PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" /><PackageReference Include="Google.Apis.Auth" Version="1.78.0" /></ItemGroup>
+</Project>

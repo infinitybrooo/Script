@@ -1,0 +1,122 @@
+using System.Text.Json;
+namespace CheatGuys.Script.Core;
+
+public enum ScriptCategory { Episode, Minisode, Special, Unnumbered, Film }
+public sealed class DocumentIdentity
+{
+    public Guid? ProjectId {get;set;}
+    public ScriptCategory Category {get;set;}=ScriptCategory.Unnumbered;
+    public int? Season {get;set;}
+    public string Episode {get;set;}="";
+}
+public sealed class CatalogDocument
+{
+    public Guid DocumentId {get;set;}
+    public Guid ProjectId {get;set;}
+    public ScriptCategory Category {get;set;}
+    public int? Season {get;set;}
+    public string Episode {get;set;}="";
+    public string Title {get;set;}="";
+    public string SourceFormat {get;set;}="";
+    public string WorkingFormat {get;set;}=".cgs.json";
+    public string Location {get;set;}="";
+    public string? Original {get;set;}
+    public long Revision {get;set;}
+    public string SyncState {get;set;}="Local";
+    public DateTimeOffset Opened {get;set;}=DateTimeOffset.UtcNow;
+}
+public sealed class SupportMaterial
+{
+    public Guid Id {get;set;}=Guid.NewGuid();
+    public string Title {get;set;}="";
+    public string Location {get;set;}="";
+}
+public sealed class StudioProject
+{
+    public Guid ProjectId {get;set;}=Guid.NewGuid();
+    public string Name {get;set;}="";
+    public string Provider {get;set;}="Local";
+    public List<Character> Characters {get;set;}=[];
+    public List<CatalogDocument> Documents {get;set;}=[];
+    public List<SupportMaterial> Materials {get;set;}=[];
+}
+public interface IDocumentRepository
+{
+    (ScriptProject Project,string Revision) Read(string location);
+    string Save(string location,ScriptProject document,string? expectedRevision);
+}
+public sealed class LocalDocumentRepository:IDocumentRepository
+{
+    public (ScriptProject Project,string Revision) Read(string location){var r=LinkedProject.Read(location);return(r.Project,r.Hash);}
+    public string Save(string location,ScriptProject document,string? expectedRevision)=>LinkedProject.Save(location,document,expectedRevision);
+}
+// Cache, synchronization and backups deliberately remain separate from this local repository.
+public sealed class StudioCatalog(string root)
+{
+    public string Root {get;}=Path.GetFullPath(root);
+    string CatalogPath=>Path.Combine(Root,"studio-catalog.json");
+    readonly LocalDocumentRepository _documents=new();
+    FileStream Gate(){Directory.CreateDirectory(Root);return new FileStream(Path.Combine(Root,"catalog.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);}
+    public List<StudioProject> Read()
+    {
+        if(!File.Exists(CatalogPath))return [];
+        if(new FileInfo(CatalogPath).Length>50*1024*1024)throw new InvalidDataException("Catálogo demasiado grande.");
+        var list=JsonSerializer.Deserialize<List<StudioProject>>(File.ReadAllText(CatalogPath),ProjectCodec.Options)??throw new InvalidDataException("Catálogo inválido.");
+        if(list.Any(p=>p.ProjectId==Guid.Empty||string.IsNullOrWhiteSpace(p.Name)||p.Documents==null||p.Characters==null||p.Materials==null)||list.Select(p=>p.ProjectId).Distinct().Count()!=list.Count)throw new InvalidDataException("Proyectos inválidos o duplicados.");
+        return list;
+    }
+    void Write(List<StudioProject> list)
+    {
+        var temp=CatalogPath+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{File.WriteAllText(temp,JsonSerializer.Serialize(list,ProjectCodec.Options));if(File.Exists(CatalogPath))File.Replace(temp,CatalogPath,CatalogPath+".bak");else File.Move(temp,CatalogPath);}
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    public StudioProject Create(string name,IEnumerable<Character>? characters=null)
+    {
+        if(string.IsNullOrWhiteSpace(name)||name.Trim().Length>160)throw new InvalidDataException("Escribe un nombre de proyecto de hasta 160 caracteres.");
+        using var gate=Gate();var list=Read();if(list.Any(p=>p.Name.Equals(name.Trim(),StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ya existe un proyecto con ese nombre.");
+        var p=new StudioProject {Name=name.Trim(),Characters=characters?.ToList()??[]};list.Add(p);Write(list);return p;
+    }
+    public StudioProject Project(Guid id)=>Read().SingleOrDefault(p=>p.ProjectId==id)??throw new InvalidDataException("Proyecto no registrado.");
+    public string CreateDocument(Guid id,string title,ScriptCategory kind,int? season,string episode)
+    {
+        Validate(title,kind,season,episode);using var gate=Gate();var list=Read();var p=list.Single(x=>x.ProjectId==id);
+        if(p.Documents.Any(d=>d.Category==kind&&d.Season==season&&d.Episode==episode.Trim()&&d.Title.Equals(title.Trim(),StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ese guion ya está registrado.");
+        var doc=new ScriptProject {Title=title.Trim(),Identity=new(){ProjectId=id,Category=kind,Season=season,Episode=episode.Trim()},Season=season??1,Episode=episode.Trim(),Characters=[]};
+        var path=Path.Combine(Root,"projects",id.ToString("N"),"documents",doc.Id.ToString("N")+".cgs.json");
+        _documents.Save(path,doc,null);
+        try{p.Documents.Add(Entry(doc,path,null));Write(list);}catch{File.Delete(path);throw;}
+        return path;
+    }
+    public static void Validate(string title,ScriptCategory kind,int? season,string episode)
+    {
+        if(string.IsNullOrWhiteSpace(title)||title.Length>250||!Enum.IsDefined(kind)||season is <1 or >99||episode.Length>80)throw new InvalidDataException("Revisa título, tipo, temporada (opcional, 1–99) y episodio.");
+    }
+    static CatalogDocument Entry(ScriptProject d,string path,string? original)=>new(){DocumentId=d.Id,ProjectId=d.Identity!.ProjectId!.Value,Category=d.Identity.Category,Season=d.Identity.Season,Episode=d.Identity.Episode,Title=d.Title,Location=Path.GetFullPath(path),Original=original,SourceFormat=original==null?"Nativo":Path.GetExtension(original),Revision=d.Revision};
+    public string Import(Guid id,ScriptProject source,string original,string title,ScriptCategory kind,int? season,string episode)
+    {
+        Validate(title,kind,season,episode);using var gate=Gate();var list=Read();var p=list.Single(x=>x.ProjectId==id);
+        if(p.Documents.Any(d=>d.DocumentId==source.Id||d.Original!=null&&Path.GetFullPath(d.Original).Equals(Path.GetFullPath(original),StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Documento ya registrado. Ábrelo desde la biblioteca.");
+        var doc=ProjectCodec.Clone(source);
+        if(doc.Identity?.ProjectId is Guid prior&&prior!=id)throw new InvalidDataException("El documento pertenece a otro proyecto. Crea una copia independiente antes de incorporarlo.");
+        doc.Title=title.Trim();doc.Identity=new(){ProjectId=id,Category=kind,Season=season,Episode=episode.Trim()};doc.Season=season??1;doc.Episode=episode.Trim();
+        var path=Path.Combine(Root,"projects",id.ToString("N"),"documents",doc.Id.ToString("N")+".cgs.json");_documents.Save(path,doc,null);
+        try{p.Documents.Add(Entry(doc,path,original));Write(list);}catch{File.Delete(path);throw;}return path;
+    }
+    public void Update(ScriptProject doc,string location)
+    {
+        if(doc.Identity?.ProjectId is not Guid id)return;
+        using var gate=Gate();var list=Read();var p=list.SingleOrDefault(p=>p.ProjectId==id);if(p==null)return;
+        var entry=p.Documents.SingleOrDefault(d=>d.DocumentId==doc.Id);if(entry==null)return;
+        entry.Category=doc.Identity.Category;entry.Season=doc.Identity.Season;entry.Episode=doc.Identity.Episode;entry.Location=Path.GetFullPath(location);entry.Title=doc.Title;entry.Revision=doc.Revision;entry.Opened=DateTimeOffset.UtcNow;Write(list);
+    }
+    public void SaveCharacter(Guid id,Character character)
+    {
+        using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);p.Characters.RemoveAll(c=>c.Id==character.Id);p.Characters.Add(character);Write(list);
+    }
+    public void AddMaterial(Guid id,string path)
+    {
+        if(!File.Exists(path))throw new FileNotFoundException("No se encontró el material.");using var gate=Gate();var list=Read();var p=list.Single(x=>x.ProjectId==id);
+        if(p.Materials.Any(m=>m.Location.Equals(Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Material ya registrado.");p.Materials.Add(new(){Title=Path.GetFileName(path),Location=Path.GetFullPath(path)});Write(list);
+    }
+}

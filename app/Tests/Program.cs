@@ -1,0 +1,59 @@
+using System.Text.Json;
+using CheatGuys.Script.Core;
+
+int checks=0;
+void Check(bool value,string name){if(!value)throw new Exception("FAILED: "+name);checks++;Console.WriteLine("PASS: "+name);}
+var cast=new[]{new Character {Id="akane",Name="AKANE"},new Character {Id="momo",Name="MOMO"}};
+var p=new ScriptProject {Title="Ensayo ñ 日本語 💜",Scenes=[new Scene {Blocks=[
+    new() {Kind=BlockKind.Dialogue,CharacterId="akane",Text="Uno.\nDos.\nTres.",Parenthetical="pausa"},
+    new() {Kind=BlockKind.Hud,Text="No es un parlamento"},
+    new() {Kind=BlockKind.Screen,Text="Mensaje visible"},
+    new() {Kind=BlockKind.Note,Text="Nota privada"},
+    new() {Kind=BlockKind.Dialogue,CharacterId="momo",Mode=VoiceMode.Singing,Text="Prueba canto"},
+    new() {Kind=BlockKind.Dialogue,CharacterId="momo",Mode=VoiceMode.AudibleThought,Text="Prueba pensamiento"},
+    new() {Kind=BlockKind.Dialogue,CharacterId="momo",Mode=VoiceMode.Written,Text="Prueba escrita"},
+    new() {Kind=BlockKind.Dialogue,CharacterId="akane",Mode=VoiceMode.VoiceOver,Text="Prueba voz"},
+    new() {Kind=BlockKind.Dialogue,Text="Sin atribución"},
+    new() {Kind=BlockKind.Dialogue,CharacterId="akane",Text="   "}
+]}]};
+var stats=ScriptStatistics.Calculate(p,cast);
+Check(stats.Single(x=>x.Id=="akane").Spoken==2,"multilinea y acotación cuentan como un parlamento, V.O. conserva identidad");
+Check(stats.Single(x=>x.Id=="akane").Words==5,"palabras excluyen acotaciones y encabezados");
+Check(stats.Single(x=>x.Id=="akane").Scenes==1,"escenas únicas con voz");
+Check(stats.Single(x=>x.Id=="momo") is {Spoken:0,Thoughts:1,Songs:1,Written:1},"desglose de modalidades sin inflar voz");
+Check(stats.Single(x=>x.Id=="").Spoken==1,"sin asignar se conserva separado");
+Check(stats.Sum(x=>x.Spoken)==3,"HUD, pantallas, notas y vacío excluidos de voz");
+var copy=ProjectCodec.Clone(p);
+Check(copy.Title==p.Title&&copy.Scenes[0].Blocks[0].Text==p.Scenes[0].Blocks[0].Text,"Unicode y saltos sobreviven JSON");
+Check(copy.Id==p.Id&&copy.Scenes[0].Blocks[0].Id==p.Scenes[0].Blocks[0].Id,"IDs estables al reabrir");
+var printed=ScriptText.Lines(p,cast);
+Check(!printed.Any(x=>x.Text.Contains("Nota privada")),"notas excluidas de entrega limpia");
+Check(printed.Any(x=>x.Text=="FIN DEL HUD")&&printed.Any(x=>x.Text=="FIN DEL INSERTO"),"recursos compuestos con cierres");
+copy.Season=3;
+Check(ScriptText.Lines(copy,cast).Any(x=>x.Text=="HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA"),"etiqueta HUD T3");
+copy=ProjectCodec.Clone(p);copy.Scenes[0].Blocks[0].Mode=VoiceMode.Singing;
+Check(ScriptStatistics.Calculate(copy,cast).Single(x=>x.Id=="akane").Spoken==1,"cambiar modalidad recalcula sin duplicar");
+bool rejects(Action action){try{action();return false;}catch(InvalidDataException){return true;}}
+copy=ProjectCodec.Clone(p);copy.SchemaVersion=99;
+Check(rejects(()=>ProjectCodec.Decode(ProjectCodec.Encode(copy))),"rechazo de esquema futuro");
+copy=ProjectCodec.Clone(p);copy.Scenes[0].Blocks[1].Id=copy.Scenes[0].Blocks[0].Id;
+Check(rejects(()=>ProjectCodec.Decode(ProjectCodec.Encode(copy))),"rechazo de IDs duplicados");
+copy=ProjectCodec.Clone(p);copy.Scenes.Clear();
+Check(rejects(()=>ProjectCodec.Decode(ProjectCodec.Encode(copy))),"rechazo de proyecto sin escenas");
+var location=Path.Combine(Path.GetTempPath(),"CheatGuysScript-Tests-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(location);
+var path=Path.Combine(location,"sample.cgs.json");
+ProjectStore.Save(path,p);p.Title="Segunda revisión";ProjectStore.Save(path,p);
+Check(ProjectStore.Read(path).Title=="Segunda revisión","guardado y relectura");
+Check(ProjectStore.Read(path+".bak").Title=="Ensayo ñ 日本語 💜","respaldo recupera revisión anterior");
+var before=File.ReadAllText(path);
+copy=ProjectCodec.Clone(p);copy.SchemaVersion=99;
+Check(rejects(()=>ProjectStore.Save(path,copy))&&File.ReadAllText(path)==before,"fallo de validación no modifica el archivo existente");
+Check(!Directory.EnumerateFiles(location,"*.tmp").Any(),"no quedan archivos temporales tras guardar");
+var longProject=new ScriptProject();longProject.Scenes[0].Blocks=Enumerable.Range(0,2000).Select(i=>new ScriptBlock {Kind=BlockKind.Dialogue,CharacterId="akane",Text="Ensayo "+i}).ToList();
+Check(ScriptStatistics.Calculate(longProject,cast).Single().Spoken==2000,"conteo de 2000 intervenciones");
+await DriveChecks.Run(Check);
+EditingChecks.Run(Check);
+ImportChecks.Run(Check);
+CharacterChecks.Run(Check);
+CheatGuys.Script.Tests.StudioChecks.Run(Check);
+Console.WriteLine($"RESULT: {checks} checks passed. Temporary evidence: {location}");

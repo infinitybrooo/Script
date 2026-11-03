@@ -1,0 +1,98 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using CheatGuys.Script.Core;
+using Microsoft.Win32;
+namespace CheatGuys.Script;
+
+public partial class MainWindow
+{
+    private StudioCatalog? _studioCatalog;
+    private StudioCatalog Catalog=>_studioCatalog??=new StudioCatalog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Library"));
+    private bool _developmentLibrary;
+    private Guid? _castProject;
+    private DateTime _castStamp;
+    private List<Character> _projectCast=[];
+    private List<Character> DocumentCast
+    {
+        get
+        {
+            if(_project.Identity==null)return _library.Concat(_baseCharacters).ToList();
+            if(_project.Identity.ProjectId is not Guid id)return [];
+            try{var stamp=File.GetLastWriteTimeUtc(Path.Combine(Catalog.Root,"studio-catalog.json"));if(_castProject!=id||_castStamp!=stamp){_projectCast=Catalog.Project(id).Characters;_castProject=id;_castStamp=stamp;}return _projectCast;}catch(InvalidDataException){return [];}
+        }
+    }
+    private void ShowStudioHome()
+    {
+        var home=new StudioLibraryWindow(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
+            path=>OpenProject(path),()=>New_Click(this,new()),()=>Open_Click(this,new()),
+            (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,
+            ()=>{var old=CreateHome();old.Owner=this;old.ShowDialog();},()=>IncorporateActive());
+        home.Owner=this;home.ShowDialog();
+    }
+    private void ShowProjectCharacters(StudioProject project)
+    {
+        var browser=new CharacterBrowser(project.Characters,1,[],_=>{},()=>false,null,c=>Catalog.SaveCharacter(project.ProjectId,c),new ScriptProject {Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();RenderAll();
+    }
+    private bool CreateLibraryDocument(StudioProject project,bool import)
+    {
+        try
+        {
+            ScriptProject? parsed=null;string? source=null;
+            if(import)
+            {
+                var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar una copia a "+project.Name};if(pick.ShowDialog(this)!=true)return false;source=pick.FileName;
+                parsed=ReadForLibrary(source,project.Characters);if(parsed==null)return false;
+            }
+            var metadata=new LibraryMetadataWindow(project.Name,parsed,source){Owner=this};if(metadata.ShowDialog()!=true)return false;
+            var path=parsed==null?Catalog.CreateDocument(project.ProjectId,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode):Catalog.Import(project.ProjectId,parsed,source!,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode);
+            return OpenProject(path);
+        }
+        catch(Exception ex){Error("No se pudo registrar el guion. Los originales se conservan.",ex);return false;}
+    }
+    private ScriptProject? ReadForLibrary(string source,IEnumerable<Character> cast)
+    {
+        var extension=Path.GetExtension(source).ToLowerInvariant();ScriptProject? doc;
+        if(source.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase))doc=ProjectStore.Read(source);
+        else if(extension is ".fdx" or ".fountain" or ".txt")doc=ScreenplayAdapters.Read(source);
+        else if(extension==".pdf")
+        {
+            OpenViewer(source);var dialog=new AssistedImportWindow {Owner=this};if(dialog.ShowDialog()!=true)return null;doc=ScreenplayAdapters.Fountain(dialog.Text,Path.GetFileNameWithoutExtension(source));
+        }
+        else if(WordFormats.Contains(extension))
+        {
+            using var cache=new SourceConversion();var input=extension is ".docx" or ".docm" or ".dotx" or ".dotm"?source:SourceProgressWindow.Run(this,t=>cache.ConvertAsync(source,"docx",t));
+            var review=ImportReview.Analyze(input,cast);doc=review.Project;
+            if(doc==null){OpenViewer(source);return null;}
+            if(review.Questions.Count>0&&new ImportReviewWindow(review,cast.ToList()){Owner=this}.ShowDialog()!=true)return null;
+        }
+        else{OpenViewer(source);return null;}
+        if(doc.ImportWarnings.Count>0&&MessageBox.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\n¿Continuar creando una copia para revisar?","Revisar importación",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
+        if(doc.Identity==null){var used=doc.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();doc.Characters=doc.Characters.Concat(_baseCharacters.Where(c=>used.Contains(c.Id))).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();}
+        doc.SourceFileName=Path.GetFileName(source);doc.SourceSha256=LinkedProject.Fingerprint(source);return doc;
+    }
+    private void IncorporateActive()
+    {
+        if(!_developmentLibrary){Error("Abre el modo de desarrollo local desde Inicio para administrar proyectos.");return;}
+        var projects=Catalog.Read();if(projects.Count==0){Error("Crea primero un proyecto.");return;}
+        var picker=new Window {Title="Incorporar copia del guion activo",Width=470,Height=260,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(picker);
+        var panel=new StackPanel {Margin=new Thickness(24)};picker.Content=panel;panel.Children.Add(new TextBlock {Text="Proyecto de destino · se conserva el archivo actual",TextWrapping=TextWrapping.Wrap});var list=new ComboBox {ItemsSource=projects,DisplayMemberPath="Name",SelectedIndex=0,Margin=new Thickness(0,15,0,15)};panel.Children.Add(list);var button=new Button {Content="Clasificar y crear copia"};panel.Children.Add(button);button.Click+=(_,_)=>picker.DialogResult=true;if(picker.ShowDialog()!=true)return;
+        var target=(StudioProject)list.SelectedItem;var metadata=new LibraryMetadataWindow(target.Name,_project){Owner=this};if(metadata.ShowDialog()!=true)return;
+        try{var path=Catalog.Import(target.ProjectId,_project,_path,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode);OpenProject(path);}catch(Exception ex){Error("No se pudo incorporar el documento.",ex);}
+    }
+    private bool ImportIndependentScreenplay(string path)
+    {
+        try
+        {
+            var doc=ScreenplayAdapters.Read(path);if(MessageBox.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardará un editable independiente. ¿Continuar?","Importación experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
+            doc.SourceFileName=Path.GetFileName(path);doc.SourceSha256=LinkedProject.Fingerprint(path);var review=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(review);return target!=null&&CommitImport(review,path,target);
+        }
+        catch(Exception ex){Error("No se pudo importar. El original se conserva.",ex);return false;}
+    }
+    private void ImportIndependent()
+    {
+        var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar guion independiente · original intacto"};if(pick.ShowDialog(this)!=true)return;
+        try{var doc=ReadForLibrary(pick.FileName,[]);if(doc==null)return;var metadata=new LibraryMetadataWindow("Documento independiente",doc,pick.FileName){Owner=this};if(metadata.ShowDialog()!=true)return;doc.Title=metadata.DocumentTitle;doc.Identity=new(){Category=metadata.Category,Season=metadata.Season,Episode=metadata.Episode};doc.Season=metadata.Season??1;doc.Episode=metadata.Episode;var analysis=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(analysis);if(target!=null)CommitImport(analysis,pick.FileName,target);}
+        catch(Exception ex){Error("No se pudo importar una copia.",ex);}
+    }
+}

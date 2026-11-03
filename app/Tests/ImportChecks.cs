@@ -1,0 +1,33 @@
+using System.IO.Compression;
+using CheatGuys.Script.Core;
+static class ImportChecks
+{
+    public static void Run(Action<bool,string> check)
+    {
+        var folder=Path.Combine(Path.GetTempPath(),"CG-Import-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(folder);
+        string Word(string name,string body)
+        {
+            var path=Path.Combine(folder,name+".docx");using var zip=ZipFile.Open(path,ZipArchiveMode.Create);using var writer=new StreamWriter(zip.CreateEntry("word/document.xml").Open());writer.Write("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"+body+"</w:body></w:document>");return path;
+        }
+        string P(string text,string properties="")=>"<w:p>"+properties+"<w:r><w:t>"+text+"</w:t></w:r></w:p>";
+        var cast=new[]{new Character {Id="akane",Name="AKANE"}};
+        var plain=Word("normal",P("Informe")+P("1.01 Presupuesto")+P("Texto común"));
+        check(ImportReview.Analyze(plain,cast).Project==null,"un Word común no se convierte por una numeración casual");
+        var path=Word("dudas",P("INT. SALA — DÍA")+P("INVITADO")+P("Mi parlamento.")+P("Texto sin personaje","<w:pPr><w:ind w:left=\"1440\" w:right=\"2160\"/></w:pPr>"));
+        var analysis=ImportReview.Analyze(path,cast);
+        check(analysis.Project!.Scenes.Count==1&&analysis.Questions.Count==2,"guion sin números detecta personaje desconocido y diálogo huérfano");
+        var q=analysis.Questions[1];
+        try{ImportReview.Resolve(analysis.Project,q,ImportRole.Dialogue);check(false,"diálogo exige atribución explícita");}catch(InvalidOperationException){check(true,"diálogo exige atribución explícita");}
+        ImportReview.Resolve(analysis.Project,q,ImportRole.Dialogue,"akane");
+        check(analysis.Project.Scenes[0].Blocks.Single(b=>b.Id==q.BlockId).CharacterId=="akane","la clasificación del usuario decide la identidad del diálogo");
+        ImportReview.Resolve(analysis.Project,analysis.Questions[0],ImportRole.Action);
+        check(analysis.Project.Scenes[0].Blocks[0].Text.Contains("INVITADO\nMi parlamento."),"reclasificar como acción conserva el texto del encabezado y parlamento");
+        var technical=Word("tecnico",P("01.01 INT. SALA — DÍA")+P("RECURSO SUBJETIVO")+P("Una imagen de ensayo."));
+        var tech=ImportReview.Analyze(technical,cast).Project!;
+        check(!tech.Scenes[0].Blocks.Any(b=>b.Kind==BlockKind.Dialogue),"un rótulo técnico no se confunde con un personaje");
+        var search=new ScriptProject {Scenes=[new(){Blocks=[new(){Text="Uno uno UNO."}]}]};
+        check(TextSearch.Find(search,"uno").Count==3&&TextSearch.Find(search,"uno",true).Count==1,"búsqueda controla mayúsculas y encuentra cada coincidencia");
+        check(TextSearch.ReplaceAll(search,"uno","Dos")==3&&search.Scenes[0].Blocks[0].Text=="Dos Dos Dos.","reemplazo completo conserva puntuación");
+        search.Scenes[0].Blocks[0].Text=string.Concat(Enumerable.Repeat("uno ",6000));check(TextSearch.ReplaceAll(search,"uno","dos")==6000,"reemplazar todas no se limita a los 5000 resultados visibles");
+    }
+}

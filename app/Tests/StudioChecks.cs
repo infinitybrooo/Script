@@ -1,0 +1,32 @@
+using CheatGuys.Script.Core;
+namespace CheatGuys.Script.Tests;
+internal static class StudioChecks
+{
+    public static void Run(Action<bool,string> check)
+    {
+        var root=Path.Combine(Path.GetTempPath(),"InfinityStudio-"+Guid.NewGuid().ToString("N"));var catalog=new StudioCatalog(root);
+        var a=catalog.Create("Nuevo proyecto");var b=catalog.Create("Otra producción",[new(){Id="test",Name="ANA"}]);
+        check(a.ProjectId!=b.ProjectId&&catalog.Read().Count==2,"proyectos independientes con identidad permanente");
+        var file=catalog.CreateDocument(a.ProjectId,"CheatSad!",ScriptCategory.Minisode,4,"14");var d=ProjectStore.Read(file);
+        check(d.Identity is {Season:4,Episode:"14",Category:ScriptCategory.Minisode}&&d.Identity.ProjectId==a.ProjectId,"CheatSad T4 E14 pertenece al proyecto elegido y no se infiere CheatGuys");
+        check(catalog.Project(a.ProjectId).Characters.Count==0&&catalog.Project(b.ProjectId).Characters.Count==1,"elencos de proyectos separados");
+        var before=File.ReadAllText(file);bool fails(Action run){try{run();return false;}catch(InvalidDataException){return true;}}
+        check(fails(()=>catalog.CreateDocument(a.ProjectId,"CheatSad!",ScriptCategory.Minisode,4,"14"))&&File.ReadAllText(file)==before,"duplicado rechazado sin sobrescritura");
+        var film=ProjectStore.Read(catalog.CreateDocument(b.ProjectId,"Largometraje",ScriptCategory.Film,null,""));check(film.Identity!.Season==null&&ScriptText.Heading(film,0).StartsWith("01 ·"),"cine sin temporada ni episodio artificial");
+        var did=d.Id;var sid=d.Scenes[0].Id;var bid=d.Scenes[0].Blocks[0].Id;d.Title="Renombrado";var renamed=Path.Combine(root,"rename.cgs.json");var repo=new LocalDocumentRepository();repo.Save(renamed,d,null);catalog.Update(d,renamed);
+        var reopened=repo.Read(renamed).Project;check(reopened.Id==did&&reopened.Scenes[0].Id==sid&&reopened.Scenes[0].Blocks[0].Id==bid&&catalog.Project(a.ProjectId).Documents[0].Location==renamed,"renombrar y cambiar ubicación conserva DocumentId SceneId BlockId");
+        foreach(var schema in new[]{1,2,3,4,5}){var legacy=new ScriptProject {SchemaVersion=schema};check(ProjectCodec.Decode(ProjectCodec.Encode(legacy)).Id==legacy.Id,"compatibilidad esquema anterior "+schema);}
+        var original=Path.Combine(root,"original.fountain");File.WriteAllText(original,"Title: Ensayo\n\nINT. SALA - DÍA\n\n@ANA\n(en voz baja)\nHola.\n\n> CORTE A:\n");var hash=LinkedProject.Fingerprint(original);var parsed=ScreenplayAdapters.Read(original);
+        var imported=catalog.Import(b.ProjectId,parsed,original,"Ensayo",ScriptCategory.Special,null,"");check(LinkedProject.Fingerprint(original)==hash&&ProjectStore.Read(imported).Scenes[0].Blocks.Any(x=>x.Kind==BlockKind.Dialogue&&x.Parenthetical=="en voz baja"),"Fountain importado a copia con diálogo y acotación; fuente intacta");
+        check(fails(()=>catalog.Import(b.ProjectId,parsed,original,"Ensayo",ScriptCategory.Special,null,"")),"documento registrado no se duplica");
+        check(fails(()=>catalog.Import(b.ProjectId,d,renamed,"Otro",ScriptCategory.Film,null,"")),"no cambia pertenencia de documento de otro proyecto");
+        var fdx=Path.Combine(root,"sample.fdx");File.WriteAllText(fdx,"<FinalDraft><Content><Paragraph Type='Scene Heading'><Text>INT. CASA - DÍA</Text></Paragraph><Paragraph Type='Character'><Text>ANA</Text></Paragraph><Paragraph Type='Dialogue'><Text>Texto ñ.</Text></Paragraph><Paragraph Type='Unknown'><Text>Conservar.</Text></Paragraph></Content><Unknown /></FinalDraft>");var fdxHash=LinkedProject.Fingerprint(fdx);var result=ScreenplayAdapters.Read(fdx);
+        check(result.Scenes[0].Blocks.Any(x=>x.Kind==BlockKind.Imported&&x.Text=="Conservar.")&&result.ImportWarnings.Count>0&&LinkedProject.Fingerprint(fdx)==fdxHash,"FDX conserva texto desconocido y advierte limitaciones sin modificar original");
+        catalog.AddMaterial(a.ProjectId,original);check(catalog.Project(a.ProjectId).Materials.Count==1&&catalog.Project(a.ProjectId).Documents.Count==1,"material de apoyo no se convierte en guion");
+        check(File.Exists(Path.Combine(root,"studio-catalog.json.bak")),"catálogo conserva respaldo previo");
+        var first=catalog.Project(b.ProjectId).Characters[0];first.Notes="Solo otra producción";catalog.SaveCharacter(b.ProjectId,first);check(catalog.Project(a.ProjectId).Characters.Count==0,"guardar ficha no contamina otro proyecto");
+        check(fails(()=>catalog.CreateDocument(a.ProjectId,"",ScriptCategory.Episode,0,"")),"metadatos inválidos rechazados");
+        var hint=ClassificationHints.Analyze("Temporada 4/Minisodio Episodio 14/cheatsad.fountain",new ScriptProject {Identity=new()});check(hint is {Season:4,Episode:"14",Category:ScriptCategory.Minisode},"ruta sugiere clasificación sin deducir ProjectId");
+        var ambiguous=ClassificationHints.Analyze("Temporada 3/Temporada 4/cap.fountain",new ScriptProject {Identity=new()});check(ambiguous.Season==null&&ambiguous.Evidence.Contains("contradictorios"),"indicios ambiguos no inventan temporada");
+    }
+}

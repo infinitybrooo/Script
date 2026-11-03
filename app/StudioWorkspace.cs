@@ -1,0 +1,142 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using CheatGuys.Script.Core;
+
+namespace CheatGuys.Script;
+public partial class MainWindow
+{
+    private string _workspace="script";
+    private bool _contextOpen,_navOpen=true,_workspaceRendering;
+    private readonly List<(string Name,Action Run)> _paletteCommands=[];
+    private void InitializeStudio()
+    {
+        _workspace=_preferences.View==2?"structure":"script";SyncWorkspaceTabs();
+        SizeChanged+=(_,_)=>{ApplyPanelLayout();SizePaper();};
+        System.Windows.DataObject.AddPastingHandler(ScriptEditor,(_,e)=>
+        {
+            if(e.DataObject.GetDataPresent(DataFormats.UnicodeText))e.DataObject=new DataObject(DataFormats.UnicodeText,e.DataObject.GetData(DataFormats.UnicodeText));
+            else e.CancelCommand();
+        });
+        foreach(var k in Kinds.Where(k=>k.Key!=BlockKind.Imported)){var kind=k.Key;_paletteCommands.Add(("Insertar "+k.Value,()=>InsertKind(kind)));}
+        foreach(var t in Transitions){var transition=t;_paletteCommands.Add(("Transición · "+t,()=>InsertTransition(transition)));}
+        foreach(var name in new[]{"MONTAJE","SERIE DE PLANOS","INTERCALADO","FLASHBACK","FLASHFORWARD"}){var kind=name;_paletteCommands.Add(("Secuencia · "+name,()=>InsertSequence(kind)));}
+        _paletteCommands.AddRange([("Buscar y reemplazar",ShowFind),("Datos del guion",ShowMetadata),("Revisar estructura del guion",ShowValidation),("Fusionar escenas",()=>MergeScenes_Click(this,new())),("Dividir escena en el elemento activo",SplitScene),("Duplicar escena",DuplicateScene),("Personajes",()=>SetWorkspace("people")),("Referencias",()=>SetWorkspace("references")),("Carpeta de Drive",()=>Drive_Click(this,new())),("Exportar",()=>Export_Click(this,new()))]);
+    }
+    private void ScriptWorkspace_Click(object sender,RoutedEventArgs e){if(ScriptEditor!=null&&!_workspaceRendering){_preferences.View=_preferences.EditorView;_viewRendering=true;ViewPicker.SelectedIndex=_preferences.View;_viewRendering=false;SetWorkspace("script");}}
+    private void StructureWorkspace_Click(object sender,RoutedEventArgs e){if(ScriptEditor!=null&&!_workspaceRendering)SetWorkspace("structure");}
+    private void PeopleWorkspace_Click(object sender,RoutedEventArgs e){if(ScriptEditor!=null&&!_workspaceRendering)SetWorkspace("people");}
+    private void ReferenceWorkspace_Click(object sender,RoutedEventArgs e){if(ScriptEditor!=null&&!_workspaceRendering)SetWorkspace("references");}
+    private void SetWorkspace(string name)
+    {
+        if(_baseCharacters==null)return;
+        if(PeopleHost.Content is CharacterPanel old&&!old.CanLeave())
+        {SyncWorkspaceTabs();return;}
+        RememberDossier();
+        _workspace=name;SyncWorkspaceTabs();
+        DocumentArea.RowDefinitions[0].Height=new GridLength(name is "people" or "references"?0:38);
+        ContextToggle.Visibility=FocusButton.Visibility=name=="script"?Visibility.Visible:Visibility.Collapsed;
+        if(name=="people")PeopleHost.Content=CreateCharacterPanel();
+        else PeopleHost.Content=null;
+        if(name=="references")RenderReferences();
+        ApplyView();
+    }
+    private void SyncWorkspaceTabs()
+    {
+        _workspaceRendering=true;ScriptWorkspace.IsChecked=_workspace=="script";StructureWorkspace.IsChecked=_workspace=="structure";PeopleWorkspace.IsChecked=_workspace=="people";ReferenceWorkspace.IsChecked=_workspace=="references";_workspaceRendering=false;
+        if(WorkspaceCaption!=null)WorkspaceCaption.Text=_workspace switch {"people"=>"Personajes  /  Fichas de escritura","structure"=>"Estructura  /  Escenas","references"=>"Referencias  /  Proyecto",_=>"Guion  /  Escritura"};
+    }
+    private void RememberDossier(){if(PeopleHost.Content is CharacterPanel panel){_session.CharacterId=panel.ActiveId;_session.CharacterPage=panel.ActiveTab;_session.CharacterScroll=panel.ScrollPosition;}}
+    private CharacterPanel CreateCharacterPanel()
+    {
+        var panel=new CharacterPanel(_characters,_project.Season,ScriptStatistics.Calculate(_project,_characters),c=>
+        {if(Selected?.Kind is not (BlockKind.Dialogue or BlockKind.Subjective))return;CharacterPicker.SelectedItem=_characters.FirstOrDefault(x=>x.Id==c.Id);SetWorkspace("script");},()=>Selected?.Kind is BlockKind.Dialogue or BlockKind.Subjective,_session.CharacterId??(CharacterPicker.SelectedItem as Character)?.Id,(c,shared)=>SaveCharacter(c,shared),_project,(scene,block)=>{_sceneIndex=scene;_selected=block;SetWorkspace("script");RenderAll();FocusContinuous(block);});
+        panel.RestoreView(_session.CharacterPage,_session.CharacterScroll);return panel;
+    }
+    private void ApplyPanelLayout()
+    {
+        if(Navigation==null)return;
+        bool scene=_navOpen&&!_focus&&_workspace is "script" or "structure";
+        bool context=_contextOpen&&!_focus&&_workspace=="script";
+        // A narrow window dedicates its extra width to one panel at a time.
+        if(ActualWidth<1280&&context)scene=false;
+        Navigation.Visibility=scene?Visibility.Visible:Visibility.Collapsed;NavColumn.Width=new GridLength(scene?224:0);
+        Inspector.Visibility=context?Visibility.Visible:Visibility.Collapsed;InspectorColumn.Width=new GridLength(context?290:0);
+        ContextToggle.Foreground=(Brush)FindResource(context?"Accent":"Muted");
+    }
+    private void Context_Click(object sender,RoutedEventArgs e){_contextOpen=!_contextOpen;if(_contextOpen&&_focus)_focus=false;ApplyPanelLayout();}
+    private void Palette_Click(object sender,RoutedEventArgs e)=>ShowPalette();
+    private void OpenDossier_Click(object sender,RoutedEventArgs e){_session.CharacterId=(CharacterPicker.SelectedItem as Character)?.Id;_session.CharacterPage="scene";_session.CharacterScroll=0;SetWorkspace("people");}
+    private void Navigation_Click(object sender,RoutedEventArgs e){_navOpen=!_navOpen;if(_navOpen){_focus=false;if(ActualWidth<1280)_contextOpen=false;}ApplyPanelLayout();}
+    private void PopupMenu(object sender,IEnumerable<(string Title,Action Run)> options)
+    {
+        var menu=new ContextMenu();foreach(var option in options){var item=new MenuItem {Header=option.Title};item.Click+=(_,_)=>option.Run();menu.Items.Add(item);}menu.PlacementTarget=sender as UIElement;menu.Placement=PlacementMode.Bottom;menu.IsOpen=true;
+    }
+    private void SceneMenu_Click(object sender,RoutedEventArgs e)=>PopupMenu(sender,[("Nueva escena",()=>AddScene_Click(this,new())),("Dividir aquí",SplitScene),("Duplicar",DuplicateScene),("Subir",()=>MoveScene(-1)),("Bajar",()=>MoveScene(1)),("Fusionar…",()=>MergeScenes_Click(this,new())),("Eliminar…",()=>RemoveScene_Click(this,new()))]);
+    private void ViewMenu_Click(object sender,RoutedEventArgs e)=>PopupMenu(sender,[("Bloques editables",()=>ViewPicker.SelectedIndex=3),("Escritura continua",()=>ViewPicker.SelectedIndex=0),("Lectura",()=>ViewPicker.SelectedIndex=1),("Courier New",()=>FontPicker.SelectedItem="Courier New"),("Consolas",()=>FontPicker.SelectedItem="Consolas"),("Segoe UI",()=>FontPicker.SelectedItem="Segoe UI"),("Georgia",()=>FontPicker.SelectedItem="Georgia"),("Datos del guion…",ShowMetadata)]);
+    private void ShowMetadata()
+    {
+        if(_project.Identity!=null){var metadata=new LibraryMetadataWindow("Datos del guion",_project){Owner=this};if(metadata.ShowDialog()==true)Mutate(()=>{_project.Title=metadata.DocumentTitle;_project.Identity.Category=metadata.Category;_project.Identity.Season=metadata.Season;_project.Identity.Episode=metadata.Episode;_project.Season=metadata.Season??1;_project.Episode=metadata.Episode;});return;}
+        var dialog=new Window {Title="Datos del guion",Width=500,SizeToContent=SizeToContent.Height,WindowStartupLocation=WindowStartupLocation.CenterOwner,Owner=this,ResizeMode=ResizeMode.NoResize};WindowTheme.Apply(dialog);
+        var panel=new StackPanel {Margin=new Thickness(28)};dialog.Content=panel;
+        TextBox Field(string label,string value){panel.Children.Add(new TextBlock {Text=label,Margin=new Thickness(0,12,0,6),Foreground=(Brush)FindResource("Muted")});var box=new TextBox {Text=value};panel.Children.Add(box);return box;}
+        panel.Children.Add(new TextBlock {Text="Datos del guion",FontSize=24,FontWeight=FontWeights.SemiBold});var title=Field("Título",_project.Title);var authors=Field("Autores",_project.Authors);var season=Field("Temporada",_project.Season.ToString());var episode=Field("Episodio",_project.Episode);var status=Field("Estado",_project.Status);
+        var row=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,24,0,0)};panel.Children.Add(row);var cancel=new Button {Content="Cancelar",IsCancel=true};row.Children.Add(cancel);var save=new Button {Content="Guardar",Style=(Style)FindResource("PrimaryButton")};row.Children.Add(save);
+        save.Click+=(_,_)=>{if(string.IsNullOrWhiteSpace(title.Text)||!int.TryParse(season.Text,out var n)||n<1||n>99){MessageBox.Show(dialog,"Escribe un título y una temporada entre 1 y 99.");return;}Mutate(()=>{_project.Title=title.Text;_project.Authors=authors.Text;_project.Season=n;_project.Episode=episode.Text;_project.Status=status.Text;});dialog.DialogResult=true;};dialog.ShowDialog();
+    }
+    private void RenderReferences()
+    {
+        ReferencesHost.Children.Clear();
+        void Text(string text,int size=14,Brush? color=null)=>ReferencesHost.Children.Add(new TextBlock {Text=text,FontSize=size,Foreground=color??(Brush)FindResource("Ink"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,16),LineHeight=size*1.5});
+        void Button(string label,Action run){var b=new Button {Content=label,Style=(Style)FindResource("QuietButton"),HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,0,0,16)};b.Click+=(_,_)=>run();ReferencesHost.Children.Add(b);}
+        Text("Referencias del proyecto",28);Text("Consulta la procedencia y las reglas sin interrumpir la escritura.",14,(Brush)FindResource("Muted"));
+        Text("Documento de origen",18);Text(_project.SourceFileName??"Este proyecto se creó en el editor.");
+        if(_project.SourceSha256!=null)Text("SHA-256 · "+_project.SourceSha256,11,(Brush)FindResource("Muted"));
+        Text("Biblia de producción",18);Text("Las fichas incorporadas conservan el texto de referencia. Las ediciones de trabajo se guardan por separado. Comprueba la etapa del personaje antes de usar datos de temporadas posteriores.");Button("Consultar fichas de personajes",()=>SetWorkspace("people"));
+        Text("Archivos y Drive",18);Text(_path,12,(Brush)FindResource("Muted"));Text("El guardado local no confirma la subida a la nube. Drive para escritorio sincroniza la carpeta cuando está conectado.",14,(Brush)FindResource("Muted"));Button("Configurar carpeta de Drive…",()=>Drive_Click(this,new()));
+        Text("Herramientas de guion",18);Text("Enter continúa en un elemento nuevo. Mayús+Enter añade un salto dentro del mismo elemento. Tab cambia el tipo; en un nombre de diálogo aparecen sugerencias del elenco. Ctrl+Mayús+P busca comandos, cortes y transiciones.");
+        if(_project.ImportWarnings.Count>0){Text("Revisión de importación",18);foreach(var warning in _project.ImportWarnings)Text(warning,13,(Brush)FindResource("Muted"));}
+    }
+    private static readonly string[] Transitions=["CORTE A:","CORTE BRUSCO A:","CORTE POR CORRESPONDENCIA A:","JUMP CUT:","DISOLVENCIA A:","FADE IN:","FADE OUT.","FUNDIDO A NEGRO.","CORTE A NEGRO.","BARRIDO A:","IRIS IN:","IRIS OUT."];
+    private void AddScreenplayMenus(MenuItem insert,Action<MenuItem,string,string,Action> item)
+    {
+        item(insert,"Acotación de diálogo","",()=>Parenthetical_Click(this,new()));insert.Items.Add(new Separator());
+        var transitions=new MenuItem {Header="Cortes y transiciones"};insert.Items.Add(transitions);
+        foreach(var t in Transitions){var text=t;item(transitions,text,"",()=>InsertTransition(text));}item(transitions,"Personalizada…","",()=>{InsertKind(BlockKind.Transition);});
+        var seq=new MenuItem {Header="Montaje y secuencias"};insert.Items.Add(seq);foreach(var s in new[]{"MONTAJE","SERIE DE PLANOS","INTERCALADO","FLASHBACK","FLASHFORWARD"}){var name=s;item(seq,name,"",()=>InsertSequence(name));}
+        var resources=new MenuItem {Header="Recursos CheatGuys"};insert.Items.Add(resources);foreach(var k in Kinds.Where(k=>k.Key is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)){var value=k.Key;item(resources,k.Value,"",()=>InsertKind(value));}
+        var sound=new MenuItem {Header="Sonido y música"};insert.Items.Add(sound);item(sound,"Indicación de sonido","",()=>InsertKind(BlockKind.Sound));item(sound,"J-cut · anticipar audio","",()=>InsertSoundBridge("J-CUT · AUDIO ANTICIPADO: "));item(sound,"L-cut · prolongar audio","",()=>InsertSoundBridge("L-CUT · AUDIO QUE CONTINÚA: "));
+        insert.Items.Add(new Separator());item(insert,"Plano / cámara","",()=>InsertKind(BlockKind.Camera));item(insert,"Nota editorial","",()=>InsertKind(BlockKind.Note));
+    }
+    private void InsertTransition(string text)
+    {InsertKind(BlockKind.Transition);var b=Selected!;Mutate(()=>b.Text=text);FocusContinuous(b.Id);}
+    private void InsertSoundBridge(string text){InsertKind(BlockKind.Sound);var b=Selected!;Mutate(()=>b.Text=text);FocusContinuous(b.Id);}
+    private void InsertSequence(string name)
+    {
+        var start=new ScriptBlock {Kind=BlockKind.SequenceStart,Text=name};var body=new ScriptBlock {Kind=BlockKind.Action};var end=new ScriptBlock {Kind=BlockKind.SequenceEnd,Text="FIN DE "+name};
+        Mutate(()=>{var index=ActiveScene.Blocks.FindIndex(b=>b.Id==_selected);ActiveScene.Blocks.InsertRange(index<0?ActiveScene.Blocks.Count:index+1,[start,body,end]);_selected=body.Id;});SetWorkspace("script");FocusContinuous(body.Id);
+    }
+    private void DuplicateScene()
+    {Mutate(()=>{var scene=ProjectCodec.Clone(_project).Scenes[_sceneIndex];scene.Id=Guid.NewGuid();foreach(var b in scene.Blocks)b.Id=Guid.NewGuid();_project.Scenes.Insert(_sceneIndex+1,scene);_sceneIndex++;_selected=null;});}
+    private void SplitScene()
+    {
+        var index=ActiveScene.Blocks.FindIndex(b=>b.Id==_selected);if(index<0)return;
+        Mutate(()=>{var scene=new Scene {Blocks=ActiveScene.Blocks.Skip(index).ToList()};ActiveScene.Blocks.RemoveRange(index,ActiveScene.Blocks.Count-index);_project.Scenes.Insert(_sceneIndex+1,scene);_sceneIndex++;_selected=scene.Blocks.FirstOrDefault()?.Id;});
+    }
+    private void ShowPalette()
+    {
+        var dialog=new Window {Title="Buscar comando",Width=620,Height=480,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(dialog);var root=new DockPanel {Margin=new Thickness(20)};dialog.Content=root;var query=new TextBox {Margin=new Thickness(0,0,0,12),ToolTip="Busca un elemento, transición o herramienta"};DockPanel.SetDock(query,Dock.Top);root.Children.Add(query);var list=new ListBox {DisplayMemberPath="Content"};root.Children.Add(list);
+        void Filter(){list.ItemsSource=_paletteCommands.Where(c=>c.Name.Contains(query.Text,StringComparison.CurrentCultureIgnoreCase)).Select(c=>new ListBoxItem {Content=c.Name,Tag=c.Run}).ToList();list.SelectedIndex=0;}
+        void Run(){if(list.SelectedItem is ListBoxItem {Tag:Action run}){dialog.Close();run();}}
+        query.TextChanged+=(_,_)=>Filter();query.PreviewKeyDown+=(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;Run();}else if(e.Key==Key.Down){e.Handled=true;list.Focus();}};list.MouseDoubleClick+=(_,_)=>Run();list.KeyDown+=(_,e)=>{if(e.Key==Key.Enter)Run();};dialog.KeyDown+=(_,e)=>{if(e.Key==Key.Escape)dialog.Close();};Filter();dialog.Loaded+=(_,_)=>query.Focus();dialog.ShowDialog();
+    }
+    private void ShowValidation()
+    {
+        var issues=ScriptValidation.Check(_project);if(issues.Count==0){MessageBox.Show(this,"No se detectaron secuencias sin cerrar, transiciones vacías ni parlamentos sin asignar. Esta revisión no comprueba el canon.","Revisión de estructura");return;}
+        var dialog=new Window {Title="Revisión de estructura",Width=660,Height=500,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(dialog);var root=new DockPanel {Margin=new Thickness(24)};dialog.Content=root;var heading=new TextBlock {Text=$"{issues.Count} puntos para revisar · doble clic para ir al texto",FontSize=18,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)};DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);var list=new ListBox {ItemsSource=issues.Select(i=>new ListBoxItem {Content=$"Escena {i.Scene+1} · {i.Message}",Tag=i})};root.Children.Add(list);list.MouseDoubleClick+=(_,_)=>{if(list.SelectedItem is ListBoxItem {Tag:ScriptIssue issue}){dialog.Close();_sceneIndex=issue.Scene;_selected=issue.Block;RenderAll();SetWorkspace("script");FocusContinuous(issue.Block);}};dialog.ShowDialog();
+    }
+}

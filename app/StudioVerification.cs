@@ -1,0 +1,28 @@
+using System.IO;
+using System.Windows;
+using CheatGuys.Script.Core;
+namespace CheatGuys.Script;
+public partial class MainWindow
+{
+    private void RunStudioChecks(string chapter,string folder)
+    {
+        Directory.CreateDirectory(folder);var checks=new List<string>();void Check(bool ok,string label){if(!ok)throw new InvalidOperationException(label);checks.Add("PASS: "+label);}
+        try
+        {
+            _studioCatalog=new StudioCatalog(Path.Combine(folder,"library"));_developmentLibrary=true;var hash=LinkedProject.Fingerprint(chapter);
+            var first=Catalog.Create("Nuevo proyecto");var other=Catalog.Create("Otra producción");var path=Catalog.CreateDocument(first.ProjectId,"CheatSad!",ScriptCategory.Minisode,4,"14");Check(OpenProject(path),"abrir minisodio de biblioteca en editor existente");Check(_project.Identity!.ProjectId==first.ProjectId&&_project.Title=="CheatSad!"&&_characters.Count==0,"proyecto elegido y elenco vacío independiente de CheatGuys");
+            ViewPicker.SelectedIndex=3;InsertKind(BlockKind.Dialogue);var person=new Character {Id="ana",Name="ANA",FullName="Ana"};SaveCharacter(person,true);CharacterPicker.SelectedItem=_characters.Single(c=>c.Id=="ana");_blockInputs[(Selected!.Id,"text")].Text="Hola desde el nuevo proyecto.";
+            Check(Selected.Text.Contains("Hola")&&Selected.CharacterId=="ana"&&SaveNow(),"bloques diálogos personaje y autoguardado local");Undo(false);Undo(true);Check(Selected!.Text.Contains("Hola"),"deshacer y rehacer preservados");
+            var docid=_project.Id;ViewPicker.SelectedIndex=0;Check(_textParagraphs.Values.Count>0,"escritura continua conservada");ViewPicker.SelectedIndex=3;Check(Catalog.Project(other.ProjectId).Characters.Count==0,"ficha compartida no mezcla proyectos");
+            var film=Catalog.CreateDocument(other.ProjectId,"Película",ScriptCategory.Film,null,"");Check(OpenProject(film)&&_characters.Count==0&&_project.Identity!.Season==null,"película independiente sin temporada");SwitchSession(_sessions.Single(s=>s.Project.Id==docid));Check(_characters.Any(c=>c.Id=="ana")&&_project.Title=="CheatSad!","pestañas recuperan contexto y elenco");
+            var home=new StudioLibraryWindow(this,Catalog,true,_=>{},p=>OpenProject(p),()=>{},()=>{},(_,_)=>false,_=>{},()=>{},()=>{});home.Owner=this;home.Show();CaptureOther(home,Path.Combine(folder,"proyectos.png"));home.Library(first.ProjectId);CaptureOther(home,Path.Combine(folder,"biblioteca.png"));home.Close();
+            CaptureWindow(Path.Combine(folder,"editor-minisodio.png"));ScriptExport.Docx(_project,_characters,Path.Combine(folder,"minisodio.docx"));ScriptExport.Pdf(_project,_characters,Path.Combine(folder,"minisodio.pdf"));Check(File.Exists(Path.Combine(folder,"minisodio.pdf")),"exportaciones DOCX y PDF del minisodio");
+            var legacy=DocxImporter.Import(chapter,_baseCharacters);var legacyPath=Path.Combine(folder,"legacy.cgs.json");ProjectStore.Save(legacyPath,legacy);Check(OpenProject(legacyPath)&&_characters.Any(c=>c.Id=="akane")&&_project.Scenes.Count==62,"guion anterior abre con elenco y 62 escenas");Check(ScriptStatistics.Calculate(_project,_characters).Sum(s=>s.Spoken)==716,"716 parlamentos del capítulo intactos");
+            Check(LinkedProject.Fingerprint(chapter)==hash,"documento de producción de referencia intacto");Check(Catalog.Project(first.ProjectId).Documents.Single().Title=="CheatSad!","clasificación persiste al reabrir catálogo");
+            New_Click(this,new());Check(_project.Identity is {ProjectId:null}&&_characters.Count==0,"invitado puede crear documento independiente sin elenco ajeno");
+            checks.Add($"RESULT: {checks.Count} studio functional checks passed.");
+        }
+        catch(Exception ex){checks.Add("FAILED: "+ex);}
+        File.WriteAllLines(Path.Combine(folder,"studio-checks.txt"),checks);foreach(var session in _sessions)session.Dirty=false;
+    }
+}

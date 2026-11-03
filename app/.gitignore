@@ -1,0 +1,10 @@
+bin/
+obj/
+Core/bin/
+Core/obj/
+Tests/bin/
+Tests/obj/
+*.user
+*.cgs.json
+*.cgs.json.bak
+*.lock
