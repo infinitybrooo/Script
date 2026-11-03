@@ -36,6 +36,7 @@ public sealed class StudioProject
     public Guid ProjectId {get;set;}=Guid.NewGuid();
     public string Name {get;set;}="";
     public string Provider {get;set;}="Local";
+    public string? CoverImageBase64 {get;set;}
     public List<Character> Characters {get;set;}=[];
     public List<CatalogDocument> Documents {get;set;}=[];
     public List<SupportMaterial> Materials {get;set;}=[];
@@ -67,8 +68,10 @@ public sealed class StudioCatalog(string root)
     }
     void Write(List<StudioProject> list)
     {
+        var json=JsonSerializer.Serialize(list,ProjectCodec.Options);
+        if(System.Text.Encoding.UTF8.GetByteCount(json)>50*1024*1024)throw new InvalidDataException("El catálogo supera 50 MB. Reduce las carátulas o referencias.");
         var temp=CatalogPath+"."+Guid.NewGuid().ToString("N")+".tmp";
-        try{File.WriteAllText(temp,JsonSerializer.Serialize(list,ProjectCodec.Options));if(File.Exists(CatalogPath))File.Replace(temp,CatalogPath,CatalogPath+".bak");else File.Move(temp,CatalogPath);}
+        try{File.WriteAllText(temp,json);if(File.Exists(CatalogPath))File.Replace(temp,CatalogPath,CatalogPath+".bak");else File.Move(temp,CatalogPath);}
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
     public StudioProject Create(string name,IEnumerable<Character>? characters=null)
@@ -78,6 +81,11 @@ public sealed class StudioCatalog(string root)
         var p=new StudioProject {Name=name.Trim(),Characters=characters?.ToList()??[]};list.Add(p);Write(list);return p;
     }
     public StudioProject Project(Guid id)=>Read().SingleOrDefault(p=>p.ProjectId==id)??throw new InvalidDataException("Proyecto no registrado.");
+    public void SetCover(Guid id,string? image)
+    {
+        if(image!=null){if(image.Length>2000000)throw new InvalidDataException("La carátula supera el tamaño permitido.");try{Convert.FromBase64String(image);}catch(FormatException){throw new InvalidDataException("Carátula inválida.");}}
+        using var gate=Gate();var list=Read();list.Single(p=>p.ProjectId==id).CoverImageBase64=image;Write(list);
+    }
     public string CreateDocument(Guid id,string title,ScriptCategory kind,int? season,string episode)
     {
         Validate(title,kind,season,episode);using var gate=Gate();var list=Read();var p=list.Single(x=>x.ProjectId==id);

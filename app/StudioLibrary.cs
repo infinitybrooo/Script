@@ -28,9 +28,11 @@ public partial class MainWindow
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
             path=>OpenProject(path),()=>New_Click(this,new()),()=>Open_Click(this,new()),
             (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,
-            ShowRecentDocuments,()=>IncorporateActive(),HideHome);
+            ShowRecentDocuments,()=>IncorporateActive(),HideHome,ShowStudioAccount);
         EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor · Inicio";
     }
+    private readonly StudioAccount _identityAccount=new();
+    private void ShowStudioAccount()=>new StudioAccountWindow(_identityAccount){Owner=this}.ShowDialog();
     private void HideHome()
     {
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();

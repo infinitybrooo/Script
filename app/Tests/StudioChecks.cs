@@ -28,5 +28,8 @@ internal static class StudioChecks
         check(fails(()=>catalog.CreateDocument(a.ProjectId,"",ScriptCategory.Episode,0,"")),"metadatos inválidos rechazados");
         var hint=ClassificationHints.Analyze("Temporada 4/Minisodio Episodio 14/cheatsad.fountain",new ScriptProject {Identity=new()});check(hint is {Season:4,Episode:"14",Category:ScriptCategory.Minisode},"ruta sugiere clasificación sin deducir ProjectId");
         var ambiguous=ClassificationHints.Analyze("Temporada 3/Temporada 4/cap.fountain",new ScriptProject {Identity=new()});check(ambiguous.Season==null&&ambiguous.Evidence.Contains("contradictorios"),"indicios ambiguos no inventan temporada");
+        catalog.SetCover(a.ProjectId,Convert.ToBase64String(new byte[]{1,2,3}));check(catalog.Project(a.ProjectId).CoverImageBase64=="AQID"&&catalog.Project(b.ProjectId).CoverImageBase64==null,"carátula persiste únicamente en el proyecto seleccionado");
+        check(fails(()=>catalog.SetCover(a.ProjectId,"no es base64"))&&catalog.Project(a.ProjectId).CoverImageBase64=="AQID","carátula inválida no reemplaza la guardada");
+        catalog.SetCover(a.ProjectId,null);check(catalog.Project(a.ProjectId).CoverImageBase64==null&&catalog.Project(a.ProjectId).Documents.Count==1,"quitar carátula conserva documentos e identidad");
     }
 }

@@ -1,0 +1,17 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "infinity-script-api-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-03",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "vars": { "GOOGLE_CLIENT_ID": "942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com", "ENFORCE_ACCESS": "false" },
+  "d1_databases": [{
+    "binding": "DB",
+    "database_name": "infinity-script-staging",
+    "database_id": "b2c4a5d0-15d0-4aed-8252-dadfa9c7f7a1",
+    "migrations_dir": "migrations"
+  }]
+}

@@ -1,0 +1,89 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Google.Apis.Auth.OAuth2;
+
+namespace CheatGuys.Script;
+internal sealed record StudioUser(string Sub,string DisplayName,string Role);
+internal sealed record StudioSession(string Session,long ExpiresAt,StudioUser User,bool FoundersReady);
+internal sealed record LoginChallenge(string ChallengeId,string Nonce,string ClientId,int ExpiresIn);
+internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady);
+internal sealed record AdminUser(string Sub,string Email,string Display_name,string Role,int Active,long Verified_at);
+internal sealed class StudioAccount
+{
+    // Separate staging API; no route or credential of the public CheatGuys site.
+    internal static readonly Uri Endpoint=new("https://infinity-script-api-staging.ramonhern11.workers.dev/");
+    const string ExpectedClient="942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com";
+    readonly HttpClient _http;
+    readonly ProtectedTokenStore _store;
+    internal StudioAccount(string? folder=null,HttpMessageHandler? handler=null)
+    {_http=new HttpClient(handler??new HttpClientHandler()){BaseAddress=Endpoint,Timeout=TimeSpan.FromSeconds(30)};_store=new(folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Identity"));}
+    StudioSession? _session;
+    static readonly JsonSerializerOptions JsonOptions=new(){PropertyNameCaseInsensitive=true};
+    public async Task ImportClient(string path)
+    {
+        if(new FileInfo(path).Length>1024*1024)throw new IOException("Archivo de configuración demasiado grande.");
+        var client=DriveConnection.ValidateClient(await File.ReadAllTextAsync(path));
+        if(client.ClientId!=ExpectedClient)throw new IOException("La configuración no corresponde al cliente Windows del editor.");
+        await _store.StoreAsync("identity-client",client);
+    }
+    async Task<StudioSession?> Session()
+    {
+        _session??=await _store.GetAsync<StudioSession>("session");
+        if(_session!=null&&_session.ExpiresAt<=DateTimeOffset.UtcNow.ToUnixTimeSeconds()){await _store.DeleteAsync<StudioSession>("session");_session=null;}
+        return _session;
+    }
+    async Task<T> Request<T>(HttpMethod method,string path,object? body,CancellationToken token,bool authenticated=true)
+    {
+        using var request=new HttpRequestMessage(method,path);
+        if(authenticated){var session=await Session()??throw new IOException("Inicia sesión con Google.");request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",session.Session);}
+        if(body!=null)request.Content=JsonContent.Create(body);
+        using var response=await _http.SendAsync(request,token);
+        if(!response.IsSuccessStatusCode)
+        {
+            if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");}
+            throw new IOException(response.StatusCode switch {HttpStatusCode.Unauthorized=>"La sesión caducó o la identidad no pudo verificarse.",HttpStatusCode.Forbidden=>"Esta cuenta no está autorizada para esta operación.",HttpStatusCode.Conflict=>"La operación está protegida. Debe permanecer un administrador activo.",HttpStatusCode.ServiceUnavailable=>"El servicio de identidad aún no está configurado.",_=>"No se completó la operación con el servicio del estudio."});
+        }
+        return await response.Content.ReadFromJsonAsync<T>(JsonOptions,token)??throw new IOException("Respuesta del estudio no válida.");
+    }
+    internal async Task<StudioIdentity?> Current(CancellationToken token)
+    {if(await Session()==null)return null;return await Request<StudioIdentity>(HttpMethod.Get,"v1/me",null,token);}
+    internal async Task SignIn(CancellationToken token)
+    {
+        var client=await _store.GetAsync<ClientSecrets>("identity-client");if(client==null)throw new IOException("Primero importa el JSON del cliente OAuth Windows. Se protege para tu usuario y queda fuera de los guiones.");
+        var challenge=await Request<LoginChallenge>(HttpMethod.Post,"v1/auth/challenge",new{},token,false);
+        if(challenge.ClientId!=ExpectedClient||client.ClientId!=challenge.ClientId)throw new IOException("Configuración de identidad no coincidente.");
+        var probe=new TcpListener(IPAddress.Loopback,0);probe.Start();var port=((IPEndPoint)probe.LocalEndpoint).Port;probe.Stop();
+        var redirect=$"http://127.0.0.1:{port}/";using var listener=new HttpListener();listener.Prefixes.Add(redirect);listener.Start();
+        using var cancel=token.Register(()=>listener.Stop());
+        static string B64(byte[] b)=>Convert.ToBase64String(b).TrimEnd('=').Replace('+','-').Replace('/','_');
+        var verifier=B64(RandomNumberGenerator.GetBytes(32));var state=B64(RandomNumberGenerator.GetBytes(32));
+        var values=new Dictionary<string,string>{{"client_id",client.ClientId},{"redirect_uri",redirect},{"response_type","code"},{"scope","openid email profile"},{"state",state},{"nonce",challenge.Nonce},{"code_challenge",B64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))},{"code_challenge_method","S256"},{"prompt","select_account"}};
+        var authorize="https://accounts.google.com/o/oauth2/v2/auth?"+string.Join("&",values.Select(p=>Uri.EscapeDataString(p.Key)+"="+Uri.EscapeDataString(p.Value)));
+        Process.Start(new ProcessStartInfo(authorize){UseShellExecute=true});
+        HttpListenerContext context;
+        try{context=await listener.GetContextAsync().WaitAsync(token);}catch(HttpListenerException)when(token.IsCancellationRequested){throw new OperationCanceledException(token);}
+        var accepted=context.Request.QueryString["state"]==state&&context.Request.QueryString["error"]==null;
+        var code=context.Request.QueryString["code"];
+        var html=Encoding.UTF8.GetBytes("<!doctype html><meta charset='utf-8'><title>Infinity Brothers</title><p>Ya puedes volver al editor para comprobar el resultado.</p>");
+        context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=accepted?200:400;context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html,token);context.Response.Close();
+        if(!accepted||string.IsNullOrEmpty(code))throw new IOException("Se canceló el acceso o el retorno no es válido.");
+        using var exchange=new HttpRequestMessage(HttpMethod.Post,"https://oauth2.googleapis.com/token"){Content=new FormUrlEncodedContent(new Dictionary<string,string>{{"code",code},{"client_id",client.ClientId},{"client_secret",client.ClientSecret},{"redirect_uri",redirect},{"grant_type","authorization_code"},{"code_verifier",verifier}})};
+        using var result=await _http.SendAsync(exchange,token);if(!result.IsSuccessStatusCode)throw new IOException("Google no completó la autorización. Comprueba el cliente OAuth y la cuenta elegida.");
+        using var identity=JsonDocument.Parse(await result.Content.ReadAsStringAsync(token));var idToken=identity.RootElement.GetProperty("id_token").GetString()!;
+        var sessionResult=await Request<StudioSession>(HttpMethod.Post,"v1/session",new {idToken,challengeId=challenge.ChallengeId,nonce=challenge.Nonce},token,false);
+        await _store.StoreAsync("session",sessionResult);_session=sessionResult;
+    }
+    internal async Task SignOut(CancellationToken token)
+    {try{if(await Session()!=null)await Request<JsonElement>(HttpMethod.Post,"v1/logout",new{},token);}finally{_session=null;await _store.DeleteAsync<StudioSession>("session");}}
+    internal Task<List<AdminUser>> Users(CancellationToken token)=>Request<List<AdminUser>>(HttpMethod.Get,"v1/admin/users",null,token);
+    internal Task<JsonElement> UpdateUser(AdminUser user,string role,bool active,CancellationToken token)=>Request<JsonElement>(HttpMethod.Patch,"v1/admin/user",new {sub=user.Sub,role,active},token);
+    internal Task<JsonElement> Events(CancellationToken token)=>Request<JsonElement>(HttpMethod.Get,"v1/admin/events",null,token);
+}

@@ -20,3 +20,9 @@ client_secret*.json
 credentials*.json
 tokens/
 __pycache__/
+node_modules/
+.wrangler/
+.dev.vars
+.dev.vars.*
+*.local.json
+/backend/worker-configuration.d.ts

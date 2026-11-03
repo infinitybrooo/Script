@@ -15,7 +15,7 @@ dotnet run --project app/CheatGuys.Script.csproj
 Para generar la publicación usada por `installer.iss`, desde la raíz del repositorio:
 
 ```powershell
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.0.1
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.1.0
 ```
 
 ## Inicio y datos
@@ -24,7 +24,7 @@ El inicio y los documentos recientes se muestran dentro de la ventana principal.
 
 La biblioteca local se guarda en `%LOCALAPPDATA%/InfinityBrothersScriptEditor/Library`. Los documentos anteriores y preferencias mantienen sus rutas. No se publican guiones de trabajo, credenciales, tokens ni configuraciones privadas en este repositorio.
 
-La etapa 1 está implementada. Autenticación central, administración remota, sincronización del estudio, colaboración y Android siguen pendientes de aprobación según `design/PLAN_MAESTRO_TRES_ETAPAS.md`.
+La etapa 1 está implementada. La etapa 2 está en curso: inicio con carátulas, servicio de identidad staging independiente y panel WPF en preparación/verificación. La sincronización completa del estudio sigue pendiente. Colaboración y Android corresponden a la etapa 3 y no están iniciados. Véanse `design/ETAPA_2_AVANCE_1.1.0.md` y `design/PLAN_MAESTRO_TRES_ETAPAS.md`.
 
 ## Control de versiones
 

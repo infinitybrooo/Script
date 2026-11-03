@@ -10,46 +10,77 @@ internal sealed class StudioLibraryView:UserControl
 {
     readonly Window _owner;
     readonly Action _dismiss;
+    readonly Action<bool> _mode;
+    readonly Action _createIndependent;
+    readonly Action _browseIndependent;
+    readonly Action _recent;
+    readonly Action _account;
     readonly StudioCatalog _catalog;
     readonly StackPanel _body=new();
     readonly Func<string,bool> _open;
     readonly Func<StudioProject,bool,bool> _document;
     readonly Action<StudioProject> _characters;
     bool _development;
-    internal StudioLibraryView(Window editor,StudioCatalog catalog,bool development,Action<bool> mode,Func<string,bool> open,Action create,Action browse,Func<StudioProject,bool,bool> document,Action<StudioProject> characters,Action recent,Action incorporate,Action dismiss)
+    internal StudioLibraryView(Window editor,StudioCatalog catalog,bool development,Action<bool> mode,Func<string,bool> open,Action create,Action browse,Func<StudioProject,bool,bool> document,Action<StudioProject> characters,Action recent,Action incorporate,Action dismiss,Action? account=null)
     {
-        _owner=editor;_dismiss=dismiss;_catalog=catalog;_development=development;_open=open;_document=document;_characters=characters;
-        Background=(Brush)Application.Current.FindResource("Page");
+        _owner=editor;_dismiss=dismiss;_account=account??(()=>MessageBox.Show(editor,"La cuenta del estudio no está disponible en esta vista de prueba."));_mode=mode;_createIndependent=create;_browseIndependent=browse;_recent=recent;_catalog=catalog;_development=development;_open=open;_document=document;_characters=characters;
+        Background=(Brush)new BrushConverter().ConvertFromString("#141518")!;
         var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=new GridLength(240)});grid.ColumnDefinitions.Add(new());Content=grid;
         var nav=new StackPanel {Margin=new Thickness(24,32,24,24)};grid.Children.Add(new Border {Background=(Brush)FindResource("Panel"),Child=nav});
-        Text(nav,"INFINITY BROTHERS",12);Text(nav,"Script Editor",27);Text(nav,"Tu estudio de escritura",12,true);
-        Button(nav,"Trabajar sin proyecto",()=>{mode(false);create();_dismiss();},true);Button(nav,"Abrir documento local…",()=>{mode(false);browse();_dismiss();});Button(nav,"Guiones abiertos y recientes",recent);Button(nav,"Volver al editor",_dismiss);
-        Text(nav,"ACCESO",11,true);Button(nav,"Iniciar como invitado",()=>{_development=false;mode(false);Welcome();});
-        var collaborator=Button(nav,"Iniciar como colaborador",()=>{});collaborator.IsEnabled=false;collaborator.ToolTip="Google y proyectos autorizados: etapa 2";
-        Button(nav,"Desarrollo local · proyectos",()=>{_development=true;mode(true);Projects();});Text(nav,"Prueba local sin autenticación. No representa una sesión Google ni activa sincronización.",11,true);
-        Button(nav,"Incorporar guion activo…",()=>{if(!_development){MessageBox.Show(_owner,"Activa Desarrollo local para administrar bibliotecas.");return;}incorporate();Projects();});
-        Button(nav,"Formatos y compatibilidad",Formats);
-        var scroll=new ScrollViewer {Content=_body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(36,30,36,30)};Grid.SetColumn(scroll,1);grid.Children.Add(scroll);
+        Text(nav,"INFINITY BROTHERS",12);Text(nav,"Script Editor",27);Text(nav,"TU ESTUDIO DE ESCRITURA",10,true);
+        Nav(nav,"Inicio",Wpf.Ui.Controls.SymbolRegular.Home24,Welcome);Nav(nav,"Mis proyectos",Wpf.Ui.Controls.SymbolRegular.Board24,()=>{_development=true;mode(true);Projects();});Nav(nav,"Recientes",Wpf.Ui.Controls.SymbolRegular.Document24,recent);
+        Text(nav,"CUENTA",10,true);Nav(nav,"Modo invitado",Wpf.Ui.Controls.SymbolRegular.People24,()=>{_development=false;mode(false);Welcome();});
+        var collaborator=Nav(nav,"Conectar con Google",Wpf.Ui.Controls.SymbolRegular.Cloud24,_account);
+        collaborator.ToolTip="Cuenta y administración · servicio independiente de pruebas";
+        Text(nav,"BIBLIOTECA",10,true);Nav(nav,"Incorporar guion",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;mode(true);incorporate();Projects();});
+        Nav(nav,"Formatos y ayuda",Wpf.Ui.Controls.SymbolRegular.BookOpen24,Formats);Nav(nav,"Volver al editor",Wpf.Ui.Controls.SymbolRegular.Document24,_dismiss);
+        Text(nav,"Guardado local disponible. Acceso Google en pruebas; Drive del estudio pendiente.",11,true);
+        var scroll=new ScrollViewer {Content=_body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(40,38,32,30)};Grid.SetColumn(scroll,1);grid.Children.Add(scroll);
         if(_development)Projects();else Welcome();
     }
     static void Text(Panel panel,string text,int size=14,bool muted=false){panel.Children.Add(new TextBlock {Text=text,FontSize=size,TextWrapping=TextWrapping.Wrap,Foreground=(Brush)Application.Current.FindResource(muted?"Muted":"Ink"),Margin=new Thickness(0,0,0,16)});}
     static Button Button(Panel panel,string label,Action run,bool primary=false){var b=new Button {Content=label,Style=(Style)Application.Current.FindResource(primary?"PrimaryButton":"QuietButton"),HorizontalContentAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,4,0,6)};b.Click+=(_,_)=>{try{run();}catch(Exception ex){MessageBox.Show(ex.Message,"No se completó la operación");}};panel.Children.Add(b);return b;}
-    void Welcome()
-    {
-        _body.Children.Clear();Text(_body,"Historias distintas. Un mismo estudio.",32);Text(_body,"Escribe documentos independientes o entra a la biblioteca de una producción. El editor por bloques y la escritura continua siguen disponibles.",16,true);
-        Text(_body,"Invitado",22);Text(_body,"Crea, abre, edita y exporta archivos locales sin cuenta ni conexión. La gestión de bibliotecas queda en el modo de desarrollo durante esta etapa.",14,true);
-        Text(_body,"Colaboradores",22);Text(_body,"El acceso Google y los proyectos autorizados se habilitarán en la etapa 2, después de su aprobación.",14,true);
-    }
+    static UIElement Icon(Wpf.Ui.Controls.SymbolRegular symbol,int size=22)=>new Wpf.Ui.Controls.SymbolIcon {Symbol=symbol,FontSize=size,Foreground=(Brush)Application.Current.FindResource("Accent"),VerticalAlignment=VerticalAlignment.Center};
+    static Button Nav(Panel panel,string label,Wpf.Ui.Controls.SymbolRegular icon,Action action)
+    {var row=new StackPanel {Orientation=Orientation.Horizontal};row.Children.Add(Icon(icon,18));row.Children.Add(new TextBlock {Text=label,Margin=new Thickness(12,0,0,0),VerticalAlignment=VerticalAlignment.Center});var b=Button(panel,label,action);b.Content=row;b.Padding=new Thickness(12,10,12,10);return b;}
+    void Welcome()=>Projects();
     internal void Projects()
     {
-        _body.Children.Clear();Text(_body,"Proyectos del estudio",30);Text(_body,"Desarrollo local · sin autenticación ni sincronización centralizada",12,true);
-        var actions=new WrapPanel();_body.Children.Add(actions);Button(actions,"+ Proyecto local",()=>Create(false),true);Button(actions,"+ CheatGuys! · elenco incorporado",()=>Create(true));
-        var cloud=Button(actions,"Proyecto sincronizado · etapa 2",()=>{});cloud.IsEnabled=false;
-        foreach(var project in _catalog.Read())
+        _body.Children.Clear();Text(_body,"TU ESPACIO DE TRABAJO",10,true);Text(_body,"Tu próxima historia empieza aquí.",32);Text(_body,"Abre una producción o empieza a escribir por tu cuenta.",15,true);
+        var quick=new WrapPanel {Margin=new Thickness(0,8,0,32)};_body.Children.Add(quick);
+        void Tile(string title,string subtitle,Wpf.Ui.Controls.SymbolRegular symbol,Action action)
+        {var stack=new StackPanel {Margin=new Thickness(8,10,8,10)};stack.Children.Add(Icon(symbol,27));stack.Children.Add(new TextBlock {Text=title,FontSize=16,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,14,0,7)});stack.Children.Add(new TextBlock {Text=subtitle,FontSize=12,Foreground=(Brush)FindResource("Muted"),TextWrapping=TextWrapping.Wrap});var b=Button(quick,title,action);b.Content=stack;b.Width=252;b.MinHeight=146;b.Margin=new Thickness(0,0,12,12);b.Background=(Brush)FindResource("Panel");b.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
+        Tile("Nuevo proyecto","Una biblioteca para tu producción",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;_mode(true);Create(false);});
+        Tile("Documento independiente","Escribe sin crear un proyecto",Wpf.Ui.Controls.SymbolRegular.Document24,()=>{_mode(false);_createIndependent();_dismiss();});
+        Tile("Abrir documento","Continúa desde un archivo local",Wpf.Ui.Controls.SymbolRegular.Folder24,()=>{_mode(false);_browseIndependent();_dismiss();});
+        var header=new DockPanel();_body.Children.Add(header);var seed=Button(header,"+ Plantilla CheatGuys!",()=>{_development=true;_mode(true);Create(true);});DockPanel.SetDock(seed,Dock.Right);header.Children.Add(new TextBlock {Text="Tus proyectos",FontSize=23,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center});
+        Text(_body,"Las carátulas y los personajes pertenecen a cada proyecto.",12,true);Text(_body,"BUSCAR PROYECTOS",10,true);var query=new TextBox {ToolTip="Buscar un proyecto",Margin=new Thickness(0,0,12,20),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Left,MinWidth=260};_body.Children.Add(query);var gallery=new WrapPanel();_body.Children.Add(gallery);
+        void Gallery()
         {
-            var p=project;var card=new StackPanel {Margin=new Thickness(16)};Text(card,p.Name,23);Text(card,$"{p.Documents.Count} guiones · {p.Characters.Count} personajes · {p.Materials.Count} referencias",12,true);Button(card,"Abrir biblioteca →",()=>Library(p.ProjectId));
-            _body.Children.Add(new Border {Child=card,Background=(Brush)FindResource("Panel"),CornerRadius=new CornerRadius(10),Margin=new Thickness(0,14,0,0)});
+            gallery.Children.Clear();var projects=_catalog.Read().Where(p=>p.Name.Contains(query.Text,StringComparison.CurrentCultureIgnoreCase)).ToList();
+            foreach(var project in projects)
+            {
+                var p=project;var card=new StackPanel();var cover=new Grid {Height=178,Background=new LinearGradientBrush(Color.FromRgb(50,43,71),Color.FromRgb(27,31,43),35)};
+                var image=DecodeCover(p.CoverImageBase64);if(image!=null)cover.Children.Add(new Image {Source=image,Stretch=Stretch.UniformToFill});else{var placeholder=new StackPanel {VerticalAlignment=VerticalAlignment.Center};placeholder.Children.Add(Icon(Wpf.Ui.Controls.SymbolRegular.Board24,42));placeholder.Children.Add(new TextBlock {Text=p.Name,FontSize=16,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,Margin=new Thickness(18,14,18,0)});cover.Children.Add(placeholder);}
+                card.Children.Add(cover);var info=new StackPanel {Margin=new Thickness(16)};card.Children.Add(info);Text(info,p.Name,19);Text(info,$"{p.Documents.Count} guiones · {p.Characters.Count} personajes",12,true);Text(info,"●  En este equipo",11,true);
+                var open=Button(info,"Abrir proyecto →",()=>{_development=true;_mode(true);Library(p.ProjectId);},true);open.HorizontalAlignment=HorizontalAlignment.Stretch;
+                var edit=Button(info,"Cambiar carátula",()=>ChangeCover(p.ProjectId));edit.FontSize=12;if(p.CoverImageBase64!=null){var remove=Button(info,"Quitar carátula",()=>{_catalog.SetCover(p.ProjectId,null);Projects();});remove.FontSize=11;}var frame=new Border {Width=252,Child=card,CornerRadius=new CornerRadius(10),ClipToBounds=true,Background=(Brush)FindResource("Panel"),BorderBrush=(Brush)FindResource("Line"),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,14,18)};gallery.Children.Add(frame);
+            }
+            if(projects.Count==0)Text(gallery,query.Text.Length>0?"No hay proyectos con ese nombre.":"Tu biblioteca está lista. Crea tu primer proyecto o usa la plantilla de CheatGuys!.",14,true);
         }
+        query.TextChanged+=(_,_)=>Gallery();Gallery();
+    }
+    static System.Windows.Media.Imaging.BitmapImage? DecodeCover(string? encoded)
+    {
+        if(string.IsNullOrEmpty(encoded))return null;
+        try{using var stream=new MemoryStream(Convert.FromBase64String(encoded));var image=new System.Windows.Media.Imaging.BitmapImage();image.BeginInit();image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;image.StreamSource=stream;image.EndInit();image.Freeze();return image;}catch(Exception ex)when(ex is FormatException or NotSupportedException or IOException or ArgumentException){return null;}
+    }
+    void ChangeCover(Guid id)
+    {
+        var pick=new OpenFileDialog {Title="Carátula del proyecto",Filter="Imágenes|*.png;*.jpg;*.jpeg;*.bmp"};if(pick.ShowDialog(_owner)!=true)return;
+        if(new FileInfo(pick.FileName).Length>20*1024*1024)throw new InvalidDataException("Usa una imagen de hasta 20 MB.");
+        var source=new System.Windows.Media.Imaging.BitmapImage();source.BeginInit();source.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;source.DecodePixelWidth=900;source.UriSource=new Uri(pick.FileName);source.EndInit();
+        var encoder=new System.Windows.Media.Imaging.JpegBitmapEncoder {QualityLevel=85};encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(source));using var output=new MemoryStream();encoder.Save(output);_catalog.SetCover(id,Convert.ToBase64String(output.ToArray()));Projects();
     }
     void Create(bool cheatguys)
     {

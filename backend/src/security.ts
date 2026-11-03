@@ -1,0 +1,25 @@
+export type Role = "administrator" | "editor" | "commenter" | "reader";
+export function validRole(value: unknown): value is Role {
+  return ["administrator", "editor", "commenter", "reader"].includes(String(value));
+}
+export function canEdit(role: Role): boolean { return role === "administrator" || role === "editor"; }
+export function canComment(role: Role): boolean { return role !== "reader"; }
+export function foundersReady(founders: Array<{ verified_sub: string | null; active: number; role: string }>): boolean {
+  return founders.length === 2 && founders.every(f => f.active === 1 && f.role === "administrator" && !!f.verified_sub)
+    && new Set(founders.map(f => f.verified_sub)).size === 2;
+}
+export async function hash(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+export function randomToken(): string { return Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join(""); }
+export class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } }
+export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+  const reader = request.body?.getReader(); if (!reader) throw new ApiError(400, "missing_body");
+  const chunks: Uint8Array[] = []; let length = 0;
+  try { while (true) { const {value, done} = await reader.read(); if (done) break; length += value.length; if (length > 32768) { await reader.cancel(); throw new ApiError(413, "body_too_large"); } chunks.push(value); } }
+  finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(length); let offset = 0; for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
+  try { const value = JSON.parse(new TextDecoder().decode(bytes)); if (value === null || Array.isArray(value) || typeof value !== "object") throw new Error(); return value; }
+  catch { throw new ApiError(400, "invalid_json"); }
+}

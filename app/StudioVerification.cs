@@ -16,6 +16,9 @@ public partial class MainWindow
             var docid=_project.Id;ViewPicker.SelectedIndex=0;Check(_textParagraphs.Values.Count>0,"escritura continua conservada");ViewPicker.SelectedIndex=3;Check(Catalog.Project(other.ProjectId).Characters.Count==0,"ficha compartida no mezcla proyectos");
             var film=Catalog.CreateDocument(other.ProjectId,"Película",ScriptCategory.Film,null,"");Check(OpenProject(film)&&_characters.Count==0&&_project.Identity!.Season==null,"película independiente sin temporada");SwitchSession(_sessions.Single(s=>s.Project.Id==docid));Check(_characters.Any(c=>c.Id=="ana")&&_project.Title=="CheatSad!","pestañas recuperan contexto y elenco");
             var contentBefore=ProjectCodec.Encode(_project);
+            using(var art=Application.GetResourceStream(new Uri("pack://application:,,,/Assets/cheatguys-script.png")).Stream)
+            using(var image=new MemoryStream()){art.CopyTo(image);Catalog.SetCover(first.ProjectId,Convert.ToBase64String(image.ToArray()));}
+            Check(Catalog.Project(first.ProjectId).CoverImageBase64!=null&&Catalog.Project(other.ProjectId).CoverImageBase64==null,"carátula real queda separada por proyecto y se puede visualizar");
             ShowStudioHome();Check(EditorSurface.Visibility==Visibility.Collapsed&&!ScriptEditor.IsVisible&&HomeSurface.Content is StudioLibraryView&&Application.Current.Windows.Cast<Window>().Count(w=>w.IsVisible)==1,"inicio integrado: exactamente una ventana visible");
             var home=(StudioLibraryView)HomeSurface.Content;home.Projects();CaptureWindow(Path.Combine(folder,"proyectos.png"));home.Library(first.ProjectId);CaptureWindow(Path.Combine(folder,"biblioteca.png"));
             ShowRecentDocuments();Check(HomeSurface.Content is RecentDocumentsView&&Application.Current.Windows.Cast<Window>().Count(w=>w.IsVisible)==1,"recientes en la misma ventana sin modal adicional");
