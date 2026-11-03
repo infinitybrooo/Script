@@ -1,1 +1,31 @@
 # Script
+
+Infinity Brothers Script Editor: editor nativo Windows en C#/.NET 10 y WPF, con núcleo independiente, biblioteca multiproyecto y formato `.cgs.json`.
+
+## Desarrollo local
+
+Requisitos: Windows, .NET SDK 10 y acceso a NuGet. LibreOffice y WebView2 Runtime se necesitan para las funciones de conversión/consulta correspondientes. Inno Setup es necesario para generar el instalador.
+
+```powershell
+dotnet build app/CheatGuys.Script.csproj -c Release
+dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
+dotnet run --project app/CheatGuys.Script.csproj
+```
+
+Para generar la publicación usada por `installer.iss`, desde la raíz del repositorio:
+
+```powershell
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.0.1
+```
+
+## Inicio y datos
+
+El inicio y los documentos recientes se muestran dentro de la ventana principal. Los diálogos de creación, importación, fichas y configuración se abren cuando el usuario los solicita. Los documentos del editor mantienen sus pestañas.
+
+La biblioteca local se guarda en `%LOCALAPPDATA%/InfinityBrothersScriptEditor/Library`. Los documentos anteriores y preferencias mantienen sus rutas. No se publican guiones de trabajo, credenciales, tokens ni configuraciones privadas en este repositorio.
+
+La etapa 1 está implementada. Autenticación central, administración remota, sincronización del estudio, colaboración y Android siguen pendientes de aprobación según `design/PLAN_MAESTRO_TRES_ETAPAS.md`.
+
+## Control de versiones
+
+Los cambios se realizan localmente, se verifican y se registran en commits. Este repositorio contiene el código, recursos y documentación; no el SDK, las compilaciones ni los datos locales de usuario.

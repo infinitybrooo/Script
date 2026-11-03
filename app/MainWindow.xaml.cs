@@ -344,6 +344,13 @@ public partial class MainWindow : Window
     }
     private void GlobalKeys(object sender,KeyEventArgs e)
     {
+        if(HomeSurface.Visibility==Visibility.Visible)
+        {
+            if(Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.N){e.Handled=true;New_Click(this,new());HideHome();}
+            else if(Keyboard.Modifiers==ModifierKeys.Control&&e.Key==Key.O){e.Handled=true;Open_Click(this,new());}
+            return;
+        }
+
         if(e.Key==Key.F11){e.Handled=true;Focus_Click(FocusButton,new());return;}
         if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.P){e.Handled=true;ShowPalette();return;}
         if(Keyboard.Modifiers==ModifierKeys.Alt&&e.Key==Key.Home){e.Handled=true;ShowHome();return;}

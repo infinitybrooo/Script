@@ -24,12 +24,27 @@ public partial class MainWindow
     }
     private void ShowStudioHome()
     {
-        var home=new StudioLibraryWindow(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
+        if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
+        HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
             path=>OpenProject(path),()=>New_Click(this,new()),()=>Open_Click(this,new()),
             (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,
-            ()=>{var old=CreateHome();old.Owner=this;old.ShowDialog();},()=>IncorporateActive());
-        home.Owner=this;home.ShowDialog();
+            ShowRecentDocuments,()=>IncorporateActive(),HideHome);
+        EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor · Inicio";
     }
+    private void HideHome()
+    {
+        HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();
+        if(Selected!=null)FocusContinuous(Selected.Id);
+    }
+    private void ShowRecentDocuments()
+    {
+        HomeSurface.Content=new RecentDocumentsView(
+            _sessions.Where(s=>s.Path.Length>0).Select(s=>new RecentScript(s.Path,s.Project.Title,s.Project.Scenes.Count,DateTimeOffset.Now)).ToList(),
+            _preferences.Recent,_preferences.WorkFolder,path=>OpenProject(path),()=>New_Click(this,new()),
+            ()=>{var pick=new OpenFileDialog {Filter=SourceFilter,Multiselect=true};if(pick.ShowDialog(this)!=true)return false;var opened=false;foreach(var path in pick.FileNames)opened|=OpenProject(path);return opened;},
+            ()=>{var pick=new OpenFolderDialog {Title="Carpeta de trabajo"};if(pick.ShowDialog(this)==true){_preferences.WorkFolder=pick.FolderName;SavePreferences();}return _preferences.WorkFolder;},HideHome);
+    }
+
     private void ShowProjectCharacters(StudioProject project)
     {
         var browser=new CharacterBrowser(project.Characters,1,[],_=>{},()=>false,null,c=>Catalog.SaveCharacter(project.ProjectId,c),new ScriptProject {Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();RenderAll();
