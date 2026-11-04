@@ -32,7 +32,7 @@ public partial class MainWindow
         EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor · Inicio";
     }
     private readonly StudioAccount _identityAccount=new();
-    private void ShowStudioAccount()=>new StudioAccountWindow(_identityAccount){Owner=this}.ShowDialog();
+    private void ShowStudioAccount()=>new StudioAccountWindow(_identityAccount,Catalog.Read()){Owner=this}.ShowDialog();
     private void HideHome()
     {
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();

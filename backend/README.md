@@ -24,18 +24,22 @@ La API local escucha en `http://localhost:8791`. Worker y D1 de staging ya está
 - Candidatos fundadores provisionados por un operador, sin endpoint público de bootstrap. Ninguna dirección está incluida en el código o en las migraciones.
 - Listado/actualización de usuarios, revocación de sesiones y actividad administrativa.
 - Protección SQL del último administrador activo.
+- Autorizaciones por correo con vigencia, aceptación mediante identidad Google verificada y retirada desde WPF. No envía correos.
+- Registro explícito de proyectos y asignaciones; permiso efectivo limitado también por el rol global. Administración e historial en transacciones.
+- OAuth de Drive independiente con PKCE, cuenta oficial comprobada y tokens cifrados únicamente en el servidor. Estado y exploración de solo lectura; sin subida automática todavía.
 - Comprobación de que existan exactamente dos fundadores distintos, verificados y activos antes de permitir restricciones en el cliente.
 
 `ENFORCE_ACCESS=false` no permite acceso anónimo a esta API. Mantiene pendiente la activación de restricciones en el editor local; los endpoints privados siempre exigen una sesión. El cliente WPF usa esta API desde Cuenta y administración; la biblioteca documental local no se ha convertido en una biblioteca sincronizada.
 
 ## Pendiente antes de dar por completada la etapa 2
 
-- Prueba real del cliente OAuth Windows ya creado y configurado.
-- Los dos candidatos ya están provisionados mediante CLI protegido. Falta verificar sus identidades reales; ver una cuenta en el navegador no sustituye la validación de su `sub` firmado.
-- Prueba real del flujo WPF y del panel administrativo conectados a esta API.
-- Invitaciones y aplicación completa de permisos por proyecto.
-- Autorización de Drive del estudio en el servidor, exploración revisada y sincronización con historial/conflictos.
-- Recuperación administrativa protegida y política sin conexión.
+- Primera identidad fundadora verificada en la base real; falta Ángel. El usuario probará su cuenta después.
+- Comprobación integral del panel WPF con cuentas reales y de los permisos antes de activar restricciones documentales.
+- Cliente web de Drive creado con autorización y secretos configurados; falta consentimiento real, exploración revisada y sincronización con historial/conflictos.
+- Recuperación administrativa preparada y probada localmente; véase `RECUPERACION_ADMINISTRATIVA.md`. No ejecutarla sin autorización específica.
+- Política sin conexión y revocación de copias autorizadas.
 - No promover staging a producción hasta completar las comprobaciones y contar con aprobación.
 
 No guardar tokens ni credenciales en este repositorio. Las configuraciones locales privadas deben usar `.dev.vars` (ignorado); las remotas deberán usar secretos de Wrangler. La sesión OAuth existente de Wrangler se consulta con `whoami`, sin leer su archivo de credenciales.
+
+La preparación privada del cliente de Drive utiliza `tools/prepare-drive-secrets.py` y produce `.wrangler/drive-secrets.local.json`, excluido de Git. No mostrar su contenido. Los nombres requeridos están declarados en Wrangler; los tipos se generan con `npm run types`. La clave AES debe conservarse: sustituirla sin migración impide descifrar la conexión guardada. `observability.redact_query_string=true` protege los códigos OAuth en URLs registradas.

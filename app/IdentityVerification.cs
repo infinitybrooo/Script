@@ -3,13 +3,18 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using CheatGuys.Script.Core;
 namespace CheatGuys.Script;
 public partial class MainWindow
 {
     private sealed class IdentityHandler:HttpMessageHandler
     {
         internal int Calls;internal HttpStatusCode Status=HttpStatusCode.OK;internal string Body="";
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){Calls++;return Task.FromResult(new HttpResponseMessage(Status){Content=new StringContent(Body,Encoding.UTF8,"application/json")});}
+        internal Dictionary<string,string> Responses=[];
+        internal string? LastBody;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){Calls++;LastBody=request.Content==null?null:await request.Content.ReadAsStringAsync(token);return new HttpResponseMessage(Status){Content=new StringContent(Responses.GetValueOrDefault(request.RequestUri!.AbsolutePath,Body),Encoding.UTF8,"application/json")};}
     }
     private async Task RunIdentityChecks(string folder)
     {
@@ -26,6 +31,24 @@ public partial class MainWindow
             Check(await account.Current(CancellationToken.None) is {Role:"administrator",FoundersReady:false}&&handler.Calls==1,"estado de identidad y fundadores procede del servidor");
             handler.Status=HttpStatusCode.Unauthorized;var unauthorized=false;try{await account.Current(CancellationToken.None);}catch(IOException){unauthorized=true;}Check(unauthorized&&await store.GetAsync<StudioSession>("session")==null,"revocación del servidor elimina sesión local");
             handler.Calls=0;await store.StoreAsync("session",new StudioSession(new string('b',64),1,new("old","Caducada","reader"),false));var expired=new StudioAccount(storage,handler);Check(await expired.Current(CancellationToken.None)==null&&handler.Calls==0,"sesión caducada no se reutiliza");
+            handler.Status=HttpStatusCode.OK;handler.Body="{\"updated\":true}";
+            handler.Responses["/v1/me"]="{\"sub\":\"test\",\"displayName\":\"Administrador de ensayo\",\"role\":\"administrator\",\"foundersReady\":false}";
+            handler.Responses["/v1/admin/users"]="[{\"sub\":\"test\",\"email\":\"admin@example.test\",\"display_name\":\"Administrador de ensayo\",\"role\":\"administrator\",\"active\":1,\"verified_at\":1},{\"sub\":\"reader\",\"email\":\"reader@example.test\",\"display_name\":\"Lector de ensayo\",\"role\":\"reader\",\"active\":1,\"verified_at\":1}]";
+            handler.Responses["/v1/admin/invitations"]="[{\"email\":\"pending@example.test\",\"role\":\"editor\",\"status\":\"pending\",\"created_at\":1,\"expires_at\":1900000000}]";
+            var projectId=Guid.Parse("99999999-9999-4999-8999-999999999999");
+            handler.Responses["/v1/admin/projects"]=JsonSerializer.Serialize(new[]{new {id=projectId.ToString(),name="Producción de ensayo",provider="Local"}});
+            handler.Responses["/v1/admin/permissions"]="[]";
+            handler.Responses["/v1/admin/drive/status"]="{\"configured\":true,\"connected\":false,\"connection\":null}";
+            await store.StoreAsync("session",new StudioSession(new string('c',64),DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),new("test","Ensayo","administrator"),false));
+            var activeAccount=new StudioAccount(storage,handler);var view=new StudioAccountWindow(activeAccount,[new StudioProject {Name="Proyecto local de ensayo"}]);
+            view.Show();await view.Refresh();Check(view.AdminTabCount==5&&view.StatusText.Contains("segunda cuenta"),"panel administrativo muestra cinco secciones y verificación pendiente sin inventar fundadores");
+            var tabs=((DockPanel)view.Content).Children.OfType<TabControl>().Single();
+            foreach(var pair in new[]{(0,"colaboradores"),(1,"autorizar"),(2,"permisos"),(3,"drive")}){tabs.SelectedIndex=pair.Item1;view.UpdateLayout();CaptureOther(view,Path.Combine(folder,pair.Item2+"-ensayo.png"));}
+            await activeAccount.Authorize("new@example.test","commenter",CancellationToken.None);using(var body=JsonDocument.Parse(handler.LastBody!))Check(body.RootElement.GetProperty("role").GetString()=="commenter","autorización envía el rol elegido al servicio");
+            await activeAccount.SetPermission(projectId.ToString(),"reader",null,CancellationToken.None);using(var body=JsonDocument.Parse(handler.LastBody!))Check(body.RootElement.GetProperty("role").ValueKind==JsonValueKind.Null,"quitar acceso de proyecto se envía explícitamente sin alterar roles globales");
+            handler.Responses["/v1/admin/drive/authorize"]="{\"url\":\"https://wrong.example.test/collect\"}";var badDestination=false;try{await activeAccount.AuthorizeDrive(false,CancellationToken.None);}catch(IOException){badDestination=true;}Check(badDestination,"autorización de Drive rechaza destinos ajenos a Google antes de abrir navegador");
+            handler.Responses["/v1/me"]="{\"sub\":\"reader\",\"displayName\":\"Lector\",\"role\":\"reader\",\"foundersReady\":false}";var before=handler.Calls;await view.Refresh();Check(view.AdminTabCount==1&&handler.Calls==before+1,"lector no muestra administración ni solicita listados administrativos");view.Close();
+            var noSession=new StudioAccountWindow(new StudioAccount(Path.Combine(folder,"empty"),handler));await noSession.Refresh();Check(noSession.AdminTabCount==0&&noSession.StatusText.Contains("una sola vez"),"sin sesión no aparecen controles administrativos");noSession.Close();
             checks.Add($"RESULT: {checks.Count} identity checks passed.");
         }
         catch(Exception ex){checks.Add("FAILED: "+ex.Message);}

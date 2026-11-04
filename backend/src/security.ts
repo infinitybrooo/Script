@@ -4,6 +4,16 @@ export function validRole(value: unknown): value is Role {
 }
 export function canEdit(role: Role): boolean { return role === "administrator" || role === "editor"; }
 export function canComment(role: Role): boolean { return role !== "reader"; }
+export function normalizedEmail(value: unknown): string {
+  if(typeof value!=="string"||value.trim().length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()))throw new ApiError(400,"invalid_email");
+  return value.trim().toLowerCase();
+}
+export function projectRole(global: Role, assigned: Role | null): Role | null {
+  if(global==="administrator")return global;
+  if(!assigned)return null;
+  const rank:Record<Role,number>={reader:0,commenter:1,editor:2,administrator:3};
+  return rank[global]<rank[assigned]?global:assigned;
+}
 export function foundersReady(founders: Array<{ verified_sub: string | null; active: number; role: string }>): boolean {
   return founders.length === 2 && founders.every(f => f.active === 1 && f.role === "administrator" && !!f.verified_sub)
     && new Set(founders.map(f => f.verified_sub)).size === 2;

@@ -16,6 +16,15 @@ internal sealed record StudioSession(string Session,long ExpiresAt,StudioUser Us
 internal sealed record LoginChallenge(string ChallengeId,string Nonce,string ClientId,int ExpiresIn);
 internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady);
 internal sealed record AdminUser(string Sub,string Email,string Display_name,string Role,int Active,long Verified_at);
+internal sealed record StudioInvitation(string Email,string Role,string Status,long Created_at,long Expires_at);
+internal sealed record RemoteStudioProject(string Id,string Name,string Provider);
+internal sealed record StudioPermission(string Project_id,string User_sub,string Role,string Project_name,string Display_name,string Email);
+internal sealed record StudioEvent(string Actor_sub,string Action,string? Target_sub,long At);
+internal sealed record StudioDriveConnection(string Email,string Scope,long Connected_at);
+internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection);
+internal sealed record StudioDriveAuthorization(string Url);
+internal sealed record StudioDriveFile(string Id,string Name,string MimeType,string? ModifiedTime,string? Version);
+internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? NextPageToken);
 internal sealed class StudioAccount
 {
     // Separate staging API; no route or credential of the public CheatGuys site.
@@ -27,6 +36,7 @@ internal sealed class StudioAccount
     {_http=new HttpClient(handler??new HttpClientHandler()){BaseAddress=Endpoint,Timeout=TimeSpan.FromSeconds(30)};_store=new(folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Identity"));}
     StudioSession? _session;
     static readonly JsonSerializerOptions JsonOptions=new(){PropertyNameCaseInsensitive=true};
+    internal async Task<bool> HasClient()=>await _store.GetAsync<ClientSecrets>("identity-client") is not null;
     public async Task ImportClient(string path)
     {
         if(new FileInfo(path).Length>1024*1024)throw new IOException("Archivo de configuración demasiado grande.");
@@ -49,7 +59,7 @@ internal sealed class StudioAccount
         if(!response.IsSuccessStatusCode)
         {
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");}
-            throw new IOException(response.StatusCode switch {HttpStatusCode.Unauthorized=>"La sesión caducó o la identidad no pudo verificarse.",HttpStatusCode.Forbidden=>"Esta cuenta no está autorizada para esta operación.",HttpStatusCode.Conflict=>"La operación está protegida. Debe permanecer un administrador activo.",HttpStatusCode.ServiceUnavailable=>"El servicio de identidad aún no está configurado.",_=>"No se completó la operación con el servicio del estudio."});
+            throw new IOException(response.StatusCode switch {HttpStatusCode.Unauthorized=>"La sesión caducó o la identidad no pudo verificarse. Vuelve a iniciar con Google.",HttpStatusCode.Forbidden=>"Esta cuenta no está autorizada para esta operación.",HttpStatusCode.NotFound=>"El usuario, proyecto o autorización ya no está disponible. Actualiza la lista.",HttpStatusCode.BadRequest=>"Revisa el correo, el proyecto y el rol seleccionados.",HttpStatusCode.Conflict=>"No se pudo aplicar: la cuenta o el proyecto ya están registrados, o el cambio afecta a un administrador protegido. Actualiza la lista y revisa la selección.",HttpStatusCode.ServiceUnavailable=>"El servicio de identidad aún no está configurado.",_=>"No se completó la operación con el servicio del estudio."});
         }
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions,token)??throw new IOException("Respuesta del estudio no válida.");
     }
@@ -86,4 +96,19 @@ internal sealed class StudioAccount
     internal Task<List<AdminUser>> Users(CancellationToken token)=>Request<List<AdminUser>>(HttpMethod.Get,"v1/admin/users",null,token);
     internal Task<JsonElement> UpdateUser(AdminUser user,string role,bool active,CancellationToken token)=>Request<JsonElement>(HttpMethod.Patch,"v1/admin/user",new {sub=user.Sub,role,active},token);
     internal Task<JsonElement> Events(CancellationToken token)=>Request<JsonElement>(HttpMethod.Get,"v1/admin/events",null,token);
+    internal Task<List<StudioEvent>> Activity(CancellationToken token)=>Request<List<StudioEvent>>(HttpMethod.Get,"v1/admin/events",null,token);
+    internal Task<List<StudioInvitation>> Invitations(CancellationToken token)=>Request<List<StudioInvitation>>(HttpMethod.Get,"v1/admin/invitations",null,token);
+    internal Task<JsonElement> Authorize(string email,string role,CancellationToken token)=>Request<JsonElement>(HttpMethod.Post,"v1/admin/invitations",new {email,role},token);
+    internal Task<JsonElement> RevokeInvitation(string email,CancellationToken token)=>Request<JsonElement>(HttpMethod.Patch,"v1/admin/invitation",new {email},token);
+    internal Task<List<RemoteStudioProject>> Projects(CancellationToken token)=>Request<List<RemoteStudioProject>>(HttpMethod.Get,"v1/admin/projects",null,token);
+    internal Task<JsonElement> RegisterProject(Guid id,string name,CancellationToken token)=>Request<JsonElement>(HttpMethod.Post,"v1/admin/projects",new {id=id.ToString(),name},token);
+    internal Task<List<StudioPermission>> Permissions(CancellationToken token)=>Request<List<StudioPermission>>(HttpMethod.Get,"v1/admin/permissions",null,token);
+    internal Task<JsonElement> SetPermission(string projectId,string sub,string? role,CancellationToken token)=>Request<JsonElement>(HttpMethod.Patch,"v1/admin/permission",new {projectId,sub,role},token);
+    internal Task<StudioDriveStatus> DriveStatus(CancellationToken token)=>Request<StudioDriveStatus>(HttpMethod.Get,"v1/admin/drive/status",null,token);
+    internal async Task<Uri> AuthorizeDrive(bool legacyRead,CancellationToken token)
+    {
+        var value=await Request<StudioDriveAuthorization>(HttpMethod.Post,"v1/admin/drive/authorize",new {legacyRead},token);
+        if(!Uri.TryCreate(value.Url,UriKind.Absolute,out var uri)||uri.Scheme!="https"||uri.Host!="accounts.google.com"||uri.AbsolutePath!="/o/oauth2/v2/auth")throw new IOException("El servicio devolvió un destino de autorización no válido.");return uri;
+    }
+    internal Task<StudioDriveFiles> DriveFiles(string parent,string? page,CancellationToken token)=>Request<StudioDriveFiles>(HttpMethod.Get,"v1/admin/drive/files?parent="+Uri.EscapeDataString(parent)+(page==null?"":"&pageToken="+Uri.EscapeDataString(page)),null,token);
 }

@@ -6,8 +6,13 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
-  "observability": { "enabled": true },
-  "vars": { "GOOGLE_CLIENT_ID": "942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com", "ENFORCE_ACCESS": "false" },
+  "observability": { "enabled": true, "redact_query_string": true },
+  "vars": {
+    "GOOGLE_CLIENT_ID": "942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com", "ENFORCE_ACCESS": "false",
+    "DRIVE_WEB_CLIENT_ID": "942199313029-vrdm2kpcbsp5ckernjepv6vgqr12lomb.apps.googleusercontent.com",
+    "DRIVE_ACCOUNT_EMAIL": "infinitybrooothers@gmail.com"
+  },
+  "secrets": { "required": ["DRIVE_CLIENT_SECRET", "DRIVE_TOKEN_KEY"] },
   "d1_databases": [{
     "binding": "DB",
     "database_name": "infinity-script-staging",

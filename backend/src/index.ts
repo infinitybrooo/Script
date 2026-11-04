@@ -1,13 +1,10 @@
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { ApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
+import {administration,auditStatement,now,response,type User} from "./administration";
+import {driveAdministration,driveCallback} from "./drive";
 
 // Public Google keys may be cached; no user/session data is held in module globals.
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
-type User = { sub: string; email: string; display_name: string; role: Role; active: number };
-const now = () => Math.floor(Date.now() / 1000);
-function response(value: unknown, status = 200): Response {
-  return Response.json(value, {status, headers: {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}});
-}
 async function userFor(request: Request, env: Env): Promise<User> {
   const bearer = request.headers.get("Authorization") ?? "";
   if (!/^Bearer [a-f0-9]{64}$/.test(bearer)) throw new ApiError(401, "session_required");
@@ -19,13 +16,15 @@ async function readiness(env: Env): Promise<boolean> {
   const result = await env.DB.prepare("SELECT f.verified_sub,COALESCE(u.active,0) active,COALESCE(u.role,'') role FROM founder_candidates f LEFT JOIN users u ON u.sub=f.verified_sub").all<{verified_sub: string | null; active: number; role: string}>();
   return foundersReady(result.results);
 }
-async function audit(env: Env, actor: string, action: string, target: string | null): Promise<void> {
-  await env.DB.prepare("INSERT INTO admin_events VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),actor,action,target,now()).run();
+async function verifyGoogle(idToken:string,clientId:string):Promise<JWTPayload> {
+  const {payload}=await jwtVerify(idToken,googleKeys,{issuer:["https://accounts.google.com","accounts.google.com"],audience:clientId,algorithms:["RS256"],maxTokenAge:"10 minutes",clockTolerance:30});return payload;
 }
-export default {
+// Dependency injection is only for isolated tests. The deployed handler uses Google JWKS.
+export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:typeof fetch=fetch):ExportedHandler<Env> { return {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       const path = new URL(request.url).pathname;
+      if(request.method==="GET"&&path==="/v1/drive/oauth/callback")return await driveCallback(request,env,verify,googleFetch);
       if (request.method === "GET" && path === "/health") return response({service:"infinity-script-api",stage:"staging",googleConfigured:!!env.GOOGLE_CLIENT_ID,centralSync:false});
       if (request.method === "POST" && path === "/v1/auth/challenge") {
         if (!env.GOOGLE_CLIENT_ID) throw new ApiError(503,"google_not_configured");
@@ -40,7 +39,7 @@ export default {
         const body=await jsonBody(request);
         if(typeof body.idToken!=="string"||typeof body.nonce!=="string"||typeof body.challengeId!=="string")throw new ApiError(400,"invalid_login");
         let payload;
-        try { ({payload}=await jwtVerify(body.idToken,googleKeys,{issuer:["https://accounts.google.com","accounts.google.com"],audience:env.GOOGLE_CLIENT_ID,algorithms:["RS256"],maxTokenAge:"10 minutes",clockTolerance:30})); }
+        try { payload=await verify(body.idToken,env.GOOGLE_CLIENT_ID); }
         catch {throw new ApiError(401,"invalid_google_identity");}
         if(!payload.sub||payload.email_verified!==true||typeof payload.email!=="string"||payload.nonce!==body.nonce)throw new ApiError(401,"identity_not_verified");
         const challenge=await env.DB.prepare("UPDATE login_challenges SET consumed=1 WHERE id=? AND nonce_hash=? AND expires_at>? AND consumed=0 RETURNING id").bind(body.challengeId,await hash(body.nonce),now()).first();
@@ -56,6 +55,13 @@ export default {
           ]);
           user=await env.DB.prepare("SELECT * FROM users WHERE sub=?").bind(payload.sub).first<User>();
         }
+        if(!founder&&!user){
+          await env.DB.batch([
+            env.DB.prepare("INSERT INTO users(sub,email,display_name,role,active,verified_at) SELECT ?,?,?,role,1,? FROM invitations WHERE email=? AND status='pending' AND expires_at>? ON CONFLICT DO NOTHING").bind(payload.sub,email,String(payload.name??email),now(),email,now()),
+            env.DB.prepare("UPDATE invitations SET status='accepted',accepted_sub=? WHERE email=? AND status='pending' AND expires_at>? AND EXISTS(SELECT 1 FROM users WHERE sub=? AND email=?)").bind(payload.sub,email,now(),payload.sub,email)
+          ]);
+          user=await env.DB.prepare("SELECT * FROM users WHERE sub=?").bind(payload.sub).first<User>();
+        }
         if(!user||!user.active)throw new ApiError(403,"user_not_authorized");
         const session=randomToken(),expiresAt=now()+8*3600;
         await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now()),env.DB.prepare("INSERT INTO sessions VALUES(?,?,?)").bind(await hash(session),user.sub,expiresAt)]);
@@ -66,6 +72,8 @@ export default {
       if(request.method==="POST"&&path==="/v1/logout"){
         await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(request.headers.get("Authorization")!.slice(7))).run();return response({signedOut:true});
       }
+      const drive=await driveAdministration(request,env,user,path,googleFetch);if(drive)return drive;
+      const handled=await administration(request,env,user,path);if(handled)return handled;
       if(!path.startsWith("/v1/admin/"))throw new ApiError(404,"not_found");
       if(user.role!=="administrator")throw new ApiError(403,"administrator_required");
       if(request.method==="GET"&&path==="/v1/admin/users")return response((await env.DB.prepare("SELECT sub,email,display_name,role,active,verified_at FROM users ORDER BY display_name").all()).results);
@@ -73,9 +81,10 @@ export default {
       if(request.method==="GET"&&path==="/v1/admin/readiness")return response({foundersReady:await readiness(env),enforcementRequested:String(env.ENFORCE_ACCESS)==="true",enforcementAllowed:await readiness(env)});
       if(request.method==="PATCH"&&path==="/v1/admin/user"){
         const body=await jsonBody(request);if(typeof body.sub!=="string"||!validRole(body.role)||typeof body.active!=="boolean")throw new ApiError(400,"invalid_user_update");
-        try{await env.DB.batch([env.DB.prepare("UPDATE users SET role=?,active=? WHERE sub=?").bind(body.role,body.active?1:0,body.sub),env.DB.prepare("DELETE FROM sessions WHERE user_sub=?").bind(body.sub)]);}
+        if(!await env.DB.prepare("SELECT sub FROM users WHERE sub=?").bind(body.sub).first())throw new ApiError(404,"user_not_found");
+        try{await env.DB.batch([env.DB.prepare("UPDATE users SET role=?,active=? WHERE sub=?").bind(body.role,body.active?1:0,body.sub),env.DB.prepare("DELETE FROM sessions WHERE user_sub=?").bind(body.sub),auditStatement(env,user.sub,"user.updated",body.sub)]);}
         catch {throw new ApiError(409,"administrator_protected_or_update_failed");}
-        await audit(env,user.sub,"user.updated",body.sub);return response({updated:true});
+        return response({updated:true});
       }
       throw new ApiError(404,"not_found");
     } catch(error) {
@@ -84,4 +93,5 @@ export default {
       return response({error:"operation_failed"},500);
     }
   }
-} satisfies ExportedHandler<Env>;
+}; }
+export default createApi();
