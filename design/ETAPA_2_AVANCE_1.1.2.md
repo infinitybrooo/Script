@@ -22,6 +22,14 @@ Las capturas privadas de prueba permanecen en `outputs/cheatguys-script/`: `stag
 - Los errores de renovación de Drive indican dónde volver a autorizarlo y conservan la sesión independiente del colaborador. Las respuestas desconocidas no se muestran literalmente.
 - Compilación sin errores ni advertencias y 14 comprobaciones de identidad WPF, incluidas las regresiones de estas correcciones. Las 17 pruebas del backend y las 18 pruebas funcionales del editor corresponden al mismo código funcional descrito en 1.1.1.
 
+## Entrega instalada y conservación de sesión
+
+La versión **1.1.2+3fca6199262d73ac6074518cf5710032a06771d4** está instalada en `C:/Users/Ramon/AppData/Local/Programs/CheatGuysScript`. El instalador terminó con código 0; los hashes de EXE, ensamblado WPF y Core coinciden con `Windows-1.1.2`.
+
+Se cerró la versión anterior de forma normal durante la actualización y se volvió a iniciar la aplicación desde el equipo: apareció una sola ventana inicial. Al abrir Cuenta del estudio, conservaba la sesión de Ramón como administrador, la configuración local protegida y la conexión oficial de Drive, sin volver a importar credenciales ni repetir el inicio de sesión. La opción de lectura aparecía marcada de acuerdo con el permiso real.
+
+Evidencia de esta comprobación: `stage2-final-reopened-1.1.2.png`, `stage2-install-1.1.2.log` y `stage2-delivery-1.1.2.json` en la carpeta local de resultados. Los documentos de Drive permanecieron sin cambios.
+
 ## Límites y siguiente trabajo
 
 1. Ángel verificará su identidad después, según indicó el usuario. No se han activado restricciones locales.
