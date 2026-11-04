@@ -137,7 +137,7 @@ internal sealed class StudioAccountWindow:Window
         var panel=Tab("Drive del estudio");Text(panel,"Almacenamiento del estudio",22);
         Text(panel,drive.Connected?"Cuenta vinculada: "+drive.Connection?.Email:drive.Configured?"La configuración del servidor está lista. Falta autorizar la cuenta oficial de Infinity Brothers.":"Falta configurar el cliente OAuth del servidor.",14);
         Text(panel,"La cuenta del estudio almacena los archivos; cada colaborador conserva su propia identidad. Los permisos de Drive se guardan en el servidor.",13,true);
-        var legacy=new CheckBox {Content="Consultar originales que ya existen en Drive (solo lectura)",IsChecked=false,Margin=new Thickness(0,8,0,12)};panel.Children.Add(legacy);
+        var legacy=new CheckBox {Content="Consultar originales que ya existen en Drive (solo lectura)",IsChecked=drive.Connection?.Scope.Contains("/drive.readonly")==true,Margin=new Thickness(0,8,0,12)};panel.Children.Add(legacy);
         Text(panel,"Si activas esta opción, Google pedirá permiso para leer y descargar todos los archivos de la cuenta oficial. La consulta conserva los originales. Sin ella, solo verá los archivos compartidos con esta aplicación o creados por ella.",13,true);
         var connect=Action(panel,drive.Connected?"Revisar autorización en Google":"Autorizar cuenta oficial en Google",async()=>{var uri=await _account.AuthorizeDrive(legacy.IsChecked==true,_closed.Token);System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri.AbsoluteUri){UseShellExecute=true});_status.Text="Completa la autorización de la cuenta oficial en el navegador y pulsa Actualizar. Todavía no se ha subido ningún guion.";});connect.IsEnabled=drive.Configured;
         if(!drive.Connected)return;

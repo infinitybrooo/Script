@@ -25,6 +25,7 @@ internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDr
 internal sealed record StudioDriveAuthorization(string Url);
 internal sealed record StudioDriveFile(string Id,string Name,string MimeType,string? ModifiedTime,string? Version);
 internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? NextPageToken);
+internal sealed record StudioApiError(string? Error);
 internal sealed class StudioAccount
 {
     // Separate staging API; no route or credential of the public CheatGuys site.
@@ -59,6 +60,19 @@ internal sealed class StudioAccount
         if(!response.IsSuccessStatusCode)
         {
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");}
+            string? reason=null;
+            try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
+            var detail=reason switch {
+                "drive_reauthorization_required"=>"Google requiere renovar el acceso a Drive. En Drive del estudio, elige Revisar autorización en Google.",
+                "drive_not_connected"=>"Vincula primero la cuenta oficial desde Drive del estudio.",
+                "drive_not_configured"=>"La conexión de Drive todavía no está configurada en el servidor.",
+                "drive_unavailable"=>"No se pudo consultar Drive. Comprueba la conexión y los permisos de la cuenta oficial.",
+                "account_already_registered"=>"La cuenta ya está registrada o es fundadora. Gestiona su acceso desde Colaboradores.",
+                "project_already_registered"=>"Este proyecto ya está registrado. Actualiza la lista de permisos.",
+                "manage_registered_user"=>"La autorización ya fue aceptada. Gestiona esta cuenta desde Colaboradores.",
+                "administrator_has_all_projects"=>"Los administradores ya tienen acceso a todos los proyectos registrados.",
+                _=>null};
+            if(detail!=null)throw new IOException(detail);
             throw new IOException(response.StatusCode switch {HttpStatusCode.Unauthorized=>"La sesión caducó o la identidad no pudo verificarse. Vuelve a iniciar con Google.",HttpStatusCode.Forbidden=>"Esta cuenta no está autorizada para esta operación.",HttpStatusCode.NotFound=>"El usuario, proyecto o autorización ya no está disponible. Actualiza la lista.",HttpStatusCode.BadRequest=>"Revisa el correo, el proyecto y el rol seleccionados.",HttpStatusCode.Conflict=>"No se pudo aplicar: la cuenta o el proyecto ya están registrados, o el cambio afecta a un administrador protegido. Actualiza la lista y revisa la selección.",HttpStatusCode.ServiceUnavailable=>"El servicio de identidad aún no está configurado.",_=>"No se completó la operación con el servicio del estudio."});
         }
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions,token)??throw new IOException("Respuesta del estudio no válida.");

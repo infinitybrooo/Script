@@ -30,11 +30,11 @@ internal sealed class StudioLibraryView:UserControl
         Text(nav,"INFINITY BROTHERS",12);Text(nav,"Script Editor",27);Text(nav,"TU ESTUDIO DE ESCRITURA",10,true);
         Nav(nav,"Inicio",Wpf.Ui.Controls.SymbolRegular.Home24,Welcome);Nav(nav,"Mis proyectos",Wpf.Ui.Controls.SymbolRegular.Board24,()=>{_development=true;mode(true);Projects();});Nav(nav,"Recientes",Wpf.Ui.Controls.SymbolRegular.Document24,recent);
         Text(nav,"CUENTA",10,true);Nav(nav,"Modo invitado",Wpf.Ui.Controls.SymbolRegular.People24,()=>{_development=false;mode(false);Welcome();});
-        var collaborator=Nav(nav,"Conectar con Google",Wpf.Ui.Controls.SymbolRegular.Cloud24,_account);
+        var collaborator=Nav(nav,"Cuenta del estudio",Wpf.Ui.Controls.SymbolRegular.Cloud24,_account);
         collaborator.ToolTip="Cuenta y administración · servicio independiente de pruebas";
         Text(nav,"BIBLIOTECA",10,true);Nav(nav,"Incorporar guion",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;mode(true);incorporate();Projects();});
         Nav(nav,"Formatos y ayuda",Wpf.Ui.Controls.SymbolRegular.BookOpen24,Formats);Nav(nav,"Volver al editor",Wpf.Ui.Controls.SymbolRegular.Document24,_dismiss);
-        Text(nav,"Guardado local disponible. Acceso Google en pruebas; Drive del estudio pendiente.",11,true);
+        Text(nav,"Trabajo local disponible. Consulta tu cuenta y el estado de Drive en Cuenta del estudio.",11,true);
         var scroll=new ScrollViewer {Content=_body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(40,38,32,30)};Grid.SetColumn(scroll,1);grid.Children.Add(scroll);
         if(_development)Projects();else Welcome();
     }

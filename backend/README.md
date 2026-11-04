@@ -35,7 +35,7 @@ La API local escucha en `http://localhost:8791`. Worker y D1 de staging ya está
 
 - Primera identidad fundadora verificada en la base real; falta Ángel. El usuario probará su cuenta después.
 - Comprobación integral del panel WPF con cuentas reales y de los permisos antes de activar restricciones documentales.
-- Cliente web de Drive creado con autorización y secretos configurados; falta consentimiento real, exploración revisada y sincronización con historial/conflictos.
+- Cliente web de Drive creado con autorización y secretos configurados. Consentimiento real concedido por la cuenta oficial y exploración de CHEATGUYS! probada desde WPF. Faltan vinculación documental y sincronización con historial/conflictos.
 - Recuperación administrativa preparada y probada localmente; véase `RECUPERACION_ADMINISTRATIVA.md`. No ejecutarla sin autorización específica.
 - Política sin conexión y revocación de copias autorizadas.
 - No promover staging a producción hasta completar las comprobaciones y contar con aprobación.
@@ -43,3 +43,5 @@ La API local escucha en `http://localhost:8791`. Worker y D1 de staging ya está
 No guardar tokens ni credenciales en este repositorio. Las configuraciones locales privadas deben usar `.dev.vars` (ignorado); las remotas deberán usar secretos de Wrangler. La sesión OAuth existente de Wrangler se consulta con `whoami`, sin leer su archivo de credenciales.
 
 La preparación privada del cliente de Drive utiliza `tools/prepare-drive-secrets.py` y produce `.wrangler/drive-secrets.local.json`, excluido de Git. No mostrar su contenido. Los nombres requeridos están declarados en Wrangler; los tipos se generan con `npm run types`. La clave AES debe conservarse: sustituirla sin migración impide descifrar la conexión guardada. `observability.redact_query_string=true` protege los códigos OAuth en URLs registradas.
+
+Google Drive API está habilitada únicamente en `infinity-brothers-script`. La cuenta oficial se añadió como tester, con autorización expresa. La app OAuth sigue en Prueba: sus tokens de renovación de Drive tienen la limitación de siete días descrita por Google. No anunciar acceso permanente de producción ni sincronización completa.
