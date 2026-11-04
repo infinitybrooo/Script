@@ -25,6 +25,11 @@ static class ImportChecks
         var technical=Word("tecnico",P("01.01 INT. SALA — DÍA")+P("RECURSO SUBJETIVO")+P("Una imagen de ensayo."));
         var tech=ImportReview.Analyze(technical,cast).Project!;
         check(!tech.Scenes[0].Blocks.Any(b=>b.Kind==BlockKind.Dialogue),"un rótulo técnico no se confunde con un personaje");
+        var styled=Word("estilo-escena",P("01.01 INT. SALA — DÍA")+P("FIN DEL EPISODIO","<w:pPr><w:pStyle w:val=\"Scene\"/></w:pPr>"));
+        var styledProject=ImportReview.Analyze(styled,cast).Project!;
+        check(styledProject.Scenes.Count==1&&ScriptText.Lines(styledProject,cast).Last().Text=="FIN DEL EPISODIO","un cierre con estilo Scene conserva su texto sin contar otra escena ni desbordar la verificación Word");
+        var ages=Word("edad-repetida",P("INT. SALA — DÍA")+P("INVITADO JOVEN")+P("Primera frase.")+P("INVITADO JOVEN")+P("Segunda frase."));var agesProject=ImportReview.Analyze(ages,cast).Project!;
+        check(agesProject.Characters.Count==1&&agesProject.Scenes[0].Blocks.Count(b=>b.Kind==BlockKind.Dialogue)==2,"un personaje importado con sufijo de edad reutiliza su identidad sin duplicar IDs ni perder parlamentos");
         var search=new ScriptProject {Scenes=[new(){Blocks=[new(){Text="Uno uno UNO."}]}]};
         check(TextSearch.Find(search,"uno").Count==3&&TextSearch.Find(search,"uno",true).Count==1,"búsqueda controla mayúsculas y encuentra cada coincidencia");
         check(TextSearch.ReplaceAll(search,"uno","Dos")==3&&search.Scenes[0].Blocks[0].Text=="Dos Dos Dos.","reemplazo completo conserva puntuación");

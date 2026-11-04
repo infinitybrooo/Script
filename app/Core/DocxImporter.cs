@@ -60,9 +60,10 @@ public static class DocxImporter
                     i++;var speech=paragraphs[i].Text;source.Add(new("Dialogue",speech));
                     var name=Regex.Replace(text,@"\s*\([^)]*\)\s*$","").Trim();
                     var identity=Regex.Replace(name,@"\s+(NIÑA|NIÑO|JOVEN)$","",RegexOptions.IgnoreCase);
-                    var character=catalog.Concat(project.Characters).FirstOrDefault(c=>c.Name.Equals(identity,StringComparison.OrdinalIgnoreCase));
+                    var importedId="imported:"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..12];
+                    var character=catalog.Concat(project.Characters).FirstOrDefault(c=>c.Name.Equals(identity,StringComparison.OrdinalIgnoreCase)||c.Id==importedId);
                     if(character==null)
-                    {character=new Character {Id="imported:"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..12],Name=name,FullName=name};project.Characters.Add(character);}
+                    {character=new Character {Id=importedId,Name=identity,FullName=name};project.Characters.Add(character);}
                     var mode=text.Contains("(V.O.)")?VoiceMode.VoiceOver:text.Contains("(O.S.)")?VoiceMode.OffScreen:VoiceMode.Spoken;
                     scene.Blocks.Add(new ScriptBlock {Kind=BlockKind.Dialogue,CharacterId=character.Id,Mode=mode,Text=speech,Parenthetical=parens.Trim().Trim('(',')'),SpeakerCue=text,SourceLines=source});
                 }
@@ -79,7 +80,14 @@ public static class DocxImporter
         if(project.Scenes.Count==0)throw new InvalidDataException("El documento no contiene escenas utilizables.");
         project.Status="Importado de Word · Clasificación técnica pendiente de aprobación";
         var expected=paragraphs.Skip(firstScene).Select(p=>p.Text).ToArray();
-        var sceneNumber=0;var actual=ScriptText.Lines(project,catalog.Concat(project.Characters)).Select(l=>l.Style=="Scene"?project.Scenes[sceneNumber++].SourceHeading!:l.Text).ToArray();
+        // A body paragraph can retain Word's Scene style without being a location heading.
+        // Replace only each real scene's leading heading in the preservation check.
+        var actual=new List<string>();
+        foreach(var section in project.Scenes){
+            actual.Add(section.SourceHeading!);
+            var single=new ScriptProject {Scenes=[section],Season=project.Season,Episode=project.Episode};
+            actual.AddRange(ScriptText.Lines(single,catalog.Concat(project.Characters)).Skip(1).Select(l=>l.Text));
+        }
         if(!expected.SequenceEqual(actual))throw new InvalidDataException("La comprobación de conservación del texto falló. No se creó el proyecto.");
         return project;
     }
