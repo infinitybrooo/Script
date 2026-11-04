@@ -32,6 +32,7 @@ static class ImportChecks
         check(agesProject.Characters.Count==1&&agesProject.Scenes[0].Blocks.Count(b=>b.Kind==BlockKind.Dialogue)==2,"un personaje importado con sufijo de edad reutiliza su identidad sin duplicar IDs ni perder parlamentos");
         var extra=Word("minisodio",P("EX.01 INT. CASA — DÍA")+P("AKANE")+P("Hola.","<w:pPr><w:ind w:left=\"1440\" w:right=\"1440\"/></w:pPr>"));var extraAnalysis=ImportReview.Analyze(extra,cast);
         check(extraAnalysis.Project?.Scenes.Count==1&&extraAnalysis.Project.Scenes[0].Blocks[0].Kind==BlockKind.Dialogue&&extraAnalysis.Questions.Count==0,"minisodios EX y sangría heredada simétrica reconocen escena y diálogo conocido sin falsas dudas de formato");
+        var repeated=Word("nombre-en-portada",P("AKANE")+P("Ficha de reparto")+P("INT. CASA — DÍA")+P("AKANE")+P("Hola.","<w:pPr><w:ind w:left=\"1440\" w:right=\"1440\"/></w:pPr>"));check(ImportReview.Analyze(repeated,cast).Questions.Count==0,"el nombre del personaje en portada no invalida el formato de sus parlamentos posteriores");
         var search=new ScriptProject {Scenes=[new(){Blocks=[new(){Text="Uno uno UNO."}]}]};
         check(TextSearch.Find(search,"uno").Count==3&&TextSearch.Find(search,"uno",true).Count==1,"búsqueda controla mayúsculas y encuentra cada coincidencia");
         check(TextSearch.ReplaceAll(search,"uno","Dos")==3&&search.Scenes[0].Blocks[0].Text=="Dos Dos Dos.","reemplazo completo conserva puntuación");

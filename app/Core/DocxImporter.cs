@@ -15,8 +15,8 @@ public static class DocxImporter
     {
         using var zip=ZipFile.OpenRead(path);
         var entry=zip.GetEntry("word/document.xml")??throw new InvalidDataException("No es un Word DOCX válido.");
-        if(entry.Length>64*1024*1024)throw new InvalidDataException("Documento demasiado grande para esta versión.");
-        using var stream=entry.Open();using var reader=XmlReader.Create(stream,new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,MaxCharactersInDocument=64*1024*1024});
+        if(entry.Length>96*1024*1024)throw new InvalidDataException("Documento demasiado grande para esta versión.");
+        using var stream=entry.Open();using var reader=XmlReader.Create(stream,new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,MaxCharactersInDocument=96*1024*1024});
         var document=XDocument.Load(reader);
         if(document.Descendants(W+"tbl").Any()||document.Descendants(W+"drawing").Any())throw new ComplexWordDocumentException();
         return document.Root!.Element(W+"body")!.Elements(W+"p").Select(p=>

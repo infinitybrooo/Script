@@ -12,13 +12,15 @@ public static class ImportReview
         if(!paragraphs.Any(p=>DocxImporter.IsScene(p.Text)))return new(null,[]);
         var project=DocxImporter.Import(path,catalog);var questions=new List<ImportQuestion>();
         bool LegacyCue(int i){var next=i+1;while(next<paragraphs.Count&&(paragraphs[next].Style=="Parenthetical"||paragraphs[next].Left==2160&&paragraphs[next].Right>=2160))next++;return next<paragraphs.Count&&(paragraphs[next].Style=="Dialogue"||paragraphs[next].Left==1440&&paragraphs[next].Right is 1440 or 2160);}
-        var unformatted=paragraphs.Select((p,i)=>(p,i)).Where(x=>x.p.Style!="Character"&&x.p.Left!=2880&&!LegacyCue(x.i)).Select(x=>x.p.Text).ToHashSet(StringComparer.Ordinal);
+        var sourceCursor=paragraphs.FindIndex(p=>DocxImporter.IsScene(p.Text));
         foreach(var scene in project.Scenes)
             foreach(var block in scene.Blocks)
             {
                 var source=block.SourceLines??[];string? reason=null;
+                var cueIndex=source.Count>0?paragraphs.FindIndex(Math.Max(0,sourceCursor),p=>p.Text==source[0].Text):-1;
+                if(cueIndex>=0)sourceCursor=cueIndex+source.Count;
                 if(block.Kind==BlockKind.Dialogue&&project.Characters.Any(c=>c.Id==block.CharacterId))reason="El personaje del parlamento no figura en el catálogo incorporado.";
-                else if(block.Kind==BlockKind.Dialogue&&block.SpeakerCue is string cue&&unformatted.Contains(cue))reason="El encabezado parece un personaje, pero no utiliza el formato de diálogo esperado.";
+                else if(block.Kind==BlockKind.Dialogue&&cueIndex>=0&&paragraphs[cueIndex].Style!="Character"&&paragraphs[cueIndex].Left!=2880&&!LegacyCue(cueIndex))reason="El encabezado parece un personaje, pero no utiliza el formato de diálogo esperado.";
                 else if(block.Kind==BlockKind.Imported&&source.Any(l=>l.Style is "Character" or "Dialogue" or "Parenthetical"))reason="Texto con formato de parlamento o acotación sin una relación clara con su personaje.";
                 else if(block.Kind==BlockKind.Action&&Regex.IsMatch(block.Text,@"^\s*(?:[¿¡]|[—-]\s+|\([^)]*\)\s*$)"))reason="Este texto podría ser diálogo o una acotación; confirma su función.";
                 if(reason!=null)questions.Add(new(block.Id,reason,scene.Heading,string.Join('\n',source.Select(l=>l.Text))));
