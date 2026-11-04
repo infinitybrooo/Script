@@ -11,7 +11,8 @@ async function fixture(){
   const token='a'.repeat(64),key=btoa('k'.repeat(32));db.exec("INSERT INTO users VALUES('admin','admin@example.test','Admin','administrator',1,1)");db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(await hash(token),'admin',Math.floor(Date.now()/1000)+3600);db.prepare('INSERT INTO drive_connection VALUES(?,?,?,?,?,?)').run('studio','official','studio@example.test',await seal('fake-refresh',key,'drive-refresh'),'scope',1);
   const folders=new Map<string,{id:string;name:string;mimeType:string;parents:string[]}>();const add=(id:string,name:string,parent='root')=>folders.set(id,{id,name,mimeType:'application/vnd.google-apps.folder',parents:[parent]});add('root','Mi unidad','');add('cheatguys','CHEATGUYS!');add('old-scripts','05 Guiones cinematográficos','cheatguys');
   let created=0,sequence=0,loseResponse=false,deny=false;
-  const http:typeof fetch=async(input,init)=>{
+  const http:typeof fetch=async function(this:unknown,input,init){
+    assert.ok(this===undefined||this===globalThis,'fetch must not receive a client instance as this (workerd)');
     const url=new URL(String(input));if(url.hostname==='oauth2.googleapis.com')return Response.json({access_token:'fake-access'});
     if(url.pathname.endsWith('/generateIds'))return Response.json({ids:['generated-'+(++sequence)]});
     if(url.pathname==='/drive/v3/files'&&init?.method==='POST'){

@@ -53,7 +53,7 @@ internal sealed class StudioAccountWindow:Window
         var symbol=label switch {"Resumen"=>Symbol.Home24,"Proyectos"=>Symbol.Board24,"Colaboradores"=>Symbol.People24,"Autorizaciones"=>Symbol.PersonAdd24,"Drive del estudio"=>Symbol.Cloud24,_=>Symbol.History24};
         var button=StudioUi.Button(label,symbol,()=>_tabs.SelectedIndex=index);button.HorizontalAlignment=HorizontalAlignment.Stretch;button.HorizontalContentAlignment=HorizontalAlignment.Left;button.Margin=new Thickness(0,0,0,7);_navigation.Children.Add(button);_navButtons.Add(button);return content;
     }
-    internal void SelectSection(string label){var index=_tabs.Items.Cast<TabItem>().ToList().FindIndex(t=>Equals(t.Header,label));if(index>=0)_tabs.SelectedIndex=index;}
+    internal void SelectSection(string label){var index=_tabs.Items.Cast<TabItem>().ToList().FindIndex(t=>Equals(t.Header,label));_tabs.SelectedIndex=index>=0?index:_tabs.Items.Count>0?0:-1;}
     void SyncNavigation()
     {
         if(_tabs.SelectedItem is not TabItem item)return;_heading.Text=item.Header?.ToString();_subtitle.Text=_heading.Text switch {"Resumen"=>"Tu producción, tus archivos y tu equipo en un mismo lugar.","Proyectos"=>"Crea producciones y decide dónde se organiza su trabajo.","Colaboradores"=>"Las personas que pueden trabajar en el estudio.","Autorizaciones"=>"Invita a nuevas cuentas y revisa su primer acceso.","Drive del estudio"=>"La cuenta oficial y sus archivos de producción.","Actividad"=>"Cambios recientes en la administración.",_=>"Cuenta del estudio"};

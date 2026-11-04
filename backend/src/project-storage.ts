@@ -33,7 +33,9 @@ class DriveFolders {
   constructor(readonly token:string,readonly http:typeof fetch){}
   async call(path:string,init:RequestInit={}):Promise<any> {
     if(++this.calls>42)throw new ApiError(409,'folder_listing_too_large');
-    const result=await this.http("https://www.googleapis.com/drive/v3/"+path,{...init,headers:{Authorization:"Bearer "+this.token,...(init.body?{"Content-Type":"application/json"}:{}),...init.headers},signal:AbortSignal.timeout(15000)});
+    // workerd's native fetch rejects a class instance as its receiver.
+    const transport=this.http;
+    const result=await transport("https://www.googleapis.com/drive/v3/"+path,{...init,headers:{Authorization:"Bearer "+this.token,...(init.body?{"Content-Type":"application/json"}:{}),...init.headers},signal:AbortSignal.timeout(15000)});
     if(!result.ok)throw new ApiError(result.status===403?403:result.status===404?404:502,result.status===403?"drive_folder_write_denied":result.status===404?"drive_folder_missing":"drive_unavailable");return await result.json();
   }
   async folder(id:string):Promise<Folder>{const f=await this.call("files/"+encodeURIComponent(id)+"?fields=id,name,mimeType,trashed,parents") as Folder;if(f.trashed||f.mimeType!==folderType)throw new ApiError(409,"drive_folder_missing");return f;}
