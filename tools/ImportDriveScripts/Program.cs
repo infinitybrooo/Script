@@ -16,10 +16,12 @@ void Verify(string root,Manifest m){
     foreach(var item in m.Sources)if(!File.Exists(item.Path)||Hash(item.Path)!=item.Sha256)throw new IOException("Cambió una fuente: "+item.Path);
     var ids=new HashSet<Guid>();foreach(var item in m.Documents){var p=ProjectStore.Read(Path.Combine(root,item.Editable));if(p.Id!=item.DocumentId||p.Identity?.ProjectId!=m.ProjectId||!ids.Add(p.Id)||Hash(Path.Combine(root,item.Editable))!=item.EditableSha256)throw new IOException("Identidad o contenido alterado: "+item.Editable);}
 }
-if(args[0]=="prepare"){
+if(args[0] is "prepare" or "refine"){
     if(args.Length!=5)throw new ArgumentException("Faltan rutas");
     var mounted=Path.GetFullPath(args[1]);var cloud=Path.GetFullPath(args[2]);var target=Path.GetFullPath(args[3]);var catalogPath=Path.GetFullPath(args[4]);
-    if(File.Exists(Path.Combine(target,"INVENTARIO.json")))throw new IOException("El lote ya está cerrado; usa verify o register. No se sobrescriben editables.");
+    var refine=args[0]=="refine";
+    if(File.Exists(Path.Combine(target,"REGISTRO.txt")))throw new IOException("El lote ya está registrado y cerrado; no se sobrescriben editables.");
+    if(File.Exists(Path.Combine(target,"INVENTARIO.json"))){if(!refine)throw new IOException("La preparación ya existe; verifica o registra el lote.");Verify(target,ReadManifest(target));}
     if(target.StartsWith(mounted+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase)||target==mounted)throw new IOException("El destino debe estar separado de los originales.");
     var project=ReadCatalog(catalogPath).Single(p=>p.SystemKey=="cheatguys");var manifest=new Manifest {ProjectId=project.ProjectId,Created=DateTimeOffset.UtcNow};
     Directory.CreateDirectory(target);
@@ -34,7 +36,7 @@ if(args[0]=="prepare"){
         manifest.Sources.Add(new(p,Hash(p)));work.Add((p,relative,true));
     }
     var seenHash=new Dictionary<string,DocumentRow>();
-    var partials=Directory.GetFiles(target,"*.cgs.json",SearchOption.AllDirectories).ToDictionary(p=>ProjectStore.Read(p).Id);
+    var partials=refine?new Dictionary<Guid,string>():Directory.GetFiles(target,"*.cgs.json",SearchOption.AllDirectories).ToDictionary(p=>ProjectStore.Read(p).Id);
     foreach(var source in work.OrderBy(s=>s.Cloud).ThenBy(s=>s.Relative.Contains("99 Entregas")).ThenBy(s=>s.Relative,StringComparer.OrdinalIgnoreCase)){
         var sha=Hash(source.Path);var label=(source.Cloud?"Instantánea de Drive/":"Unidad de Drive/")+source.Relative;
         if(Path.GetFileName(source.Path).StartsWith("00_",StringComparison.OrdinalIgnoreCase)){manifest.Excluded.Add(new(label,"Estándar e índice; referencia, no guion"));continue;}
@@ -64,7 +66,7 @@ if(args[0]=="prepare"){
             var stem=$"CG-T{season:00}-{episode}__{Safe(Path.GetFileNameWithoutExtension(source.Path))}__{doc.Id:N}";
             var relative=Path.Combine($"Temporada {season:00}",group,stem+".cgs.json");var output=Path.Combine(target,relative);
             if(File.Exists(output)&&ProjectStore.Read(output).Id!=doc.Id)throw new IOException("Destino ocupado por otra identidad");
-            if(!File.Exists(output))ProjectStore.Save(output,doc);
+            if(refine||!File.Exists(output))ProjectStore.Save(output,doc);
             if(questions.Count>0)Json(Path.ChangeExtension(output,"revision.json"),questions);
             var row=new DocumentRow(doc.Id,label,source.Path,sha,relative,Hash(output),doc.Title,season,episode,category,doc.Scenes.Count,doc.Scenes.Sum(s=>s.Blocks.Count(b=>b.Kind==BlockKind.Dialogue)),questions.Count,preserved);
             manifest.Documents.Add(row);seenHash.Add(sha,row);
@@ -75,7 +77,7 @@ if(args[0]=="prepare"){
         var relative=Path.Combine($"Temporada {doc.Season:00}","05 Editables previos y borradores",Safe(doc.Title)+"__"+doc.Id.ToString("N")+".cgs.json");var path=Path.Combine(target,relative);ProjectStore.Save(path,doc);
         manifest.Documents.Add(new(doc.Id,"Editable previo/"+Path.GetRelativePath(mounted,prior.Path),prior.Path,Hash(prior.Path),relative,Hash(path),doc.Title,doc.Season,doc.Episode,ScriptCategory.Unnumbered,doc.Scenes.Count,doc.Scenes.Sum(s=>s.Blocks.Count(b=>b.Kind==BlockKind.Dialogue)),0,true));
     }
-    foreach(var p in Directory.GetFiles(mounted,"*.gdoc",SearchOption.AllDirectories))manifest.Pending.Add(new(Path.GetRelativePath(mounted,p),"Acceso .gdoc no materializable desde Drive para escritorio; no figura en la descarga actual de esta carpeta"));
+    foreach(var p in Directory.GetFiles(mounted,"*.gdoc",SearchOption.AllDirectories))if(!work.Any(w=>Path.GetFileNameWithoutExtension(w.Path).Equals(Path.GetFileNameWithoutExtension(p),StringComparison.OrdinalIgnoreCase)))manifest.Pending.Add(new(Path.GetRelativePath(mounted,p),"Acceso .gdoc no materializable desde Drive para escritorio; no figura en la descarga actual de esta carpeta"));
     Json(Path.Combine(target,"INVENTARIO.json"),manifest);Verify(target,manifest);
     var lines=new List<string>{"# Editables de CheatGuys!","",$"Preparación: {manifest.Created:O}",$"Proyecto: {manifest.ProjectId}","",$"{manifest.Documents.Count} editables · {manifest.Aliases.Count} fuentes idénticas vinculadas · {manifest.Pending.Count} referencias pendientes.","","Los Word originales se conservan. Cada editable tiene DocumentId permanente dentro de su JSON y en el nombre del archivo. La biblioteca local apunta a estas copias. El guardado en esta carpeta usa Google Drive para escritorio; no equivale a colaboración ni a sincronización del backend.","","Los bloques dudosos conservan sus líneas originales como recurso importado. Sus motivos y BlockId aparecen en el archivo .revision.json asociado. No se aprobaron personajes ni clasificaciones por inferencia.","","## Inventario","","| Temporada | Episodio | Título | DocumentId | Escenas | Revisar |","|---|---|---|---|---:|---:|"};
     lines.AddRange(manifest.Documents.OrderBy(d=>d.Season).ThenBy(d=>d.Episode).Select(d=>$"| {d.Season} | {d.Episode} | {d.Title.Replace('|','/')} | {d.DocumentId} | {d.Scenes} | {d.Questions} |"));

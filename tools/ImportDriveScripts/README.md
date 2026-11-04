@@ -14,7 +14,8 @@ dotnet run --project tools/ImportDriveScripts -c Release -- register "<destino>"
 - Los bloques dudosos se conservan como recursos importados con sus SourceLines intactas. No se resuelve su clasificación por inferencia; los `.revision.json` registran preguntas y BlockId.
 - `verify` compara SHA-256 de todas las fuentes y salidas y valida identidad, pertenencia al proyecto, esquema y unicidad de DocumentId.
 - `register` bloquea el catálogo, conserva su copia anterior y añade referencias a los editables, sin duplicarlos en una segunda biblioteca. Es repetible para documentos ya registrados en la misma ubicación.
-- Un lote con INVENTARIO.json ya se considera cerrado y no se vuelve a preparar encima. Para otra actualización se necesita un destino nuevo y una revisión de versiones; no sobrescribir guiones editados.
+- `refine` usa los mismos argumentos que `prepare` y solo permite corregir una preparación todavía no registrada. Antes comprueba todas las huellas del inventario; conserva DocumentId y genera respaldo de los archivos sustituidos. Se utiliza para afinar el lector contra el lote real antes de entregarlo.
+- Un lote con REGISTRO.txt ya se considera cerrado y no se vuelve a preparar encima. Para otra actualización se necesita un destino nuevo y una revisión de versiones; no sobrescribir guiones editados.
 - La unidad montada y la descarga web pueden diferir. Se conservan las variantes con contenido distinto. Un acceso `.gdoc` no legible ni incluido en la descarga se registra como pendiente, sin inventar su contenido.
 
 Los datos, inventarios privados y catálogos no deben subirse a GitHub. El guardado en la unidad montada usa Drive para escritorio; no demuestra sincronización del backend ni ausencia de conflictos entre colaboradores.

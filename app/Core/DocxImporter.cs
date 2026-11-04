@@ -15,8 +15,8 @@ public static class DocxImporter
     {
         using var zip=ZipFile.OpenRead(path);
         var entry=zip.GetEntry("word/document.xml")??throw new InvalidDataException("No es un Word DOCX válido.");
-        if(entry.Length>50*1024*1024)throw new InvalidDataException("Documento demasiado grande para esta versión.");
-        using var stream=entry.Open();using var reader=XmlReader.Create(stream,new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,MaxCharactersInDocument=50*1024*1024});
+        if(entry.Length>64*1024*1024)throw new InvalidDataException("Documento demasiado grande para esta versión.");
+        using var stream=entry.Open();using var reader=XmlReader.Create(stream,new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,MaxCharactersInDocument=64*1024*1024});
         var document=XDocument.Load(reader);
         if(document.Descendants(W+"tbl").Any()||document.Descendants(W+"drawing").Any())throw new ComplexWordDocumentException();
         return document.Root!.Element(W+"body")!.Elements(W+"p").Select(p=>
@@ -29,9 +29,9 @@ public static class DocxImporter
             return new SourceParagraph(text.ToString(),properties?.Element(W+"pStyle")?.Attribute(W+"val")?.Value??"Normal",Number("left"),Number("right"));
         }).ToList();
     }
-    public static bool IsScene(string text)=>Regex.IsMatch(text,@"^(?:\d+\.\d+\s+)?(?:INT\.|EXT\.|INT\./EXT\.|I/E\.)\s",RegexOptions.IgnoreCase);
+    public static bool IsScene(string text)=>Regex.IsMatch(text,@"^(?:(?:\d+|EX)\.\d+\s+)?(?:INT\.|EXT\.|INT\./EXT\.|I/E\.)\s",RegexOptions.IgnoreCase);
     static bool IsCue(SourceParagraph p)=>p.Style=="Character"||(p.Left==2880&&p.Right==0);
-    static bool IsDialogue(SourceParagraph p)=>p.Style=="Dialogue"||(p.Left==1440&&p.Right==2160);
+    static bool IsDialogue(SourceParagraph p)=>p.Style=="Dialogue"||(p.Left==1440&&p.Right is 1440 or 2160);
     static bool IsParenthetical(SourceParagraph p)=>p.Style=="Parenthetical"||(p.Left==2160&&p.Right>=2160);
     static bool LooksLikeCue(string text)=>!new[]{"FIN DEL","HUD DE","RECURSO SUBJETIVO","INSERTO DE","SONIDO","TEXTO VISIBLE","RÓTULO","CORTE","FUNDIDO"}.Any(prefix=>text.StartsWith(prefix,StringComparison.Ordinal))&&Regex.IsMatch(text,@"^[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9 ]{1,48}(?:\s*\((?:V\.O\.|O\.S\.)\))?$");
     public static ScriptProject Import(string path,IEnumerable<Character> baseCharacters)
@@ -47,7 +47,7 @@ public static class DocxImporter
         for(var i=firstScene;i<paragraphs.Count;i++)
         {
             var paragraph=paragraphs[i];var text=paragraph.Text;
-            var heading=Regex.Match(text,@"^(\d+\.\d+)\s+(.+)$",RegexOptions.Singleline);
+            var heading=Regex.Match(text,@"^((?:\d+|EX)\.\d+)\s+(.+)$",RegexOptions.Singleline|RegexOptions.IgnoreCase);
             if(IsScene(text))
             {scene=new Scene {Heading=heading.Success?heading.Groups[2].Value:text,SourceHeading=text};project.Scenes.Add(scene);continue;}
             if(scene==null)throw new InvalidDataException("Contenido sin escena de origen.");
