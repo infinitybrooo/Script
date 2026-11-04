@@ -62,6 +62,7 @@ internal sealed class StudioProjectWizard:Window
     async Task Run(Func<Task> action){if(_busy)return;_busy=true;_buttons.IsEnabled=false;_body.IsEnabled=false;_status.Text="Preparando…";try{await action();}catch(OperationCanceledException){_status.Text="La operación se interrumpió. Actualiza el panel antes de repetir una creación.";}catch(Exception ex){_status.Text=ex.Message;}finally{_busy=false;_buttons.IsEnabled=true;_body.IsEnabled=true;}}
     void Render()
     {
+        if(_closed.IsCancellationRequested)return;
         _body.Children.Clear();foreach(var control in new FrameworkElement[]{_newRoot,_existing,_destination,_rootName})if(control.Parent is Panel parent)parent.Children.Remove(control);_steps.Children.Clear();_buttons.Children.Clear();_status.Text="";
         foreach(var (label,index) in new[]{("1  Proyecto",0),("2  Carpetas",1),("3  Revisar",2)})_steps.Children.Add(new Border {Child=Text(label,12,index!=_step),Padding=new Thickness(12,5,12,0),CornerRadius=new CornerRadius(6),Background=index==_step?Brush("Panel"):Brushes.Transparent,Margin=new Thickness(0,0,12,16)});
         _stepTitle.Text=_step switch {0=>_project==null?"Una nueva producción":"Configuración del proyecto",1=>"Dónde se guarda tu producción",_=>"Revisa antes de crear"};

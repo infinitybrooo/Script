@@ -23,7 +23,7 @@ public partial class MainWindow : Window
     private ScriptProject _project {get=>_session.Project;set=>_session.Project=value;}
     private int _sceneIndex {get=>_session.SceneIndex;set=>_session.SceneIndex=value;}
     private Guid? _selected {get=>_session.Selected;set=>_session.Selected=value;}
-    private bool _rendering, _focus;
+    private bool _rendering, _focus, _isClosing;
     private bool _dirty {get=>_session.Dirty;set=>_session.Dirty=value;}
     private string _path {get=>_session.Path;set=>_session.Path=value;}
     private FileStream? _projectLock {get=>_session.Lock;set=>_session.Lock=value;}
@@ -316,7 +316,7 @@ public partial class MainWindow : Window
         catch(Exception ex){next?.Dispose();Error("No se pudo guardar la copia. El proyecto actual permanece abierto.",ex);}
     }
     private void OnClosing(object? sender,CancelEventArgs e)
-    { if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave()){e.Cancel=true;return;} _externalPoll.Stop();_autosave.Stop();foreach(var session in _sessions)if(!SaveSession(session)){e.Cancel=true;SwitchSession(session);if(!_verificationMode)_externalPoll.Start();Error("Hay cambios sin guardar en esta pestaña. Usa Guardar copia antes de cerrar.");return;}SaveWorkspace();foreach(var session in _sessions)session.Lock?.Dispose(); }
+    { if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave()){e.Cancel=true;return;} _externalPoll.Stop();_autosave.Stop();foreach(var session in _sessions)if(!SaveSession(session)){e.Cancel=true;SwitchSession(session);if(!_verificationMode)_externalPoll.Start();Error("Hay cambios sin guardar en esta pestaña. Usa Guardar copia antes de cerrar.");return;}SaveWorkspace();foreach(var session in _sessions)session.Lock?.Dispose();_isClosing=true; }
     private void Focus_Click(object sender,RoutedEventArgs e)
     {
         _focus=!_focus;ApplyPanelLayout();

@@ -36,7 +36,7 @@ public partial class MainWindow
     private void ShowStudioAccount()
     {
         new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this}.ShowDialog();
-        if(HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
+        if(!_isClosing&&IsLoaded&&!Dispatcher.HasShutdownStarted&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
     }
     private void HideHome()
     {

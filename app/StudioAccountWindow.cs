@@ -78,7 +78,7 @@ internal sealed class StudioAccountWindow:Window
         if(_catalog!=null&&_drive.Connected){try{var preferred=_localProjects.FirstOrDefault(p=>p.SystemKey=="cheatguys")?.ProjectId;var cheatguys=await _account.EnsureCheatGuys(preferred,_closed.Token);RegisterProject(cheatguys);}catch(System.IO.IOException ex){_status.Text=ex.Message;}}
         _people=await _account.Users(_closed.Token);var invitations=await _account.Invitations(_closed.Token);_projects=await _account.Projects(_closed.Token);var permissions=await _account.Permissions(_closed.Token);
         if(_catalog!=null)foreach(var project in _projects)RegisterProject(project);
-        RenderOverview();RenderProjects(_projects,_people,permissions);RenderUsers(_people);RenderInvitations(invitations);RenderDrive(_drive);RenderActivity(_people);SelectSection(selected??"Resumen");
+        _closed.Token.ThrowIfCancellationRequested();RenderOverview();RenderProjects(_projects,_people,permissions);RenderUsers(_people);RenderInvitations(invitations);RenderDrive(_drive);RenderActivity(_people);SelectSection(selected??"Resumen");
     }
     void RegisterProject(RemoteStudioProject p)
     {
