@@ -47,9 +47,9 @@ internal sealed class StudioProjectWizard:Window
     {
         _account=account;_register=register;_project=project;_id=project?.Id??Guid.NewGuid().ToString();
         Title=project==null?"Nuevo proyecto del estudio":"Organizar carpetas · "+project.Name;Width=980;Height=790;MinWidth=830;MinHeight=650;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);
-        _newRoot.Style=StudioUi.RadioStyle();_existing.Style=_newRoot.Style;
+        _newRoot.Style=StudioUi.RadioStyle();_existing.Style=_newRoot.Style;_newRoot.GroupName="ProjectRootMode";_existing.GroupName="ProjectRootMode";
         AutomationProperties.SetName(_name,"Nombre del proyecto");AutomationProperties.SetName(_rootName,"Nombre de la carpeta principal");_name.Text=project?.Name??"";_rootName.Text=project?.Name??"";_name.TextChanged+=(_,_)=>{if(_project==null&&_step==0)_rootName.Text=_name.Text;};
-        if(project?.Drive_folder_id is string rootId){_parentId=rootId;_parentName=project.Drive_folder_name??project.Name;_existing.IsChecked=true;_newRoot.IsEnabled=false;}
+        if(project?.Drive_folder_id is string rootId){_parentId=rootId;_parentName=project.Drive_folder_name??project.Name;_newRoot.IsChecked=false;_existing.IsChecked=true;_newRoot.IsEnabled=false;}
         if(project==null){AddFolder("scripts","01 Guiones");AddFolder("characters","02 Personajes");AddFolder("references","03 Referencias");AddFolder("exports","04 Exportaciones");AddFolder("backups","05 Respaldos");}
         else foreach(var folder in project.Folders??[])AddFolder(folder.Key,folder.Path);
         var layout=new DockPanel {Margin=new Thickness(30)};Content=layout;var header=new StackPanel();DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);header.Children.Add(_steps);header.Children.Add(_stepTitle);
