@@ -15,7 +15,7 @@ internal static class StudioUi
         var content=new FrameworkElementFactory(typeof(ContentPresenter));content.SetValue(FrameworkElement.MarginProperty,new Thickness(28,0,0,0));content.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);grid.AppendChild(content);
         var template=new ControlTemplate(typeof(RadioButton)){VisualTree=grid};var selected=new Trigger {Property=System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,Value=true};selected.Setters.Add(new Setter(UIElement.VisibilityProperty,Visibility.Visible,"Dot"));selected.Setters.Add(new Setter(Border.BorderBrushProperty,Brush("Accent"),"Ring"));template.Triggers.Add(selected);
         var focus=new Trigger {Property=UIElement.IsKeyboardFocusedProperty,Value=true};focus.Setters.Add(new Setter(Border.BorderThicknessProperty,new Thickness(2),"Ring"));template.Triggers.Add(focus);
-        var style=new Style(typeof(RadioButton));style.Setters.Add(new Setter(Control.TemplateProperty,template));style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,30d));return style;
+        var style=new Style(typeof(RadioButton));style.Setters.Add(new Setter(Control.ForegroundProperty,Brush("Ink")));style.Setters.Add(new Setter(Control.TemplateProperty,template));style.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,30d));return style;
     }
     internal static Brush Brush(string key)=>(Brush)Application.Current.FindResource(key);
     internal static SymbolIcon Icon(SymbolRegular symbol,int size=21)=>new(){Symbol=symbol,FontSize=size,Foreground=Brush("Accent"),VerticalAlignment=VerticalAlignment.Center};
