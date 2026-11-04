@@ -36,11 +36,17 @@ public sealed class StudioProject
     public Guid ProjectId {get;set;}=Guid.NewGuid();
     public string Name {get;set;}="";
     public string Provider {get;set;}="Local";
+    public string? SystemKey {get;set;}
+    public string? DriveFolderId {get;set;}
+    public string? DriveFolderName {get;set;}
+    public string StorageState {get;set;}="unconfigured";
+    public List<StudioStorageFolder> StorageFolders {get;set;}=[];
     public string? CoverImageBase64 {get;set;}
     public List<Character> Characters {get;set;}=[];
     public List<CatalogDocument> Documents {get;set;}=[];
     public List<SupportMaterial> Materials {get;set;}=[];
 }
+public sealed record StudioStorageFolder(string Key,string Path,string DriveId);
 public interface IDocumentRepository
 {
     (ScriptProject Project,string Revision) Read(string location);
@@ -81,6 +87,20 @@ public sealed class StudioCatalog(string root)
         var p=new StudioProject {Name=name.Trim(),Characters=characters?.ToList()??[]};list.Add(p);Write(list);return p;
     }
     public StudioProject Project(Guid id)=>Read().SingleOrDefault(p=>p.ProjectId==id)??throw new InvalidDataException("Proyecto no registrado.");
+    public StudioProject EnsureCheatGuys(IEnumerable<Character> cast)
+    {
+        using var gate=Gate();var list=Read();var existing=list.FirstOrDefault(p=>p.SystemKey=="cheatguys")??list.FirstOrDefault(p=>p.Name.Equals("CheatGuys!",StringComparison.OrdinalIgnoreCase));
+        if(existing!=null){if(existing.SystemKey==null){existing.SystemKey="cheatguys";Write(list);}return existing;}
+        var defaultId=Guid.Parse("c4ea7001-11f1-4111-8111-000000000001");if(list.Any(p=>p.ProjectId==defaultId))throw new InvalidDataException("La identidad reservada para CheatGuys! ya pertenece a otro registro. Revisa la biblioteca antes de vincularla.");var project=new StudioProject {ProjectId=defaultId,Name="CheatGuys!",SystemKey="cheatguys",Characters=cast.ToList()};list.Add(project);Write(list);return project;
+    }
+    public void RegisterStudioProject(Guid id,string name,string? systemKey,string? folderId,string? folderName,string state,IEnumerable<StudioStorageFolder> folders,IEnumerable<Character>? initialCast=null)
+    {
+        if(id==Guid.Empty||string.IsNullOrWhiteSpace(name))throw new InvalidDataException("Proyecto del estudio inválido.");
+        using var gate=Gate();var list=Read();var project=list.FirstOrDefault(p=>p.ProjectId==id);
+        if(list.Any(p=>p.ProjectId!=id&&p.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ya existe otro proyecto local con ese nombre. Sus documentos se conservan separados.");
+        if(project==null){if(list.Any(p=>p.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ya hay un proyecto local con ese nombre y otra identidad. Conserva su registro antes de vincularlo.");project=new StudioProject {ProjectId=id,Name=name,Characters=initialCast?.ToList()??[]};list.Add(project);}
+        project.Name=name;project.SystemKey=systemKey;project.Provider=folderId==null?"Local":"GoogleDrive";project.DriveFolderId=folderId;project.DriveFolderName=folderName;project.StorageState=state;project.StorageFolders=folders.ToList();Write(list);
+    }
     public void SetCover(Guid id,string? image)
     {
         if(image!=null){if(image.Length>2000000)throw new InvalidDataException("La carátula supera el tamaño permitido.");try{Convert.FromBase64String(image);}catch(FormatException){throw new InvalidDataException("Carátula inválida.");}}

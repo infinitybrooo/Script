@@ -19,6 +19,15 @@ export async function unseal(value:string,secret:string,purpose:string):Promise<
   return new TextDecoder().decode(plain);
 }
 function configured(env:Env){return !!env.DRIVE_WEB_CLIENT_ID&&!!env.DRIVE_CLIENT_SECRET&&!!env.DRIVE_TOKEN_KEY&&!!env.DRIVE_ACCOUNT_EMAIL;}
+export async function driveAccess(env:Env,googleFetch:typeof fetch):Promise<string> {
+  if(!configured(env))throw new ApiError(503,"drive_not_configured");
+  const stored=await env.DB.prepare("SELECT refresh_encrypted FROM drive_connection WHERE id='studio'").first<{refresh_encrypted:string}>();
+  if(!stored)throw new ApiError(409,"drive_not_connected");
+  const refresh=await unseal(stored.refresh_encrypted,env.DRIVE_TOKEN_KEY,"drive-refresh");
+  const result=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,grant_type:"refresh_token",refresh_token:refresh})});
+  if(!result.ok)throw new ApiError(409,"drive_reauthorization_required");
+  const token=await result.json() as {access_token?:string};if(!token.access_token)throw new ApiError(502,"drive_unavailable");return token.access_token;
+}
 function completePage(ok:boolean):Response {
   return new Response("<!doctype html><meta charset='utf-8'><title>Drive del estudio · Infinity Brothers</title><h1>"+(ok?"Drive autorizado":"No se completó la conexión")+"</h1><p>Vuelve al editor y pulsa Actualizar para comprobar el estado. No se ha convertido ni modificado ningún documento.</p>",{status:ok?200:400,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff"}});
 }

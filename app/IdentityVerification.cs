@@ -14,7 +14,8 @@ public partial class MainWindow
         internal int Calls;internal HttpStatusCode Status=HttpStatusCode.OK;internal string Body="";
         internal Dictionary<string,string> Responses=[];
         internal string? LastBody;
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){Calls++;LastBody=request.Content==null?null:await request.Content.ReadAsStringAsync(token);return new HttpResponseMessage(Status){Content=new StringContent(Responses.GetValueOrDefault(request.RequestUri!.AbsolutePath,Body),Encoding.UTF8,"application/json")};}
+        internal Func<string,string?,string?>? Respond;
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token){Calls++;LastBody=request.Content==null?null:await request.Content.ReadAsStringAsync(token);return new HttpResponseMessage(Status){Content=new StringContent(Respond?.Invoke(request.RequestUri!.AbsolutePath,LastBody)??Responses.GetValueOrDefault(request.RequestUri!.AbsolutePath,Body),Encoding.UTF8,"application/json")};}
     }
     private async Task RunIdentityChecks(string folder)
     {
@@ -41,16 +42,31 @@ public partial class MainWindow
             handler.Responses["/v1/admin/drive/status"]="{\"configured\":true,\"connected\":false,\"connection\":null}";
             await store.StoreAsync("session",new StudioSession(new string('c',64),DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),new("test","Ensayo","administrator"),false));
             var activeAccount=new StudioAccount(storage,handler);var view=new StudioAccountWindow(activeAccount,[new StudioProject {Name="Proyecto local de ensayo"}]);
-            view.Show();await view.Refresh();Check(view.AdminTabCount==5&&view.StatusText.Contains("segunda cuenta"),"panel administrativo muestra cinco secciones y verificación pendiente sin inventar fundadores");
-            var tabs=((DockPanel)view.Content).Children.OfType<TabControl>().Single();
-            foreach(var pair in new[]{(0,"colaboradores"),(1,"autorizar"),(2,"permisos"),(3,"drive")}){tabs.SelectedIndex=pair.Item1;view.UpdateLayout();CaptureOther(view,Path.Combine(folder,pair.Item2+"-ensayo.png"));}
-            handler.Responses["/v1/admin/drive/status"]="{\"configured\":true,\"connected\":true,\"connection\":{\"email\":\"studio@example.test\",\"scope\":\"https://www.googleapis.com/auth/drive.readonly\",\"connected_at\":1}}";await view.Refresh();var drivePanel=(StackPanel)((ScrollViewer)((TabItem)tabs.Items[3]).Content).Content;Check(drivePanel.Children.OfType<CheckBox>().Single().IsChecked==true,"Drive refleja el permiso real de lectura ya concedido al reabrir el panel");
+            view.Show();await view.Refresh();Check(view.AdminTabCount==6&&view.StatusText.Contains("segunda cuenta"),"panel con seis secciones y navegación lateral conserva la verificación pendiente sin bloquear proyectos");
+            var tabs=view.Sections;
+            foreach(var pair in new[]{(0,"resumen"),(1,"proyectos"),(2,"colaboradores"),(3,"autorizar"),(4,"drive")}){tabs.SelectedIndex=pair.Item1;view.UpdateLayout();CaptureOther(view,Path.Combine(folder,pair.Item2+"-ensayo.png"));}
+            handler.Responses["/v1/admin/drive/status"]="{\"configured\":true,\"connected\":true,\"connection\":{\"email\":\"studio@example.test\",\"scope\":\"https://www.googleapis.com/auth/drive.readonly\",\"connected_at\":1}}";await view.Refresh();var drivePanel=(StackPanel)((ScrollViewer)((TabItem)tabs.Items[4]).Content).Content;Check(drivePanel.Children.OfType<CheckBox>().Single().IsChecked==true,"Drive refleja el permiso real de lectura ya concedido al reabrir el panel");
             await activeAccount.Authorize("new@example.test","commenter",CancellationToken.None);using(var body=JsonDocument.Parse(handler.LastBody!))Check(body.RootElement.GetProperty("role").GetString()=="commenter","autorización envía el rol elegido al servicio");
             await activeAccount.SetPermission(projectId.ToString(),"reader",null,CancellationToken.None);using(var body=JsonDocument.Parse(handler.LastBody!))Check(body.RootElement.GetProperty("role").ValueKind==JsonValueKind.Null,"quitar acceso de proyecto se envía explícitamente sin alterar roles globales");
             handler.Responses["/v1/admin/drive/authorize"]="{\"url\":\"https://wrong.example.test/collect\"}";var badDestination=false;try{await activeAccount.AuthorizeDrive(false,CancellationToken.None);}catch(IOException){badDestination=true;}Check(badDestination,"autorización de Drive rechaza destinos ajenos a Google antes de abrir navegador");
             handler.Status=HttpStatusCode.Conflict;handler.Responses["/v1/admin/drive/files"]="{\"error\":\"drive_reauthorization_required\"}";var reconnect=false;try{await activeAccount.DriveFiles("root",null,CancellationToken.None);}catch(IOException ex){reconnect=ex.Message.Contains("renovar el acceso a Drive");}handler.Status=HttpStatusCode.OK;Check(reconnect&&await activeAccount.Current(CancellationToken.None) is {Role:"administrator"},"caducidad de Drive pide renovar autorización sin eliminar la sesión del colaborador");
+            RemoteStudioProject? registered=null;StorageRequest? sentSpec=null;
+            handler.Respond=(route,body)=>{
+                if(route=="/v1/admin/project-storage/preview"){sentSpec=JsonSerializer.Deserialize<StorageRequest>(body!,new JsonSerializerOptions {PropertyNameCaseInsensitive=true})!;return JsonSerializer.Serialize(new StoragePreview("plan-fixture",sentSpec.Id,sentSpec.Name,sentSpec.RootName,[new("",null,sentSpec.RootName,false),..sentSpec.Folders.Select(f=>new StorageStep(f.Path,null,f.Path,false))]));}
+                if(route=="/v1/admin/project-storage/commit")return JsonSerializer.Serialize(new RemoteStudioProject(sentSpec!.Id,sentSpec.Name,"GoogleDrive",null,"fixture-root",sentSpec.RootName,"ready",[]));return null;
+            };
+            IEnumerable<T> Controls<T>(DependencyObject parent) where T:DependencyObject {if(parent is T match)yield return match;foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())foreach(var descendant in Controls<T>(child))yield return descendant;}
+            var wizard=new StudioProjectWizard(activeAccount,p=>registered=p){Owner=this};Exception? wizardError=null;
+            wizard.Loaded+=async(_,_)=>{
+                try{
+                    void Click(string label)=>Controls<Button>(wizard).First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Controls<TextBox>(wizard).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Nombre del proyecto").Text="Producción de ensayo";Click("Elegir carpetas");Click("Atrás");Click("Elegir carpetas");
+                    CaptureOther(wizard,Path.Combine(folder,"asistente-carpetas.png"));Click("Revisar estructura");await Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+                    Check(sentSpec is {Name:"Producción de ensayo",Mode:"new"}&&sentSpec.Folders.Count==5&&registered==null,"asistente conserva cinco destinos editables al volver atrás y revisa sin crear el proyecto");CaptureOther(wizard,Path.Combine(folder,"asistente-revision.png"));Click("Crear proyecto y carpetas");
+                }catch(Exception ex){wizardError=ex;wizard.Close();}
+            };var accepted=wizard.ShowDialog();if(wizardError!=null)throw wizardError;Check(accepted==true&&registered?.Id==sentSpec?.Id&&registered?.Drive_folder_id=="fixture-root","confirmación del asistente registra el mismo ProjectId y su carpeta sin crear identidades duplicadas");handler.Respond=null;
             handler.Responses["/v1/me"]="{\"sub\":\"reader\",\"displayName\":\"Lector\",\"role\":\"reader\",\"foundersReady\":false}";var before=handler.Calls;await view.Refresh();Check(view.AdminTabCount==1&&handler.Calls==before+1,"lector no muestra administración ni solicita listados administrativos");view.Close();
-            var noSession=new StudioAccountWindow(new StudioAccount(Path.Combine(folder,"empty"),handler));await noSession.Refresh();Check(noSession.AdminTabCount==0&&noSession.StatusText.Contains("una sola vez"),"sin sesión no aparecen controles administrativos");noSession.Close();
+            var noSession=new StudioAccountWindow(new StudioAccount(Path.Combine(folder,"empty"),handler));await noSession.Refresh();Check(noSession.AdminTabCount==1&&noSession.StatusText.Contains("una sola vez")&&Equals(((TabItem)noSession.Sections.Items[0]).Header,"Mi cuenta"),"sin sesión solo se muestra el acceso a la cuenta y no la administración");noSession.Close();
             checks.Add($"RESULT: {checks.Count} identity checks passed.");
         }
         catch(Exception ex){checks.Add("FAILED: "+ex.Message);}

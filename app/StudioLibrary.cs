@@ -25,6 +25,7 @@ public partial class MainWindow
     private void ShowStudioHome()
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
+        if(!_verificationMode)Catalog.EnsureCheatGuys(_baseCharacters);
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
             path=>OpenProject(path),()=>New_Click(this,new()),()=>Open_Click(this,new()),
             (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,
@@ -32,7 +33,11 @@ public partial class MainWindow
         EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor · Inicio";
     }
     private readonly StudioAccount _identityAccount=new();
-    private void ShowStudioAccount()=>new StudioAccountWindow(_identityAccount,Catalog.Read()){Owner=this}.ShowDialog();
+    private void ShowStudioAccount()
+    {
+        new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this}.ShowDialog();
+        if(HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
+    }
     private void HideHome()
     {
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();

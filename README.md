@@ -15,7 +15,7 @@ dotnet run --project app/CheatGuys.Script.csproj
 Para generar la publicación usada por `installer.iss`, desde la raíz del repositorio:
 
 ```powershell
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.1.2
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.2.0
 ```
 
 ## Inicio y datos
@@ -24,7 +24,7 @@ El inicio y los documentos recientes se muestran dentro de la ventana principal.
 
 La biblioteca local se guarda en `%LOCALAPPDATA%/InfinityBrothersScriptEditor/Library`. Los documentos anteriores y preferencias mantienen sus rutas. No se publican guiones de trabajo, credenciales, tokens ni configuraciones privadas en este repositorio.
 
-La etapa 1 está implementada. La etapa 2 está en curso: inicio con carátulas, identidad staging independiente, administración WPF, autorizaciones y permisos por proyecto. El ingreso de Ramón y la conexión/exploración de Drive del estudio se probaron realmente desde la instalación Windows; la sincronización completa sigue pendiente. Colaboración y Android corresponden a la etapa 3 y no están iniciados. Véanse `design/ETAPA_2_AVANCE_1.1.2.md` y `design/PLAN_MAESTRO_TRES_ETAPAS.md`.
+La etapa 1 está implementada. La etapa 2 está en curso: inicio con carátulas, identidad staging independiente, administración WPF, autorizaciones y permisos por proyecto. El panel 1.2.0 añade navegación lateral y un asistente para elegir, revisar y registrar las carpetas del estudio, reutilizando la raíz existente de CheatGuys. El ingreso de Ramón y la conexión/exploración de Drive del estudio se probaron realmente desde la instalación Windows; la sincronización completa sigue pendiente. Colaboración y Android corresponden a la etapa 3 y no están iniciados. Véanse `design/PROYECTOS_Y_PANEL_1.2.0.md`, `design/ETAPA_2_AVANCE_1.1.2.md` y `design/PLAN_MAESTRO_TRES_ETAPAS.md`.
 
 ## Control de versiones
 

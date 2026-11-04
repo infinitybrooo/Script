@@ -31,5 +31,11 @@ internal static class StudioChecks
         catalog.SetCover(a.ProjectId,Convert.ToBase64String(new byte[]{1,2,3}));check(catalog.Project(a.ProjectId).CoverImageBase64=="AQID"&&catalog.Project(b.ProjectId).CoverImageBase64==null,"carátula persiste únicamente en el proyecto seleccionado");
         check(fails(()=>catalog.SetCover(a.ProjectId,"no es base64"))&&catalog.Project(a.ProjectId).CoverImageBase64=="AQID","carátula inválida no reemplaza la guardada");
         catalog.SetCover(a.ProjectId,null);check(catalog.Project(a.ProjectId).CoverImageBase64==null&&catalog.Project(a.ProjectId).Documents.Count==1,"quitar carátula conserva documentos e identidad");
+        var production=catalog.EnsureCheatGuys([new Character {Id="akane",Name="AKANE"}]);var identity=production.ProjectId;
+        check(catalog.EnsureCheatGuys([]).ProjectId==identity&&catalog.Read().Count(p=>p.SystemKey=="cheatguys")==1,"CheatGuys está precreado una sola vez con identidad estable");
+        var localScript=catalog.CreateDocument(identity,"Guion de prueba",ScriptCategory.Unnumbered,null,"");var originalDocumentId=ProjectStore.Read(localScript).Id;
+        catalog.RegisterStudioProject(identity,"CheatGuys!","cheatguys","drive-root","CHEATGUYS!","ready",[new("scripts","05 Guiones cinematográficos","drive-scripts")]);
+        var linked=catalog.Project(identity);check(linked.DriveFolderId=="drive-root"&&linked.Characters.Single().Id=="akane"&&linked.Documents.Single().DocumentId==originalDocumentId,"vincular Drive conserva personajes, documentos e identidades locales");
+        check(fails(()=>catalog.RegisterStudioProject(Guid.NewGuid(),"CheatGuys!",null,"other","Otro","ready",[]))&&catalog.Project(identity).DriveFolderId=="drive-root","proyecto remoto con nombre ambiguo no sustituye la producción local");
     }
 }

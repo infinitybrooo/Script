@@ -26,7 +26,8 @@ La API local escucha en `http://localhost:8791`. Worker y D1 de staging ya está
 - Protección SQL del último administrador activo.
 - Autorizaciones por correo con vigencia, aceptación mediante identidad Google verificada y retirada desde WPF. No envía correos.
 - Registro explícito de proyectos y asignaciones; permiso efectivo limitado también por el rol global. Administración e historial en transacciones.
-- OAuth de Drive independiente con PKCE, cuenta oficial comprobada y tokens cifrados únicamente en el servidor. Estado y exploración de solo lectura; sin subida automática todavía.
+- OAuth de Drive independiente con PKCE, cuenta oficial comprobada y tokens cifrados únicamente en el servidor. Exploración, vinculación de proyectos y creación revisada de carpetas; sin subida automática de documentos todavía.
+- Asistente administrativo de almacenamiento: revisión persistida, raíz única por proyecto, reutilización de carpetas e inicialización de CheatGuys sobre su raíz existente. Creación en lotes de tres pasos con IDs previos, registro de progreso y reanudación sin duplicados. Migración `0004_project_storage.sql`; detalles y comprobaciones en `../design/PROYECTOS_Y_PANEL_1.2.0.md`.
 - Comprobación de que existan exactamente dos fundadores distintos, verificados y activos antes de permitir restricciones en el cliente.
 
 `ENFORCE_ACCESS=false` no permite acceso anónimo a esta API. Mantiene pendiente la activación de restricciones en el editor local; los endpoints privados siempre exigen una sesión. El cliente WPF usa esta API desde Cuenta y administración; la biblioteca documental local no se ha convertido en una biblioteca sincronizada.

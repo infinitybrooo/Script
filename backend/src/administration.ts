@@ -41,7 +41,6 @@ export async function administration(request:Request,env:Env,user:User,path:stri
     await env.DB.batch([env.DB.prepare("UPDATE invitations SET status='revoked' WHERE email=? AND status!='accepted'").bind(email),auditStatement(env,user.sub,"invitation.revoked",email)]);
     return response({revoked:true});
   }
-  if(request.method==="GET"&&path==="/v1/admin/projects")return response((await env.DB.prepare("SELECT id,name,provider FROM projects ORDER BY name").all()).results);
   if(request.method==="POST"&&path==="/v1/admin/projects") {
     const body=await jsonBody(request);
     if(typeof body.id!=="string"||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(body.id)||typeof body.name!=="string"||!body.name.trim()||body.name.trim().length>160)throw new ApiError(400,"invalid_project");

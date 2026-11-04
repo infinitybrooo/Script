@@ -2,6 +2,7 @@ import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { ApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
 import {administration,auditStatement,now,response,type User} from "./administration";
 import {driveAdministration,driveCallback} from "./drive";
+import {projectStorage} from "./project-storage";
 
 // Public Google keys may be cached; no user/session data is held in module globals.
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -72,6 +73,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
       if(request.method==="POST"&&path==="/v1/logout"){
         await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(request.headers.get("Authorization")!.slice(7))).run();return response({signedOut:true});
       }
+      const storage=await projectStorage(request,env,user,path,googleFetch);if(storage)return storage;
       const drive=await driveAdministration(request,env,user,path,googleFetch);if(drive)return drive;
       const handled=await administration(request,env,user,path);if(handled)return handled;
       if(!path.startsWith("/v1/admin/"))throw new ApiError(404,"not_found");

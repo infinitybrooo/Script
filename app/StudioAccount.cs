@@ -17,7 +17,11 @@ internal sealed record LoginChallenge(string ChallengeId,string Nonce,string Cli
 internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady);
 internal sealed record AdminUser(string Sub,string Email,string Display_name,string Role,int Active,long Verified_at);
 internal sealed record StudioInvitation(string Email,string Role,string Status,long Created_at,long Expires_at);
-internal sealed record RemoteStudioProject(string Id,string Name,string Provider);
+internal sealed record RemoteStudioProject(string Id,string Name,string Provider,string? System_key=null,string? Drive_folder_id=null,string? Drive_folder_name=null,string Storage_state="unconfigured",List<CheatGuys.Script.Core.StudioStorageFolder>? Folders=null);
+internal sealed record StorageChoice(string Key,string Path);
+internal sealed record StorageRequest(string Id,string Name,string Mode,string ParentId,string RootName,List<StorageChoice> Folders);
+internal sealed record StorageStep(string Path,string? Id,string Name,bool Exists);
+internal sealed record StoragePreview(string PlanId,string ProjectId,string ProjectName,string RootName,List<StorageStep> Steps);
 internal sealed record StudioPermission(string Project_id,string User_sub,string Role,string Project_name,string Display_name,string Email);
 internal sealed record StudioEvent(string Actor_sub,string Action,string? Target_sub,long At);
 internal sealed record StudioDriveConnection(string Email,string Scope,long Connected_at);
@@ -34,7 +38,7 @@ internal sealed class StudioAccount
     readonly HttpClient _http;
     readonly ProtectedTokenStore _store;
     internal StudioAccount(string? folder=null,HttpMessageHandler? handler=null)
-    {_http=new HttpClient(handler??new HttpClientHandler()){BaseAddress=Endpoint,Timeout=TimeSpan.FromSeconds(30)};_store=new(folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Identity"));}
+    {_http=new HttpClient(handler??new HttpClientHandler()){BaseAddress=Endpoint,Timeout=TimeSpan.FromMinutes(3)};_store=new(folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Identity"));}
     StudioSession? _session;
     static readonly JsonSerializerOptions JsonOptions=new(){PropertyNameCaseInsensitive=true};
     internal async Task<bool> HasClient()=>await _store.GetAsync<ClientSecrets>("identity-client") is not null;
@@ -53,6 +57,7 @@ internal sealed class StudioAccount
     }
     async Task<T> Request<T>(HttpMethod method,string path,object? body,CancellationToken token,bool authenticated=true)
     {
+        using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(path.Contains("project-storage/")?180:30));token=timeout.Token;
         using var request=new HttpRequestMessage(method,path);
         if(authenticated){var session=await Session()??throw new IOException("Inicia sesión con Google.");request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",session.Session);}
         if(body!=null)request.Content=JsonContent.Create(body);
@@ -71,6 +76,17 @@ internal sealed class StudioAccount
                 "project_already_registered"=>"Este proyecto ya está registrado. Actualiza la lista de permisos.",
                 "manage_registered_user"=>"La autorización ya fue aceptada. Gestiona esta cuenta desde Colaboradores.",
                 "administrator_has_all_projects"=>"Los administradores ya tienen acceso a todos los proyectos registrados.",
+                "cheatguys_folder_not_found"=>"No se encontró la carpeta CHEATGUYS! en Mi unidad. Selecciona su carpeta existente al configurar el proyecto.",
+                "project_root_immutable"=>"Este proyecto ya tiene una carpeta principal. Puedes añadir destinos sin mover sus archivos; conserva esa raíz.",
+                "folder_already_linked"=>"Esta carpeta ya pertenece a otro proyecto del estudio. Elige una carpeta independiente.",
+                "project_name_taken"=>"Ya existe un proyecto del estudio con ese nombre. Abre su registro o elige otro nombre.",
+                "choose_existing_folder"=>"Ya existe una carpeta con ese nombre. Elige Usar carpeta existente para revisarla y vincularla.",
+                "duplicate_drive_folders"=>"Hay varias carpetas con el mismo nombre. Selecciona la carpeta exacta desde el explorador de Drive.",
+                "storage_plan_expired"=>"La revisión de carpetas ha caducado. Vuelve a Revisar antes de guardar.",
+                "storage_preview_changed"=>"Las carpetas cambiaron desde la revisión. Revisa de nuevo la estructura; no se sobrescribieron archivos.",
+                "project_storage_busy"=>"Otro proceso está preparando este proyecto. Espera un momento y actualiza para continuar.",
+                "drive_folder_write_denied"=>"Google no permite crear carpetas en ese destino. Revisa los permisos de la cuenta oficial o elige otro destino.",
+                "invalid_folder_name" or "invalid_storage_spec" or "folder_depth_exceeded" or "ambiguous_folder_case"=>"Revisa los nombres y las rutas de las carpetas. Usa nombres distintos, sin segmentos vacíos ni puntos de navegación.",
                 _=>null};
             if(detail!=null)throw new IOException(detail);
             throw new IOException(response.StatusCode switch {HttpStatusCode.Unauthorized=>"La sesión caducó o la identidad no pudo verificarse. Vuelve a iniciar con Google.",HttpStatusCode.Forbidden=>"Esta cuenta no está autorizada para esta operación.",HttpStatusCode.NotFound=>"El usuario, proyecto o autorización ya no está disponible. Actualiza la lista.",HttpStatusCode.BadRequest=>"Revisa el correo, el proyecto y el rol seleccionados.",HttpStatusCode.Conflict=>"No se pudo aplicar: la cuenta o el proyecto ya están registrados, o el cambio afecta a un administrador protegido. Actualiza la lista y revisa la selección.",HttpStatusCode.ServiceUnavailable=>"El servicio de identidad aún no está configurado.",_=>"No se completó la operación con el servicio del estudio."});
@@ -115,6 +131,13 @@ internal sealed class StudioAccount
     internal Task<JsonElement> Authorize(string email,string role,CancellationToken token)=>Request<JsonElement>(HttpMethod.Post,"v1/admin/invitations",new {email,role},token);
     internal Task<JsonElement> RevokeInvitation(string email,CancellationToken token)=>Request<JsonElement>(HttpMethod.Patch,"v1/admin/invitation",new {email},token);
     internal Task<List<RemoteStudioProject>> Projects(CancellationToken token)=>Request<List<RemoteStudioProject>>(HttpMethod.Get,"v1/admin/projects",null,token);
+    internal Task<RemoteStudioProject> EnsureCheatGuys(Guid? preferredId,CancellationToken token)=>Request<RemoteStudioProject>(HttpMethod.Post,"v1/admin/projects/ensure-cheatguys",new {preferredId=preferredId?.ToString()},token);
+    internal Task<StoragePreview> PreviewStorage(StorageRequest spec,CancellationToken token)=>Request<StoragePreview>(HttpMethod.Post,"v1/admin/project-storage/preview",spec,token);
+    internal async Task<RemoteStudioProject> CommitStorage(string planId,CancellationToken token,Action<int,int>? progress=null)
+    {
+        for(var attempt=0;attempt<32;attempt++){var result=await Request<JsonElement>(HttpMethod.Post,"v1/admin/project-storage/commit",new {planId},token);if(result.TryGetProperty("pending",out var pending)&&pending.GetBoolean()){progress?.Invoke(result.GetProperty("completed").GetInt32(),result.GetProperty("total").GetInt32());await Task.Delay(100,token);continue;}return result.Deserialize<RemoteStudioProject>(JsonOptions)??throw new IOException("Respuesta de proyecto inválida.");}throw new IOException("La configuración sigue pendiente. Actualiza el estudio y elige Reanudar configuración.");
+    }
+    internal Task<StoragePreview> ResumeStorage(string projectId,CancellationToken token)=>Request<StoragePreview>(HttpMethod.Post,"v1/admin/project-storage/resume",new {projectId},token);
     internal Task<JsonElement> RegisterProject(Guid id,string name,CancellationToken token)=>Request<JsonElement>(HttpMethod.Post,"v1/admin/projects",new {id=id.ToString(),name},token);
     internal Task<List<StudioPermission>> Permissions(CancellationToken token)=>Request<List<StudioPermission>>(HttpMethod.Get,"v1/admin/permissions",null,token);
     internal Task<JsonElement> SetPermission(string projectId,string sub,string? role,CancellationToken token)=>Request<JsonElement>(HttpMethod.Patch,"v1/admin/permission",new {projectId,sub,role},token);
