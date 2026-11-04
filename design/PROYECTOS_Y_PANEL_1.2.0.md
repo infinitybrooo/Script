@@ -43,10 +43,24 @@ El formato del guion y sus esquemas anteriores no cambian. Configurar almacenami
 
 - 99 comprobaciones del núcleo, incluidas inicialización única de CheatGuys y conservación de personajes/documentos al vincular Drive.
 - 24 pruebas del backend, con Google simulado y SQLite real: carpetas nuevas/anidadas, reutilización, cambios de revisión, límites, respuestas perdidas, reanudación, permisos, nombres y raíces en conflicto.
-- 16 comprobaciones WPF, incluidas navegación del asistente, destinos editables, revisión sin creación y confirmación con la misma identidad.
+- 19 comprobaciones WPF, incluidas navegación del asistente, destinos editables, revisión sin creación, confirmación con la misma identidad, selección válida al pasar de invitado a administrador y reutilización exclusiva de la raíz de proyectos vinculados.
 - 18 comprobaciones de regresión de biblioteca/editor. Capítulo de referencia: 62 escenas, 716 parlamentos, fuente intacta.
 - Compilación sin errores ni advertencias y empaquetado de Worker validado.
 
-La prueba real de creación/vinculación y la instalación se documentarán después de ejecutarlas; las pruebas simuladas no se presentan como prueba de escrituras reales en Drive.
+La prueba real detectó una llamada a `fetch` con receptor incorrecto en el runtime de Workers, una sección vacía al cambiar de invitado a administrador y dos opciones de carpeta seleccionadas antes de montar el asistente. Se corrigieron los problemas y se amplió la regresión. La interfaz conserva texto legible en los selectores del tema oscuro y evita reconstruir Inicio cuando la aplicación ya se está cerrando.
+
+## Comprobación real e instalación
+
+- Versión instalada: **1.2.0+b10df27202fdd545b910601c34ee1e82f61e6e31**. Instalador finalizó con código 0. EXE, DLL de interfaz y DLL del núcleo coinciden por SHA-256 con la publicación.
+- Backend independiente desplegado: `143ee396-460c-48c3-be9d-318aad503c03`. No se modificó la web pública.
+- Inicio habitual de Ramón con Google completado desde Chrome. No se volvió a pedir ni ampliar el consentimiento de Drive.
+- Registro real de CheatGuys!: proyecto `c4ea7001-11f1-4111-8111-000000000001`, proveedor `GoogleDrive`, estado `ready`, raíz `CHEATGUYS!` y cuatro destinos actuales. Consulta de D1 comprobada sin consultar credenciales.
+- Asistente real completado sobre esa estructura: «5 carpetas existentes · 0 por crear» (incluye la raíz). Confirmación en dos lotes, plan completado con cinco pasos y retorno a Proyectos. Se conserva un solo proyecto.
+- Selector de Drive probado desde Nuevo proyecto: navegación Mi unidad → CHEATGUYS! y sus cuatro subcarpetas. La prueba de proyecto nuevo se canceló sin crear otra producción.
+- Al reabrir la instalación, Inicio conserva el proyecto con **81 personajes** y muestra «Drive vinculado · editables locales».
+- Actualización repetida con el asistente abierto para comprobar la corrección de cierre: código 0 y cierre de las ventanas sin aviso de error ni finalización forzada.
+- Evidencia fuera del repositorio: `outputs/cheatguys-script/stage2-projects-live/installation.txt`, `database-metadata.json` y capturas. Ensayos WPF finales: `stage2-projects-ui-shutdown/identity-checks.txt`.
+
+La creación de nuevas carpetas está implementada y probada con Google simulado; estas pruebas no se presentan como escrituras reales. El alta real de CheatGuys reutilizó su estructura existente, sin duplicar raíces ni modificar los originales. La sincronización automática de guiones continúa pendiente. El primer acceso de Ángel se mantiene aplazado.
 
 Referencias: [carpetas de Drive](https://developers.google.com/workspace/drive/api/guides/folder), [IDs previos e idempotencia](https://developers.google.com/workspace/drive/api/guides/create-file), [límites Workers](https://developers.cloudflare.com/workers/platform/limits/).
