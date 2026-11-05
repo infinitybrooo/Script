@@ -15,7 +15,7 @@ dotnet run --project app/CheatGuys.Script.csproj
 Para generar la publicación usada por `installer.iss`, desde la raíz del repositorio:
 
 ```powershell
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.2.3
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.1
 ```
 
 ## Inicio y datos
@@ -39,3 +39,4 @@ Informe de entrega: [Cierre técnico de etapa 2](design/CIERRE_TECNICO_ETAPA_2.m
 ## Colaboración nativa 1.3.1
 
 Perfil arriba a la derecha → Guion e historial conecta el guion abierto, muestra participantes, cambios con autor y permite comentar/agregar notas. El laboratorio se retiró de la navegación. Véase [alcance, pruebas y límites](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md). La prueba simultánea con las dos cuentas permanece pendiente; Android no se inició.
+

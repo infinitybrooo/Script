@@ -29,3 +29,9 @@ Límites de montaje: 12 conexiones por guion, mensajes de hasta 5 millones de ca
 Compilación WPF sin errores/advertencias, 103 pruebas Core, 33 backend, 19 identidad WPF y 9 sincronización de fase 2. Cinco comprobaciones sobre el editor WPF real y un único usuario local de ensayo: conexión con su documento, edición confirmada conservando identidad, comentario y nota con autor, modelo semántico intacto y perfil con permisos del servidor. Capturas reales en outputs/cheatguys-script/native-verification-final. Se verificó además el perfil Google real de Ángel contra el backend desplegado, sin editar un guion real.
 
 Archivos principales: app/NativeCollaboration.cs, ProfilePanel.cs, Core/SharedScript.cs, NativeCollaborationVerification.cs, MainWindow.xaml y los puntos de edición/cierre; backend/src/script-room.ts, script-model.ts, profiles.ts, index.ts, worker.ts y migración 0006. Las pruebas simultáneas con Ramón/Ángel quedan aplazadas por instrucción del usuario. Android continúa pendiente.
+
+## Entrega y punto pendiente
+
+Código y documentación respaldados en GitHub, implementación 6d653a7. Instalador generado: outputs/cheatguys-script/Installer/Infinity-Brothers-Script-Editor-1.3.1-Setup.exe (50.084.920 bytes).
+
+La revisión automática de aprobación rechazó ejecutar el instalador con «blocked by policy», sin motivo adicional. No se intentó otro mecanismo para eludirlo. Se verificó de solo lectura que la instalación actual sigue en 1.3.0+1cf331c; por tanto NO se declara instalada 1.3.1. La integración nativa está compilada y el backend desplegado, pero la actualización local del programa queda pendiente de ejecutar el instalador autorizado por el usuario. También siguen pendientes la foto en cuentas con sesión anterior (siguiente inicio Google), la prueba simultánea aplazada y Android.
