@@ -48,3 +48,11 @@ Migración 0005_api_documents.sql aplicada a infinity-script-staging. Respaldo p
 ## Siguiente etapa
 
 Recomendación: validar la entrega instalada y completar la prueba de Ángel cuando esté disponible. La colaboración en tiempo real y Android requieren aprobación independiente para iniciar la etapa 3. No se instalaron dependencias nuevas para esta entrega.
+
+## Entrega instalada y respaldo
+
+Se instaló 1.2.3+baf9881b84a9c4f6df9f560d2ae5e2f7527c764f en C:/Users/Ramon/AppData/Local/Programs/CheatGuysScript. Inno Setup terminó con código 0, sin reiniciar Windows. EXE, ensamblado WPF y Core coinciden por SHA-256 con la publicación. La versión anterior quedó respaldada en outputs/cheatguys-script/before-1.2.3.
+
+Se abrió la instalación mediante el escritorio con una sola ventana inicial. Mostró CheatGuys con 82 guiones y 81 personajes, estado Drive API del estudio · consulta confirmada. Inicio → Sincronización → Actualizar y reintentar pendientes volvió a consultar realmente el servicio y mostró 82 con confirmación registrada · 0 por revisar. Los nueve ensayos de sincronización y el ensayo de pareja/discubrimiento también pasaron sobre el ejecutable publicado.
+
+Código y documentación respaldados en https://github.com/infinitybrooo/Script, commit de implementación baf9881. Registros de instalación, hashes y pruebas permanecen en la carpeta local de resultados; no contienen tokens ni se distribuyen con los guiones. El servicio desplegado continúa siendo únicamente infinity-script-api-staging; health informa sincronización de archivos activa y colaboración desactivada.
