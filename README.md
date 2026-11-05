@@ -4,13 +4,13 @@ Editor nativo de guiones para **Infinity Brothers Studios**, con biblioteca mult
 
 ## Descargar e instalar
 
-**Versión Windows: 1.3.2**
+**Versión Windows: 1.3.3**
 
-- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.2-Setup.exe)
-- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.2-Setup.exe)
+- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.3-Setup.exe)
+- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.3-Setup.exe)
 - [Comprobar SHA-256](downloads/SHA256SUMS.txt)
 
-Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La 1.3.2 se instaló y verificó en la PC de desarrollo.
+Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La 1.3.3 se instaló y verificó en la PC de desarrollo.
 
 ## Escribir y organizar
 
@@ -53,17 +53,19 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**APK privada actual: 0.1.1**, desarrollada con .NET MAUI y el núcleo compartido de Windows. Corrige el cierre al iniciar de la 0.1.0.
+**APK privada actual: 0.1.2**, desarrollada con .NET MAUI y el núcleo compartido de Windows. Corrige el cierre al iniciar de la 0.1.0.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
-- [Descargar APK privada 0.1.1](https://drive.google.com/file/d/1BglRrEwyN4w6IGT5IT7R204Nzah2LQDz/view): 63,9 MB; acceso con la cuenta oficial del estudio. Mantiene la firma y actualiza la instalación anterior.
+- [Descargar APK privada 0.1.2](https://drive.google.com/file/d/1NQREsdTo15imTI-Iqn8cr76fXPzDTgn-/view): 63,9 MB; acceso con la cuenta oficial del estudio. Mantiene la firma y actualiza la instalación anterior.
 - Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
 - Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
 - Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.
 
 **Instalación y arranque verificados con el APK Release en emuladores Android 10 y Android 16**, además de escritura, teclado, reapertura y conservación de cambios locales. Se corrigieron la navegación y los recortes de barras al volver de otras pantallas. El propietario habilitó la aceleración del equipo para estas pruebas. Siguen pendientes la aceptación en los teléfonos/tablet y el inicio Google y sincronización Windows/Android desde un dispositivo móvil.
 
-Consulta [correcciones, capturas reales y pruebas de Android 0.1.1](design/ANDROID_PRIVADO_0.1.1.md), [alcance funcional inicial](design/ANDROID_PRIVADO_0.1.0.md), [el plan visual y técnico](design/PLAN_ANDROID_INTERFAZ_Y_ARQUITECTURA.md) y [el entorno de compilación](design/ENTORNO_ANDROID_PRIVADO.md).
+Incluye pestañas por temporada, capítulos numerados y retorno nativo del acceso Google. Se corrigió el rechazo de estructuras grandes que se mostraba como fallo de permisos; los roles siguen comprobándose en el servidor.
+
+Consulta [correcciones y pruebas de Android 0.1.2 / Windows 1.3.3](design/ANDROID_PRIVADO_0.1.2.md), [alcance funcional inicial](design/ANDROID_PRIVADO_0.1.0.md), [el plan visual y técnico](design/PLAN_ANDROID_INTERFAZ_Y_ARQUITECTURA.md) y [el entorno de compilación](design/ENTORNO_ANDROID_PRIVADO.md).
 
 ## Desarrollo local
 
@@ -73,7 +75,7 @@ Requisitos: Windows, SDK .NET 10 y NuGet; Inno Setup para generar el instalador.
 dotnet build app/CheatGuys.Script.csproj -c Release
 dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
 dotnet run --project app/CheatGuys.Script.csproj
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.2
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.3
 ```
 
 `installer.iss` empaqueta esa publicación. Para revisar las rutas Android de esta PC: `./tools/Check-AndroidEnvironment.ps1`.

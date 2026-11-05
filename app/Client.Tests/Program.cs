@@ -18,6 +18,10 @@ Check((await client.Download(row)).Id==replacement.Id,"API download checks hash 
 try{await client.Download(row with{Hash="0".PadRight(64,'0')});throw new Exception("Invalid download accepted");}catch(IOException){checks++;Console.WriteLine("PASS Changed download hash rejected");}
 handler.Conflict=true;try{await client.Publish(replacement,"fixture-base");throw new Exception("Conflict accepted");}catch(IOException ex){Check(ex.Message.Contains("Conflicto"),"CAS conflict reported without replacing local editable");}
 Check(handler.MultipartVerified,"Native upload sends matching CGS, Word and base version");
+var library=new[]{new RemoteDocument("p","ten","h","Z",1,"10"),new RemoteDocument("p","two","h","A",1,"2"),new RemoteDocument("p","one","h","B",1,"01"),new RemoteDocument("p","next","h","A",2,"01")};
+Check(EpisodeLibrary.Order(library).Select(d=>d.Document_id).SequenceEqual(new[]{"one","two","ten","next"}),"Library sorts seasons and numeric episodes rather than titles");
+Check(EpisodeLibrary.Code(library[2])=="T01 · Cap. 01"&&EpisodeLibrary.Code(library[0] with{Episode=null}).Contains("sin número"),"Chapter labels preserve real numbering and do not invent missing numbers");
+using(var rejected=new LiveSession(Path.Combine(root,"rejected.json"))){await rejected.Accept(JsonSerializer.SerializeToElement(new{type="ack",status="invalid",values=new{},history=Array.Empty<object>()}),w.Document!,false);Check(!rejected.Conflict&&!rejected.Ready&&rejected.Status.Contains("estructura"),"Rejected initialization is not presented as a permission error or destructive conflict");}
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 
 sealed class FixtureHandler(byte[] bytes):HttpMessageHandler

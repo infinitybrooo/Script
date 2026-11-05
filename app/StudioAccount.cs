@@ -107,19 +107,26 @@ internal sealed partial class StudioAccount
         var verifier=B64(RandomNumberGenerator.GetBytes(32));var state=B64(RandomNumberGenerator.GetBytes(32));
         var values=new Dictionary<string,string>{{"client_id",client.ClientId},{"redirect_uri",redirect},{"response_type","code"},{"scope","openid email profile"},{"state",state},{"nonce",challenge.Nonce},{"code_challenge",B64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))},{"code_challenge_method","S256"},{"prompt","select_account"}};
         var authorize="https://accounts.google.com/o/oauth2/v2/auth?"+string.Join("&",values.Select(p=>Uri.EscapeDataString(p.Key)+"="+Uri.EscapeDataString(p.Value)));
-        Process.Start(new ProcessStartInfo(authorize){UseShellExecute=true});
+        var browser=new OAuthBrowserWindow(authorize);
         HttpListenerContext context;
         try{context=await listener.GetContextAsync().WaitAsync(token);}catch(HttpListenerException)when(token.IsCancellationRequested){throw new OperationCanceledException(token);}
         var accepted=context.Request.QueryString["state"]==state&&context.Request.QueryString["error"]==null;
         var code=context.Request.QueryString["code"];
-        var html=Encoding.UTF8.GetBytes("<!doctype html><meta charset='utf-8'><title>Infinity Brothers</title><p>Ya puedes volver al editor para comprobar el resultado.</p>");
-        context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=accepted?200:400;context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html,token);context.Response.Close();
+        var pageTitle="Infinity Script · Acceso "+Guid.NewGuid().ToString("N");
+        async Task FinishPage(bool success){
+            var html=Encoding.UTF8.GetBytes("<!doctype html><html lang='es'><meta charset='utf-8'><title>"+System.Net.WebUtility.HtmlEncode(pageTitle)+"</title><body style='background:#141519;color:#f1f0f5;font:18px system-ui;padding:32px'><h1>"+(success?"Cuenta verificada":"No se completó el acceso")+"</h1><p>"+(success?"Volviendo a Infinity Script… Puedes cerrar esta ventana si permanece abierta.":"Vuelve al editor para revisar el resultado.")+"</p></body></html>");
+            context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=success?200:400;context.Response.Headers["Cache-Control"]="no-store";context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html);context.Response.Close();
+            if(success)await browser.CloseVerified(pageTitle);
+        }
+        try{
         if(!accepted||string.IsNullOrEmpty(code))throw new IOException("Se canceló el acceso o el retorno no es válido.");
         using var exchange=new HttpRequestMessage(HttpMethod.Post,"https://oauth2.googleapis.com/token"){Content=new FormUrlEncodedContent(new Dictionary<string,string>{{"code",code},{"client_id",client.ClientId},{"client_secret",client.ClientSecret},{"redirect_uri",redirect},{"grant_type","authorization_code"},{"code_verifier",verifier}})};
         using var result=await _http.SendAsync(exchange,token);if(!result.IsSuccessStatusCode)throw new IOException("Google no completó la autorización. Comprueba el cliente OAuth y la cuenta elegida.");
         using var identity=JsonDocument.Parse(await result.Content.ReadAsStringAsync(token));var idToken=identity.RootElement.GetProperty("id_token").GetString()!;
         var sessionResult=await Request<StudioSession>(HttpMethod.Post,"v1/session",new {idToken,challengeId=challenge.ChallengeId,nonce=challenge.Nonce},token,false);
         await _store.StoreAsync("session",sessionResult);_session=sessionResult;
+        }catch{await FinishPage(false);throw;}
+        await FinishPage(true);
     }
     internal async Task SignOut(CancellationToken token)
     {try{if(await Session()!=null)await Request<JsonElement>(HttpMethod.Post,"v1/logout",new{},token);}finally{_session=null;await _store.DeleteAsync<StudioSession>("session");}}

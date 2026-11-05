@@ -10,7 +10,8 @@ public record StudioSession(string Session,long ExpiresAt,StudioUser User);
 public record StudioUser(string Sub,string DisplayName,string Role);
 public record StudioProfile(string Sub,string DisplayName,string Role,string? Picture_url,string? Job_title,List<string> Permissions);
 public record StudioProject(string Id,string Name,string? Effective_role=null);
-public record RemoteDocument(string Project_id,string Document_id,string Hash,string Title,int Season);
+public record RemoteDocument(string Project_id,string Document_id,string Hash,string Title,int Season,string? Episode=null,string? Category=null);
+public sealed class StudioApiException(int status,string message):IOException(message){public int Status{get;}=status;}
 public sealed class StudioClient
 {
  public static readonly Uri Endpoint=new("https://infinity-script-api-staging.ramonhern11.workers.dev/");
@@ -19,10 +20,12 @@ public sealed class StudioClient
  public StudioClient(HttpMessageHandler? handler=null){http=handler==null?new():new(handler);http.BaseAddress=Endpoint;http.Timeout=TimeSpan.FromSeconds(120);}
  public static string Proof()=>Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
  public static string Hash(string text)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
- async Task<HttpResponseMessage> Send(HttpRequestMessage request,CancellationToken ct,bool auth=true){using(request){if(auth){if(Session==null||Session.ExpiresAt<=DateTimeOffset.UtcNow.ToUnixTimeSeconds())throw new IOException("Inicia sesión de nuevo. Tus borradores se conservan.");request.Headers.Authorization=new("Bearer",Session.Session);}var response=await http.SendAsync(request,ct);if(!response.IsSuccessStatusCode){var status=(int)response.StatusCode;response.Dispose();throw new IOException(status==409?"Conflicto: hay una versión más reciente. Se conserva tu copia; no se sobrescribió Drive.":status==403?"Tu cuenta no tiene permiso para esta operación.":status==401?"La sesión caducó. Vuelve a iniciar con Google.":$"No se completó la operación ({status}). Se conserva tu copia local.");}return response;}}
+ async Task<HttpResponseMessage> Send(HttpRequestMessage request,CancellationToken ct,bool auth=true){using(request){if(auth){if(Session==null||Session.ExpiresAt<=DateTimeOffset.UtcNow.ToUnixTimeSeconds())throw new IOException("Inicia sesión de nuevo. Tus borradores se conservan.");request.Headers.Authorization=new("Bearer",Session.Session);}var response=await http.SendAsync(request,ct);if(!response.IsSuccessStatusCode){var status=(int)response.StatusCode;response.Dispose();throw new StudioApiException(status,status==409?"Conflicto: hay una versión más reciente. Se conserva tu copia; no se sobrescribió Drive.":status==403?"Tu cuenta no tiene permiso para esta operación.":status==401?"La sesión caducó. Vuelve a iniciar con Google.":$"No se completó la operación ({status}). Se conserva tu copia local.");}return response;}}
  async Task<T> JsonRequest<T>(HttpMethod method,string path,object? body=null,CancellationToken ct=default,bool auth=true){using var r=await Send(new(method,path){Content=body==null?null:JsonContent.Create(body)},ct,auth);return (await r.Content.ReadFromJsonAsync<T>(Json,ct))!;}
- public Task<MobileStart> Start(string proof,CancellationToken ct)=>JsonRequest<MobileStart>(HttpMethod.Post,"v1/mobile/start",new{proofHash=Hash(proof)},ct,false);
- public async Task<StudioSession?> Poll(string id,string proof,CancellationToken ct){using var r=await Send(new(HttpMethod.Post,"v1/mobile/poll"){Content=JsonContent.Create(new{id,proof})},ct,false);if((int)r.StatusCode==202)return null;return await r.Content.ReadFromJsonAsync<StudioSession>(Json,ct);}
+ public Task<MobileStart> Start(string proof,CancellationToken ct)=>JsonRequest<MobileStart>(HttpMethod.Post,"v1/mobile/start",new{proofHash=Hash(proof),returnToApp=true},ct,false);
+ public async Task<StudioSession?> Poll(string id,string proof,CancellationToken ct){using var r=await Send(new(HttpMethod.Post,"v1/mobile/poll"){Content=JsonContent.Create(new{id,proof,retainResult=true})},ct,false);if((int)r.StatusCode==202)return null;return await r.Content.ReadFromJsonAsync<StudioSession>(Json,ct);}
+ public Task<JsonElement> CompleteLogin(string id,string proof,CancellationToken ct)=>JsonRequest<JsonElement>(HttpMethod.Post,"v1/mobile/ack",new{id,proof},ct,false);
+ public Task<StudioProfile> UpdateJobTitle(string jobTitle)=>JsonRequest<StudioProfile>(HttpMethod.Patch,"v1/me/profile",new{jobTitle});
  public Task<StudioProfile> Profile()=>JsonRequest<StudioProfile>(HttpMethod.Get,"v1/me");
  public Task<List<StudioProject>> Projects()=>JsonRequest<List<StudioProject>>(HttpMethod.Get,"v1/projects");
  public Task<List<RemoteDocument>> Documents(string project)=>JsonRequest<List<RemoteDocument>>(HttpMethod.Get,$"v1/projects/{project}/documents");

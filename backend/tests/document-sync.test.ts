@@ -9,3 +9,17 @@ test('a failed pair remains unpublished and resumes without duplicating the firs
 test('retry refuses a remotely altered incomplete snapshot',async()=>{const f=await fixture();try{await f.call('/v1/admin/projects/ensure-cheatguys',{});const url=`/v1/projects/${project}/documents/${id}`;f.failUpload(2);assert.equal((await f.call(url,payload())).status,502);f.contents.set([...f.contents.keys()][0]!,new TextEncoder().encode('changed externally'));assert.equal((await f.call(url,payload())).status,409);assert.equal((f.db.prepare('SELECT count(*) n FROM api_documents').get() as any).n,0);}finally{f.db.close();}});
 function payload(text='Acción',base=''){const f=new FormData();f.set('metadata',JSON.stringify({Id:id,Identity:{ProjectId:project},Season:1,Title:'Ensayo',Scenes:[{}]}));f.set('baseHash',base);f.set('cgs',new File([JSON.stringify({Id:id,Identity:{ProjectId:project},Season:1,Title:'Ensayo',Scenes:[{Blocks:[{Text:text}]}]})],'test.cgs.json'));f.set('word',new File(['word fixture'],'test.docx'));return f;}
 test('API publishing checks identity and conflicts and reuses snapshots',async()=>{const f=await fixture();try{await f.call('/v1/admin/projects/ensure-cheatguys',{});const url=`/v1/projects/${project}/documents/${id}`;assert.equal((await f.call(url,payload(),false)).status,401);const one=await f.call(url,payload());assert.equal(one.status,200);const row=await one.json() as any;assert.ok(row.hash&&row.cgs_id&&row.word_id);assert.equal((await f.call(url,payload())).status,200);assert.equal((await f.call(url,payload('Otro'))).status,409);assert.equal((await f.call(url,payload('Otro',row.hash))).status,200);const wrong=payload();wrong.set('metadata',JSON.stringify({Id:'wrong'}));assert.equal((await f.call(url,wrong)).status,400);const listing=await f.call(`/v1/projects/${project}/documents`,undefined,true,'GET');assert.equal((await listing.json() as any[]).length,1);}finally{f.db.close();}});
+
+test('document listing includes episode and category bound to its exact published hash',async()=>{
+ const f=await fixture();try{await f.call('/v1/admin/projects/ensure-cheatguys',{});const data=payload();const manifest=JSON.parse(String(data.get('metadata')));manifest.Episode='12';manifest.Identity.Category='Episode';data.set('metadata',JSON.stringify(manifest));
+ const result=await f.call(`/v1/projects/${project}/documents/${id}`,data);assert.equal(result.status,200);
+ let rows=await (await f.call(`/v1/projects/${project}/documents`,undefined,true,'GET')).json() as any[];assert.equal(rows[0].episode,'12');assert.equal(rows[0].category,'Episode');
+ f.db.exec("UPDATE document_details SET hash='stale'");rows=await (await f.call(`/v1/projects/${project}/documents`,undefined,true,'GET')).json() as any[];assert.equal(rows[0].episode,null);
+ }finally{f.db.close();}
+});
+
+test('numeric enum metadata from native publishers preserves the episode category',async()=>{
+ const f=await fixture();try{await f.call('/v1/admin/projects/ensure-cheatguys',{});const data=payload();const manifest=JSON.parse(String(data.get('metadata')));manifest.Identity.Episode='03';manifest.Identity.Category=0;data.set('metadata',JSON.stringify(manifest));
+ const r=await f.call(`/v1/projects/${project}/documents/${id}`,data);assert.equal(r.status,200);const row=await r.json() as any;assert.equal(row.category,'Episode');assert.equal(row.episode,'03');
+ }finally{f.db.close();}
+});
