@@ -1,0 +1,26 @@
+{
+  "SchemaVersion": 5,
+  "Id": "00000000-0000-4000-8000-000000000001",
+  "Identity": {
+    "ProjectId": "00000000-0000-4000-8000-000000000002",
+    "Category": "Episode",
+    "Season": 1,
+    "Episode": "01"
+  },
+  "Title": "Ejemplo de estructura",
+  "Season": 1,
+  "Episode": "01",
+  "Scenes": [
+    {
+      "Id": "00000000-0000-4000-8000-000000000003",
+      "Heading": "INT. LUGAR — DÍA",
+      "Blocks": [
+        {
+          "Id": "00000000-0000-4000-8000-000000000004",
+          "Kind": "Action",
+          "Text": "Acción de ejemplo."
+        }
+      ]
+    }
+  ]
+}

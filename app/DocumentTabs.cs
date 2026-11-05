@@ -81,7 +81,7 @@ public partial class MainWindow
     private void CloseSession(DocumentSession session)
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
-        if(!SaveSession(session)){SwitchSession(session);Error("No se cerró la pestaña porque hay cambios que no se pudieron guardar.");return;}
+        if(!SaveSession(session)||!SaveProductionCopy(session)){SwitchSession(session);Error("No se cerró la pestaña porque hay cambios que no se pudieron guardar.");return;}
         var index=_sessions.IndexOf(session);session.Lock?.Dispose();_sessions.Remove(session);
         if(_sessions.Count==0){_session=new DocumentSession();_sessions.Add(_session);_session.Path=NewDraftPath();AcquireInitialLock();_dirty=true;RenderAll();SaveNow();}
         else if(_session==session){_session=_sessions[Math.Clamp(index,0,_sessions.Count-1)];RenderAll();SaveStatus.Text=_session.SaveStatus;}

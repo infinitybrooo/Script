@@ -25,7 +25,7 @@ public partial class MainWindow
     private void ShowStudioHome()
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
-        if(!_verificationMode)Catalog.EnsureCheatGuys(_baseCharacters);
+        if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
             path=>OpenProject(path),()=>New_Click(this,new()),()=>Open_Click(this,new()),
             (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,

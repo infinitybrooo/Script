@@ -46,6 +46,7 @@ internal sealed class StudioLibraryView:UserControl
     void Welcome()=>Projects();
     internal void Projects()
     {
+        if(_owner is MainWindow main)main.RefreshProductionCatalog();
         _body.Children.Clear();Text(_body,"TU ESPACIO DE TRABAJO",10,true);Text(_body,"Tu próxima historia empieza aquí.",32);Text(_body,"Abre una producción o empieza a escribir por tu cuenta.",15,true);
         var quick=new WrapPanel {Margin=new Thickness(0,8,0,32)};_body.Children.Add(quick);
         void Tile(string title,string subtitle,Wpf.Ui.Controls.SymbolRegular symbol,Action action)

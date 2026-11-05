@@ -15,7 +15,7 @@ dotnet run --project app/CheatGuys.Script.csproj
 Para generar la publicación usada por `installer.iss`, desde la raíz del repositorio:
 
 ```powershell
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.2.1
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.2.2
 ```
 
 ## Inicio y datos

@@ -42,7 +42,7 @@ public partial class MainWindow : Window
 
     public MainWindow(string[] args)
     {
-        _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--configure-identity-client");
+        _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--configure-identity-client")||args.Contains("--export-production-pairs");
         _sessions.Add(_session);
         InitializeComponent();
         WindowTheme.Apply(this);
@@ -63,6 +63,8 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         Loaded += async (_, _) =>
         {
+            if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-production"){VerifyProductionCopies(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-identity"){await RunIdentityChecks(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--configure-identity-client"){try{await _identityAccount.ImportClient(args[1]);File.WriteAllText(args[2],"Configuración de identidad importada y protegida para el usuario de Windows. Sin sesión ni acceso a Drive concedidos.");}catch(Exception){File.WriteAllText(args[2],"FAILED: no se pudo importar la configuración de identidad.");}Close();return;}
             if(args.Length==2&&args[0]=="--preview-studio"){_studioCatalog=new StudioCatalog(args[1]);var sample=Catalog.Create("Proyecto de prueba · sin producción");var path=Catalog.CreateDocument(sample.ProjectId,"CheatSad!",ScriptCategory.Minisode,4,"14");OpenProject(path);ShowStudioHome();return;}
@@ -316,7 +318,7 @@ public partial class MainWindow : Window
         catch(Exception ex){next?.Dispose();Error("No se pudo guardar la copia. El proyecto actual permanece abierto.",ex);}
     }
     private void OnClosing(object? sender,CancelEventArgs e)
-    { if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave()){e.Cancel=true;return;} _externalPoll.Stop();_autosave.Stop();foreach(var session in _sessions)if(!SaveSession(session)){e.Cancel=true;SwitchSession(session);if(!_verificationMode)_externalPoll.Start();Error("Hay cambios sin guardar en esta pestaña. Usa Guardar copia antes de cerrar.");return;}SaveWorkspace();foreach(var session in _sessions)session.Lock?.Dispose();_isClosing=true; }
+    { if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave()){e.Cancel=true;return;} _externalPoll.Stop();_autosave.Stop();foreach(var session in _sessions)if(!SaveSession(session)||!SaveProductionCopy(session)){e.Cancel=true;SwitchSession(session);if(!_verificationMode)_externalPoll.Start();Error("Hay cambios sin guardar en esta pestaña. Usa Guardar copia antes de cerrar.");return;}SaveWorkspace();foreach(var session in _sessions)session.Lock?.Dispose();_isClosing=true; }
     private void Focus_Click(object sender,RoutedEventArgs e)
     {
         _focus=!_focus;ApplyPanelLayout();

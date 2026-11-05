@@ -2,7 +2,7 @@
  <PropertyGroup>
   <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF>
   <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>CheatGuys.Script</AssemblyName>
-  <Version>1.2.1</Version><ApplicationIcon>Assets/cheatguys-script.ico</ApplicationIcon><Description>Infinity Brothers Script Editor</Description>
+  <Version>1.2.2</Version><ApplicationIcon>Assets/cheatguys-script.ico</ApplicationIcon><Description>Infinity Brothers Script Editor</Description>
  </PropertyGroup>
  <ItemGroup><Resource Include="Assets/cheatguys-script.ico" /><Resource Include="Assets/cheatguys-script.png" /></ItemGroup>
  <ItemGroup><Content Include="Notices/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
