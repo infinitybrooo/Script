@@ -70,6 +70,8 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         return response({session,expiresAt,user:{sub:user.sub,displayName:user.display_name,role:user.role},foundersReady:await readiness(env)});
       }
       const user=await userFor(request,env);
+      const lab=/^\/v1\/collaboration\/lab\/([a-f0-9-]{36})$/.exec(path);
+      if(lab){if(user.role!=='administrator')throw new ApiError(403,'administrator_required');if(request.method!=='GET')throw new ApiError(405,'method_not_allowed');const headers=new Headers({Upgrade:request.headers.get('Upgrade')??'', 'x-lab-member':JSON.stringify({sub:user.sub,name:user.display_name,sessionHash:await hash(request.headers.get('Authorization')!.slice(7))})});return await env.COLLAB_LAB.getByName(lab[1]!).fetch(new Request('https://lab/socket',{headers}));}
       if(request.method==="GET"&&path==="/v1/me")return response({sub:user.sub,displayName:user.display_name,role:user.role,foundersReady:await readiness(env)});
       if(request.method==="POST"&&path==="/v1/logout"){
         await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(request.headers.get("Authorization")!.slice(7))).run();return response({signedOut:true});

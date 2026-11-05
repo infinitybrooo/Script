@@ -37,8 +37,8 @@ internal sealed partial class StudioAccount
     const string ExpectedClient="942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com";
     readonly HttpClient _http;
     readonly ProtectedTokenStore _store;
-    internal StudioAccount(string? folder=null,HttpMessageHandler? handler=null)
-    {_http=new HttpClient(handler??new HttpClientHandler()){BaseAddress=Endpoint,Timeout=TimeSpan.FromMinutes(3)};_store=new(folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Identity"));}
+    internal StudioAccount(string? folder=null,HttpMessageHandler? handler=null,Uri? testEndpoint=null)
+    {_http=new HttpClient(handler??new HttpClientHandler()){BaseAddress=testEndpoint??Endpoint,Timeout=TimeSpan.FromMinutes(3)};_store=new(folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Identity"));}
     StudioSession? _session;
     static readonly JsonSerializerOptions JsonOptions=new(){PropertyNameCaseInsensitive=true};
     internal async Task<bool> HasClient()=>await _store.GetAsync<ClientSecrets>("identity-client") is not null;

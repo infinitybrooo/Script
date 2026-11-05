@@ -68,6 +68,8 @@ public partial class MainWindow : Window
             if(args.Length==3&&args[0]=="--migrate-production-api"){MigrateProductionApi(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-api-production"){await AuditProductionApi(args[1],args[2]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-api-sync"){await RunApiSyncChecks(args[1]);Close();return;}
+            if(args.Length==3&&args[0]=="--verify-collaboration"){await VerifyCollaboration(args[1],args[2]);Close();return;}
+            if(args.Length==3&&args[0]=="--verify-collaboration-official"){await VerifyOfficialCollaboration(args[1],args[2]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-identity"){await RunIdentityChecks(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--configure-identity-client"){try{await _identityAccount.ImportClient(args[1]);File.WriteAllText(args[2],"Configuración de identidad importada y protegida para el usuario de Windows. Sin sesión ni acceso a Drive concedidos.");}catch(Exception){File.WriteAllText(args[2],"FAILED: no se pudo importar la configuración de identidad.");}Close();return;}
             if(args.Length==2&&args[0]=="--preview-studio"){_studioCatalog=new StudioCatalog(args[1]);var sample=Catalog.Create("Proyecto de prueba · sin producción");var path=Catalog.CreateDocument(sample.ProjectId,"CheatSad!",ScriptCategory.Minisode,4,"14");OpenProject(path);ShowStudioHome();return;}
