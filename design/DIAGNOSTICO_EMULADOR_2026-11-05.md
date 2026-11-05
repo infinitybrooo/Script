@@ -1,5 +1,11 @@
 # Reintento del emulador Android — 5 de noviembre de 2026
 
+## Actualización posterior: aceleración habilitada y pruebas completadas
+
+El propietario habilitó SVM y Windows Hypervisor Platform. `emulator -accel-check` confirmó WHPX disponible (código 0). Arrancaron AVD Android 10/API 29 y Android 16/API 36 con aceleración y ADB. Se reprodujo el cierre del APK 0.1.0 y se verificó su corrección en el APK Release 0.1.1 en ambos sistemas. Véanse [la evidencia nativa y sus límites](ANDROID_PRIVADO_0.1.1.md).
+
+Los apartados siguientes conservan el diagnóstico previo a esa intervención; la ausencia de dispositivos y el bloqueo de arranque descritos abajo ya no son el estado actual.
+
 ## Resultado
 
 No se consiguió iniciar Android ni instalar la APK en un dispositivo emulado. Los fallos ocurren en QEMU antes de cargar el sistema; esta prueba no ejecutó el código de Infinity Script. La APK distribuida y los documentos de producción permanecen sin cambios.

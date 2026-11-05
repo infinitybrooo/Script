@@ -1,0 +1,8 @@
+{
+  "Serial": "emulator-5556",
+  "Package": "studio.infinitybrothers.script",
+  "Pid": "6098",
+  "Sha256": "bdad23f2938605e77d4a761d6d61d089c82669b6ed3f48b3dd0838ddc9baa461",
+  "Android": "16",
+  "Result": "PASS: instalación, arranque y biblioteca"
+}

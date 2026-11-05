@@ -1,5 +1,7 @@
 # Infinity Script para Android — APK privada 0.1.0
 
+**Versión histórica sustituida por [0.1.1](ANDROID_PRIVADO_0.1.1.md).** El APK 0.1.0 presentó un cierre al iniciar, reproducido en el emulador. Utilizar la descarga 0.1.1; este documento conserva el alcance y las comprobaciones de la entrega inicial.
+
 5 de noviembre de 2026. Primera compilación del producto Android, con .NET MAUI 10, interfaz nativa oscura y el núcleo de documentos de Windows. **Edición preliminar: compilada y comprobada a nivel de código, todavía sin aceptación en dispositivos reales.**
 
 ## Descarga privada

@@ -53,17 +53,17 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**Primera APK privada: 0.1.0**, desarrollada con .NET MAUI y el núcleo compartido de Windows.
+**APK privada actual: 0.1.1**, desarrollada con .NET MAUI y el núcleo compartido de Windows. Corrige el cierre al iniciar de la 0.1.0.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
-- [Descargar APK privada 0.1.0](https://drive.google.com/file/d/1bLRa7Z0vUi7ZxubfQaM3coEHUGSbt4TM/view): 64 MB; acceso con la cuenta oficial del estudio.
+- [Descargar APK privada 0.1.1](https://drive.google.com/file/d/1BglRrEwyN4w6IGT5IT7R204Nzah2LQDz/view): 63,9 MB; acceso con la cuenta oficial del estudio. Mantiene la firma y actualiza la instalación anterior.
 - Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
 - Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
 - Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.
 
-**Versión preliminar pendiente de instalación y prueba en los dispositivos reales.** La compilación, firma y pruebas de código no sustituyen la comprobación visual, del teclado y de sincronización Windows/Android. El emulador no completó su arranque y no se cambiaron BIOS ni seguridad de Windows.
+**Instalación y arranque verificados con el APK Release en emuladores Android 10 y Android 16**, además de escritura, teclado, reapertura y conservación de cambios locales. Se corrigieron la navegación y los recortes de barras al volver de otras pantallas. El propietario habilitó la aceleración del equipo para estas pruebas. Siguen pendientes la aceptación en los teléfonos/tablet y el inicio Google y sincronización Windows/Android desde un dispositivo móvil.
 
-Consulta [alcance, pruebas y pendientes de Android 0.1.0](design/ANDROID_PRIVADO_0.1.0.md), [el plan visual y técnico](design/PLAN_ANDROID_INTERFAZ_Y_ARQUITECTURA.md) y [el entorno de compilación](design/ENTORNO_ANDROID_PRIVADO.md).
+Consulta [correcciones, capturas reales y pruebas de Android 0.1.1](design/ANDROID_PRIVADO_0.1.1.md), [alcance funcional inicial](design/ANDROID_PRIVADO_0.1.0.md), [el plan visual y técnico](design/PLAN_ANDROID_INTERFAZ_Y_ARQUITECTURA.md) y [el entorno de compilación](design/ENTORNO_ANDROID_PRIVADO.md).
 
 ## Desarrollo local
 
