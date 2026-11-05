@@ -53,9 +53,17 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-El entorno Android está preparado para compilar APK de prueba; la aceleración del emulador requiere completar su controlador en Windows. **Todavía no existe una APK funcional del editor**. La primera distribución será privada; no se ha publicado nada en Google Play. La aplicación mínima de comprobación del entorno no forma parte del producto.
+**Primera APK privada: 0.1.0**, desarrollada con .NET MAUI y el núcleo compartido de Windows.
 
-Consulta [el entorno de compilación Android](design/ENTORNO_ANDROID_PRIVADO.md).
+- [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
+- [Descargar APK privada 0.1.0](https://drive.google.com/file/d/1bLRa7Z0vUi7ZxubfQaM3coEHUGSbt4TM/view): 64 MB; acceso con la cuenta oficial del estudio.
+- Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
+- Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
+- Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.
+
+**Versión preliminar pendiente de instalación y prueba en los dispositivos reales.** La compilación, firma y pruebas de código no sustituyen la comprobación visual, del teclado y de sincronización Windows/Android. El emulador no completó su arranque y no se cambiaron BIOS ni seguridad de Windows.
+
+Consulta [alcance, pruebas y pendientes de Android 0.1.0](design/ANDROID_PRIVADO_0.1.0.md), [el plan visual y técnico](design/PLAN_ANDROID_INTERFAZ_Y_ARQUITECTURA.md) y [el entorno de compilación](design/ENTORNO_ANDROID_PRIVADO.md).
 
 ## Desarrollo local
 

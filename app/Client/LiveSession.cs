@@ -1,0 +1,33 @@
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using CheatGuys.Script.Core;
+namespace InfinityScript.Client;
+public record RemoteElement(string Value,int Revision);
+public sealed class LiveSession : IDisposable
+{
+ readonly ClientWebSocket socket=new();readonly SemaphoreSlim sends=new(1);readonly CancellationTokenSource stop=new();readonly string file;
+ static readonly JsonSerializerOptions Json=new(){PropertyNameCaseInsensitive=true};
+ Dictionary<string,RemoteElement> known=[];Dictionary<string,int> bases=[];Dictionary<string,JsonElement> comments=[];JsonElement? operation;
+ public bool Ready {get;private set;}public bool Conflict {get;private set;}public bool Pending=>operation!=null||bases.Count>0;
+ public string Status {get;private set;}="Conectando…";public List<JsonElement> History {get;private set;}=[];public string Presence {get;private set;}="";
+ public Action<JsonElement>? Message;public Action<string>? Disconnected;
+ public LiveSession(string file){this.file=file;if(File.Exists(file)){using var data=JsonDocument.Parse(File.ReadAllText(file));bases=data.RootElement.GetProperty("bases").Deserialize<Dictionary<string,int>>()??[];known=data.RootElement.GetProperty("known").Deserialize<Dictionary<string,RemoteElement>>(Json)??[];if(data.RootElement.TryGetProperty("comments",out var storedComments))comments=storedComments.Deserialize<Dictionary<string,JsonElement>>()??[];if(data.RootElement.TryGetProperty("operation",out var op)&&op.ValueKind==JsonValueKind.Object)operation=op.Clone();}}
+ public async Task Connect(StudioSession session,ScriptProject doc){socket.Options.SetRequestHeader("Authorization","Bearer "+session.Session);var uri=new Uri(StudioClient.Endpoint.ToString().Replace("https://","wss://")+$"v1/projects/{doc.Identity!.ProjectId}/documents/{doc.Id}/live");await socket.ConnectAsync(uri,stop.Token);_ = Receive();}
+ async Task Receive(){try{var buffer=new byte[32768];while(!stop.IsCancellationRequested){using var output=new MemoryStream();WebSocketReceiveResult result;do{result=await socket.ReceiveAsync(buffer,stop.Token);if(result.MessageType==WebSocketMessageType.Close)throw new IOException("Colaboración desconectada");output.Write(buffer,0,result.Count);if(output.Length>6*1024*1024)throw new IOException("Respuesta colaborativa demasiado grande");}while(!result.EndOfMessage);using var data=JsonDocument.Parse(output.ToArray());Message?.Invoke(data.RootElement.Clone());}}catch(Exception ex)when(ex is IOException or WebSocketException or OperationCanceledException){Ready=false;if(!stop.IsCancellationRequested)Disconnected?.Invoke("Sin conexión · copia local conservada");}}
+ public async Task Send(object value){await sends.WaitAsync(stop.Token);try{await socket.SendAsync(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(value)),WebSocketMessageType.Text,true,stop.Token);}finally{sends.Release();}}
+ public void Capture(ScriptProject doc){if(!Ready)return;foreach(var e in SharedScript.Elements(doc))if(!known.TryGetValue(e.Key,out var prior)||prior.Value!=e.Value)bases.TryAdd(e.Key,prior?.Revision??0);Persist();}
+ public async Task Flush(ScriptProject doc){Capture(doc);if(!Ready||Conflict)return;foreach(var c in comments.Values)await Send(c);if(operation!=null){await Send(operation.Value);return;}var current=SharedScript.Elements(doc);var changes=bases.Select(b=>new{key=b.Key,@base=b.Value,value=current.GetValueOrDefault(b.Key)}).Where(c=>c.value!=null).ToArray();if(changes.Length==0)return;operation=JsonSerializer.SerializeToElement(new{type="edit",opId=Guid.NewGuid(),changes});Persist();await Send(operation.Value);}
+ public async Task<ScriptProject?> Accept(JsonElement msg,ScriptProject doc,bool unsynced){var type=msg.GetProperty("type").GetString();if(type=="presence"){Presence=string.Join(" · ",msg.GetProperty("members").EnumerateArray().Select(p=>p.GetProperty("name").GetString()).Distinct());return null;}if(!msg.TryGetProperty("values",out var v))return null;var remote=v.Deserialize<Dictionary<string,RemoteElement>>(Json)??[];if(remote.Count==0){if(type=="ack"){Conflict=true;Status="No se pudo iniciar: revisa tus permisos";return null;}await Send(new{type="init",opId=Guid.NewGuid(),values=SharedScript.Elements(doc)});return null;}
+ if(type=="ack"&&msg.TryGetProperty("opId",out var commentId)&&comments.ContainsKey(commentId.GetString()??"")){if(msg.GetProperty("status").GetString() is "accepted" or "duplicate")comments.Remove(commentId.GetString()!);else Status="Comentario pendiente: revisa tus permisos";}Capture(doc);var local=SharedScript.Elements(doc);if(type=="ack"&&operation!=null&&msg.GetProperty("opId").GetString()==operation.Value.GetProperty("opId").GetString()){var status=msg.GetProperty("status").GetString();if(status is "accepted" or "duplicate"){foreach(var c in operation.Value.GetProperty("changes").EnumerateArray()){var key=c.GetProperty("key").GetString()!;if(local.GetValueOrDefault(key)==c.GetProperty("value").GetString())bases.Remove(key);else bases[key]=remote[key].Revision;}operation=null;}else{Conflict=true;Status="Conflicto · ambas versiones se conservan";}}
+ if(!Ready&&bases.Count==0&&unsynced)foreach(var pair in local)if(remote.GetValueOrDefault(pair.Key)?.Value!=pair.Value)bases[pair.Key]=0;
+ var merged=remote.ToDictionary(p=>p.Key,p=>p.Value.Value);foreach(var key in bases.Keys)if(local.TryGetValue(key,out var value))merged[key]=value;
+ known=remote;Ready=true;History=msg.GetProperty("history").EnumerateArray().Select(j=>j.Clone()).ToList();if(!Conflict)Status=Pending?"Colaboración · cambios pendientes":"Colaboración · confirmada; Drive por publicar";Persist();
+ if(merged.Count==local.Count&&merged.All(p=>local.GetValueOrDefault(p.Key)==p.Value))return null;
+ try{var applied=SharedScript.Apply(doc,merged);return ProjectEquivalence.SameContent(doc,applied)?null:applied;}catch(InvalidDataException){Conflict=true;Status="Conflicto de estructura · conserva tu copia y revisa";return null;}
+ }
+ public async Task Comment(string target,string kind,string text){var op=JsonSerializer.SerializeToElement(new{type="comment",opId=Guid.NewGuid(),target,kind,text});comments[op.GetProperty("opId").GetString()!]=op;Persist();if(Ready)await Send(op);}
+ public async Task<ScriptProject> TakeRemote(ScriptProject local){bases.Clear();operation=null;Conflict=false;Persist();await Task.CompletedTask;return SharedScript.Apply(local,known.ToDictionary(p=>p.Key,p=>p.Value.Value));}
+ void Persist(){var temp=file+".tmp";File.WriteAllText(temp,JsonSerializer.Serialize(new{known,bases,operation,comments}));File.Move(temp,file,true);}
+ public void Dispose(){stop.Cancel();socket.Abort();socket.Dispose();stop.Dispose();}
+}

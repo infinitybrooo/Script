@@ -47,8 +47,9 @@ export class DriveFolders {
   async generate():Promise<string>{const r=await this.call('files/generateIds?count=1&space=drive&type=files');if(!validId(r.ids?.[0]))throw new ApiError(502,"drive_unavailable");return r.ids[0];}
   async create(id:string,parent:string,n:string):Promise<Folder>{return await this.call('files?fields=id,name,mimeType,parents',{method:'POST',body:JSON.stringify({id,name:n,mimeType:folderType,parents:[parent]})});}
 }
-export async function studioProjects(env:Env):Promise<unknown[]> {
-  const projects=(await env.DB.prepare("SELECT id,name,provider,system_key,drive_folder_id,drive_folder_name,storage_state FROM projects ORDER BY system_key IS NULL,name").all()).results;
+type StoredProject={id:string;name:string;provider:string;system_key:string|null;drive_folder_id:string|null;drive_folder_name:string|null;storage_state:string};
+export async function studioProjects(env:Env) {
+  const projects=(await env.DB.prepare("SELECT id,name,provider,system_key,drive_folder_id,drive_folder_name,storage_state FROM projects ORDER BY system_key IS NULL,name").all<StoredProject>()).results;
   const layouts=(await env.DB.prepare("SELECT project_id,key,path,drive_id FROM project_storage_layout ORDER BY path").all<{project_id:string;key:string;path:string;drive_id:string}>()).results;
   return projects.map(p=>({...p,folders:layouts.filter(f=>f.project_id===p.id).map(f=>({key:f.key,path:f.path,driveId:f.drive_id}))}));
 }

@@ -1,3 +1,5 @@
+import {issueSession} from "./session";
+import {mobileAuth,mobileCallback} from "./mobile-auth";
 import {documentSync} from "./document-sync";
 import {profile,nativeScript} from './profiles';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
@@ -27,7 +29,8 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       const path = new URL(request.url).pathname;
-      if(request.method==="GET"&&path==="/v1/drive/oauth/callback")return await driveCallback(request,env,verify,googleFetch);
+      if(request.method==="GET"&&path==="/v1/drive/oauth/callback"){if(new URL(request.url).searchParams.get("state")?.startsWith("mobile."))return await mobileCallback(request,env,verify,googleFetch);return await driveCallback(request,env,verify,googleFetch);}
+      const mobile=await mobileAuth(request,env,path);if(mobile)return mobile;
       if (request.method === "GET" && path === "/health") return response({service:"infinity-script-api",stage:"staging",googleConfigured:!!env.GOOGLE_CLIENT_ID,centralSync:true,collaboration:false});
       if (request.method === "POST" && path === "/v1/auth/challenge") {
         if (!env.GOOGLE_CLIENT_ID) throw new ApiError(503,"google_not_configured");
@@ -47,30 +50,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         if(!payload.sub||payload.email_verified!==true||typeof payload.email!=="string"||payload.nonce!==body.nonce)throw new ApiError(401,"identity_not_verified");
         const challenge=await env.DB.prepare("UPDATE login_challenges SET consumed=1 WHERE id=? AND nonce_hash=? AND expires_at>? AND consumed=0 RETURNING id").bind(body.challengeId,await hash(body.nonce),now()).first();
         if(!challenge)throw new ApiError(401,"login_challenge_invalid");
-        const email=payload.email.toLowerCase();
-        const founder=await env.DB.prepare("SELECT email,verified_sub FROM founder_candidates WHERE email=?").bind(email).first<{email:string;verified_sub:string|null}>();
-        if(founder&&founder.verified_sub!==null&&founder.verified_sub!==payload.sub)throw new ApiError(403,"founder_identity_mismatch");
-        let user=await env.DB.prepare("SELECT * FROM users WHERE sub=?").bind(payload.sub).first<User>();
-        if(founder&&!user){
-          await env.DB.batch([
-            env.DB.prepare("INSERT INTO users(sub,email,display_name,role,active,verified_at) SELECT ?,?,?,'administrator',1,? WHERE EXISTS(SELECT 1 FROM founder_candidates WHERE email=? AND (verified_sub IS NULL OR verified_sub=?))").bind(payload.sub,email,String(payload.name??email),now(),email,payload.sub),
-            env.DB.prepare("UPDATE founder_candidates SET verified_sub=?,verified_at=? WHERE email=? AND (verified_sub IS NULL OR verified_sub=?)").bind(payload.sub,now(),email,payload.sub)
-          ]);
-          user=await env.DB.prepare("SELECT * FROM users WHERE sub=?").bind(payload.sub).first<User>();
-        }
-        if(!founder&&!user){
-          await env.DB.batch([
-            env.DB.prepare("INSERT INTO users(sub,email,display_name,role,active,verified_at) SELECT ?,?,?,role,1,? FROM invitations WHERE email=? AND status='pending' AND expires_at>? ON CONFLICT DO NOTHING").bind(payload.sub,email,String(payload.name??email),now(),email,now()),
-            env.DB.prepare("UPDATE invitations SET status='accepted',accepted_sub=? WHERE email=? AND status='pending' AND expires_at>? AND EXISTS(SELECT 1 FROM users WHERE sub=? AND email=?)").bind(payload.sub,email,now(),payload.sub,email)
-          ]);
-          user=await env.DB.prepare("SELECT * FROM users WHERE sub=?").bind(payload.sub).first<User>();
-        }
-        if(!user||!user.active)throw new ApiError(403,"user_not_authorized");
-        const picture=typeof payload.picture==='string'&&/^https:\/\/[^/]*googleusercontent\.com\//.test(payload.picture)&&payload.picture.length<2048?payload.picture:'';
-        await env.DB.prepare("INSERT INTO user_profiles(user_sub,picture_url) VALUES(?,?) ON CONFLICT(user_sub) DO UPDATE SET picture_url=excluded.picture_url").bind(user.sub,picture).run();
-        const session=randomToken(),expiresAt=now()+8*3600;
-        await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now()),env.DB.prepare("INSERT INTO sessions VALUES(?,?,?)").bind(await hash(session),user.sub,expiresAt)]);
-        return response({session,expiresAt,user:{sub:user.sub,displayName:user.display_name,role:user.role},foundersReady:await readiness(env)});
+        return await issueSession(payload,env);
       }
       const user=await userFor(request,env);
       const lab=/^\/v1\/collaboration\/lab\/([a-f0-9-]{36})$/.exec(path);
