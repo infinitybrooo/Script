@@ -53,7 +53,7 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-El entorno Android está preparándose y verificándose por separado. **Todavía no existe una APK funcional del editor**. La primera distribución será privada; no se ha publicado nada en Google Play. La aplicación mínima de comprobación del entorno no forma parte del producto.
+El entorno Android está preparado para compilar APK de prueba; la aceleración del emulador requiere completar su controlador en Windows. **Todavía no existe una APK funcional del editor**. La primera distribución será privada; no se ha publicado nada en Google Play. La aplicación mínima de comprobación del entorno no forma parte del producto.
 
 Consulta [el entorno de compilación Android](design/ENTORNO_ANDROID_PRIVADO.md).
 
@@ -82,3 +82,4 @@ Los cambios se trabajan localmente y se respaldan mediante commits. Documentaci�
 - [Cierre técnico de etapa 2](design/CIERRE_TECNICO_ETAPA_2.md).
 - [Drive API y sus límites](design/DRIVE_API_1.2.3.md).
 - [Colaboración nativa, perfil e historial](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
+
