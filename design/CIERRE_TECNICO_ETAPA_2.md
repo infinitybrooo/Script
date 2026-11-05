@@ -8,7 +8,7 @@ Se entrega autenticación Google, administración WPF, permisos por proyecto y a
 
 Carpeta oficial de producción: https://drive.google.com/drive/folders/1F4ahuP3LjJCEYo_pyafxql6AQCTL0RhP
 
-El cierre es técnico, con una excepción de aceptación expresamente aplazada por el usuario: Ángel aún no ha realizado su primer inicio real. No se presenta esa prueba como superada ni se activa el bloqueo local. La aceptación completa del plan maestro sigue condicionada a esa comprobación.
+La comprobación fundadora pendiente se completó el 5 de noviembre de 2026: consulta directa de D1 confirma que Ángel Hernández y Ramón Hernández están vinculados a sus identidades Google verificadas, con rol administrator, active=1 y una sesión válida cada uno. La consulta fue de solo lectura (cero escrituras). Las restricciones locales no se activan como efecto lateral de esta comprobación. La entrega de etapa 2 queda lista para aceptación del usuario, con los límites documentados abajo.
 
 ## Funciones implementadas y módulos
 
@@ -37,7 +37,7 @@ Migración 0005_api_documents.sql aplicada a infinity-script-staging. Respaldo p
 
 ## Límites, riesgos y asuntos pendientes
 
-1. Ángel probará el acceso después; las restricciones locales permanecen desactivadas por la instrucción del usuario. El backend privado sí exige sesión activa y permisos en cada solicitud. Los archivos ya descargados son copias locales y no se borran al revocar acceso: se bloquean las operaciones futuras del servidor. No existe borrado remoto de caché ni protección DRM.
+1. Ambos fundadores completaron el acceso; las restricciones locales permanecen desactivadas y su activación requiere una decisión explícita. El backend privado sí exige sesión activa y permisos en cada solicitud. Los archivos ya descargados son copias locales y no se borran al revocar acceso: se bloquean las operaciones futuras del servidor. No existe borrado remoto de caché ni protección DRM.
 2. OAuth de Drive permanece en Testing y puede exigir renovar autorización. No se activó facturación ni se promovió el servicio a producción.
 3. Sin internet se puede editar la caché y el guardado local continúa. El cierre de un guion de producción se impide si falta confirmar su pareja en Drive; queda un marcador para reintentar. No se confunde pendiente con sincronizado.
 4. Límite de 5 MiB por archivo y 12 MiB por solicitud. Las revisiones completas ocupan espacio; no hay limpieza automática ni una interfaz de restauración del historial remoto. Los respaldos de resolución están en Library/SyncBackups.
@@ -47,7 +47,7 @@ Migración 0005_api_documents.sql aplicada a infinity-script-staging. Respaldo p
 
 ## Siguiente etapa
 
-Recomendación: validar la entrega instalada y completar la prueba de Ángel cuando esté disponible. La colaboración en tiempo real y Android requieren aprobación independiente para iniciar la etapa 3. No se instalaron dependencias nuevas para esta entrega.
+Recomendación: aceptar la entrega instalada y comenzar, previa aprobación, un prototipo controlado de colaboración. La colaboración en tiempo real y Android requieren aprobación independiente para iniciar la etapa 3. No se instalaron dependencias nuevas para esta entrega.
 
 ## Entrega instalada y respaldo
 
@@ -56,3 +56,7 @@ Se instaló 1.2.3+baf9881b84a9c4f6df9f560d2ae5e2f7527c764f en C:/Users/Ramon/App
 Se abrió la instalación mediante el escritorio con una sola ventana inicial. Mostró CheatGuys con 82 guiones y 81 personajes, estado Drive API del estudio · consulta confirmada. Inicio → Sincronización → Actualizar y reintentar pendientes volvió a consultar realmente el servicio y mostró 82 con confirmación registrada · 0 por revisar. Los nueve ensayos de sincronización y el ensayo de pareja/discubrimiento también pasaron sobre el ejecutable publicado.
 
 Código y documentación respaldados en https://github.com/infinitybrooo/Script, commit de implementación baf9881. Registros de instalación, hashes y pruebas permanecen en la carpeta local de resultados; no contienen tokens ni se distribuyen con los guiones. El servicio desplegado continúa siendo únicamente infinity-script-api-staging; health informa sincronización de archivos activa y colaboración desactivada.
+
+## Verificación final de fundadores
+
+El servidor registra dos fundadores distintos verificados, ambos administradores activos y con sesión válida. Se retiró el pendiente de Ángel. No se cambiaron permisos, configuración de acceso, secretos ni la base de datos durante esta comprobación. La etapa 3 continúa sin iniciar.

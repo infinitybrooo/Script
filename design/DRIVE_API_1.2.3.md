@@ -27,6 +27,6 @@ app/ApiProduction.cs: publicación, caché, descarga, auditoría. app/ApiSyncWin
 
 5 MiB por archivo, 12 MiB por solicitud; usuarios autenticados y permisos por proyecto. No hay edición simultánea ni CRDT, sincronización continua entre equipos, limpieza de versiones, sincronización de fichas/carátulas. La descarga se realiza al iniciar o desde Sincronización; los documentos abiertos se conservan. La publicación muestra progreso cancelable. Los proyectos registrados con raíz de Drive lista obtienen caché automática separada; los proyectos locales no se publican. La organización de revisiones utiliza Producción Script Editor dentro de la raíz elegida.
 
-La aplicación OAuth sigue en Testing y puede requerir renovar autorización de Drive. No se activaron facturación ni recursos de la página pública. ENFORCE_ACCESS continúa desactivado para la aplicación local; los endpoints privados siempre verifican sesión y permisos. El inicio de Ángel sigue pendiente.
+La aplicación OAuth sigue en Testing y puede requerir renovar autorización de Drive. No se activaron facturación ni recursos de la página pública. ENFORCE_ACCESS continúa desactivado para la aplicación local; los endpoints privados siempre verifican sesión y permisos. Ángel y Ramón ya completaron el inicio; ambos fundadores están verificados en el servidor.
 
 Los archivos que Work suba directamente con un conector de Drive no se registran solos en el manifiesto. La skill entrega una pareja compatible y exige publicación por el backend o incorporación desde el editor, sin prometer integración inexistente.
