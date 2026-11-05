@@ -37,3 +37,7 @@ La prueba final requiere dos identidades Google reales en la misma sala, no dos 
 Cuando Ramón pueda participar: abrir Colaboración · ensayo con Ángel; mantener esa ventana abierta; en la ventana principal, Cuenta del estudio → Opciones → Usar otra cuenta Google, completar personalmente el ingreso con Ramón y abrir otra ventana Colaboración · ensayo. Ambas usan la sala fija del laboratorio. Comprobar presencia de ambos, cambios en bloques distintos, conflicto al coincidir y reconexión. No introducir contraseñas ni códigos en el chat.
 
 Si Ramón dispone de otro Windows, puede instalar la misma versión e ingresar allí con su cuenta para la prueba. Hasta tener ambas identidades conectadas y comprobar esos casos, no se habilita la colaboración sobre guiones reales ni se comienza Android.
+
+## Entrega instalada
+
+Instalada 1.3.0+1cf331c8a1ce556305b81138109e65b067242ebd con instalador, salida 0 y hashes coincidentes de EXE/WPF/Core. El ejecutable instalado volvió a conectar realmente a WSS con Ángel, recuperó los bloques del Durable Object y generó captura en collaboration-installed/google-real.png. El editor quedó cerrado normalmente al finalizar la comprobación. Código de implementación respaldado en GitHub: 1cf331c. La regresión de fase 2 terminó con nueve comprobaciones correctas. No se afirma aún aceptación de dos cuentas ni colaboración de producción.
