@@ -1,0 +1,34 @@
+{
+  "kind": "HTML design prototype; not Android device verification",
+  "errors": [],
+  "checks": [
+    {
+      "viewportWidth": 320,
+      "width": 288,
+      "scroll": 288,
+      "overlaps": 0
+    },
+    {
+      "viewportWidth": 414,
+      "width": 382,
+      "scroll": 382,
+      "overlaps": 0
+    },
+    {
+      "viewportWidth": 736,
+      "width": 704,
+      "scroll": 704,
+      "overlaps": 0
+    }
+  ],
+  "interactions": [
+    "RGB",
+    "block type",
+    "transition",
+    "undo",
+    "comment feedback",
+    "home",
+    "keyboard preview",
+    "focus layout edit"
+  ]
+}

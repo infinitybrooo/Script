@@ -1,0 +1,156 @@
+<div id="ibs-android-proposal" class="viz-carousel viz-dotted-background" aria-label="Propuestas para el editor Android" data-previous-label="Anterior" data-next-label="Siguiente">
+  <section data-variant="Escena continua" aria-label="Diseño de escena continua"><div class="ibs-stage"><div class="ibs-device" data-layout="continuous" aria-label="Editor Android, escena continua"></div></div></section>
+  <section data-variant="Bloque enfocado" aria-label="Diseño de bloque enfocado" hidden><div class="ibs-stage"><div class="ibs-device" data-layout="focus" aria-label="Editor Android, bloque enfocado"></div></div></section>
+</div>
+<style>
+#ibs-android-proposal .ibs-stage{min-height:830px;padding:28px 0 14px;box-sizing:border-box;display:flex;justify-content:center;align-items:flex-start}
+#ibs-android-proposal .ibs-device{--ibs-bg:#141519;--ibs-surface:#1d1f25;--ibs-raised:#282b34;--ibs-text:#f1f0f5;--ibs-muted:#bcbdc9;--ibs-accent:#c2acff;--ibs-outline:#393b47;width:min(100%,414px);min-height:780px;background:var(--ibs-bg);color:var(--ibs-text);border:1px solid var(--ibs-outline);border-radius:28px;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:15px;line-height:1.5;box-shadow:0 16px 38px #0003;overflow-wrap:anywhere;position:relative;box-sizing:border-box}
+#ibs-android-proposal .ibs-device *{box-sizing:border-box}
+#ibs-android-proposal .ibs-device button{font:inherit;color:inherit;background:none;border:0;min-height:48px;padding:10px 12px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:left}
+#ibs-android-proposal .ibs-device button:hover{background:var(--ibs-raised)}
+#ibs-android-proposal .ibs-device button:focus-visible,#ibs-android-proposal textarea:focus-visible{outline:2px solid var(--ibs-accent);outline-offset:2px}
+#ibs-android-proposal .ibs-device button svg{width:20px;height:20px;flex-shrink:0}
+#ibs-android-proposal .ibs-device .ibs-strong{background:var(--ibs-accent);color:#211737;font-weight:600}
+#ibs-android-proposal .ibs-device h2{font:600 28px/1.2 system-ui;margin:0 0 10px;letter-spacing:-.7px}
+#ibs-android-proposal .ibs-device h3{font:600 20px/1.3 system-ui;margin:0 0 10px}
+#ibs-android-proposal .ibs-device p{margin:0 0 14px}
+#ibs-android-proposal .ibs-muted{color:var(--ibs-muted)}
+#ibs-android-proposal .ibs-small{font-size:12px;letter-spacing:.15px}
+#ibs-android-proposal .ibs-label{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:var(--ibs-muted)}
+#ibs-android-proposal .ibs-status{display:flex;align-items:center;gap:6px;color:var(--ibs-muted);font-size:12px;margin-top:2px}
+#ibs-android-proposal .ibs-status svg{width:13px;height:13px}
+#ibs-android-proposal .ibs-bar{display:flex;align-items:center;gap:4px;padding:8px 12px;border-bottom:1px solid var(--ibs-outline)}
+#ibs-android-proposal .ibs-grow{flex:1;min-width:0}
+#ibs-android-proposal .ibs-avatar{border-radius:50%!important;background:#39304e!important;color:#dfd0ff!important;width:40px;min-height:40px!important;padding:0!important;font-size:13px!important;font-weight:600!important}
+#ibs-android-proposal .ibs-demo{padding:9px 20px 0;font-size:11px;color:var(--ibs-muted)}
+#ibs-android-proposal .ibs-context{padding:10px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--ibs-outline)}
+#ibs-android-proposal .ibs-context button{justify-content:flex-start;flex:1;padding:8px;line-height:1.35}
+#ibs-android-proposal .ibs-chip{display:inline-block;padding:4px 8px;border-radius:6px;background:#322b42;color:#dfd0ff;font-size:11px;letter-spacing:.5px}
+#ibs-android-proposal .ibs-paper{padding:22px 24px 12px;min-height:420px}
+#ibs-android-proposal .ibs-slug{font:600 15px/1.6 ui-monospace,Consolas,monospace;margin:0 0 22px}
+#ibs-android-proposal .ibs-action{font:16px/1.65 ui-monospace,Consolas,monospace;margin:0 0 24px;color:#dbdbe3}
+#ibs-android-proposal .ibs-active{position:relative;border-left:2px solid var(--ibs-accent);padding:12px 0 12px 16px;margin:0 0 22px;background:linear-gradient(90deg,#c2acff0c,transparent)}
+#ibs-android-proposal .ibs-speaker{display:flex;align-items:center;gap:8px;color:var(--ibs-accent);font:600 14px/1.5 ui-monospace,Consolas,monospace;margin-bottom:7px}
+#ibs-android-proposal .ibs-dot{width:7px;height:7px;border-radius:50%;background:var(--ibs-accent)}
+#ibs-android-proposal .ibs-parenthetical{font:14px/1.5 ui-monospace,Consolas,monospace;color:var(--ibs-muted);margin-bottom:5px}
+#ibs-android-proposal textarea{display:block;width:100%;min-height:108px;resize:vertical;border:0;padding:0;background:transparent;color:var(--ibs-text);font:17px/1.65 ui-monospace,Consolas,monospace;border-radius:4px}
+#ibs-android-proposal textarea::placeholder{color:#9d9fac}
+#ibs-android-proposal .ibs-next{border-top:1px solid var(--ibs-outline);padding-top:20px;color:var(--ibs-muted);font:14px/1.7 ui-monospace,Consolas,monospace}
+#ibs-android-proposal .ibs-tools{margin:0 12px;padding:5px 0;display:flex;flex-wrap:wrap;gap:0;border-top:1px solid var(--ibs-outline)}
+#ibs-android-proposal .ibs-tools button{font-size:13px;padding:10px;flex:1;white-space:nowrap}
+#ibs-android-proposal .ibs-tools button:first-child{color:var(--ibs-accent);background:#25212f}
+#ibs-android-proposal .ibs-footer{padding:12px 20px 22px;display:flex;align-items:center;justify-content:space-between;color:var(--ibs-muted);font-size:12px}
+#ibs-android-proposal .ibs-keyboard{padding:14px 12px 18px;background:#24262e;border-radius:0 0 28px 28px;text-align:center;color:var(--ibs-muted);font-size:13px}
+#ibs-android-proposal .ibs-keyrow{display:flex;gap:4px;margin-top:7px;justify-content:center}
+#ibs-android-proposal .ibs-keyrow span{flex:1;background:#353842;border-radius:5px;padding:7px 1px;max-width:34px;color:#e2e1e9}
+#ibs-android-proposal .ibs-screen{padding:24px 20px}
+#ibs-android-proposal .ibs-cover{padding:26px 20px 20px;background:linear-gradient(130deg,#40305d,#282132 65%,#47324a);border-radius:16px;margin:22px 0;min-height:184px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between}
+#ibs-android-proposal .ibs-cover h3{font-size:30px;letter-spacing:-1px;margin:0}
+#ibs-android-proposal .ibs-cover button{background:#ece4ff;color:#241a36;margin-top:20px;font-weight:600}
+#ibs-android-proposal .ibs-row{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--ibs-outline);padding:14px 0}
+#ibs-android-proposal .ibs-row button{padding:5px;justify-content:flex-start;flex:1}
+#ibs-android-proposal .ibs-tile{width:44px;height:50px;background:#2d263b;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--ibs-accent)}
+#ibs-android-proposal .ibs-nav{display:flex;border-top:1px solid var(--ibs-outline);padding:8px 12px 16px;justify-content:space-around}
+#ibs-android-proposal .ibs-nav button{display:flex;flex-direction:column;gap:2px;font-size:12px;flex:1}
+#ibs-android-proposal .ibs-nav .ibs-current{color:var(--ibs-accent);background:#282131}
+#ibs-android-proposal .ibs-sheet{margin:16px 12px;padding:18px 16px;background:#24262e;border:1px solid var(--ibs-outline);border-radius:20px}
+#ibs-android-proposal .ibs-sheethead{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
+#ibs-android-proposal .ibs-sheethead h3{margin:0}
+#ibs-android-proposal .ibs-choice{display:flex!important;width:100%;justify-content:flex-start!important;gap:12px!important;border-bottom:1px solid var(--ibs-outline)!important;border-radius:0!important}
+#ibs-android-proposal .ibs-choice small{display:block;color:var(--ibs-muted);font-size:12px}
+#ibs-android-proposal .ibs-portrait{width:76px;height:88px;border-radius:16px;background:linear-gradient(135deg,#494052,#302c3a);display:flex;align-items:center;justify-content:center;color:#d9c8f5}
+#ibs-android-proposal .ibs-portrait svg{width:34px;height:34px}
+#ibs-android-proposal .ibs-profilehead{display:flex;align-items:center;gap:18px;margin-bottom:28px}
+#ibs-android-proposal .ibs-dossier{padding:16px 0;border-top:1px solid var(--ibs-outline)}
+#ibs-android-proposal .ibs-dossier h3{font-size:16px;display:flex;gap:9px;align-items:center}
+#ibs-android-proposal .ibs-dossier p{color:#d1d0dc;font-size:15px;line-height:1.65;margin-bottom:0}
+#ibs-android-proposal .ibs-dossier .ibs-small{display:block;color:var(--ibs-muted);margin-bottom:8px;font-size:11px}
+#ibs-android-proposal .ibs-history{border-left:2px solid #53476b;margin-left:5px;padding:0 0 22px 18px}
+#ibs-android-proposal .ibs-diff{padding:12px;background:#1b1d22;border-radius:10px;margin-top:12px;font:14px/1.6 ui-monospace,monospace}
+#ibs-android-proposal .ibs-diff del{color:#d7b5b8;display:block;text-decoration-thickness:1px}
+#ibs-android-proposal .ibs-diff ins{color:#c3d7c8;display:block;text-decoration:none}
+#ibs-android-proposal .ibs-note{margin-top:12px;color:var(--ibs-muted);font-size:14px}
+#ibs-android-proposal input[type=color]{width:50px;height:48px;background:transparent;border:0;padding:4px}
+#ibs-android-proposal .ibs-focuscaption{padding:14px 20px;display:flex;align-items:center;justify-content:space-between;color:var(--ibs-muted);font-size:12px}
+#ibs-android-proposal .ibs-device[data-layout=focus] .ibs-active{border:0;background:none;padding:0;margin-top:18px}
+#ibs-android-proposal .ibs-device[data-layout=focus] textarea{min-height:185px}
+#ibs-android-proposal .ibs-side{display:none}
+#ibs-android-proposal .ibs-device.ibs-tablet{width:min(100%,700px)}
+#ibs-android-proposal .ibs-device.ibs-tablet .ibs-editorgrid{display:grid;grid-template-columns:minmax(0,1fr) 210px}
+#ibs-android-proposal .ibs-device.ibs-tablet .ibs-side{display:block;border-left:1px solid var(--ibs-outline);padding:24px 16px;background:#191b20}
+#ibs-android-proposal .ibs-side h3{font-size:17px}
+#ibs-android-proposal .ibs-side p{font-size:13px;color:var(--ibs-muted)}
+@media(max-width:570px){#ibs-android-proposal .ibs-device.ibs-tablet .ibs-editorgrid{display:block}#ibs-android-proposal .ibs-device.ibs-tablet .ibs-side{display:none}#ibs-android-proposal .ibs-stage{min-height:850px}#ibs-android-proposal .ibs-paper{padding:20px}#ibs-android-proposal .ibs-tools button{padding:10px 8px;font-size:12px}}
+</style>
+<script>
+(() => {
+ const root=document.getElementById('ibs-android-proposal');
+ const icon=n=>`<i data-lucide="${n}" aria-hidden="true"></i>`;
+ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const saved=window.openai?.widgetState?.privateContent||{};
+ const states=[];
+ const types=[['Acción','align-left'],['Diálogo','message-square'],['Acotación','parentheses'],['Transición','clapperboard'],['HUD de Akane','scan-line'],['Momento subjetivo','sparkles'],['Texto en pantalla','type'],['Sonido','audio-lines'],['Cámara','video'],['Inicio de secuencia','list-start'],['Fin de secuencia','list-end'],['Nota','sticky-note']];
+ function persist(){window.openai?.setWidgetState?.({modelContent:{proposal:'Android',layouts:['Escena continua','Bloque enfocado']},privateContent:Object.fromEntries(states.map(s=>[s.layout,{route:s.route,text:s.text,type:s.type,keyboard:s.keyboard,color:s.color}]))})?.catch(()=>{});}
+ root.querySelectorAll('.ibs-device').forEach(device=>{
+  const layout=device.dataset.layout;
+  const previous=saved[layout]||{};
+  const s={layout,route:['editor','home','characters','history','profile','recents'].includes(previous.route)?previous.route:'editor',sheet:null,text:typeof previous.text==='string'?previous.text.slice(0,3000):'Podemos empezar por esta escena y revisar el resto después.',type:previous.type||'Diálogo',keyboard:previous.keyboard||false,color:previous.color||'#c2acff',dirty:false,distribution:'Teléfono'};
+  states.push(s);
+  const button=(label,action,ico,cls='')=>`<button type="button" class="cursor-interaction ${cls}" data-action="${action}">${ico?icon(ico):''}${label}</button>`;
+  const nav=()=>`<nav class="ibs-nav" aria-label="Navegación principal">${button('Biblioteca','home','library','ibs-current')}${button('Recientes','recents','clock-3')}${button('Cuenta','profile','circle-user-round')}</nav>`;
+  const bar=title=>`<header class="ibs-bar">${button('','home','arrow-left')}<div class="ibs-grow"><b>${title}</b><div class="ibs-status">${icon('hard-drive')}<span data-save-status>${s.dirty?'Borrador de demostración':'Copia de muestra · local'}</span></div></div>${button('','history','history')}${button('M','profile',null,'ibs-avatar')}</header>`;
+  function sheet(){
+   if(!s.sheet)return '';
+   let title='',content='';
+   if(s.sheet==='types'){title='Tipo de bloque';content=types.map(([t,i])=>button(t,'type:'+t,i,'ibs-choice')).join('');}
+   if(s.sheet==='transitions'){title='Cortes y transiciones';content=['CORTE A:','FUNDIDO A NEGRO','ENCADENADO A:','TRANSICIÓN PERSONALIZADA'].map(t=>button(t,'transition:'+t,'clapperboard','ibs-choice')).join('');}
+   if(s.sheet==='scenes'){title='Escenas';content=button('01 · INT. SALA — DÍA','close','panel-top','ibs-choice')+button('02 · EXT. PATIO — TARDE','scene2','panel-top','ibs-choice')+button('Nueva escena','newscene','plus','ibs-choice');}
+   if(s.sheet==='person'){title='Personaje';content=button('Personaje de muestra','close','user-round','ibs-choice')+button('Consultar su ficha','characters','contact-round','ibs-choice');}
+   if(s.sheet==='insert'){title='Añadir al guion';content=button('Nuevo bloque','newblock','plus','ibs-choice')+button('Cortes y transiciones','sheet:transitions','clapperboard','ibs-choice')+button('Nota en esta escena','note','sticky-note','ibs-choice');}
+   if(s.sheet==='note'){title='Nota de muestra';content='<p class="ibs-muted">Revisar el ritmo del diálogo al terminar la escena.</p>'+button('Volver a escribir','close','arrow-left');}
+   return `<section class="ibs-sheet" aria-label="${title}"><div class="ibs-sheethead"><h3>${title}</h3>${button('','close','x')}</div>${content}</section>`;
+  }
+  function editor(){
+   const focus=s.layout==='focus';
+   return bar('Guion de prueba')+`<div class="ibs-demo">PROPUESTA VISUAL · CONTENIDO NO CANÓNICO</div><div class="ibs-context"><span class="ibs-chip">T1 · E01</span>${button('Escena 01 de 02','sheet:scenes','list')} ${button('','characters','users-round')}</div>`+
+   (s.sheet?sheet():`<div class="ibs-editorgrid"><div>${focus?'<div class="ibs-focuscaption"><span>Bloque 2 de 3</span><span>DIÁLOGO</span></div>':''}<main class="ibs-paper"><div class="ibs-slug">INT. SALA — DÍA</div>${!focus?'<p class="ibs-action">Una mesa junto a la ventana. Un cuaderno abierto, listo para la primera lectura.</p>':'<p class="ibs-muted ibs-small">Contexto anterior: cuaderno abierto sobre la mesa.</p>'}<section class="ibs-active"><div class="ibs-speaker"><span class="ibs-dot"></span>${s.type==='Diálogo'?'PERSONAJE DE MUESTRA':esc(s.type.toUpperCase())}</div>${s.type==='Diálogo'?'<div class="ibs-parenthetical">(sin apartar la vista del cuaderno)</div>':''}<textarea aria-label="Texto del bloque de muestra" spellcheck="true">${esc(s.text)}</textarea></section>${!focus?'<div class="ibs-next">Un momento de silencio antes de seguir.</div>':`<div class="ibs-context">${button('Anterior','previous','chevron-left')}${button('Siguiente','next','chevron-right')}</div>`}</main><div class="ibs-tools">${button(s.type,'sheet:types','chevron-down')}${button('Personaje','sheet:person','user-round')}${button('Añadir','sheet:insert','plus')}</div><div class="ibs-footer">${button('Deshacer','undo','undo-2')}${button(s.keyboard?'Ocultar teclado':'Ver con teclado','keyboard','keyboard')}</div></div><aside class="ibs-side"><div class="ibs-label">Referencia de escritura</div><h3>Personaje de muestra</h3><div class="ibs-dossier"><h3>Cómo habla</h3><p>Frases breves; deja una pausa antes de responder.</p></div><div class="ibs-dossier"><h3>Cómo actúa</h3><p>Busca apoyo en un objeto cuando duda.</p></div>${button('Ficha completa','characters','arrow-up-right')}</aside></div>`)+
+   (!s.sheet&&s.keyboard?`<div class="ibs-keyboard" aria-label="Esquema del teclado, solo demostración"><div>Teclado del sistema · demostración de espacio</div><div class="ibs-keyrow">${'qwertyuiop'.split('').map(x=>`<span>${x}</span>`).join('')}</div><div class="ibs-keyrow">${'asdfghjkl'.split('').map(x=>`<span>${x}</span>`).join('')}</div><div class="ibs-keyrow">${'zxcvbnm'.split('').map(x=>`<span>${x}</span>`).join('')}</div></div>`:'');
+  }
+  function render(){
+   device.style.setProperty('--ibs-accent',s.color);device.classList.toggle('ibs-tablet',s.distribution==='Tablet');
+   let html='';
+   if(s.route==='editor')html=editor();
+   if(s.route==='home'||s.route==='recents')html=`<header class="ibs-bar"><div class="ibs-grow"><span class="ibs-label">Infinity Brothers</span><div>Script Editor</div></div>${button('M','profile',null,'ibs-avatar')}</header><main class="ibs-screen"><div class="ibs-label">Muestra de biblioteca</div><h2>${s.route==='recents'?'Retoma tu historia.':'Tu estudio, contigo.'}</h2><p class="ibs-muted">Guiones, personajes y referencias.</p><section class="ibs-cover"><div><div class="ibs-label">PROYECTO</div><h3>CHEATGUYS!</h3><span class="ibs-small">Temporadas y episodios</span></div>${button('Continuar escribiendo','editor','arrow-right')}</section><div class="ibs-row"><div class="ibs-tile">${icon('file-pen-line')}</div>${button('<span>Guion de prueba<small class="ibs-muted" style="display:block">T1 · E01 · Copia de muestra</small></span>','editor')}</div><div class="ibs-row"><div class="ibs-tile">${icon('users-round')}</div>${button('Fichas de personajes','characters')}</div><div class="ibs-row"><div class="ibs-tile">${icon('history')}</div>${button('Cambios y comentarios','history')}</div><p class="ibs-small ibs-muted" style="margin-top:24px">Propuesta interactiva · sin conexión a Drive.</p></main>${nav()}`;
+   if(s.route==='characters')html=bar('Personajes')+`<main class="ibs-screen"><div class="ibs-profilehead"><div class="ibs-portrait">${icon('user-round')}</div><div><div class="ibs-label">PROTAGONISTAS</div><h3>Personaje de muestra</h3><span class="ibs-small ibs-muted">Ficha de demostración · T1</span></div></div><div class="ibs-dossier"><h3>${icon('audio-lines')}Cómo habla</h3><span class="ibs-small">VERSIÓN DE MUESTRA</span><p>Frases breves. Deja una pausa antes de responder; cuando se entusiasma, acelera el ritmo.</p></div><div class="ibs-dossier"><h3>${icon('fingerprint')}Personalidad</h3><span class="ibs-small">VERSIÓN DE MUESTRA</span><p>Observa antes de intervenir. Busca una razón concreta para tomar una decisión.</p></div><div class="ibs-dossier"><h3>${icon('drama')}Cómo actúa en escena</h3><span class="ibs-small">VERSIÓN DE MUESTRA</span><p>Busca apoyo en un objeto cuando duda. Sostiene la mirada cuando ya tomó una decisión.</p></div><div class="ibs-row"><label for="ibs-color-${layout}">Color de diálogo <span class="ibs-small ibs-muted">RGB / hex</span></label><input id="ibs-color-${layout}" type="color" value="${esc(s.color)}" aria-label="Color RGB del personaje"><span data-color-code class="ibs-small">${esc(s.color.toUpperCase())}</span></div>${button('Volver al guion','editor','arrow-left','ibs-strong')}</main>`;
+   if(s.route==='history')html=bar('Historial del guion')+`<main class="ibs-screen"><div class="ibs-label">DEMOSTRACIÓN LOCAL</div><h2>La historia de los cambios.</h2><p class="ibs-muted">Cada revisión, con su contexto.</p><section class="ibs-history"><b>Colaborador de muestra</b><div class="ibs-small ibs-muted">Ahora · Escena 01 · Diálogo</div><div class="ibs-diff"><del>Empecemos.</del><ins>Podemos empezar por esta escena.</ins></div><p class="ibs-note">Comentario de muestra<br>«Revisemos el ritmo después de leerlo completo.»</p>${button('Comentar este cambio','comment','message-square')}</section><section class="ibs-history"><b>Colaborador de muestra</b><div class="ibs-small ibs-muted">Antes · Escena 01 · Acción</div><p class="ibs-note">Añadió el contexto de la escena.</p></section>${button('Volver al guion','editor','arrow-left','ibs-strong')}<div data-comment-result aria-live="polite" class="ibs-small ibs-muted"></div></main>`;
+   if(s.route==='profile')html=bar('Cuenta')+`<main class="ibs-screen"><div class="ibs-profilehead"><div class="ibs-portrait">${icon('circle-user-round')}</div><div><h3>Perfil de muestra</h3><span class="ibs-muted">Vista previa sin iniciar sesión</span></div></div><div class="ibs-dossier"><h3>Cargo y permisos</h3><p>En la aplicación se consultarán los permisos reales del estudio.</p></div><div class="ibs-dossier"><h3>Trabajo sin conexión</h3><p>Los cambios de esta propuesta no se envían ni se guardan en Drive.</p></div>${button('Regresar al guion','editor','arrow-left','ibs-strong')}</main>`;
+   device.innerHTML=html;
+   device.querySelectorAll('button').forEach(b=>{if(!b.textContent.trim()){const names={home:'Volver a biblioteca',history:'Ver historial',characters:'Ver personajes',close:'Cerrar'};b.setAttribute('aria-label',names[b.dataset.action]||b.dataset.action);}});
+   if(globalThis.lucide)lucide.createIcons({root:device,attrs:{width:20,height:20}});
+  }
+  device.addEventListener('click',e=>{
+   const b=e.target.closest('button[data-action]');if(!b)return;
+   const a=b.dataset.action;
+   if(['editor','home','characters','history','profile','recents'].includes(a)){s.route=a;s.sheet=null;}
+   else if(a.startsWith('sheet:'))s.sheet=a.slice(6);
+   else if(a==='close')s.sheet=null;
+   else if(a==='keyboard')s.keyboard=!s.keyboard;
+   else if(a.startsWith('type:')){s.type=a.slice(5);s.sheet=s.type==='Transición'?'transitions':null;}
+   else if(a.startsWith('transition:')){s.type='Transición';s.before=s.text;s.text=a.slice(11);s.sheet=null;s.dirty=true;}
+   else if(a==='undo'){s.text=s.before||'Podemos empezar por esta escena y revisar el resto después.';s.dirty=true;}
+   else if(['next','previous','scene2','newscene','newblock'].includes(a)){s.before=s.text;s.type='Acción';s.text='';s.sheet=null;s.dirty=true;}
+   else if(a==='note')s.sheet='note';
+   else if(a==='comment'){device.querySelector('[data-comment-result]').textContent='Comentario de demostración añadido localmente.';return;}
+   render();persist();
+  });
+  device.addEventListener('input',e=>{
+   if(e.target.matches('textarea')){if(!s.dirty)s.before=s.text;s.text=e.target.value.slice(0,3000);s.dirty=true;device.querySelector('[data-save-status]').textContent='Borrador de demostración';persist();}
+   if(e.target.matches('input[type=color]')){s.color=e.target.value;device.style.setProperty('--ibs-accent',s.color);device.querySelector('[data-color-code]').textContent=s.color.toUpperCase();persist();}
+  });
+  s.restore=value=>{if(!value)return;if(['editor','home','characters','history','profile','recents'].includes(value.route))s.route=value.route;if(typeof value.text==='string')s.text=value.text.slice(0,3000);if(types.some(([name])=>name===value.type))s.type=value.type;if(typeof value.keyboard==='boolean')s.keyboard=value.keyboard;if(typeof value.color==='string'&&/^#[0-9a-f]{6}$/i.test(value.color))s.color=value.color;render();};
+  render();
+  if(globalThis.Tweak){const tweak=new Tweak({container:device,onChange:render});tweak.addSelect(s,'distribution',{label:'Distribución',options:['Teléfono','Tablet']});tweak.addToggle(s,'keyboard',{label:'Mostrar espacio del teclado'});}
+ });
+ window.addEventListener('openai:set_globals',e=>{const v=e.detail?.globals?.widgetState?.privateContent;if(v)states.forEach(s=>s.restore(v[s.layout]));});
+})();
+</script>
