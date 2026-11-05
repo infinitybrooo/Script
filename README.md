@@ -4,13 +4,13 @@ Editor nativo de guiones para **Infinity Brothers Studios**, con biblioteca mult
 
 ## Descargar e instalar
 
-**Versión Windows: 1.3.1**
+**Versión Windows: 1.3.2**
 
-- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.1-Setup.exe)
-- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.1-Setup.exe)
+- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.2-Setup.exe)
+- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.2-Setup.exe)
 - [Comprobar SHA-256](downloads/SHA256SUMS.txt)
 
-Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La 1.3.1 se instaló y verificó en la PC de desarrollo.
+Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La 1.3.2 se instaló y verificó en la PC de desarrollo.
 
 ## Escribir y organizar
 
@@ -65,7 +65,7 @@ Requisitos: Windows, SDK .NET 10 y NuGet; Inno Setup para generar el instalador.
 dotnet build app/CheatGuys.Script.csproj -c Release
 dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
 dotnet run --project app/CheatGuys.Script.csproj
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.1
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.2
 ```
 
 `installer.iss` empaqueta esa publicación. Para revisar las rutas Android de esta PC: `./tools/Check-AndroidEnvironment.ps1`.
@@ -82,3 +82,4 @@ Los cambios se trabajan localmente y se respaldan mediante commits. Documentaci�
 - [Cierre técnico de etapa 2](design/CIERRE_TECNICO_ETAPA_2.md).
 - [Drive API y sus límites](design/DRIVE_API_1.2.3.md).
 - [Colaboración nativa, perfil e historial](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
+

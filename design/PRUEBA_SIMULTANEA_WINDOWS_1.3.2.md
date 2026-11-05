@@ -36,3 +36,7 @@ outputs/cheatguys-script/real-pair/real-pair-checks.txt conserva la ejecución i
 ## Límites
 
 Esta aceptación cubre la colaboración por elementos y los casos listados con dos clientes. No implica CRDT carácter por carácter, cursores remotos, sincronización de fichas, pruebas de carga ni todos los escenarios de desconexión prolongada. La prueba simultánea de Windows deja de estar pendiente dentro de este alcance. Android sigue sin iniciarse; su implementación requiere el siguiente paso acordado con el usuario.
+
+## Entrega instalada
+
+Instalada 1.3.2+0612bbfe9ca18cc6cc2074e889013e6472ecd0d8 con salida 0 del instalador. EXE, DLL WPF y Core coinciden con la publicación. La instalación ejecutó otra vez el cierre/reapertura remoto con Ángel y confirmó contenido, Word, IDs, hash e historial de ambos autores. Cinco pruebas adicionales del editor local pasaron tras corregir la asignación del socket y el indicador de reconexión. El instalador privado 1.3.2 y su SHA-256 están publicados en downloads/ y enlazados en README.
