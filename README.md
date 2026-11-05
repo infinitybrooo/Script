@@ -1,42 +1,84 @@
-# Script
+# Infinity Brothers Script Editor
 
-Infinity Brothers Script Editor: editor nativo Windows en C#/.NET 10 y WPF, con núcleo independiente, biblioteca multiproyecto y formato `.cgs.json`.
+Editor nativo de guiones para **Infinity Brothers Studios**, con biblioteca multiproyecto y herramientas adaptadas a la producción de CheatGuys!. Desarrollado en C#/.NET 10 y WPF para Windows x64.
+
+## Descargar e instalar
+
+**Versión Windows: 1.3.1**
+
+- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.1-Setup.exe)
+- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.1-Setup.exe)
+- [Comprobar SHA-256](downloads/SHA256SUMS.txt)
+
+Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La 1.3.1 se instaló y verificó en la PC de desarrollo.
+
+## Escribir y organizar
+
+- Ventana principal única al iniciar y pestañas para varios guiones.
+- Escritura continua, edición por bloques, lectura y estructura de escenas.
+- Personajes y diálogos, acotaciones, modalidades de voz, acciones, transiciones, secuencias y recursos como el HUD de Akane.
+- Crear, ordenar, dividir y fusionar escenas, con numeración automática.
+- Búsqueda y reemplazo, deshacer/rehacer, zoom y fuente de visualización.
+- Proyectos con carátula, temporadas, episodios, minisodios, especiales y documentos independientes.
+- Biblioteca separada en guiones, personajes y material de apoyo.
+- Fichas editables por producción, referencias visuales, color de diálogo y estadísticas de personajes.
+
+## Documentos y entregas
+
+El formato nativo es **`.cgs.json`**, con identificadores permanentes de proyecto, documento, escena y bloque.
+
+- Importación de Word con revisión de textos ambiguos, conservando el original.
+- Consulta de documentos comunes sin convertirlos obligatoriamente en guiones.
+- Adaptadores para FDX y Fountain, con los límites de compatibilidad indicados por el programa.
+- Exportación DOCX, PDF, Markdown para IA y CSV de estadísticas; vista previa e impresión.
+- Guardado local y recuperación de documentos. Las funciones de consulta/conversión correspondientes pueden requerir WebView2 Runtime o LibreOffice.
+
+## Cuentas, permisos y Drive
+
+- Inicio con Google, perfil, cargo editable, rol y permisos del estudio.
+- Administración dentro de la aplicación: colaboradores, autorizaciones, permisos por proyecto y actividad.
+- Almacenamiento en el **Drive oficial del estudio mediante API**, independiente de Drive para escritorio.
+- Al cerrar un guion de producción se publica una pareja editable/Word; al iniciar o actualizar se recuperan las versiones confirmadas.
+- Caché local, estados de sincronización, detección de conflictos y respaldos antes de resolverlos.
+
+La foto de Google se obtiene al iniciar sesión con esta versión. Las sesiones anteriores muestran iniciales hasta su siguiente inicio. El cargo no concede permisos.
+
+## Colaboración integrada en el editor
+
+**Perfil, arriba a la derecha → Guion e historial → Conectar este guion.**
+
+La conexión pertenece al guion abierto. Muestra participantes y cambios con autor y fecha; permite comentar y agregar notas a un cambio concreto. El servicio coordina revisiones por elementos y conserva borradores ante conflictos.
+
+La implementación es incremental: **no es un CRDT carácter por carácter**, ni incluye cursores remotos. La prueba simultánea de aceptación con Ramón y Ángel y el cierre cruzado entre equipos siguen pendientes. La publicación en Drive mantiene su comprobación independiente de versiones. Véase el [alcance y las pruebas de 1.3.1](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
+
+## Android privado
+
+El entorno Android está preparándose y verificándose por separado. **Todavía no existe una APK funcional del editor**. La primera distribución será privada; no se ha publicado nada en Google Play. La aplicación mínima de comprobación del entorno no forma parte del producto.
+
+Consulta [el entorno de compilación Android](design/ENTORNO_ANDROID_PRIVADO.md).
 
 ## Desarrollo local
 
-Requisitos: Windows, .NET SDK 10 y acceso a NuGet. LibreOffice y WebView2 Runtime se necesitan para las funciones de conversión/consulta correspondientes. Inno Setup es necesario para generar el instalador.
+Requisitos: Windows, SDK .NET 10 y NuGet; Inno Setup para generar el instalador. El SDK local de este equipo está en `.tools/dotnet`, excluido de Git.
 
 ```powershell
 dotnet build app/CheatGuys.Script.csproj -c Release
 dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
 dotnet run --project app/CheatGuys.Script.csproj
-```
-
-Para generar la publicación usada por `installer.iss`, desde la raíz del repositorio:
-
-```powershell
 dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.1
 ```
 
-## Inicio y datos
+`installer.iss` empaqueta esa publicación. Para revisar las rutas Android de esta PC: `./tools/Check-AndroidEnvironment.ps1`.
 
-El inicio y los documentos recientes se muestran dentro de la ventana principal. Los diálogos de creación, importación, fichas y configuración se abren cuando el usuario los solicita. Los documentos del editor mantienen sus pestañas.
+El backend en `backend/` usa un Worker, D1 y Durable Objects exclusivos del editor; está separado de la página pública de CheatGuys!. Los comandos y secretos se documentan sin incluir credenciales.
 
-La biblioteca local se guarda en `%LOCALAPPDATA%/InfinityBrothersScriptEditor/Library`. Los documentos anteriores y preferencias mantienen sus rutas. No se publican guiones de trabajo, credenciales, tokens ni configuraciones privadas en este repositorio.
+## Datos y versiones
 
-La etapa 1 está implementada. La etapa 2 tiene una entrega técnica 1.2.3, con ambas cuentas fundadoras verificadas y lista para aceptación: inicio con carátulas, identidad staging independiente, administración WPF, autorizaciones y permisos por proyecto. El panel 1.2.0 añade navegación lateral y un asistente para elegir, revisar y registrar las carpetas del estudio, reutilizando la raíz existente de CheatGuys. El ingreso de Ramón y la conexión/exploración de Drive del estudio se probaron realmente desde la instalación Windows; la versión 1.2.3 incorpora publicación y recuperación por Drive API, con caché local y detección de conflictos. Colaboración y Android corresponden a la etapa 3 y no están iniciados. Véanse `design/PROYECTOS_Y_PANEL_1.2.0.md`, `design/ETAPA_2_AVANCE_1.1.2.md` y `design/PLAN_MAESTRO_TRES_ETAPAS.md`.
+La biblioteca local está en `%LOCALAPPDATA%/InfinityBrothersScriptEditor/Library`. Guiones privados, cachés, credenciales, tokens, claves de firma, SDK y compilaciones de desarrollo quedan fuera de Git. `downloads/` contiene exclusivamente el instalador Windows publicado y su suma de comprobación.
 
-## Control de versiones
+Los cambios se trabajan localmente y se respaldan mediante commits. Documentación de referencia:
 
-Los cambios se realizan localmente, se verifican y se registran en commits. Este repositorio contiene el código, recursos y documentación; no el SDK, las compilaciones ni los datos locales de usuario.
-
-## Drive API en 1.2.3
-
-La producción CheatGuys usa el Drive oficial del estudio mediante el backend independiente. Al cerrar un guion se publica una pareja editable/Word con su identificador; al iniciar se consulta y recupera la versión confirmada. No requiere Google Drive para escritorio. Véase design/DRIVE_API_1.2.3.md para estructura, comprobaciones y limitaciones.
-
-Informe de entrega: [Cierre técnico de etapa 2](design/CIERRE_TECNICO_ETAPA_2.md).
-
-## Colaboración nativa 1.3.1
-
-Perfil arriba a la derecha → Guion e historial conecta el guion abierto, muestra participantes, cambios con autor y permite comentar/agregar notas. El laboratorio se retiró de la navegación. Véase [alcance, pruebas y límites](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md). La prueba simultánea con las dos cuentas permanece pendiente; Android no se inició.
-
+- [Plan de tres etapas](design/PLAN_MAESTRO_TRES_ETAPAS.md).
+- [Cierre técnico de etapa 2](design/CIERRE_TECNICO_ETAPA_2.md).
+- [Drive API y sus límites](design/DRIVE_API_1.2.3.md).
+- [Colaboración nativa, perfil e historial](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).

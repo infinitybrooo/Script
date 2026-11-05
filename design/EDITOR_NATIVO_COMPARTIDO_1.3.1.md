@@ -35,3 +35,7 @@ Archivos principales: app/NativeCollaboration.cs, ProfilePanel.cs, Core/SharedSc
 Código y documentación respaldados en GitHub, implementación 6d653a7. Instalador generado: outputs/cheatguys-script/Installer/Infinity-Brothers-Script-Editor-1.3.1-Setup.exe (50.084.920 bytes).
 
 La revisión automática de aprobación rechazó ejecutar el instalador con «blocked by policy», sin motivo adicional. No se intentó otro mecanismo para eludirlo. Se verificó de solo lectura que la instalación actual sigue en 1.3.0+1cf331c; por tanto NO se declara instalada 1.3.1. La integración nativa está compilada y el backend desplegado, pero la actualización local del programa queda pendiente de ejecutar el instalador autorizado por el usuario. También siguen pendientes la foto en cuentas con sesión anterior (siguiente inicio Google), la prueba simultánea aplazada y Android.
+
+## Actualización instalada posteriormente
+
+El 5 de noviembre de 2026 el usuario pidió reintentar la instalación. El instalador automático terminó con código 0 y la PC pasó a 1.3.1+6d653a7a29873abe49b41f18df112d9f382a9c9d. Los hashes del EXE, DLL WPF y Core coinciden con la publicación. El bloqueo anterior queda resuelto; las observaciones previas se conservan como historial. El instalador y su SHA-256 están disponibles desde el README del repositorio privado.
