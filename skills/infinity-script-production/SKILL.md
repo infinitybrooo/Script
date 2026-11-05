@@ -9,7 +9,7 @@ Entrega siempre dos archivos del mismo guion: `.cgs.json` compatible con Script 
 
 ## Destino e identidad
 
-Descubre la producción y la temporada en el Drive conectado. Dentro de la temporada usa la subcarpeta exacta **Guiones editables**; reutilízala si existe. No publiques en las carpetas Word originales. No asumas que dos carpetas CHEATGUYS! son la misma: verifica IDs y cuenta conectada. Actualmente el editor usa la carpeta compartida 1KFABia0Om9Ki0iJDPVS_6dsP2J4PaV1x; la cuenta oficial tiene otra copia distinta. No cambiar de una a otra sin indicación del usuario.
+El destino de CheatGuys es exclusivamente el Drive oficial de infinitybrooothers@gmail.com, raíz 1UYBuzfhs_XOYcD370S3_0bsxVC7iWsWN. La antigua raíz 1KFABia0Om9Ki0iJDPVS_6dsP2J4PaV1x corresponde a otra copia y no es destino de producción. Verifica cuenta e ID; si el conector solo accede al Drive personal, deja pendiente la publicación en vez de sustituir el destino. No sobrescribas Word originales.
 
 En Windows consulta `%LOCALAPPDATA%/InfinityBrothersScriptEditor/production-folders.json` para los destinos configurados. El ProjectId actual de CheatGuys es c4ea7001-11f1-4111-8111-000000000001. Para otra producción descubre su ProjectId, no reutilices este.
 
@@ -25,6 +25,10 @@ En Codex Windows puedes validar con ProjectCodec/ProjectStore del repositorio wo
 
 Para un editable existente utiliza ScriptExport.Docx cuando esté disponible. En Work utiliza la herramienta de documentos disponible para Word: carta, Courier 12, encabezados de escena, personaje, parlamento y acotación diferenciados, respetando la maquetación de producción. Revisa la salida visual; no anuncies verificación visual que no hiciste.
 
-Sube AMBOS archivos al destino de Drive y lee de vuelta sus metadatos (ID, nombre y padre). En una actualización conserva los IDs de Drive y revisa cambios remotos antes de reemplazar. Si falta acceso, entrega ambos archivos descargables y di que la subida está pendiente; no la declares completada. No necesitas pedir otra autorización para subir al destino ya solicitado por el usuario.
+Publica AMBOS archivos por la API autenticada del editor, que registra DocumentId, ProjectId y hash en su manifiesto. La ruta es CHEATGUYS! / Producción Script Editor / Temporada NN / Guiones editables / DocumentId__hash16 /. Cada revisión conserva la pareja anterior. Para actualizar usa el hash confirmado como base; un conflicto requiere revisión, no forzar reemplazo. La confirmación exige respuesta de publicación y lectura posterior de metadatos o descarga.
 
-El programa Windows descubre automáticamente los .cgs.json con ProjectId correcto en las carpetas configuradas al volver a Inicio y genera el Word al cerrar el guion. Su escritura automática usa Google Drive para escritorio: sin conexión queda pendiente de sincronización, no es una confirmación de nube ni colaboración en tiempo real. Los Word originales, referencias y versiones archivadas no se deben sobrescribir.
+En Codex Windows incorpora el editable a la biblioteca del proyecto y usa el guardado del programa; su conexión usa la cuenta oficial del servidor, aunque el administrador inicie sesión con Ramón. Nunca extraigas tokens del almacén protegido ni uses G: para simular publicación. Al cerrar se genera Word y se confirma la pareja por API. Si la subida falla, se conserva la caché y el programa impide cerrar ese guion hasta resolverla.
+
+En Work genera y valida la misma pareja. Si hay una herramienta autenticada del backend del editor, úsala para publicar y registrar el manifiesto. Un conector Drive ordinario no registra por sí solo un guion en el manifiesto: no prometas descubrimiento automático por subir un JSON suelto. Si esa herramienta todavía no está disponible, entrega ambos descargables para incorporación desde el editor y declara pendiente la publicación. No solicites ni copies credenciales del usuario.
+
+Al iniciar, el programa recupera por API los guiones registrados para el proyecto, verifica identidad y hash y conserva cambios locales en conflicto. Es sincronización de archivos, no colaboración simultánea. Las referencias y versiones archivadas no se convierten en episodios.

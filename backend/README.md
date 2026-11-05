@@ -26,7 +26,7 @@ La API local escucha en `http://localhost:8791`. Worker y D1 de staging ya está
 - Protección SQL del último administrador activo.
 - Autorizaciones por correo con vigencia, aceptación mediante identidad Google verificada y retirada desde WPF. No envía correos.
 - Registro explícito de proyectos y asignaciones; permiso efectivo limitado también por el rol global. Administración e historial en transacciones.
-- OAuth de Drive independiente con PKCE, cuenta oficial comprobada y tokens cifrados únicamente en el servidor. Exploración, vinculación de proyectos y creación revisada de carpetas; sin subida automática de documentos todavía.
+- OAuth de Drive independiente con PKCE, cuenta oficial comprobada y tokens cifrados únicamente en el servidor. Exploración, vinculación de proyectos y creación revisada de carpetas; publicación y descarga de parejas CGS/Word mediante document-sync.ts y migración 0005_api_documents.sql (ver ../design/DRIVE_API_1.2.3.md).
 - Asistente administrativo de almacenamiento: revisión persistida, raíz única por proyecto, reutilización de carpetas e inicialización de CheatGuys sobre su raíz existente. Creación en lotes de tres pasos con IDs previos, registro de progreso y reanudación sin duplicados. Migración `0004_project_storage.sql`; detalles y comprobaciones en `../design/PROYECTOS_Y_PANEL_1.2.0.md`.
 - Comprobación de que existan exactamente dos fundadores distintos, verificados y activos antes de permitir restricciones en el cliente.
 

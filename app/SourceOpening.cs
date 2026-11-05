@@ -33,9 +33,9 @@ public partial class MainWindow
 }
 internal sealed class SourceProgressWindow:Window
 {
-    public static T Run<T>(Window owner,Func<CancellationToken,Task<T>> work)
+    public static T Run<T>(Window owner,Func<CancellationToken,Task<T>> work,string? caption=null)
     {
-        var window=new SourceProgressWindow {Owner=owner};T result=default!;Exception? failure=null;var cancel=new CancellationTokenSource();var done=false;
+        var window=new SourceProgressWindow {Owner=owner};if(caption!=null){window.Title="Drive del estudio";((TextBlock)window.Content).Text=caption;}T result=default!;Exception? failure=null;var cancel=new CancellationTokenSource();var done=false;
         window.Loaded+=async(_,_)=>{try{result=await work(cancel.Token);}catch(Exception ex){failure=ex;}finally{done=true;window.Close();}};
         window.Closing+=(_,_)=>{if(!done)cancel.Cancel();};window.ShowDialog();
         if(!done)throw new OperationCanceledException();if(failure!=null)throw failure;cancel.Dispose();return result;

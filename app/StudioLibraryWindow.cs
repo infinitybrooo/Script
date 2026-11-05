@@ -32,9 +32,10 @@ internal sealed class StudioLibraryView:UserControl
         Text(nav,"CUENTA",10,true);Nav(nav,"Modo invitado",Wpf.Ui.Controls.SymbolRegular.People24,()=>{_development=false;mode(false);Welcome();});
         var collaborator=Nav(nav,"Cuenta del estudio",Wpf.Ui.Controls.SymbolRegular.Cloud24,_account);
         collaborator.ToolTip="Cuenta y administración · servicio independiente de pruebas";
+        if(editor is MainWindow syncOwner)Nav(nav,"Sincronización",Wpf.Ui.Controls.SymbolRegular.ArrowClockwise24,syncOwner.ShowApiSync);
         Text(nav,"BIBLIOTECA",10,true);Nav(nav,"Incorporar guion",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;mode(true);incorporate();Projects();});
         Nav(nav,"Formatos y ayuda",Wpf.Ui.Controls.SymbolRegular.BookOpen24,Formats);Nav(nav,"Volver al editor",Wpf.Ui.Controls.SymbolRegular.Document24,_dismiss);
-        Text(nav,"Trabajo local disponible. Consulta tu cuenta y el estado de Drive en Cuenta del estudio.",11,true);
+        Text(nav,editor is MainWindow mainOwner?mainOwner.ProductionStatus:"Trabajo local disponible",11,true);
         var scroll=new ScrollViewer {Content=_body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(40,38,32,30)};Grid.SetColumn(scroll,1);grid.Children.Add(scroll);
         if(_development)Projects();else Welcome();
     }
@@ -63,7 +64,7 @@ internal sealed class StudioLibraryView:UserControl
             {
                 var p=project;var card=new StackPanel();var cover=new Grid {Height=178,Background=new LinearGradientBrush(Color.FromRgb(50,43,71),Color.FromRgb(27,31,43),35)};
                 var image=DecodeCover(p.CoverImageBase64);if(image!=null)cover.Children.Add(new Image {Source=image,Stretch=Stretch.UniformToFill});else{var placeholder=new StackPanel {VerticalAlignment=VerticalAlignment.Center};placeholder.Children.Add(Icon(Wpf.Ui.Controls.SymbolRegular.Board24,42));placeholder.Children.Add(new TextBlock {Text=p.Name,FontSize=16,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,Margin=new Thickness(18,14,18,0)});cover.Children.Add(placeholder);}
-                card.Children.Add(cover);var info=new StackPanel {Margin=new Thickness(16)};card.Children.Add(info);Text(info,p.Name,19);Text(info,$"{p.Documents.Count} guiones · {p.Characters.Count} personajes",12,true);Text(info,p.DriveFolderId!=null?"Drive vinculado · editables locales":"En este equipo",11,true);
+                card.Children.Add(cover);var info=new StackPanel {Margin=new Thickness(16)};card.Children.Add(info);Text(info,p.Name,19);Text(info,$"{p.Documents.Count} guiones · {p.Characters.Count} personajes",12,true);Text(info,p.DriveFolderId!=null?"Drive del estudio · caché local":"En este equipo",11,true);
                 var open=Button(info,"Abrir proyecto →",()=>{_development=true;_mode(true);Library(p.ProjectId);},true);open.HorizontalAlignment=HorizontalAlignment.Stretch;
                 var edit=Button(info,"Cambiar carátula",()=>ChangeCover(p.ProjectId));edit.FontSize=12;if(p.CoverImageBase64!=null){var remove=Button(info,"Quitar carátula",()=>{_catalog.SetCover(p.ProjectId,null);Projects();});remove.FontSize=11;}var frame=new Border {Width=252,Child=card,CornerRadius=new CornerRadius(10),ClipToBounds=true,Background=(Brush)FindResource("Panel"),BorderBrush=(Brush)FindResource("Line"),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,14,18)};gallery.Children.Add(frame);
             }

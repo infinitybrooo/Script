@@ -37,7 +37,7 @@ public partial class MainWindow
             handler.Responses["/v1/admin/users"]="[{\"sub\":\"test\",\"email\":\"admin@example.test\",\"display_name\":\"Administrador de ensayo\",\"role\":\"administrator\",\"active\":1,\"verified_at\":1},{\"sub\":\"reader\",\"email\":\"reader@example.test\",\"display_name\":\"Lector de ensayo\",\"role\":\"reader\",\"active\":1,\"verified_at\":1}]";
             handler.Responses["/v1/admin/invitations"]="[{\"email\":\"pending@example.test\",\"role\":\"editor\",\"status\":\"pending\",\"created_at\":1,\"expires_at\":1900000000}]";
             var projectId=Guid.Parse("99999999-9999-4999-8999-999999999999");
-            handler.Responses["/v1/admin/projects"]=JsonSerializer.Serialize(new[]{new {id=projectId.ToString(),name="Producción de ensayo",provider="Local"}});
+            handler.Responses["/v1/projects"]=JsonSerializer.Serialize(new[]{new {id=projectId.ToString(),name="Producción de ensayo",provider="Local"}});
             handler.Responses["/v1/admin/permissions"]="[]";
             handler.Responses["/v1/admin/drive/status"]="{\"configured\":true,\"connected\":false,\"connection\":null}";
             await store.StoreAsync("session",new StudioSession(new string('c',64),DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),new("test","Ensayo","administrator"),false));

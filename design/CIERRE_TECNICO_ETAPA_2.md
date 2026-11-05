@@ -1,0 +1,50 @@
+# Cierre técnico de la etapa 2 — entrega 1.2.3
+
+Fecha: 5 de noviembre de 2026. No se inicia la etapa 3.
+
+## Resultado
+
+Se entrega autenticación Google, administración WPF, permisos por proyecto y almacenamiento de guiones por la API del Drive oficial. Los 82 editables de CheatGuys y sus 82 Word se publicaron y descargaron de nuevo: identidad y SHA-256 de cada CGS comprobados, estructura Word comprobada con word/document.xml. Distribución: T1 20, T2 22, T3 24, T4 16. No se modificaron los Word originales ni se borraron las copias personales anteriores.
+
+Carpeta oficial de producción: https://drive.google.com/drive/folders/1F4ahuP3LjJCEYo_pyafxql6AQCTL0RhP
+
+El cierre es técnico, con una excepción de aceptación expresamente aplazada por el usuario: Ángel aún no ha realizado su primer inicio real. No se presenta esa prueba como superada ni se activa el bloqueo local. La aceptación completa del plan maestro sigue condicionada a esa comprobación.
+
+## Funciones implementadas y módulos
+
+- Identidad Google verificada en servidor, sesión de ocho horas, almacenamiento DPAPI local, revocación y lista de autorizados: StudioAccount.cs, StudioAccountWindow.cs y backend/src/index.ts.
+- Administración de colaboradores, invitaciones, roles, permisos y actividad, protección del último administrador y recuperación operativa: backend/src/administration.ts, security.ts y tools administrativos existentes. La identidad del colaborador permanece separada de la autorización de almacenamiento.
+- Proyectos, raíz de Drive, revisión de carpetas y creación reanudable: StudioProjectWizard.cs y backend/src/project-storage.ts. La cuenta oficial se mantiene en el servidor; ningún token de Drive se distribuye en el instalador.
+- Publicación automática al cerrar, editable y Word con identidad estable, caché separada por proyecto y temporada: ProductionCopies.cs y ApiProduction.cs. Los proyectos locales permanecen locales. Vincular un proyecto a una raíz lista habilita su publicación por API.
+- Consulta de proyectos autorizados y documentos, descarga al iniciar y actualización manual, identificación de cambios remotos y recuperación de subidas: document-sync.ts y ApiProduction.cs.
+- Sincronización visible desde Inicio, reintentos y resolución de conflictos eligiendo una versión, con respaldo previo de ambas: ApiSyncWindow.cs. Las versiones abiertas no se recargan silenciosamente; una huella base obsoleta no reemplaza la remota.
+- Biblioteca: 82 guiones separados de 15 materiales/variantes. Core/StudioCatalog.cs registra estado de sincronización. La skill infinity-script-production, incluida en el repositorio y actualizada localmente, señala exclusivamente el Drive oficial y distingue publicación de una descarga local.
+
+## Arquitectura y migración
+
+Se conserva WPF/.NET 10, Core y el formato CGS. La API Worker y D1 son exclusivos del editor; la web pública no interviene. Drive contiene parejas inmutables por DocumentId y huella. D1 apunta a la última pareja completa y conserva intentos reanudables; arrendamientos protegen publicación y creación de carpetas. Los reintentos reutilizan IDs y comprueban tamaño/MD5 de archivos parciales. El servidor valida manifiesto, permisos, límites y SHA-256; el cliente valida el esquema CGS completo al escribir y recuperar.
+
+Migración 0005_api_documents.sql aplicada a infinity-script-staging. Respaldo previo de D1 en .wrangler/backups/before-0005.sql, SHA-256 A81F4F047DBCE34481DB0800043D4E0EC192DE005838321167A3575ED8371442. Configuración local y catálogo respaldados antes de cambiar sus destinos a caché. No se usó Drive para escritorio para confirmar publicaciones.
+
+## Pruebas
+
+- Compilación WPF sin errores ni advertencias.
+- 103 comprobaciones del núcleo y compatibilidad documental.
+- 28 pruebas del backend: identidad, permisos, sesiones, administración, subidas parciales, reanudación, identidad incorrecta, base obsoleta y descarga condicionada a hash.
+- 19 comprobaciones WPF de identidad y administración.
+- 9 comprobaciones de sincronización WPF: pareja CGS/Word, conservación del origen, actualización, reapertura remota, conflicto, rechazo de base obsoleta, ambas decisiones de resolución con respaldo y desconexión.
+- Prueba real: 82 parejas subidas a la cuenta oficial y descargadas íntegramente mediante API. Evidencia privada en outputs/cheatguys-script/api-audit.txt. No se publican esos datos ni los guiones en Git.
+
+## Límites, riesgos y asuntos pendientes
+
+1. Ángel probará el acceso después; las restricciones locales permanecen desactivadas por la instrucción del usuario. El backend privado sí exige sesión activa y permisos en cada solicitud. Los archivos ya descargados son copias locales y no se borran al revocar acceso: se bloquean las operaciones futuras del servidor. No existe borrado remoto de caché ni protección DRM.
+2. OAuth de Drive permanece en Testing y puede exigir renovar autorización. No se activó facturación ni se promovió el servicio a producción.
+3. Sin internet se puede editar la caché y el guardado local continúa. El cierre de un guion de producción se impide si falta confirmar su pareja en Drive; queda un marcador para reintentar. No se confunde pendiente con sincronizado.
+4. Límite de 5 MiB por archivo y 12 MiB por solicitud. Las revisiones completas ocupan espacio; no hay limpieza automática ni una interfaz de restauración del historial remoto. Los respaldos de resolución están en Library/SyncBackups.
+5. La actualización manual omite documentos abiertos. La sincronización de fichas y carátulas, comentarios compartidos, cursores y edición simultánea no se anuncia como implementada. El rol comentarista limita permisos pero no crea todavía un sistema de comentarios.
+6. Subir CGS directamente desde Work a Drive no registra el manifiesto. Para descubrimiento automático se debe publicar por la API autenticada del editor o incorporar desde el programa. La skill y su ZIP describen esta limitación.
+7. El asistente conserva los originales y la raíz elegida. La publicación nativa organiza sus revisiones en Producción Script Editor; no convierte por sí sola los Word encontrados al explorar ni modifica sus originales.
+
+## Siguiente etapa
+
+Recomendación: validar la entrega instalada y completar la prueba de Ángel cuando esté disponible. La colaboración en tiempo real y Android requieren aprobación independiente para iniciar la etapa 3. No se instalaron dependencias nuevas para esta entrega.

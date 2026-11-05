@@ -1,3 +1,4 @@
+import {documentSync} from "./document-sync";
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { ApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
 import {administration,auditStatement,now,response,type User} from "./administration";
@@ -26,7 +27,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
     try {
       const path = new URL(request.url).pathname;
       if(request.method==="GET"&&path==="/v1/drive/oauth/callback")return await driveCallback(request,env,verify,googleFetch);
-      if (request.method === "GET" && path === "/health") return response({service:"infinity-script-api",stage:"staging",googleConfigured:!!env.GOOGLE_CLIENT_ID,centralSync:false});
+      if (request.method === "GET" && path === "/health") return response({service:"infinity-script-api",stage:"staging",googleConfigured:!!env.GOOGLE_CLIENT_ID,centralSync:true,collaboration:false});
       if (request.method === "POST" && path === "/v1/auth/challenge") {
         if (!env.GOOGLE_CLIENT_ID) throw new ApiError(503,"google_not_configured");
         const count = await env.DB.prepare("SELECT COUNT(*) n FROM login_challenges WHERE expires_at>?").bind(now()).first<{n:number}>();
@@ -73,6 +74,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
       if(request.method==="POST"&&path==="/v1/logout"){
         await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(request.headers.get("Authorization")!.slice(7))).run();return response({signedOut:true});
       }
+      const synced=await documentSync(request,env,user,path,googleFetch);if(synced)return synced;
       const storage=await projectStorage(request,env,user,path,googleFetch);if(storage)return storage;
       const drive=await driveAdministration(request,env,user,path,googleFetch);if(drive)return drive;
       const handled=await administration(request,env,user,path);if(handled)return handled;
@@ -92,7 +94,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
     } catch(error) {
       // Never log request bodies, identity tokens or opaque sessions.
       if(error instanceof ApiError)return response({error:error.code},error.status);
-      return response({error:"operation_failed"},500);
+      console.error("sync_failure",error instanceof Error?{name:error.name,frames:error.stack?.split("\n").slice(1,5)}:{type:typeof error});return response({error:"operation_failed"},500);
     }
   }
 }; }

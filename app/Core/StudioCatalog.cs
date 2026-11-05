@@ -138,6 +138,10 @@ public sealed class StudioCatalog(string root)
         var entry=p.Documents.SingleOrDefault(d=>d.DocumentId==doc.Id);if(entry==null)return;
         entry.Category=doc.Identity.Category;entry.Season=doc.Identity.Season;entry.Episode=doc.Identity.Episode;entry.Location=Path.GetFullPath(location);entry.Title=doc.Title;entry.Revision=doc.Revision;entry.Opened=DateTimeOffset.UtcNow;Write(list);
     }
+    public void SetSyncState(Guid projectId,Guid documentId,string state)
+    {
+        using var gate=Gate();var list=Read();var entry=list.Single(p=>p.ProjectId==projectId).Documents.Single(d=>d.DocumentId==documentId);if(entry.SyncState==state)return;entry.SyncState=state;Write(list);
+    }
     public void SaveCharacter(Guid id,Character character)
     {
         using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);p.Characters.RemoveAll(c=>c.Id==character.Id);p.Characters.Add(character);Write(list);

@@ -97,7 +97,7 @@ internal sealed class StudioAccountWindow:Window
         void Stat(string label,string value,Symbol icon){var row=new StackPanel {Margin=new Thickness(0,0,12,0)};row.Children.Add(StudioUi.Icon(icon,25));Text(row,value,25);Text(row,label,13,true);stats.Children.Add(StudioUi.Card(row));}
         Stat("Proyectos del estudio",_projects.Count.ToString(),Symbol.Board24);Stat("Colaboradores activos",_people.Count(p=>p.Active==1).ToString(),Symbol.People24);Stat("Drive oficial",_drive?.Connected==true?"Conectado":"Sin conectar",Symbol.Cloud24);
         var featured=_projects.FirstOrDefault(p=>p.System_key=="cheatguys");if(featured!=null){Text(panel,"PRODUCCIÓN PRINCIPAL",11,true);ProjectCard(panel,featured);}
-        Text(panel,"El trabajo local continúa disponible. Vincular una carpeta organiza el proyecto; la subida automática de guiones se completará por separado.",13,true);
+        Text(panel,"El trabajo local continúa disponible. Los proyectos vinculados publican sus guiones por la API del Drive oficial al cerrar; consulta el estado en Sincronización.",13,true);
     }
     void ProjectCard(Panel parent,RemoteStudioProject project)
     {

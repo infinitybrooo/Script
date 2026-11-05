@@ -1,3 +1,9 @@
+# Conexión actual
+
+Desde 1.2.3, CheatGuys usa la API del Drive oficial del estudio. No requiere Drive para escritorio. Consulta [Drive API 1.2.3](design/DRIVE_API_1.2.3.md).
+
+Lo que sigue describe el modo histórico 0.4, no el almacenamiento de producción actual.
+
 # Drive en 0.4
 
 1. Con Google Drive para escritorio instalado y conectado, elige una carpeta sincronizada para los proyectos.

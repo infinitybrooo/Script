@@ -28,7 +28,7 @@ export function storageSpec(body:Record<string,unknown>):Spec {
   return {id:body.id as string,name:body.name.trim(),mode:body.mode as Spec['mode'],parentId:body.parentId as string,rootName:body.mode==='new'?name(body.rootName):"",folders};
 }
 function ancestors(path:string):string[]{const parts=path.split('/');return parts.map((_,i)=>parts.slice(0,i+1).join('/'));}
-class DriveFolders {
+export class DriveFolders {
   private listings=new Map<string,Folder[]>();private calls=0;
   constructor(readonly token:string,readonly http:typeof fetch){}
   async call(path:string,init:RequestInit={}):Promise<any> {

@@ -1,0 +1,3 @@
+CREATE TABLE api_documents(project_id TEXT NOT NULL REFERENCES projects(id),document_id TEXT NOT NULL,hash TEXT NOT NULL,cgs_id TEXT NOT NULL,word_id TEXT NOT NULL,title TEXT NOT NULL,season INTEGER NOT NULL,updated_at INTEGER NOT NULL,PRIMARY KEY(project_id,document_id));
+CREATE TABLE api_document_attempts(project_id TEXT NOT NULL,document_id TEXT NOT NULL,hash TEXT NOT NULL,folder_id TEXT,cgs_id TEXT,word_id TEXT,PRIMARY KEY(project_id,document_id,hash));
+CREATE TABLE api_document_locks(project_id TEXT NOT NULL,document_id TEXT NOT NULL,owner TEXT NOT NULL,expires_at INTEGER NOT NULL,PRIMARY KEY(project_id,document_id));

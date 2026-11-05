@@ -5,41 +5,55 @@ namespace CheatGuys.Script;
 public partial class MainWindow
 {
     internal sealed record ProductionDestination(int Season,string Path,string FolderId);
-    internal sealed record ProductionSettings(Guid ProjectId,List<ProductionDestination> Destinations);
+    internal sealed record ProductionSettings(Guid ProjectId,List<ProductionDestination> Destinations,string Mode="desktop");
     static string ProductionConfig=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","production-folders.json");
     string? _productionConfigOverride;
-    ProductionSettings? Production()=>File.Exists(_productionConfigOverride??ProductionConfig)?JsonSerializer.Deserialize<ProductionSettings>(File.ReadAllText(_productionConfigOverride??ProductionConfig)):null;
+    ProductionSettings? Production(Guid? projectId=null)
+    {
+        var configured=File.Exists(_productionConfigOverride??ProductionConfig)?JsonSerializer.Deserialize<ProductionSettings>(File.ReadAllText(_productionConfigOverride??ProductionConfig)):null;
+        if(projectId==null||configured?.ProjectId==projectId)return configured;
+        var project=Catalog.Read().SingleOrDefault(p=>p.ProjectId==projectId);
+        return project?.DriveFolderId!=null&&project.StorageState=="ready"?new(project.ProjectId,[],"api"):null;
+    }
+    ProductionDestination CacheDestination(ProductionSettings settings,int season)
+    {
+        var target=settings.Destinations.SingleOrDefault(d=>d.Season==season);if(target!=null)return target;
+        if(settings.Mode!="api")throw new IOException("Falta configurar la carpeta de producción de esta temporada.");
+        target=new(season,Path.Combine(Catalog.Root,"api-cache",settings.ProjectId.ToString(),season.ToString()),"");settings.Destinations.Add(target);return target;
+    }
     bool SaveProductionCopy(DocumentSession session)
     {
         try{
-            var settings=Production();if(settings==null||session.Project.Identity?.ProjectId!=settings.ProjectId)return true;
+            var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;if(settings==null)return true;
             if(!Catalog.Project(settings.ProjectId).Documents.Any(d=>d.DocumentId==session.Project.Id))return true;
-            var target=settings.Destinations.SingleOrDefault(d=>d.Season==session.Project.Season);if(target==null)throw new IOException("Falta configurar la carpeta de producción de esta temporada.");
+            var target=CacheDestination(settings,session.Project.Season);
             Directory.CreateDirectory(target.Path);var stem=Path.GetFileNameWithoutExtension(session.Path);if(stem.EndsWith(".cgs",StringComparison.OrdinalIgnoreCase))stem=stem[..^4];
             if(!stem.Contains(session.Project.Id.ToString("N"),StringComparison.OrdinalIgnoreCase)&&!stem.Contains(session.Project.Id.ToString(),StringComparison.OrdinalIgnoreCase))stem+="__"+session.Project.Id.ToString("N");
             var editable=Path.Combine(target.Path,stem+".cgs.json");
             if(!Path.GetFullPath(editable).Equals(Path.GetFullPath(session.Path),StringComparison.OrdinalIgnoreCase)){
                 if(File.Exists(editable))throw new IOException("Ya existe otra copia de destino. Abre el guion desde su carpeta de producción.");
-                ProjectStore.Save(editable,session.Project);session.Path=editable;
+                ProjectStore.Save(editable,session.Project);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
             }
             var word=Path.Combine(target.Path,stem+".docx");var temporary=word+".tmp";
             var cast=session.Project.Characters.Concat(Catalog.Project(settings.ProjectId).Characters).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
             try{ScriptExport.Docx(session.Project,cast,temporary);File.Move(temporary,word,true);}finally{if(File.Exists(temporary))File.Delete(temporary);}
-            Catalog.Update(session.Project,session.Path);return true;
-        }catch(Exception ex){Error("No se cerró el guion: no se pudo guardar la pareja editable/Word en la carpeta de Drive. "+ex.Message);return false;}
+            Catalog.Update(session.Project,session.Path);if(settings.Mode=="api")PublishApiCopy(session,word);return true;
+        }catch(Exception ex){if(_apiAccountOverride!=null)throw;Error("No se cerró el guion: falta confirmar la pareja editable/Word en Drive. La copia local se conserva. "+ex.Message);return false;}
     }
     void DiscoverProductionCopies()
     {
-        var settings=Production();if(settings==null)return;
+        var configurations=Catalog.Read().Select(p=>Production(p.ProjectId)).Where(s=>s!=null).Cast<ProductionSettings>().ToList();if(configurations.Count==0)return;
         var path=Path.Combine(Catalog.Root,"studio-catalog.json");using var gate=new FileStream(Path.Combine(Catalog.Root,"catalog.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
-        var projects=Catalog.Read();var project=projects.SingleOrDefault(p=>p.ProjectId==settings.ProjectId);if(project==null)return;var changed=false;
-        foreach(var target in settings.Destinations.Where(t=>Directory.Exists(t.Path)))foreach(var file in Directory.EnumerateFiles(target.Path,"*.cgs.json")){
+        var projects=Catalog.Read();var changed=false;
+        foreach(var settings in configurations){var project=projects.SingleOrDefault(p=>p.ProjectId==settings.ProjectId);if(project==null)continue;
+        var cache=Path.Combine(Catalog.Root,"api-cache",settings.ProjectId.ToString());var files=settings.Destinations.Where(t=>Directory.Exists(t.Path)).SelectMany(t=>Directory.EnumerateFiles(t.Path,"*.cgs.json")).Concat(Directory.Exists(cache)?Directory.EnumerateFiles(cache,"*.cgs.json",SearchOption.AllDirectories):[]).Distinct(StringComparer.OrdinalIgnoreCase);
+        foreach(var file in files){
             if(project.Documents.Any(d=>d.Location==file)||project.Materials.Any(m=>m.Location==file))continue;
             try{var doc=ProjectStore.Read(file);if(doc.Identity?.ProjectId!=settings.ProjectId||!doc.Scenes.SelectMany(s=>s.Blocks).Any(b=>!string.IsNullOrWhiteSpace(b.Text)))continue;
                 if(project.Documents.Any(d=>d.DocumentId==doc.Id)||project.Materials.Any(m=>m.Location==file))continue;
-                project.Documents.Add(new(){DocumentId=doc.Id,ProjectId=settings.ProjectId,Category=doc.Identity.Category,Season=doc.Identity.Season,Episode=doc.Identity.Episode,Title=doc.Title,Location=file,SourceFormat=".cgs.json",SyncState="Carpeta de Drive",Revision=doc.Revision});changed=true;
+                project.Documents.Add(new(){DocumentId=doc.Id,ProjectId=settings.ProjectId,Category=doc.Identity.Category,Season=doc.Identity.Season,Episode=doc.Identity.Episode,Title=doc.Title,Location=file,SourceFormat=".cgs.json",SyncState=settings.Mode=="api"?"Caché local · pendiente de consulta":"Carpeta de Drive",Revision=doc.Revision});changed=true;
             }catch(Exception ex)when(ex is IOException or JsonException){/* Incomplete synchronized files are not registered. */}
-        }
+        }}
         if(changed){var temporary=path+".discovery.tmp";File.WriteAllText(temporary,JsonSerializer.Serialize(projects,ProjectCodec.Options));File.Replace(temporary,path,path+".bak");}
     }
     internal void RefreshProductionCatalog(){if(!_verificationMode)DiscoverProductionCopies();}

@@ -30,7 +30,7 @@ internal sealed record StudioDriveAuthorization(string Url);
 internal sealed record StudioDriveFile(string Id,string Name,string MimeType,string? ModifiedTime,string? Version);
 internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? NextPageToken);
 internal sealed record StudioApiError(string? Error);
-internal sealed class StudioAccount
+internal sealed partial class StudioAccount
 {
     // Separate staging API; no route or credential of the public CheatGuys site.
     internal static readonly Uri Endpoint=new("https://infinity-script-api-staging.ramonhern11.workers.dev/");
@@ -130,7 +130,7 @@ internal sealed class StudioAccount
     internal Task<List<StudioInvitation>> Invitations(CancellationToken token)=>Request<List<StudioInvitation>>(HttpMethod.Get,"v1/admin/invitations",null,token);
     internal Task<JsonElement> Authorize(string email,string role,CancellationToken token)=>Request<JsonElement>(HttpMethod.Post,"v1/admin/invitations",new {email,role},token);
     internal Task<JsonElement> RevokeInvitation(string email,CancellationToken token)=>Request<JsonElement>(HttpMethod.Patch,"v1/admin/invitation",new {email},token);
-    internal Task<List<RemoteStudioProject>> Projects(CancellationToken token)=>Request<List<RemoteStudioProject>>(HttpMethod.Get,"v1/admin/projects",null,token);
+    internal Task<List<RemoteStudioProject>> Projects(CancellationToken token)=>Request<List<RemoteStudioProject>>(HttpMethod.Get,"v1/projects",null,token);
     internal Task<RemoteStudioProject> EnsureCheatGuys(Guid? preferredId,CancellationToken token)=>Request<RemoteStudioProject>(HttpMethod.Post,"v1/admin/projects/ensure-cheatguys",new {preferredId=preferredId?.ToString()},token);
     internal Task<StoragePreview> PreviewStorage(StorageRequest spec,CancellationToken token)=>Request<StoragePreview>(HttpMethod.Post,"v1/admin/project-storage/preview",spec,token);
     internal async Task<RemoteStudioProject> CommitStorage(string planId,CancellationToken token,Action<int,int>? progress=null)
