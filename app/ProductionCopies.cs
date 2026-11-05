@@ -24,6 +24,7 @@ public partial class MainWindow
     bool SaveProductionCopy(DocumentSession session)
     {
         try{
+            if(!EnsureLiveConfirmed(session))return false;
             var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;if(settings==null)return true;
             if(!Catalog.Project(settings.ProjectId).Documents.Any(d=>d.DocumentId==session.Project.Id))return true;
             var target=CacheDestination(settings,session.Project.Season);

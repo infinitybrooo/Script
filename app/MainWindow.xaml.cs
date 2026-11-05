@@ -56,7 +56,7 @@ public partial class MainWindow : Window
         CharacterPicker.ItemsSource = _characters; CharacterPicker.SelectedIndex = 0;
         SeasonPicker.ItemsSource = new[] {1,2,3,4}; SeasonPicker.SelectedItem = 1;
         _rendering = false;
-        InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();
+        InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeNativeCollaboration();
         Directory.CreateDirectory(_local);
         _autosave.Tick += (_, _) => SavePendingSessions();
         PreviewKeyDown += GlobalKeys;
@@ -70,6 +70,8 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-api-sync"){await RunApiSyncChecks(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration"){await VerifyCollaboration(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration-official"){await VerifyOfficialCollaboration(args[1],args[2]);Close();return;}
+            if(args.Length==3&&args[0]=="--verify-native-editor"){await VerifyNativeEditor(args[1],args[2]);Close();return;}
+            if(args.Length==3&&args[0]=="--verify-native-profile"){await VerifyNativeProfile(args[1],args[2]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-identity"){await RunIdentityChecks(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--configure-identity-client"){try{await _identityAccount.ImportClient(args[1]);File.WriteAllText(args[2],"Configuración de identidad importada y protegida para el usuario de Windows. Sin sesión ni acceso a Drive concedidos.");}catch(Exception){File.WriteAllText(args[2],"FAILED: no se pudo importar la configuración de identidad.");}Close();return;}
             if(args.Length==2&&args[0]=="--preview-studio"){_studioCatalog=new StudioCatalog(args[1]);var sample=Catalog.Create("Proyecto de prueba · sin producción");var path=Catalog.CreateDocument(sample.ProjectId,"CheatSad!",ScriptCategory.Minisode,4,"14");OpenProject(path);ShowStudioHome();return;}
@@ -108,7 +110,7 @@ public partial class MainWindow : Window
                 catch(Exception ex) { File.WriteAllText(Path.Combine(exportFolder, "export-result.txt"), ex.ToString()); }
                 Close(); return;
             }
-            if(!_verificationMode)await ReconcileApiProduction();
+            if(!_verificationMode){await ReconcileApiProduction();await RefreshProfile();}
             var supplied=args.FirstOrDefault(a=>a.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase)||(Path.GetExtension(a).ToLowerInvariant() is ".fdx" or ".fountain")||WordFormats.Contains(Path.GetExtension(a).ToLowerInvariant())||ViewFormats.Contains(Path.GetExtension(a).ToLowerInvariant()));
             if (supplied != null && OpenProject(supplied)) return;
             if(supplied==null&&RestoreWorkspace()){ShowHome();return;}
@@ -142,7 +144,7 @@ public partial class MainWindow : Window
         SaveStatus.Text = "Cambios locales · guardado pendiente…";
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         _autosave.Stop(); _autosave.Start();
-        RefreshTabs();
+        CaptureLiveChanges(_session);RefreshTabs();
         if (render) RenderAll(); else RenderStats();
     }
     private void Mutate(Action action) { Capture(); action(); Changed(true); }
@@ -176,7 +178,7 @@ public partial class MainWindow : Window
         TitleInput.Text = _project.Title; EpisodeInput.Text = _project.Episode; SeasonPicker.SelectedItem = _project.Season;
         var selectedPerson=(CharacterPicker.SelectedItem as Character)?.Id;
         CharacterPicker.ItemsSource=_characters;CharacterPicker.SelectedItem=_characters.FirstOrDefault(c=>c.Id==selectedPerson)??_characters.FirstOrDefault();
-        DocumentTitle.Text = _project.Title; Title = _project.Title + " — Infinity Brothers Script Editor · 1.2.3";
+        DocumentTitle.Text = _project.Title; Title = _project.Title + " — Infinity Brothers Script Editor · 1.3.1";
         Breadcrumb.Text = "GUION / "+ScriptText.DocumentLabel(_project);
         SceneList.ItemsSource = _project.Scenes.Select((s,i) => $"{_project.Episode}.{i+1:00}   {s.Heading}").ToList(); SceneList.SelectedIndex = _sceneIndex;
         HeadingInput.Text = ActiveScene.Heading;
@@ -240,7 +242,7 @@ public partial class MainWindow : Window
         if(_rendering || TitleInput==null || EpisodeInput==null)return;
         Capture("metadata");_project.Title=TitleInput.Text;_project.Episode=EpisodeInput.Text;
         var rendering=_rendering;_rendering=true;SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;_rendering=rendering;
-        DocumentTitle.Text=_project.Title;Title=_project.Title+" — Infinity Brothers Script Editor · 1.2.3";Changed();
+        DocumentTitle.Text=_project.Title;Title=_project.Title+" — Infinity Brothers Script Editor · 1.3.1";Changed();
     }
     private void Heading_Changed(object sender,TextChangedEventArgs e)
     {

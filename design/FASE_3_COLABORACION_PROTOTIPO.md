@@ -41,3 +41,7 @@ Si Ramón dispone de otro Windows, puede instalar la misma versión e ingresar a
 ## Entrega instalada
 
 Instalada 1.3.0+1cf331c8a1ce556305b81138109e65b067242ebd con instalador, salida 0 y hashes coincidentes de EXE/WPF/Core. El ejecutable instalado volvió a conectar realmente a WSS con Ángel, recuperó los bloques del Durable Object y generó captura en collaboration-installed/google-real.png. El editor quedó cerrado normalmente al finalizar la comprobación. Código de implementación respaldado en GitHub: 1cf331c. La regresión de fase 2 terminó con nueve comprobaciones correctas. No se afirma aún aceptación de dos cuentas ni colaboración de producción.
+
+## Actualización 1.3.1
+
+La integración vigente está dentro del editor de guiones, con perfil, permisos, historial y comentarios. Sustituye el acceso de laboratorio descrito arriba. Véase [Editor nativo compartido](EDITOR_NATIVO_COMPARTIDO_1.3.1.md). La prueba simultánea se aplazó expresamente por el usuario.

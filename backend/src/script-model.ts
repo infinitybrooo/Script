@@ -1,0 +1,7 @@
+export type Element={value:string;revision:number};
+export type Elements=Record<string,Element>;
+export function validateElements(values:unknown):values is Record<string,string>{return !!values&&typeof values==='object'&&!Array.isArray(values)&&Object.keys(values).length<=5000&&Object.entries(values).every(([key,v])=>/^(layout|metadata|scene:[a-f0-9-]{36}|block:[a-f0-9-]{36})$/.test(key)&&typeof v==='string'&&v.length<=60000);}
+export function applyElements(state:Elements,changes:any):{status:string;next:Elements}{
+ if(!Array.isArray(changes)||changes.length<1||changes.length>500||new Set(changes.map(c=>c?.key)).size!==changes.length||changes.some(c=>!c||!validateElements({[c.key]:c.value})||!Number.isSafeInteger(c.base)||c.base<0))return {status:'invalid',next:state};
+ if(changes.some(c=>(state[c.key]?.revision??0)!==c.base))return {status:'conflict',next:state};const next={...state};for(const c of changes)next[c.key]={value:c.value,revision:c.base+1};return {status:'accepted',next};
+}

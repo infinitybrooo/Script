@@ -64,7 +64,7 @@ public partial class MainWindow
         _session.SelectionStart=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Selection.Start);
         _session.SelectionEnd=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Selection.End);
         _session.ScrollOffset=EditorScroll.VerticalOffset;SaveSession(_session);
-        _session=session;RenderAll();EditorScroll.ScrollToVerticalOffset(session.ScrollOffset);
+        _session=session;RenderAll();RefreshLivePanel();EditorScroll.ScrollToVerticalOffset(session.ScrollOffset);
         var limit=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Document.ContentEnd);
         var start=ScriptEditor.Document.ContentStart.GetPositionAtOffset(Math.Clamp(session.SelectionStart,0,limit));
         var end=ScriptEditor.Document.ContentStart.GetPositionAtOffset(Math.Clamp(session.SelectionEnd,0,limit));
@@ -82,6 +82,7 @@ public partial class MainWindow
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!SaveSession(session)||!SaveProductionCopy(session)){SwitchSession(session);Error("No se cerró la pestaña porque hay cambios que no se pudieron guardar.");return;}
+        if(_live.Remove(session.Project.Id,out var live)){PersistLive(live);live.Socket?.Dispose();}
         var index=_sessions.IndexOf(session);session.Lock?.Dispose();_sessions.Remove(session);
         if(_sessions.Count==0){_session=new DocumentSession();_sessions.Add(_session);_session.Path=NewDraftPath();AcquireInitialLock();_dirty=true;RenderAll();SaveNow();}
         else if(_session==session){_session=_sessions[Math.Clamp(index,0,_sessions.Count-1)];RenderAll();SaveStatus.Text=_session.SaveStatus;}

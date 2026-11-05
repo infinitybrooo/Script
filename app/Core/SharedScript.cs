@@ -1,0 +1,15 @@
+using System.Text.Json;
+namespace CheatGuys.Script.Core;
+public static class SharedScript
+{
+    public static Dictionary<string,string> Elements(ScriptProject project)
+    {
+        var values=new Dictionary<string,string> { ["metadata"]=JsonSerializer.Serialize(new {project.Title,project.Authors,project.Season,project.Episode,project.SceneNumberOffset}),["layout"]=JsonSerializer.Serialize(project.Scenes.Select(s=>new {s.Id,Blocks=s.Blocks.Select(b=>b.Id).ToArray()}))};
+        foreach(var scene in project.Scenes){values["scene:"+scene.Id]=JsonSerializer.Serialize(new {scene.Heading,scene.SourceHeading});foreach(var b in scene.Blocks)values["block:"+b.Id]=JsonSerializer.Serialize(b,ProjectCodec.Options);}return values;
+    }
+    public static ScriptProject Apply(ScriptProject source,Dictionary<string,string> values)
+    {
+        var result=ProjectCodec.Clone(source);using var meta=JsonDocument.Parse(values["metadata"]);var m=meta.RootElement;result.Title=m.GetProperty("Title").GetString()!;result.Authors=m.GetProperty("Authors").GetString()!;result.Season=m.GetProperty("Season").GetInt32();result.Episode=m.GetProperty("Episode").GetString()!;result.SceneNumberOffset=m.GetProperty("SceneNumberOffset").GetInt32();if(result.Identity!=null){result.Identity.Season=source.Identity?.Season==null?null:result.Season;result.Identity.Episode=result.Episode;}
+        using var layout=JsonDocument.Parse(values["layout"]);result.Scenes=[];foreach(var item in layout.RootElement.EnumerateArray()){var id=item.GetProperty("Id").GetGuid();using var heading=JsonDocument.Parse(values["scene:"+id]);var scene=new Scene {Id=id,Heading=heading.RootElement.GetProperty("Heading").GetString()!,SourceHeading=heading.RootElement.GetProperty("SourceHeading").GetString()};foreach(var block in item.GetProperty("Blocks").EnumerateArray()){var b=JsonSerializer.Deserialize<ScriptBlock>(values["block:"+block.GetGuid()],ProjectCodec.Options)!;if(b.Id!=block.GetGuid())throw new InvalidDataException("Identidad de bloque remoto diferente.");scene.Blocks.Add(b);}result.Scenes.Add(scene);}return ProjectCodec.Decode(ProjectCodec.Encode(result));
+    }
+}

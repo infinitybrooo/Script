@@ -14,7 +14,7 @@ namespace CheatGuys.Script;
 internal sealed record StudioUser(string Sub,string DisplayName,string Role);
 internal sealed record StudioSession(string Session,long ExpiresAt,StudioUser User,bool FoundersReady);
 internal sealed record LoginChallenge(string ChallengeId,string Nonce,string ClientId,int ExpiresIn);
-internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady);
+internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady,string? Picture_url=null,string? Job_title=null,List<string>? Permissions=null);
 internal sealed record AdminUser(string Sub,string Email,string Display_name,string Role,int Active,long Verified_at);
 internal sealed record StudioInvitation(string Email,string Role,string Status,long Created_at,long Expires_at);
 internal sealed record RemoteStudioProject(string Id,string Name,string Provider,string? System_key=null,string? Drive_folder_id=null,string? Drive_folder_name=null,string Storage_state="unconfigured",List<CheatGuys.Script.Core.StudioStorageFolder>? Folders=null);

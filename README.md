@@ -35,3 +35,7 @@ Los cambios se realizan localmente, se verifican y se registran en commits. Este
 La producción CheatGuys usa el Drive oficial del estudio mediante el backend independiente. Al cerrar un guion se publica una pareja editable/Word con su identificador; al iniciar se consulta y recupera la versión confirmada. No requiere Google Drive para escritorio. Véase design/DRIVE_API_1.2.3.md para estructura, comprobaciones y limitaciones.
 
 Informe de entrega: [Cierre técnico de etapa 2](design/CIERRE_TECNICO_ETAPA_2.md).
+
+## Colaboración nativa 1.3.1
+
+Perfil arriba a la derecha → Guion e historial conecta el guion abierto, muestra participantes, cambios con autor y permite comentar/agregar notas. El laboratorio se retiró de la navegación. Véase [alcance, pruebas y límites](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md). La prueba simultánea con las dos cuentas permanece pendiente; Android no se inició.

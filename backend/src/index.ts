@@ -1,4 +1,5 @@
 import {documentSync} from "./document-sync";
+import {profile,nativeScript} from './profiles';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { ApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
 import {administration,auditStatement,now,response,type User} from "./administration";
@@ -65,6 +66,8 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
           user=await env.DB.prepare("SELECT * FROM users WHERE sub=?").bind(payload.sub).first<User>();
         }
         if(!user||!user.active)throw new ApiError(403,"user_not_authorized");
+        const picture=typeof payload.picture==='string'&&/^https:\/\/[^/]*googleusercontent\.com\//.test(payload.picture)&&payload.picture.length<2048?payload.picture:'';
+        await env.DB.prepare("INSERT INTO user_profiles(user_sub,picture_url) VALUES(?,?) ON CONFLICT(user_sub) DO UPDATE SET picture_url=excluded.picture_url").bind(user.sub,picture).run();
         const session=randomToken(),expiresAt=now()+8*3600;
         await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now()),env.DB.prepare("INSERT INTO sessions VALUES(?,?,?)").bind(await hash(session),user.sub,expiresAt)]);
         return response({session,expiresAt,user:{sub:user.sub,displayName:user.display_name,role:user.role},foundersReady:await readiness(env)});
@@ -72,7 +75,8 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
       const user=await userFor(request,env);
       const lab=/^\/v1\/collaboration\/lab\/([a-f0-9-]{36})$/.exec(path);
       if(lab){if(user.role!=='administrator')throw new ApiError(403,'administrator_required');if(request.method!=='GET')throw new ApiError(405,'method_not_allowed');const headers=new Headers({Upgrade:request.headers.get('Upgrade')??'', 'x-lab-member':JSON.stringify({sub:user.sub,name:user.display_name,sessionHash:await hash(request.headers.get('Authorization')!.slice(7))})});return await env.COLLAB_LAB.getByName(lab[1]!).fetch(new Request('https://lab/socket',{headers}));}
-      if(request.method==="GET"&&path==="/v1/me")return response({sub:user.sub,displayName:user.display_name,role:user.role,foundersReady:await readiness(env)});
+      if(request.method==="GET"&&path==="/v1/me")return response({...await profile(user,env),foundersReady:await readiness(env)});
+      const native=await nativeScript(request,env,user,path);if(native)return native;
       if(request.method==="POST"&&path==="/v1/logout"){
         await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(request.headers.get("Authorization")!.slice(7))).run();return response({signedOut:true});
       }

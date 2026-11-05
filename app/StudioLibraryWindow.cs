@@ -33,7 +33,6 @@ internal sealed class StudioLibraryView:UserControl
         var collaborator=Nav(nav,"Cuenta del estudio",Wpf.Ui.Controls.SymbolRegular.Cloud24,_account);
         collaborator.ToolTip="Cuenta y administración · servicio independiente de pruebas";
         if(editor is MainWindow syncOwner)Nav(nav,"Sincronización",Wpf.Ui.Controls.SymbolRegular.ArrowClockwise24,syncOwner.ShowApiSync);
-        if(editor is MainWindow labOwner)Nav(nav,"Colaboración · ensayo",Wpf.Ui.Controls.SymbolRegular.People24,labOwner.ShowCollaborationLab);
         Text(nav,"BIBLIOTECA",10,true);Nav(nav,"Incorporar guion",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;mode(true);incorporate();Projects();});
         Nav(nav,"Formatos y ayuda",Wpf.Ui.Controls.SymbolRegular.BookOpen24,Formats);Nav(nav,"Volver al editor",Wpf.Ui.Controls.SymbolRegular.Document24,_dismiss);
         Text(nav,editor is MainWindow mainOwner?mainOwner.ProductionStatus:"Trabajo local disponible",11,true);

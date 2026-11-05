@@ -1,0 +1,57 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using CheatGuys.Script.Core;
+namespace CheatGuys.Script;
+internal sealed record SharedElement(string Value,int Revision);
+internal sealed class LiveDocument
+{
+    internal required DocumentSession Session;internal LabSocket? Socket;internal Dictionary<string,SharedElement> Known=[];internal Dictionary<string,int> Bases=[];internal JsonElement? Pending;internal List<JsonElement> History=[];internal string Status="Sin conectar",Presence="";internal bool Ready,Conflict;
+}
+internal sealed partial class StudioAccount
+{
+    internal Task<StudioIdentity> UpdateJob(string title)=>Request<StudioIdentity>(System.Net.Http.HttpMethod.Patch,"v1/me/profile",new {jobTitle=title},CancellationToken.None);
+    internal async Task<LabSocket> OpenScript(Guid project,Guid document,Action<JsonElement> message,Action<string> status){var session=await Session()??throw new IOException("Inicia sesión con Google.");var socket=new LabSocket {Message=message,Status=status};try{await socket.Connect(new Uri(_http.BaseAddress!.ToString().Replace("https://","wss://").Replace("http://","ws://")+$"v1/projects/{project}/documents/{document}/live"),session.Session);return socket;}catch{socket.Dispose();throw;}}
+}
+public partial class MainWindow
+{
+    StudioAccount? _nativeAccountOverride;StudioAccount NativeAccount=>_nativeAccountOverride??_identityAccount;
+    readonly Dictionary<Guid,LiveDocument> _live=[];readonly DispatcherTimer _liveTimer=new(){Interval=TimeSpan.FromMilliseconds(800)};bool _receivingLive,_flushingLive;
+    static readonly JsonSerializerOptions LiveJson=new(){PropertyNameCaseInsensitive=true};
+    void InitializeNativeCollaboration(){_liveTimer.Tick+=async(_,_)=>{if(_flushingLive)return;_flushingLive=true;try{foreach(var l in _live.Values.ToList())await FlushLive(l);}finally{_flushingLive=false;}};_liveTimer.Start();Closed+=(_,_)=>{_liveTimer.Stop();foreach(var l in _live.Values){PersistLive(l);l.Socket?.Dispose();}};}
+    void PersistLive(LiveDocument l){if(l.Session.Path.Length==0)return;var path=l.Session.Path+".live.json";var temp=path+".tmp";File.WriteAllText(temp,JsonSerializer.Serialize(new {l.Bases,l.Pending}));File.Move(temp,path,true);}
+    void CaptureLiveChanges(DocumentSession session){if(_receivingLive||!_live.TryGetValue(session.Project.Id,out var l)||!l.Ready)return;foreach(var e in SharedScript.Elements(session.Project))if(!l.Known.TryGetValue(e.Key,out var k)||e.Value!=k.Value)l.Bases.TryAdd(e.Key,k?.Revision??0);PersistLive(l);}
+    async Task ConnectNativeScript()
+    {
+        var session=_session;if(session.Project.Identity?.ProjectId is not Guid project)throw new IOException("Incorpora el guion a un proyecto sincronizado primero.");if(!SaveSession(session))throw new IOException("Guarda primero la copia local.");
+        if(!_live.TryGetValue(session.Project.Id,out var l)){l=new(){Session=session};_live[session.Project.Id]=l;var saved=session.Path+".live.json";if(File.Exists(saved)){using var data=JsonDocument.Parse(File.ReadAllText(saved));l.Bases=data.RootElement.GetProperty("Bases").Deserialize<Dictionary<string,int>>()??[];if(data.RootElement.TryGetProperty("Pending",out var p)&&p.ValueKind==JsonValueKind.Object)l.Pending=p.Clone();}}
+        l.Socket?.Dispose();l.Ready=false;l.Status="Conectando este guion…";var instance=l;l.Socket=await NativeAccount.OpenScript(project,session.Project.Id,j=>Dispatcher.InvokeAsync(()=>ReceiveNative(instance,j)),s=>Dispatcher.InvokeAsync(()=>{instance.Status=s;RefreshLivePanel();}));l.Status="Conectado · esperando revisión";
+    }
+    async Task FlushLive(LiveDocument l){if(l.Socket==null||!l.Ready||l.Pending!=null||l.Conflict)return;CaptureLiveChanges(l.Session);var current=SharedScript.Elements(l.Session.Project);var changes=l.Bases.Where(p=>current.ContainsKey(p.Key)).Select(p=>new {key=p.Key,@base=p.Value,value=current[p.Key]}).ToArray();if(changes.Length==0)return;l.Pending=JsonSerializer.SerializeToElement(new {type="edit",opId=Guid.NewGuid(),changes});PersistLive(l);try{await l.Socket.Send(l.Pending.Value);l.Status="Confirmando cambios…";}catch{l.Status="Sin conexión · cambios locales conservados";}RefreshLivePanel();}
+    async void ReceiveNative(LiveDocument l,JsonElement msg)
+    {
+        try{var type=msg.GetProperty("type").GetString();if(type=="presence"){l.Presence=string.Join(" · ",msg.GetProperty("members").EnumerateArray().Select(m=>m.GetProperty("name").GetString()).Distinct());RefreshLivePanel();return;}
+            if(!msg.TryGetProperty("values",out var values))return;var remote=values.Deserialize<Dictionary<string,SharedElement>>(LiveJson)??[];
+            if(remote.Count==0&&type=="ack"){l.Status="No tienes permisos para inicializar esta colaboración";RefreshLivePanel();return;}
+            if(remote.Count==0){await l.Socket!.Send(new {type="init",opId=Guid.NewGuid(),values=SharedScript.Elements(l.Session.Project)});return;}
+            if(type=="ack"&&msg.TryGetProperty("opId",out var commentId)&&_pendingComments.Remove(commentId.GetString()??"",out var comment)){if(msg.GetProperty("status").GetString() is "accepted" or "duplicate"){if(_commentText?.Text==comment)_commentText.Clear();}else{_commentDraft=comment;l.Status="Comentario no confirmado · revisa tus permisos";}}
+            var local=SharedScript.Elements(l.Session.Project);
+            if(type=="ack"&&msg.GetProperty("status").GetString() is string status){var same=l.Pending is JsonElement p&&msg.GetProperty("opId").GetString()==p.GetProperty("opId").GetString();if(same&&status is "accepted" or "duplicate"){foreach(var c in l.Pending!.Value.GetProperty("changes").EnumerateArray()){var key=c.GetProperty("key").GetString()!;if(local.GetValueOrDefault(key)==c.GetProperty("value").GetString())l.Bases.Remove(key);else l.Bases[key]=remote[key].Revision;}l.Pending=null;}else if(same){l.Conflict=true;l.Status="Conflicto · conserva tu versión y revisa el panel";}}
+            if(!l.Ready&&l.Bases.Count==0&&File.Exists(l.Session.Path+".pending"))foreach(var entry in local)if(!remote.TryGetValue(entry.Key,out var r)||r.Value!=entry.Value)l.Bases[entry.Key]=0;
+            var merged=remote.ToDictionary(p=>p.Key,p=>p.Value.Value);foreach(var key in l.Bases.Keys)if(local.TryGetValue(key,out var v))merged[key]=v;
+            var changed=merged.Count!=local.Count||merged.Any(p=>local.GetValueOrDefault(p.Key)!=p.Value);
+            l.Known=remote;l.History=msg.GetProperty("history").EnumerateArray().Select(j=>j.Clone()).ToList();var first=!l.Ready;l.Ready=true;
+            if(changed){var doc=SharedScript.Apply(l.Session.Project,merged);_receivingLive=true;l.Session.Project=doc;l.Session.Dirty=true;l.Session.Undo.Clear();l.Session.Redo.Clear();SaveSession(l.Session);if(l.Session==_session)RenderAll();_receivingLive=false;}
+            if(!l.Conflict)l.Status=l.Bases.Count==0?"Colaboración · cambios confirmados":"Colaboración · borrador local pendiente";PersistLive(l);RefreshLivePanel();if(first&&l.Pending!=null)await l.Socket!.Send(l.Pending.Value);
+        }catch(Exception ex){_receivingLive=false;l.Conflict=true;l.Status="Se conservó la copia local: "+ex.Message;RefreshLivePanel();}
+    }
+    bool EnsureLiveConfirmed(DocumentSession session)
+    {
+        if(!_live.TryGetValue(session.Project.Id,out var l))return true;CaptureLiveChanges(session);if(l.Bases.Count==0&&l.Pending==null)return true;
+        if(l.Socket==null||l.Conflict){Error("Hay cambios colaborativos sin confirmar. Abre tu perfil → Guion y revisa las versiones antes de cerrar.");return false;}
+        return SourceProgressWindow.Run(this,async token=>{await FlushLive(l);for(var i=0;i<200;i++){if(l.Conflict)return false;if(l.Pending==null&&l.Bases.Count==0)return true;await Task.Delay(50,token);}return false;},"Confirmando los cambios del guion compartido…\nLa copia local se conserva.");
+    }
+    void BackupLive(LiveDocument l){var folder=Path.Combine(Catalog.Root,"CollaborationBackups",l.Session.Project.Id.ToString());Directory.CreateDirectory(folder);ProjectStore.Save(Path.Combine(folder,DateTime.UtcNow.Ticks+".cgs.json"),l.Session.Project);}
+}
