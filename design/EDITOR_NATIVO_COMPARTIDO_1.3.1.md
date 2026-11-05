@@ -39,3 +39,7 @@ La revisión automática de aprobación rechazó ejecutar el instalador con «bl
 ## Actualización instalada posteriormente
 
 El 5 de noviembre de 2026 el usuario pidió reintentar la instalación. El instalador automático terminó con código 0 y la PC pasó a 1.3.1+6d653a7a29873abe49b41f18df112d9f382a9c9d. Los hashes del EXE, DLL WPF y Core coinciden con la publicación. El bloqueo anterior queda resuelto; las observaciones previas se conservan como historial. El instalador y su SHA-256 están disponibles desde el README del repositorio privado.
+
+## Perfil Google comprobado tras la actualización
+
+Ramón completó personalmente el inicio con Google en la instalación 1.3.1. El servidor devolvió su identidad como Administrador, cuatro permisos y la URL de foto verificada. Se abrió el perfil de la ventana principal y se observaron su foto, nombre, rol y permisos reales. No se cambió su cargo ni se inició una prueba simultánea. El perfil quedó visible para revisión del usuario.

@@ -37,4 +37,5 @@ No hace falta Google Play para una distribución privada por APK. No se creó cu
 
 La actualización automática a 1.3.1+6d653a7 terminó con código 0. EXE, DLL WPF y Core coinciden por SHA-256 con la publicación. El README contiene descripción actual, funciones, límites y descarga. El instalador se conserva en downloads/ con SHA256SUMS.txt, dentro del repositorio privado ya autorizado; no se creó una publicación pública.
 
-La herramienta conectada de GitHub no ofrece subida de Releases. Se probó instalar GitHub CLI, pero Windows solicitó elevación; la ejecución de esa instalación se canceló y no se automatizó el diálogo de seguridad. El usuario debe cerrar con No la solicitud residual. Para publicar la descarga se utilizó el Git autenticado existente, sin extraer credenciales y sin necesidad de esa herramienta.
+La herramienta conectada de GitHub no ofrece subida de Releases. Se probó instalar GitHub CLI, pero Windows solicitó elevación; la ejecución de esa instalación se canceló y no se automatizó el diálogo de seguridad. El usuario cerró la solicitud residual al finalizar la preparación. Para publicar la descarga se utilizó el Git autenticado existente, sin extraer credenciales y sin necesidad de esa herramienta.
+
