@@ -43,3 +43,7 @@ El 5 de noviembre de 2026 el usuario pidió reintentar la instalación. El insta
 ## Perfil Google comprobado tras la actualización
 
 Ramón completó personalmente el inicio con Google en la instalación 1.3.1. El servidor devolvió su identidad como Administrador, cuatro permisos y la URL de foto verificada. Se abrió el perfil de la ventana principal y se observaron su foto, nombre, rol y permisos reales. No se cambió su cargo ni se inició una prueba simultánea. El perfil quedó visible para revisión del usuario.
+
+## Prueba simultánea posterior
+
+La prueba con Ramón y Ángel ya se realizó y se documenta en PRUEBA_SIMULTANEA_WINDOWS_1.3.2.md. Se corrigió el falso conflicto del segundo cierre y se comprobó la reapertura. Las menciones anteriores a «pendiente» describen el estado de 1.3.1 previo a esa prueba.

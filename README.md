@@ -49,7 +49,7 @@ La foto de Google se obtiene al iniciar sesión con esta versión. Las sesiones 
 
 La conexión pertenece al guion abierto. Muestra participantes y cambios con autor y fecha; permite comentar y agregar notas a un cambio concreto. El servicio coordina revisiones por elementos y conserva borradores ante conflictos.
 
-La implementación es incremental: **no es un CRDT carácter por carácter**, ni incluye cursores remotos. La prueba simultánea de aceptación con Ramón y Ángel y el cierre cruzado entre equipos siguen pendientes. La publicación en Drive mantiene su comprobación independiente de versiones. Véase el [alcance y las pruebas de 1.3.1](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
+La implementación es incremental: **no es un CRDT carácter por carácter**, ni incluye cursores remotos. La prueba simultánea con Ramón y Ángel pasó para edición por elementos, comentarios, conflicto y reconexión; el cierre/reapertura de Drive se verificó tras corregir un falso conflicto de fecha en 1.3.2. Véase [la evidencia y sus límites](design/PRUEBA_SIMULTANEA_WINDOWS_1.3.2.md). La publicación en Drive mantiene su comprobación independiente de versiones. Véase el [alcance y las pruebas de 1.3.1](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
 
 ## Android privado
 
@@ -82,4 +82,3 @@ Los cambios se trabajan localmente y se respaldan mediante commits. Documentaci�
 - [Cierre técnico de etapa 2](design/CIERRE_TECNICO_ETAPA_2.md).
 - [Drive API y sus límites](design/DRIVE_API_1.2.3.md).
 - [Colaboración nativa, perfil e historial](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
-

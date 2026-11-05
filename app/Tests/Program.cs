@@ -56,4 +56,5 @@ EditingChecks.Run(Check);
 ImportChecks.Run(Check);
 CharacterChecks.Run(Check);
 CheatGuys.Script.Tests.StudioChecks.Run(Check);
+var equivalent=ProjectCodec.Clone(p);equivalent.Revision+=10;equivalent.UpdatedAt=equivalent.UpdatedAt.AddHours(1);Check(ProjectEquivalence.SameContent(p,equivalent),"metadatos de guardado distintos no crean un conflicto de contenido");equivalent.Scenes[0].Blocks[0].Text+=" cambio real";Check(!ProjectEquivalence.SameContent(p,equivalent),"una diferencia real de diálogo conserva el conflicto");
 Console.WriteLine($"RESULT: {checks} checks passed. Temporary evidence: {location}");
