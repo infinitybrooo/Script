@@ -25,6 +25,7 @@ public partial class MainWindow
    var identityFolder=Path.Combine(folder,"identity");var store=new ProtectedTokenStore(identityFolder);var fake=new StudioSession(new string('f',64),DateTimeOffset.UtcNow.ToUnixTimeSeconds()+600,new StudioUser("qa","Cuenta de ensayo","administrator"),false);await store.StoreAsync("session",fake);
    var account=new StudioAccount(identityFolder,new Recovery401());Check(await account.Current(CancellationToken.None)==null,"server 401 returns signed-out account instead of blocking the account screen");Check(await store.GetAsync<StudioSession>("session")==null,"revoked fixture session was removed from protected storage");
    var panel=new StudioAccountWindow(account){Owner=this};panel.Show();await panel.Refresh();panel.UpdateLayout();Check(panel.AdminTabCount==1,"signed-out account exposes its recovery view");Capture(panel,"windows-cuenta-recuperada.png");panel.Close();
+   await VerifyExteriorViews(folder,checks);
    checks.Add("RESULT: recovery and native layout checks passed; no real accounts used.");
   }catch(Exception ex){checks.Add("FAILED "+ex.Message);}
   File.WriteAllLines(Path.Combine(folder,"checks.txt"),checks);

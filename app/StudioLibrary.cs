@@ -7,6 +7,20 @@ namespace CheatGuys.Script;
 
 public partial class MainWindow
 {
+    internal ExteriorLibraryState ExteriorNavigation {get;}=new();
+    internal IReadOnlyList<RecentScript> ExteriorRecent=>_preferences.Recent;
+    internal StudioIdentity? ExteriorIdentity=>_profile;
+    internal FrameworkElement ExteriorAvatar(int size){var view=(Border)Avatar(_profile,size);_ = LoadPhoto(_profile,view);return view;}
+    internal void ShowExteriorAdministration(string section)
+    {
+        var window=new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this,InitialSection=section};window.ShowDialog();
+        if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
+    }
+    internal async void ShowExteriorAccount(){new ExteriorAccountWindow(_identityAccount,()=>ShowExteriorAdministration("Proyectos")){Owner=this}.ShowDialog();await RefreshProfile();if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();}
+    internal void ShowExteriorCharacter(StudioProject project,string id)
+    {
+        var browser=new CharacterBrowser(project.Characters,1,[],_=>{},()=>false,id,c=>Catalog.SaveCharacter(project.ProjectId,c),new ScriptProject{Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();
+    }
     private StudioCatalog? _studioCatalog;
     private StudioCatalog Catalog=>_studioCatalog??=new StudioCatalog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Library"));
     private bool _developmentLibrary;
@@ -24,6 +38,7 @@ public partial class MainWindow
     }
     private void ShowStudioHome()
     {
+        ProfileButton.Visibility=Visibility.Collapsed;
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
@@ -40,16 +55,18 @@ public partial class MainWindow
     }
     private void HideHome()
     {
+        ProfileButton.Visibility=Visibility.Visible;
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();
         if(Selected!=null)FocusContinuous(Selected.Id);
     }
     private void ShowRecentDocuments()
     {
+        ProfileButton.Visibility=Visibility.Collapsed;
         HomeSurface.Content=new RecentDocumentsView(
             _sessions.Where(s=>s.Path.Length>0).Select(s=>new RecentScript(s.Path,s.Project.Title,s.Project.Scenes.Count,DateTimeOffset.Now)).ToList(),
             _preferences.Recent,_preferences.WorkFolder,path=>OpenProject(path),()=>New_Click(this,new()),
             ()=>{var pick=new OpenFileDialog {Filter=SourceFilter,Multiselect=true};if(pick.ShowDialog(this)!=true)return false;var opened=false;foreach(var path in pick.FileNames)opened|=OpenProject(path);return opened;},
-            ()=>{var pick=new OpenFolderDialog {Title="Carpeta de trabajo"};if(pick.ShowDialog(this)==true){_preferences.WorkFolder=pick.FolderName;SavePreferences();}return _preferences.WorkFolder;},HideHome);
+            ()=>{var pick=new OpenFolderDialog {Title="Carpeta de trabajo"};if(pick.ShowDialog(this)==true){_preferences.WorkFolder=pick.FolderName;SavePreferences();}return _preferences.WorkFolder;},HideHome,ShowStudioHome);
     }
 
     private void ShowProjectCharacters(StudioProject project)

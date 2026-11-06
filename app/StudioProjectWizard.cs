@@ -3,7 +3,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using Symbol=Wpf.Ui.Controls.SymbolRegular;
-using static CheatGuys.Script.StudioUi;
+using static CheatGuys.Script.ExteriorUi;
 namespace CheatGuys.Script;
 internal sealed class DriveFolderPickerWindow:Window
 {
@@ -14,7 +14,7 @@ internal sealed class DriveFolderPickerWindow:Window
     public string FolderId {get;private set;}="root";public string FolderName {get;private set;}="Mi unidad";
     public DriveFolderPickerWindow(StudioAccount account,bool allowRoot)
     {
-        _account=account;_allowRoot=allowRoot;Title=allowRoot?"Elegir ubicación en Drive":"Elegir carpeta del proyecto";Width=800;Height=650;MinWidth=660;MinHeight=480;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);
+        _account=account;_allowRoot=allowRoot;Title=allowRoot?"Elegir ubicación en Drive":"Elegir carpeta del proyecto";Width=800;Height=650;MinWidth=660;MinHeight=480;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
         var root=new DockPanel {Margin=new Thickness(28)};Content=root;var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
         Label(top,"CARPETAS DEL ESTUDIO",11,true);top.Children.Add(_location);Label(top,"Abre una carpeta con doble clic. Después elige Usar esta carpeta.",13,true);top.Children.Add(_status);
         var bottom=new StackPanel();DockPanel.SetDock(bottom,Dock.Bottom);root.Children.Add(bottom);bottom.Children.Add(_tools);
@@ -46,8 +46,8 @@ internal sealed class StudioProjectWizard:Window
     public StudioProjectWizard(StudioAccount account,Action<RemoteStudioProject> register,RemoteStudioProject? project=null)
     {
         _account=account;_register=register;_project=project;_id=project?.Id??Guid.NewGuid().ToString();
-        Title=project==null?"Nuevo proyecto del estudio":"Organizar carpetas · "+project.Name;Width=980;Height=790;MinWidth=830;MinHeight=650;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);
-        _newRoot.Style=StudioUi.RadioStyle();_existing.Style=_newRoot.Style;_newRoot.GroupName="ProjectRootMode";_existing.GroupName="ProjectRootMode";
+        Title=project==null?"Nuevo proyecto del estudio":"Organizar carpetas · "+project.Name;Width=980;Height=790;MinWidth=830;MinHeight=650;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
+        _newRoot.Style=ExteriorUi.RadioStyle();_existing.Style=_newRoot.Style;_newRoot.GroupName="ProjectRootMode";_existing.GroupName="ProjectRootMode";
         AutomationProperties.SetName(_name,"Nombre del proyecto");AutomationProperties.SetName(_rootName,"Nombre de la carpeta principal");_name.Text=project?.Name??"";_rootName.Text=project?.Name??"";_name.TextChanged+=(_,_)=>{if(_project==null&&_step==0)_rootName.Text=_name.Text;};
         if(project?.Drive_folder_id is string rootId){_parentId=rootId;_parentName=project.Drive_folder_name??project.Name;_newRoot.IsChecked=false;_existing.IsChecked=true;_newRoot.IsEnabled=false;}
         if(project==null){AddFolder("scripts","01 Guiones");AddFolder("characters","02 Personajes");AddFolder("references","03 Referencias");AddFolder("exports","04 Exportaciones");AddFolder("backups","05 Respaldos");}

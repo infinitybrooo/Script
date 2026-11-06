@@ -10,7 +10,7 @@ internal sealed class DriveFolderWindow:Window
 {
     public DriveFolderWindow(string current,string folder,Func<Window,string> choose,Func<string> copy,Action advanced)
     {
-        Title="Carpeta de Drive · CheatGuys Script";Width=740;Height=620;MinWidth=650;MinHeight=520;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);
+        Title="Carpeta de Drive · CheatGuys Script";Width=740;Height=620;MinWidth=650;MinHeight=520;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
         var root=new StackPanel {Margin=new Thickness(28)};Content=new ScrollViewer {Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         root.Children.Add(new TextBlock {Text="Tus guiones, en tu carpeta de Drive",FontSize=25,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap});
         root.Children.Add(new TextBlock {Text="Usa Google Drive para escritorio con tu sesión iniciada. Elige una carpeta sincronizada y guarda allí el editable. Drive sube los cambios que guarda el programa.",TextWrapping=TextWrapping.Wrap,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(0,14,0,22),LineHeight=22});

@@ -10,7 +10,7 @@ internal sealed class ExportWindow:Window
     private static readonly (string Name,string Extension)[] Formats=[("Word editable · DOCX","docx"),("Documento de entrega · PDF","pdf"),("Markdown para IA · MD","md"),("Conteo de diálogos · CSV","csv")];
     internal ExportWindow(string title,Action<string,int,bool> export)
     {
-        Title="Exportar · "+title;Width=520;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);
+        Title="Exportar · "+title;Width=520;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
         var panel=new StackPanel {Margin=new Thickness(28)};Content=panel;panel.Children.Add(new TextBlock {Text="Exportar guion",FontSize=26,FontWeight=FontWeights.SemiBold});panel.Children.Add(new TextBlock {Text=title,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(0,8,0,24),TextWrapping=TextWrapping.Wrap});
         panel.Children.Add(new TextBlock {Text="Formato",Margin=new Thickness(0,0,0,5)});var format=new ComboBox {ItemsSource=Formats.Select(f=>f.Name),SelectedIndex=0};panel.Children.Add(format);
         panel.Children.Add(new TextBlock {Text="Alcance",Margin=new Thickness(0,6,0,5)});var scope=new ComboBox {ItemsSource=new[]{"Guion completo","Escena activa"},SelectedIndex=0};panel.Children.Add(scope);

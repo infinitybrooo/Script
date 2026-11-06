@@ -24,7 +24,7 @@ public sealed class DriveWindow:Window
     bool _closed;
     public DriveWindow(Func<ScriptProject> snapshot,Action<ScriptProject> restore)
     {
-        WindowTheme.Apply(this);
+        WindowTheme.Apply(this);ExteriorUi.Apply(this);
         _snapshot=snapshot;_restore=restore;Title="Google Drive · CheatGuys Script";Width=730;Height=720;MinWidth=620;MinHeight=600;WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var root=new StackPanel {Margin=new Thickness(25)};
         root.Children.Add(new TextBlock {Text="Google Drive",FontSize=27,FontWeight=FontWeights.SemiBold});

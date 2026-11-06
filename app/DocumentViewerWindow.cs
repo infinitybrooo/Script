@@ -19,7 +19,7 @@ internal sealed class DocumentViewerWindow:Window
     public TaskCompletionSource<bool> Prepared {get;}=new(TaskCreationOptions.RunContinuationsAsynchronously);
     public DocumentViewerWindow(string path)
     {
-        _source=Path.GetFullPath(path);Title=Path.GetFileName(path)+" · Visor de solo lectura";Width=1050;Height=800;MinWidth=700;MinHeight=500;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);Content=_root;
+        _source=Path.GetFullPath(path);Title=Path.GetFileName(path)+" · Visor de solo lectura";Width=1050;Height=800;MinWidth=700;MinHeight=500;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);Content=_root;
         var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);_root.Children.Add(top);
         var commands=new WrapPanel {Margin=new Thickness(12,8,12,0)};top.Children.Add(commands);
         var copyPath=new Button {Content="Copiar ruta"};copyPath.Click+=(_,_)=>Clipboard.SetText(_source);commands.Children.Add(copyPath);

@@ -14,7 +14,7 @@ static class WindowTheme
         window.FontFamily=new System.Windows.Media.FontFamily("Segoe UI");
         window.FontSize=14;
         if(App.CheckMode)window.ShowActivated=false;
-        window.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/cheatguys-script.ico"));
+        window.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/infinity-script.ico"));
         window.SourceInitialized+=(_,_)=>
     {
         // Per-window appearance only; never changes the user's Windows theme.

@@ -7,7 +7,7 @@ namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {
  bool needsLogin,voluntarySignOut;
- StudioSheet? accountPage;
+ ExteriorSheet? accountPage;
  void SessionEnded()
  {
   if(api.HasSession)return; // A late failure from an older request cannot clear a new login.
@@ -26,25 +26,25 @@ public partial class WorkbenchPage
  {
   if(accountPage!=null&&Navigation.NavigationStack.Contains(accountPage))return;
   if(api.Session!=null&&!api.HasSession){api.Invalidate(api.Session);SessionEnded();}
-  var page=Sheet("Tu cuenta");accountPage=page;var body=new VerticalStackLayout{Spacing=16,Padding=20};
+  var page=OutsidePage("Mi cuenta");accountPage=page;var body=new VerticalStackLayout{Spacing=16,Padding=20};
   string status=needsLogin?"Tu sesión terminó. Entra de nuevo para continuar con el estudio.":"";
   void Render()
   {
-   body.Clear();body.Add(Text("INFINITY BROTHERS STUDIOS",10,Accent,true));
+   body.Clear();body.Add(OutsideAccountText("INFINITY BROTHERS STUDIOS",10,Accent,true));
    if(profile!=null&&api.HasSession){
     var hero=new Grid{ColumnDefinitions={new(new GridLength(58)),new(GridLength.Star)},ColumnSpacing=14};
-    View portrait=SessionSafety.GooglePicture(profile.Picture_url)?new Image{Source=profile.Picture_url,Aspect=Aspect.AspectFill}:Text(string.IsNullOrWhiteSpace(profile.DisplayName)?"IB":profile.DisplayName[..1],25,Accent,true);
+    View portrait=SessionSafety.GooglePicture(profile.Picture_url)?new Image{Source=profile.Picture_url,Aspect=Aspect.AspectFill}:OutsideAccountText(string.IsNullOrWhiteSpace(profile.DisplayName)?"IB":profile.DisplayName[..1],25,Accent,true);
     hero.Add(new Border{Content=portrait,HeightRequest=58,WidthRequest=58,StrokeThickness=0,StrokeShape=new RoundRectangle{CornerRadius=29},BackgroundColor=Raised},0,0);
-    hero.Add(Stack(Text(profile.DisplayName,22,bold:true),Text(string.IsNullOrWhiteSpace(profile.Job_title)?"Equipo del estudio":profile.Job_title,13,Muted),Text(EpisodeLibrary.Role(profile.Role),12,Accent,true)),1,0);body.Add(hero);
-    var permissions=Stack(Text("Acceso al estudio",16,bold:true));foreach(var permission in profile.Permissions??[])permissions.Add(Text("✓  "+permission,14,Muted));body.Add(Panel(permissions));
-    body.Add(Button("Abrir producciones",StudioProjects,true));
-    body.Add(Button("Editar mi cargo",async()=>{var title=await DisplayPromptAsync("Cargo en el estudio","No cambia tus permisos.","Guardar","Cancelar",initialValue:profile?.Job_title??"",maxLength:100);if(title!=null){profile=await api.UpdateJobTitle(title);Render();}}));
+    hero.Add(Stack(OutsideAccountText(profile.DisplayName,22,bold:true),OutsideAccountText(string.IsNullOrWhiteSpace(profile.Job_title)?"Equipo del estudio":profile.Job_title,13,Muted),OutsideAccountText(EpisodeLibrary.Role(profile.Role),12,Accent,true)),1,0);body.Add(hero);
+    var permissions=Stack(OutsideAccountText("Acceso al estudio",16,bold:true));foreach(var permission in profile.Permissions??[])permissions.Add(OutsideAccountText("✓  "+permission,14,Muted));body.Add(OutsideCard(permissions));
+    body.Add(OutsideAccountButton("Abrir producciones",StudioProjects,true));
+    body.Add(OutsideAccountButton("Editar mi cargo",async()=>{var title=await DisplayPromptAsync("Cargo en el estudio","No cambia tus permisos.","Guardar","Cancelar",initialValue:profile?.Job_title??"",maxLength:100);if(title!=null){profile=await api.UpdateJobTitle(title);Render();}}));
    }else{
-    body.Add(Text(needsLogin?"Volvamos al estudio.":"Tu estudio, contigo.",28,bold:true));
-    body.Add(Text("Abre tus producciones con la cuenta de Google autorizada. Tus guiones locales están disponibles sin conexión.",15,Muted));
+    body.Add(OutsideAccountText(needsLogin?"Volvamos al estudio.":"Tu estudio, contigo.",28,bold:true));
+    body.Add(OutsideAccountText("Abre tus producciones con la cuenta de Google autorizada. Tus guiones locales están disponibles sin conexión.",15,Muted));
    }
-   if(status.Length>0)body.Add(Panel(Text(status,14,Muted)));
-   var entry=Button(api.HasSession?"Usar otra cuenta Google":"Iniciar con Google",async()=>{
+   if(status.Length>0)body.Add(OutsideCard(OutsideAccountText(status,14,Muted)));
+   var entry=OutsideAccountButton(api.HasSession?"Usar otra cuenta Google":"Iniciar con Google",async()=>{
     if(login!=null)return;if(api.Session!=null)await ClearAccount();voluntarySignOut=false;
     login=new CancellationTokenSource(TimeSpan.FromMinutes(5));status="Completa el acceso en Google. Volverás aquí al terminar.";Render();
     try{
@@ -66,9 +66,10 @@ public partial class WorkbenchPage
     catch(Exception ex)when(ex is IOException or HttpRequestException){status=ex is StudioApiException apiError&&apiError.Status==403?"Esta cuenta no está autorizada para el estudio.":"No se completó el acceso. Revisa la conexión e inténtalo de nuevo.";}
     finally{login?.Dispose();login=null;if(Navigation.NavigationStack.Contains(page))Render();}
    },profile==null);entry.IsEnabled=login==null;body.Add(entry);
-   if(login!=null)body.Add(Button("Cancelar acceso",()=>{login.Cancel();return Task.CompletedTask;}));
-   if(api.Session!=null)body.Add(Button("Cerrar sesión",async()=>{await ClearAccount();status="Sesión cerrada. Tus borradores se conservan.";Render();}));
-   body.Add(Text("Tus archivos y el acceso al estudio se guardan por separado.",12,Muted));body.Add(Text("Infinity Script · Android 0.1.3",11,Muted));
+   if(login!=null)body.Add(OutsideAccountButton("Cancelar acceso",()=>{login.Cancel();return Task.CompletedTask;}));
+   if(api.Session!=null)body.Add(OutsideAccountButton("Cerrar sesión",async()=>{await ClearAccount();status="Sesión cerrada. Tus borradores se conservan.";Render();}));
+   body.Add(OutsideButton("Copias de recuperación",Recovery,"history"));body.Add(OutsideButton("En este dispositivo",LocalLibrary,"library"));
+   body.Add(OutsideAccountText("Tus archivos y el acceso al estudio se guardan por separado.",12,Muted));body.Add(OutsideAccountText("Infinity Script · Android "+AppInfo.Current.VersionString,11,Muted));
   }
   Render();page.Body=Scroll(body);await Navigation.PushAsync(page); // Always expose sign-in before any network request.
   if(api.HasSession)try{profile=await api.Profile();if(Navigation.NavigationStack.Contains(page))Render();}

@@ -14,7 +14,7 @@ internal sealed class ImportReviewWindow:Window
     readonly TextBlock _error=new(){TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,8)};
     public ImportReviewWindow(ImportAnalysis analysis,IEnumerable<Character> catalog)
     {
-        _analysis=analysis;_catalog=catalog.Concat(analysis.Project!.Characters).ToList();Title="Revisar clasificación de Word";Width=800;Height=710;MinWidth=650;MinHeight=600;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);
+        _analysis=analysis;_catalog=catalog.Concat(analysis.Project!.Characters).ToList();Title="Revisar clasificación de Word";Width=800;Height=710;MinWidth=650;MinHeight=600;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
         var root=new StackPanel {Margin=new Thickness(26)};Content=new ScrollViewer {Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         root.Children.Add(_heading);root.Children.Add(_reason);root.Children.Add(_source);
         root.Children.Add(new TextBlock {Text="¿A qué corresponde este texto?",Margin=new Thickness(0,18,0,6)});

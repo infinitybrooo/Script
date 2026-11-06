@@ -5,7 +5,7 @@ using Character=CheatGuys.Script.Core.Character;
 namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {
- async Task Characters(){if(workspace.Document==null)return;var page=Sheet("Personajes");var list=new VerticalStackLayout{Spacing=12,Padding=20};var search=new SearchBar{Placeholder="Buscar por nombre",TextColor=Ink,PlaceholderColor=Muted,BackgroundColor=Surface};list.Add(search);var results=new VerticalStackLayout{Spacing=8};void Render(string query){results.Clear();foreach(var group in CharacterHierarchy.Sort(Doc.Characters.Where(c=>(c.FullName+" "+c.Name).Contains(query,StringComparison.CurrentCultureIgnoreCase))).GroupBy(CharacterHierarchy.Type)){results.Add(Text(group.Key.Name.ToUpperInvariant(),11,Muted));foreach(var c in group)results.Add(Button((c.Favorite?"★ ":"")+c.FullName,()=>Dossier(c)));}}search.TextChanged+=(_,e)=>Render(e.NewTextValue??"");Render("");list.Add(results);list.Add(Button("Crear personaje",async()=>{var name=await DisplayPromptAsync("Nuevo personaje","Nombre completo");if(string.IsNullOrWhiteSpace(name))return;var c=new Character{Id="local:"+Guid.NewGuid().ToString("N"),FullName=name,Name=name.ToUpperInvariant()};Changed(p=>p.Characters.Add(c));Render(search.Text??"");await Dossier(c);},true));page.Body=Scroll(list);await Navigation.PushAsync(page);}
+ async Task Characters()=>await ExteriorCharacters();
  async Task Dossier(Character c){
   var page=Sheet("Ficha de personaje");var body=new VerticalStackLayout{Spacing=16,Padding=20};var section="En escena";
   void Render(){
