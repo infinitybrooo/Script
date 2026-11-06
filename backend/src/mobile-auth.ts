@@ -1,3 +1,4 @@
+import {limitAuthentication} from './auth-throttle';
 import type {JWTPayload} from 'jose';
 import {ApiError,hash,jsonBody,randomToken} from './security';
 import {now,response} from './administration';
@@ -12,6 +13,7 @@ export async function mobileAuth(request:Request,env:Env,path:string):Promise<Re
  if(!env.DRIVE_WEB_CLIENT_ID||!env.DRIVE_CLIENT_SECRET||!env.DRIVE_TOKEN_KEY)throw new ApiError(503,'google_not_configured');
  const body=await jsonBody(request);
  if(path.endsWith('/start')){
+  await limitAuthentication(request,env,'mobile-start');
   if(typeof body.proofHash!=='string'||!hex.test(body.proofHash))throw new ApiError(400,'invalid_proof');
   const count=await env.DB.prepare('SELECT COUNT(*) n FROM mobile_logins WHERE expires_at>?').bind(now()).first<{n:number}>();if((count?.n??0)>=200)throw new ApiError(429,'try_later');
   const id=crypto.randomUUID(),state=(body.returnToApp===true?'mobile.app.':'mobile.')+randomToken(),nonce=randomToken(),verifier=randomToken();

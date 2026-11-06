@@ -25,13 +25,13 @@ internal sealed class StudioLibraryView:UserControl
     {
         _owner=editor;_dismiss=dismiss;_account=account??(()=>MessageBox.Show(editor,"La cuenta del estudio no está disponible en esta vista de prueba."));_mode=mode;_createIndependent=create;_browseIndependent=browse;_recent=recent;_catalog=catalog;_development=development;_open=open;_document=document;_characters=characters;
         Background=(Brush)new BrushConverter().ConvertFromString("#141518")!;
-        var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=new GridLength(240)});grid.ColumnDefinitions.Add(new());Content=grid;
-        var nav=new StackPanel {Margin=new Thickness(24,32,24,24)};grid.Children.Add(new Border {Background=(Brush)FindResource("Panel"),Child=nav});
-        Text(nav,"INFINITY BROTHERS",12);Text(nav,"Script Editor",27);Text(nav,"TU ESTUDIO DE ESCRITURA",10,true);
-        Nav(nav,"Inicio",Wpf.Ui.Controls.SymbolRegular.Home24,Welcome);Nav(nav,"Mis proyectos",Wpf.Ui.Controls.SymbolRegular.Board24,()=>{_development=true;mode(true);Projects();});Nav(nav,"Recientes",Wpf.Ui.Controls.SymbolRegular.Document24,recent);
-        Text(nav,"CUENTA",10,true);Nav(nav,"Modo invitado",Wpf.Ui.Controls.SymbolRegular.People24,()=>{_development=false;mode(false);Welcome();});
+        var grid=new Grid();grid.ColumnDefinitions.Add(new(){Width=new GridLength(216)});grid.ColumnDefinitions.Add(new());Content=grid;
+        var nav=new StackPanel {Margin=new Thickness(18,24,18,20)};grid.Children.Add(new Border {Background=(Brush)FindResource("Panel"),Child=new ScrollViewer{Content=nav,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled}});
+        Text(nav,"INFINITY BROTHERS",10,true);Text(nav,"Script Editor",24);
+        Nav(nav,"Biblioteca",Wpf.Ui.Controls.SymbolRegular.Board24,()=>{_development=true;mode(true);Projects();});Nav(nav,"Recientes",Wpf.Ui.Controls.SymbolRegular.Document24,recent);
+        Text(nav,"CUENTA",10,true);Nav(nav,"Archivos locales",Wpf.Ui.Controls.SymbolRegular.People24,()=>{_development=false;mode(false);Welcome();});
         var collaborator=Nav(nav,"Cuenta del estudio",Wpf.Ui.Controls.SymbolRegular.Cloud24,_account);
-        collaborator.ToolTip="Cuenta y administración · servicio independiente de pruebas";
+        collaborator.ToolTip="Perfil y permisos del estudio";
         if(editor is MainWindow syncOwner)Nav(nav,"Sincronización",Wpf.Ui.Controls.SymbolRegular.ArrowClockwise24,syncOwner.ShowApiSync);
         Text(nav,"BIBLIOTECA",10,true);Nav(nav,"Incorporar guion",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;mode(true);incorporate();Projects();});
         Nav(nav,"Formatos y ayuda",Wpf.Ui.Controls.SymbolRegular.BookOpen24,Formats);Nav(nav,"Volver al editor",Wpf.Ui.Controls.SymbolRegular.Document24,_dismiss);
@@ -48,25 +48,24 @@ internal sealed class StudioLibraryView:UserControl
     internal void Projects()
     {
         if(_owner is MainWindow main)main.RefreshProductionCatalog();
-        _body.Children.Clear();Text(_body,"TU ESPACIO DE TRABAJO",10,true);Text(_body,"Tu próxima historia empieza aquí.",32);Text(_body,"Abre una producción o empieza a escribir por tu cuenta.",15,true);
-        var quick=new WrapPanel {Margin=new Thickness(0,8,0,32)};_body.Children.Add(quick);
-        void Tile(string title,string subtitle,Wpf.Ui.Controls.SymbolRegular symbol,Action action)
-        {var stack=new StackPanel {Margin=new Thickness(8,10,8,10)};stack.Children.Add(Icon(symbol,27));stack.Children.Add(new TextBlock {Text=title,FontSize=16,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,14,0,7)});stack.Children.Add(new TextBlock {Text=subtitle,FontSize=12,Foreground=(Brush)FindResource("Muted"),TextWrapping=TextWrapping.Wrap});var b=Button(quick,title,action);b.Content=stack;System.Windows.Automation.AutomationProperties.SetName(b,title);b.Width=252;b.MinHeight=146;b.Margin=new Thickness(0,0,12,12);b.Background=(Brush)FindResource("Panel");b.HorizontalContentAlignment=HorizontalAlignment.Stretch;}
-        Tile("Nuevo proyecto","Una biblioteca para tu producción",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;_mode(true);Create(false);});
-        Tile("Documento independiente","Escribe sin crear un proyecto",Wpf.Ui.Controls.SymbolRegular.Document24,()=>{_mode(false);_createIndependent();_dismiss();});
-        Tile("Abrir documento","Continúa desde un archivo local",Wpf.Ui.Controls.SymbolRegular.Folder24,()=>{_mode(false);_browseIndependent();_dismiss();});
+        _body.Children.Clear();Text(_body,"INFINITY BROTHERS STUDIOS",10,true);Text(_body,"Tu biblioteca",30);Text(_body,"Producciones, guiones y equipo. Continúa donde lo dejaste.",14,true);
+        var quick=new WrapPanel{Margin=new Thickness(0,0,0,24)};_body.Children.Add(quick);
+        void Quick(string title,Wpf.Ui.Controls.SymbolRegular symbol,Action action,bool primary=false){var b=Nav(quick,title,symbol,action);if(primary)b.Style=(Style)FindResource("PrimaryButton");b.Margin=new Thickness(0,0,10,8);}
+        Quick("Nuevo proyecto",Wpf.Ui.Controls.SymbolRegular.Add24,()=>{_development=true;_mode(true);Create(false);},true);
+        Quick("Nuevo guion",Wpf.Ui.Controls.SymbolRegular.Document24,()=>{_mode(false);_createIndependent();_dismiss();});
+        Quick("Abrir archivo",Wpf.Ui.Controls.SymbolRegular.Folder24,()=>{_mode(false);_browseIndependent();_dismiss();});
         var header=new DockPanel();_body.Children.Add(header);var seed=Button(header,"+ Plantilla CheatGuys!",()=>{_development=true;_mode(true);Create(true);});DockPanel.SetDock(seed,Dock.Right);header.Children.Add(new TextBlock {Text="Tus proyectos",FontSize=23,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center});
-        Text(_body,"Las carátulas y los personajes pertenecen a cada proyecto.",12,true);Text(_body,"BUSCAR PROYECTOS",10,true);var query=new TextBox {ToolTip="Buscar un proyecto",Margin=new Thickness(0,0,12,20),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Left,MinWidth=260};_body.Children.Add(query);var gallery=new WrapPanel();_body.Children.Add(gallery);
+        Text(_body,"Las carátulas y los personajes pertenecen a cada proyecto.",12,true);Text(_body,"BUSCAR PROYECTOS",10,true);var query=new TextBox {ToolTip="Buscar un proyecto",Margin=new Thickness(0,0,12,20),MaxWidth=420,HorizontalAlignment=HorizontalAlignment.Left,MinWidth=260};_body.Children.Add(query);var gallery=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center};_body.Children.Add(gallery);
         void Gallery()
         {
             gallery.Children.Clear();var projects=_catalog.Read().Where(p=>p.Name.Contains(query.Text,StringComparison.CurrentCultureIgnoreCase)).ToList();
             foreach(var project in projects)
             {
-                var p=project;var card=new StackPanel();var cover=new Grid {Height=178,Background=new LinearGradientBrush(Color.FromRgb(50,43,71),Color.FromRgb(27,31,43),35)};
+                var p=project;var card=new StackPanel();var cover=new Grid {Height=150,Background=new LinearGradientBrush(Color.FromRgb(50,43,71),Color.FromRgb(27,31,43),35)};
                 var image=DecodeCover(p.CoverImageBase64);if(image!=null)cover.Children.Add(new Image {Source=image,Stretch=Stretch.UniformToFill});else{var placeholder=new StackPanel {VerticalAlignment=VerticalAlignment.Center};placeholder.Children.Add(Icon(Wpf.Ui.Controls.SymbolRegular.Board24,42));placeholder.Children.Add(new TextBlock {Text=p.Name,FontSize=16,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,Margin=new Thickness(18,14,18,0)});cover.Children.Add(placeholder);}
-                card.Children.Add(cover);var info=new StackPanel {Margin=new Thickness(16)};card.Children.Add(info);Text(info,p.Name,19);Text(info,$"{p.Documents.Count} guiones · {p.Characters.Count} personajes",12,true);Text(info,p.DriveFolderId!=null?"Drive del estudio · caché local":"En este equipo",11,true);
+                card.Children.Add(cover);var info=new StackPanel {Margin=new Thickness(16)};card.Children.Add(info);Text(info,p.Name,19);Text(info,$"{p.Documents.Count} guiones · {p.Characters.Count} personajes",12,true);Text(info,p.DriveFolderId!=null?"Drive del estudio":"En este equipo",11,true);
                 var open=Button(info,"Abrir proyecto →",()=>{_development=true;_mode(true);Library(p.ProjectId);},true);open.HorizontalAlignment=HorizontalAlignment.Stretch;
-                var edit=Button(info,"Cambiar carátula",()=>ChangeCover(p.ProjectId));edit.FontSize=12;if(p.CoverImageBase64!=null){var remove=Button(info,"Quitar carátula",()=>{_catalog.SetCover(p.ProjectId,null);Projects();});remove.FontSize=11;}var frame=new Border {Width=252,Child=card,CornerRadius=new CornerRadius(10),ClipToBounds=true,Background=(Brush)FindResource("Panel"),BorderBrush=(Brush)FindResource("Line"),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,14,18)};gallery.Children.Add(frame);
+                var edit=Button(info,"Cambiar carátula",()=>ChangeCover(p.ProjectId));edit.FontSize=12;if(p.CoverImageBase64!=null){var remove=Button(info,"Quitar carátula",()=>{_catalog.SetCover(p.ProjectId,null);Projects();});remove.FontSize=11;}var frame=new Border {Width=280,Child=card,CornerRadius=new CornerRadius(10),ClipToBounds=true,Background=(Brush)FindResource("Panel"),BorderBrush=(Brush)FindResource("Line"),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,14,18)};gallery.Children.Add(frame);
             }
             if(projects.Count==0)Text(gallery,query.Text.Length>0?"No hay proyectos con ese nombre.":"Tu biblioteca está lista. Crea tu primer proyecto o usa la plantilla de CheatGuys!.",14,true);
         }
@@ -74,8 +73,8 @@ internal sealed class StudioLibraryView:UserControl
     }
     static System.Windows.Media.Imaging.BitmapImage? DecodeCover(string? encoded)
     {
-        if(string.IsNullOrEmpty(encoded))return null;
-        try{using var stream=new MemoryStream(Convert.FromBase64String(encoded));var image=new System.Windows.Media.Imaging.BitmapImage();image.BeginInit();image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;image.StreamSource=stream;image.EndInit();image.Freeze();return image;}catch(Exception ex)when(ex is FormatException or NotSupportedException or IOException or ArgumentException){return null;}
+        if(string.IsNullOrEmpty(encoded)||encoded.Length>3000000)return null;
+        try{using var stream=new MemoryStream(Convert.FromBase64String(encoded));var image=new System.Windows.Media.Imaging.BitmapImage();image.BeginInit();image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;image.DecodePixelWidth=900;image.StreamSource=stream;image.EndInit();image.Freeze();return image;}catch(Exception ex)when(ex is FormatException or NotSupportedException or IOException or ArgumentException){return null;}
     }
     void ChangeCover(Guid id)
     {
@@ -92,13 +91,18 @@ internal sealed class StudioLibraryView:UserControl
     {
         var p=_catalog.Project(id);_body.Children.Clear();Button(_body,"← Todos los proyectos",Projects);Text(_body,p.Name,32);var tools=new WrapPanel();_body.Children.Add(tools);Button(tools,"+ Nuevo guion",()=>{if(_document(p,false))_dismiss();},true);Button(tools,"Importar guion…",()=>{if(_document(p,true))_dismiss();});
         var tabs=new TabControl {Background=Brushes.Transparent,BorderThickness=new Thickness(0),Margin=new Thickness(0,20,0,0)};_body.Children.Add(tabs);
-        var scripts=new StackPanel();tabs.Items.Add(new TabItem {Header="Guiones",Content=scripts});Text(scripts,"Temporadas y documentos",20);var query=new TextBox {ToolTip="Buscar guiones",Margin=new Thickness(0,4,0,16)};scripts.Children.Add(query);var rows=new StackPanel();scripts.Children.Add(rows);
-        void Filter(){rows.Children.Clear();foreach(var group in p.Documents.Where(d=>d.Title.Contains(query.Text,StringComparison.CurrentCultureIgnoreCase)).OrderBy(d=>d.Season).ThenBy(d=>d.Episode).GroupBy(d=>d.Season is int s?$"Temporada {s}":"Sin temporada")){Text(rows,group.Key,17);foreach(var doc in group){var d=doc;Button(rows,$"{LibraryMetadataWindow.Label(d.Category)}  {d.Episode} · {d.Title}",()=>{if(_open(d.Location))_dismiss();});Text(rows,$"{d.SyncState} · revisión {d.Revision} · {d.Opened.LocalDateTime:g}",11,true);}}}
-        query.TextChanged+=(_,_)=>Filter();Filter();
+        var scripts=new StackPanel();tabs.Items.Add(new TabItem{Header="Guiones",Content=scripts});
+        Text(scripts,$"{p.Documents.Count} guiones · "+(p.DriveFolderId!=null?"Drive del estudio":"En este equipo"),13,true);
+        Text(scripts,"BUSCAR EN ESTE PROYECTO",10,true);var query=new TextBox{ToolTip="Buscar por título o capítulo",Margin=new Thickness(0,0,0,16),MaxWidth=520,HorizontalAlignment=HorizontalAlignment.Left,MinWidth=260};scripts.Children.Add(query);
+        var seasons=new TabControl{Background=Brushes.Transparent,BorderThickness=new Thickness(0)};scripts.Children.Add(seasons);
+        var groups=p.Documents.Select(d=>d.Season).Distinct().OrderBy(s=>s??int.MaxValue).ToList();var targets=new List<(int? Season,StackPanel Rows)>();
+        foreach(var season in groups){var rows=new StackPanel{Margin=new Thickness(0,16,0,0)};targets.Add((season,rows));seasons.Items.Add(new TabItem{Header=season is int n?$"Temporada {n}":"Sin temporada",Content=rows});}
+        void Filter(){foreach(var target in targets){target.Rows.Children.Clear();var documents=p.Documents.Where(d=>d.Season==target.Season&&(d.Title+" "+d.Episode).Contains(query.Text,StringComparison.CurrentCultureIgnoreCase)).OrderBy(d=>EpisodeOrder.Key(d.Episode),StringComparer.OrdinalIgnoreCase).ThenBy(d=>d.Title).ToList();foreach(var d in documents){var row=new Grid{Margin=new Thickness(6,5,6,5)};row.ColumnDefinitions.Add(new(){Width=new GridLength(68)});row.ColumnDefinitions.Add(new());row.Children.Add(new TextBlock{Text=string.IsNullOrWhiteSpace(d.Episode)?"—":d.Episode,FontSize=22,FontWeight=FontWeights.SemiBold,Foreground=(Brush)FindResource("Accent"),VerticalAlignment=VerticalAlignment.Center});var details=new StackPanel{Margin=new Thickness(8,0,0,0)};Grid.SetColumn(details,1);row.Children.Add(details);details.Children.Add(new TextBlock{Text=d.Title,FontSize=17,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis});details.Children.Add(new TextBlock{Text=LibraryMetadataWindow.Label(d.Category)+" · "+d.SyncState,FontSize=12,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(0,6,0,0),TextWrapping=TextWrapping.Wrap});var entry=Button(target.Rows,d.Title,()=>{if(_open(d.Location))_dismiss();});entry.Content=row;entry.Background=(Brush)FindResource("Panel");entry.HorizontalContentAlignment=HorizontalAlignment.Stretch;entry.MinHeight=78;System.Windows.Automation.AutomationProperties.SetName(entry,$"Temporada {d.Season} · Capítulo {d.Episode} · {d.Title}");}if(documents.Count==0)Text(target.Rows,"No hay guiones que coincidan con la búsqueda.",14,true);}}
+        query.TextChanged+=(_,_)=>Filter();Filter();if(groups.Count==0)Text(scripts,"Esta producción aún no tiene guiones. Crea uno o importa una copia.",15,true);
         var people=new StackPanel();tabs.Items.Add(new TabItem {Header="Personajes",Content=people});Text(people,"Elenco de "+p.Name,22);Text(people,"Las fichas compartidas pertenecen únicamente a esta producción. Las variantes de un guion se conservan en ese documento.",14,true);Button(people,"Abrir fichas del proyecto",()=>_characters(p),true);
         var material=new StackPanel();tabs.Items.Add(new TabItem {Header="Material de apoyo",Content=material});Text(material,"Referencias y documentación",22);Text(material,"Se registran vínculos locales. No se convierten automáticamente en guiones.",13,true);Button(material,"Añadir archivo de consulta…",()=>{var pick=new OpenFileDialog {Title="Vincular material sin modificarlo"};if(pick.ShowDialog(_owner)==true){_catalog.AddMaterial(id,pick.FileName);Library(id);}});
         foreach(var m in p.Materials){var file=m;Button(material,file.Title,()=>OpenMaterial(file.Location));}
-        Text(scripts,"Recientes de este proyecto",17);foreach(var d in p.Documents.OrderByDescending(d=>d.Opened).Take(5)){var doc=d;Button(scripts,doc.Title,()=>{if(_open(doc.Location))_dismiss();});}
+
     }
     void Formats(){_body.Children.Clear();Text(_body,"Formatos y compatibilidad",28);foreach(var item in ScreenplayAdapters.Capabilities){Text(_body,item.Extension,18);Text(_body,item.Support,13,true);}}
     void OpenMaterial(string path)

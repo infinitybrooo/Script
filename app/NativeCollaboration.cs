@@ -13,7 +13,7 @@ internal sealed class LiveDocument
 internal sealed partial class StudioAccount
 {
     internal Task<StudioIdentity> UpdateJob(string title)=>Request<StudioIdentity>(System.Net.Http.HttpMethod.Patch,"v1/me/profile",new {jobTitle=title},CancellationToken.None);
-    internal async Task<LabSocket> OpenScript(Guid project,Guid document,Action<JsonElement> message,Action<string> status){var session=await Session()??throw new IOException("Inicia sesión con Google.");var socket=new LabSocket {Message=message,Status=status};try{await socket.Connect(new Uri(_http.BaseAddress!.ToString().Replace("https://","wss://").Replace("http://","ws://")+$"v1/projects/{project}/documents/{document}/live"),session.Session);return socket;}catch{socket.Dispose();throw;}}
+    internal async Task<LabSocket> OpenScript(Guid project,Guid document,Action<JsonElement> message,Action<string> status){var session=await Session()??throw new IOException("Inicia sesión con Google.");var socket=new LabSocket {Message=message,Status=status,MaxMessageBytes=6*1024*1024};try{await socket.Connect(new Uri(_http.BaseAddress!.ToString().Replace("https://","wss://").Replace("http://","ws://")+$"v1/projects/{project}/documents/{document}/live"),session.Session);return socket;}catch(StudioSessionExpiredException){socket.Dispose();_session=null;await _store.DeleteAsync<StudioSession>("session");throw;}catch{socket.Dispose();throw;}}
 }
 public partial class MainWindow
 {
@@ -21,7 +21,7 @@ public partial class MainWindow
     readonly Dictionary<Guid,LiveDocument> _live=[];readonly DispatcherTimer _liveTimer=new(){Interval=TimeSpan.FromMilliseconds(800)};bool _receivingLive,_flushingLive;
     static readonly JsonSerializerOptions LiveJson=new(){PropertyNameCaseInsensitive=true};
     void InitializeNativeCollaboration(){_liveTimer.Tick+=async(_,_)=>{if(_flushingLive)return;_flushingLive=true;try{foreach(var l in _live.Values.ToList())await FlushLive(l);}finally{_flushingLive=false;}};_liveTimer.Start();Closed+=(_,_)=>{_liveTimer.Stop();foreach(var l in _live.Values){PersistLive(l);l.Socket?.Dispose();}};}
-    void PersistLive(LiveDocument l){if(l.Session.Path.Length==0)return;var path=l.Session.Path+".live.json";var temp=path+".tmp";File.WriteAllText(temp,JsonSerializer.Serialize(new {l.Bases,l.Pending}));File.Move(temp,path,true);}
+    void PersistLive(LiveDocument l){if(l.Session.Path.Length==0)return;var path=l.Session.Path+".live.json";LocalStateFile.Write(path,new{l.Bases,l.Pending});}
     void CaptureLiveChanges(DocumentSession session){if(_receivingLive||!_live.TryGetValue(session.Project.Id,out var l)||!l.Ready)return;foreach(var e in SharedScript.Elements(session.Project))if(!l.Known.TryGetValue(e.Key,out var k)||e.Value!=k.Value)l.Bases.TryAdd(e.Key,k?.Revision??0);PersistLive(l);}
     async Task ConnectNativeScript()
     {
@@ -34,7 +34,7 @@ public partial class MainWindow
     {
         try{var type=msg.GetProperty("type").GetString();if(type=="presence"){l.Presence=string.Join(" · ",msg.GetProperty("members").EnumerateArray().Select(m=>m.GetProperty("name").GetString()).Distinct());RefreshLivePanel();return;}
             if(!msg.TryGetProperty("values",out var values))return;var remote=values.Deserialize<Dictionary<string,SharedElement>>(LiveJson)??[];
-            if(remote.Count==0&&type=="ack"){l.Status="No tienes permisos para inicializar esta colaboración";RefreshLivePanel();return;}
+            if(remote.Count==0&&type=="ack"){l.Status=msg.TryGetProperty("status",out var reason)&&reason.GetString()=="forbidden"?"Tu rol no permite iniciar el documento compartido":"El servidor rechazó la estructura. Tu copia local está conservada; actualiza y reconecta.";RefreshLivePanel();return;}
             if(remote.Count==0){await l.Socket!.Send(new {type="init",opId=Guid.NewGuid(),values=SharedScript.Elements(l.Session.Project)});return;}
             if(type=="ack"&&msg.TryGetProperty("opId",out var commentId)&&_pendingComments.Remove(commentId.GetString()??"",out var comment)){if(msg.GetProperty("status").GetString() is "accepted" or "duplicate"){if(_commentText?.Text==comment)_commentText.Clear();}else{_commentDraft=comment;l.Status="Comentario no confirmado · revisa tus permisos";}}
             var local=SharedScript.Elements(l.Session.Project);

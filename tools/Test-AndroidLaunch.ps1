@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Path $EvidenceDirectory -Force | Out-Null
 & $taskAdb -s $Serial get-state
 if($LASTEXITCODE){throw 'El emulador no está disponible.'}
 & $taskAdb -s $Serial shell am force-stop $taskPackage
-& $taskAdb -s $Serial install -r $taskApk
+& $taskAdb -s $Serial install --no-incremental -r $taskApk
 if($LASTEXITCODE){throw 'La APK no se pudo instalar como actualización.'}
 & $taskAdb -s $Serial logcat -c
 & $taskAdb -s $Serial shell am start -W -n "$taskPackage/$taskActivity"
@@ -27,7 +27,7 @@ $taskReady=$false
 for($taskTry=0;$taskTry -lt 5;$taskTry++){
  & $taskAdb -s $Serial shell uiautomator dump /sdcard/ibs-launch.xml | Out-Null
  $taskXml=(& $taskAdb -s $Serial shell cat /sdcard/ibs-launch.xml) -join "`n"
- if($taskXml.Contains('Abrir guion') -or $taskXml.Contains('Crear mi primer guion')){$taskReady=$true;break}
+ if($taskXml.Contains('Tu biblioteca') -and ($taskXml.Contains('Nuevo guion') -or $taskXml.Contains('Continuar escribiendo'))){$taskReady=$true;break}
  Start-Sleep -Seconds 1
 }
 if(!$taskReady){throw 'El proceso sigue abierto, pero no se verificó la biblioteca utilizable.'}

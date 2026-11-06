@@ -11,6 +11,7 @@ using System.Text.Json;
 using Google.Apis.Auth.OAuth2;
 
 namespace CheatGuys.Script;
+internal sealed class StudioSessionExpiredException():IOException("Tu sesión terminó. Vuelve a entrar desde Cuenta del estudio; tus archivos locales siguen disponibles.");
 internal sealed record StudioUser(string Sub,string DisplayName,string Role);
 internal sealed record StudioSession(string Session,long ExpiresAt,StudioUser User,bool FoundersReady);
 internal sealed record LoginChallenge(string ChallengeId,string Nonce,string ClientId,int ExpiresIn);
@@ -59,12 +60,12 @@ internal sealed partial class StudioAccount
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(path.Contains("project-storage/")?180:30));token=timeout.Token;
         using var request=new HttpRequestMessage(method,path);
-        if(authenticated){var session=await Session()??throw new IOException("Inicia sesión con Google.");request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",session.Session);}
+        if(authenticated){var session=await Session()??throw new StudioSessionExpiredException();request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",session.Session);}
         if(body!=null)request.Content=JsonContent.Create(body);
         using var response=await _http.SendAsync(request,token);
         if(!response.IsSuccessStatusCode)
         {
-            if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");}
+            if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");throw new StudioSessionExpiredException();}
             string? reason=null;
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
             var detail=reason switch {
@@ -94,7 +95,7 @@ internal sealed partial class StudioAccount
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions,token)??throw new IOException("Respuesta del estudio no válida.");
     }
     internal async Task<StudioIdentity?> Current(CancellationToken token)
-    {if(await Session()==null)return null;return await Request<StudioIdentity>(HttpMethod.Get,"v1/me",null,token);}
+    {if(await Session()==null)return null;try{return await Request<StudioIdentity>(HttpMethod.Get,"v1/me",null,token);}catch(StudioSessionExpiredException){return null;}}
     internal async Task SignIn(CancellationToken token)
     {
         var client=await _store.GetAsync<ClientSecrets>("identity-client");if(client==null)throw new IOException("Primero importa el JSON del cliente OAuth Windows. Se protege para tu usuario y queda fuera de los guiones.");

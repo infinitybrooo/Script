@@ -1,0 +1,78 @@
+using CheatGuys.Script.Core;
+using InfinityScript.Client;
+using Microsoft.Maui.Controls.Shapes;
+using System.Text.Json;
+namespace InfinityScript.Mobile;
+
+public partial class WorkbenchPage
+{
+ bool needsLogin,voluntarySignOut;
+ StudioSheet? accountPage;
+ void SessionEnded()
+ {
+  if(api.HasSession)return; // A late failure from an older request cannot clear a new login.
+  if(activeEditor!=null)activeEditor.IsReadOnly=true;profile=null;needsLogin=!voluntarySignOut;SecureStorage.Remove("studio-session");cloudTimer.Stop();
+  live?.Dispose();live=null;liveDocument=null;saveLabel.Text="Sesión finalizada · borrador local conservado";
+  UpdateAccountHeader();if(initialized&&route=="home")Home();
+ }
+ async Task ClearAccount()
+ {
+  voluntarySignOut=true;login?.Cancel();await DisconnectLive();
+  using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+  try{await api.Logout(timeout.Token);}catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException){}
+  finally{api.Session=null;SessionEnded();}
+ }
+ async Task Account()
+ {
+  if(accountPage!=null&&Navigation.NavigationStack.Contains(accountPage))return;
+  if(api.Session!=null&&!api.HasSession){api.Invalidate(api.Session);SessionEnded();}
+  var page=Sheet("Tu cuenta");accountPage=page;var body=new VerticalStackLayout{Spacing=16,Padding=20};
+  string status=needsLogin?"Tu sesión terminó. Entra de nuevo para continuar con el estudio.":"";
+  void Render()
+  {
+   body.Clear();body.Add(Text("INFINITY BROTHERS STUDIOS",10,Accent,true));
+   if(profile!=null&&api.HasSession){
+    var hero=new Grid{ColumnDefinitions={new(new GridLength(58)),new(GridLength.Star)},ColumnSpacing=14};
+    View portrait=SessionSafety.GooglePicture(profile.Picture_url)?new Image{Source=profile.Picture_url,Aspect=Aspect.AspectFill}:Text(string.IsNullOrWhiteSpace(profile.DisplayName)?"IB":profile.DisplayName[..1],25,Accent,true);
+    hero.Add(new Border{Content=portrait,HeightRequest=58,WidthRequest=58,StrokeThickness=0,StrokeShape=new RoundRectangle{CornerRadius=29},BackgroundColor=Raised},0,0);
+    hero.Add(Stack(Text(profile.DisplayName,22,bold:true),Text(string.IsNullOrWhiteSpace(profile.Job_title)?"Equipo del estudio":profile.Job_title,13,Muted),Text(EpisodeLibrary.Role(profile.Role),12,Accent,true)),1,0);body.Add(hero);
+    var permissions=Stack(Text("Acceso al estudio",16,bold:true));foreach(var permission in profile.Permissions??[])permissions.Add(Text("✓  "+permission,14,Muted));body.Add(Panel(permissions));
+    body.Add(Button("Abrir producciones",StudioProjects,true));
+    body.Add(Button("Editar mi cargo",async()=>{var title=await DisplayPromptAsync("Cargo en el estudio","No cambia tus permisos.","Guardar","Cancelar",initialValue:profile?.Job_title??"",maxLength:100);if(title!=null){profile=await api.UpdateJobTitle(title);Render();}}));
+   }else{
+    body.Add(Text(needsLogin?"Volvamos al estudio.":"Tu estudio, contigo.",28,bold:true));
+    body.Add(Text("Abre tus producciones con la cuenta de Google autorizada. Tus guiones locales están disponibles sin conexión.",15,Muted));
+   }
+   if(status.Length>0)body.Add(Panel(Text(status,14,Muted)));
+   var entry=Button(api.HasSession?"Usar otra cuenta Google":"Iniciar con Google",async()=>{
+    if(login!=null)return;if(api.Session!=null)await ClearAccount();voluntarySignOut=false;
+    login=new CancellationTokenSource(TimeSpan.FromMinutes(5));status="Completa el acceso en Google. Volverás aquí al terminar.";Render();
+    try{
+     var proof=StudioClient.Proof();var start=await api.Start(proof,login.Token);
+     if(!Uri.TryCreate(start.Url,UriKind.Absolute,out var authorization)||authorization.Scheme!="https"||authorization.Host!="accounts.google.com"||authorization.UserInfo.Length!=0)throw new IOException("La dirección de acceso recibida no es válida.");
+     var auth=await WebAuthenticator.Default.AuthenticateAsync(authorization,new Uri("studio.infinitybrothers.script.auth://complete"),login.Token);
+     if(!auth.Properties.TryGetValue("login_id",out var id)||id!=start.Id)throw new IOException("El retorno de acceso no corresponde a esta solicitud.");
+     StudioSession? session=null;for(var attempt=0;session==null;attempt++){
+      login.Token.ThrowIfCancellationRequested();
+      try{session=await api.Poll(start.Id,proof,login.Token);}catch(Exception ex)when(attempt<4&&(ex is HttpRequestException||ex is IOException and not StudioApiException)){status="Recuperando la conexión…";Render();}
+      if(session==null)await Task.Delay(1000,login.Token);
+     }
+     if(!SessionSafety.IsCurrent(session.Session,session.ExpiresAt))throw new IOException("No se recibió una sesión válida. Intenta entrar otra vez.");
+     await SecureStorage.SetAsync("studio-session",JsonSerializer.Serialize(session));api.Session=session;needsLogin=false;
+     try{await api.CompleteLogin(start.Id,proof,login.Token);}catch(Exception ex)when(ex is HttpRequestException or IOException or OperationCanceledException){}
+     profile=await api.Profile();await Navigation.PopToRootAsync();Home();
+    }catch(OperationCanceledException){status="Acceso cancelado. Puedes intentarlo otra vez.";}
+    catch(StudioApiException ex)when(ex.Status==401){SessionEnded();status="No se completó la sesión. Intenta entrar otra vez.";}
+    catch(Exception ex)when(ex is IOException or HttpRequestException){status=ex is StudioApiException apiError&&apiError.Status==403?"Esta cuenta no está autorizada para el estudio.":"No se completó el acceso. Revisa la conexión e inténtalo de nuevo.";}
+    finally{login?.Dispose();login=null;if(Navigation.NavigationStack.Contains(page))Render();}
+   },profile==null);entry.IsEnabled=login==null;body.Add(entry);
+   if(login!=null)body.Add(Button("Cancelar acceso",()=>{login.Cancel();return Task.CompletedTask;}));
+   if(api.Session!=null)body.Add(Button("Cerrar sesión",async()=>{await ClearAccount();status="Sesión cerrada. Tus borradores se conservan.";Render();}));
+   body.Add(Text("Tus archivos y el acceso al estudio se guardan por separado.",12,Muted));body.Add(Text("Infinity Script · Android 0.1.3",11,Muted));
+  }
+  Render();page.Body=Scroll(body);await Navigation.PushAsync(page); // Always expose sign-in before any network request.
+  if(api.HasSession)try{profile=await api.Profile();if(Navigation.NavigationStack.Contains(page))Render();}
+  catch(StudioApiException ex)when(ex.Status==401){SessionEnded();status="Tu sesión terminó. Puedes iniciar de nuevo.";Render();}
+  catch(Exception ex)when(ex is IOException or HttpRequestException){status="Sin conexión con el estudio. Puedes reintentar o entrar con otra cuenta.";Render();}
+ }
+}

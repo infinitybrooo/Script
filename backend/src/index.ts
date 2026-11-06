@@ -1,3 +1,4 @@
+import {limitAuthentication} from './auth-throttle';
 import {issueSession} from "./session";
 import {mobileAuth,mobileCallback} from "./mobile-auth";
 import {documentSync} from "./document-sync";
@@ -33,6 +34,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
       const mobile=await mobileAuth(request,env,path);if(mobile)return mobile;
       if (request.method === "GET" && path === "/health") return response({service:"infinity-script-api",stage:"staging",googleConfigured:!!env.GOOGLE_CLIENT_ID,centralSync:true,collaboration:false});
       if (request.method === "POST" && path === "/v1/auth/challenge") {
+        await limitAuthentication(request,env,"desktop-challenge");
         if (!env.GOOGLE_CLIENT_ID) throw new ApiError(503,"google_not_configured");
         const count = await env.DB.prepare("SELECT COUNT(*) n FROM login_challenges WHERE expires_at>?").bind(now()).first<{n:number}>();
         if ((count?.n ?? 0) >= 500) throw new ApiError(429,"try_later");
@@ -41,6 +43,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         return response({challengeId:id,nonce,clientId:env.GOOGLE_CLIENT_ID,expiresIn:300});
       }
       if (request.method === "POST" && path === "/v1/session") {
+        await limitAuthentication(request,env,"desktop-exchange");
         if (!env.GOOGLE_CLIENT_ID) throw new ApiError(503,"google_not_configured");
         const body=await jsonBody(request);
         if(typeof body.idToken!=="string"||typeof body.nonce!=="string"||typeof body.challengeId!=="string")throw new ApiError(400,"invalid_login");
@@ -79,7 +82,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
       throw new ApiError(404,"not_found");
     } catch(error) {
       // Never log request bodies, identity tokens or opaque sessions.
-      if(error instanceof ApiError)return response({error:error.code},error.status);
+      if(error instanceof ApiError){const result=response({error:error.code},error.status);if(error.status===429)result.headers.set("Retry-After","60");return result;}
       console.error("sync_failure",error instanceof Error?{name:error.name,frames:error.stack?.split("\n").slice(1,5)}:{type:typeof error});return response({error:"operation_failed"},500);
     }
   }

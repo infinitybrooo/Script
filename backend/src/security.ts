@@ -33,3 +33,8 @@ export async function jsonBody(request: Request): Promise<Record<string, unknown
   try { const value = JSON.parse(new TextDecoder().decode(bytes)); if (value === null || Array.isArray(value) || typeof value !== "object") throw new Error(); return value; }
   catch { throw new ApiError(400, "invalid_json"); }
 }
+
+export function safeGooglePicture(value:unknown):string {
+ if(typeof value!=='string'||value.length>2048)return '';
+ try{const u=new URL(value);return u.protocol==='https:'&&!u.username&&!u.password&&(!u.port||u.port==='443')&&(u.hostname==='googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'))?value:'';}catch{return '';}
+}

@@ -1,0 +1,6 @@
+PASS library fits compact desktop window with embedded navigation
+PASS grouped toolbox opens inside the editor
+PASS server 401 returns signed-out account instead of blocking the account screen
+PASS revoked fixture session was removed from protected storage
+PASS signed-out account exposes its recovery view
+RESULT: recovery and native layout checks passed; no real accounts used.

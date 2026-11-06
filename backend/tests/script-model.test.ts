@@ -13,3 +13,5 @@ test('production-sized layouts are accepted without widening individual block li
  assert.equal(validateElements({['block:'+ids[0]]:'x'.repeat(60001)}),false);
  assert.equal(validateElements({layout:'x'.repeat(500001)}),false);
 });
+
+test('Google picture validation rejects lookalike hosts, credentials and insecure URLs',async()=>{const {safeGooglePicture}=await import('../src/security');assert.equal(safeGooglePicture('https://lh3.googleusercontent.com/photo'),'https://lh3.googleusercontent.com/photo');for(const u of ['https://evilgoogleusercontent.com/x','https://googleusercontent.com.evil.test/x','https://user@lh3.googleusercontent.com/x','http://lh3.googleusercontent.com/x','file:///private'])assert.equal(safeGooglePicture(u),'');});

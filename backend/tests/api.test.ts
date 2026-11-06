@@ -18,7 +18,7 @@ class Statement {
 }
 async function fixture() {
   const db=new DatabaseSync(":memory:");db.exec("PRAGMA foreign_keys=ON");
-  for(const name of ["0001_studio.sql","0002_invitations.sql","0003_drive_connection.sql","0004_project_storage.sql","0006_profiles.sql"])db.exec(readFileSync(new NodeURL("../migrations/"+name,import.meta.url),"utf8"));
+  for(const name of ["0001_studio.sql","0002_invitations.sql","0003_drive_connection.sql","0004_project_storage.sql","0006_profiles.sql","0009_auth_throttle.sql"])db.exec(readFileSync(new NodeURL("../migrations/"+name,import.meta.url),"utf8"));
   const binding={prepare:(sql:string)=>new Statement(db,sql),batch:async(statements:Statement[])=>{
     db.exec("BEGIN");try{const results=[];for(const s of statements)results.push(await s.run());db.exec("COMMIT");return results;}catch(e){db.exec("ROLLBACK");throw e;}
   }};

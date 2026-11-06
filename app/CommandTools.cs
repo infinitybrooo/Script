@@ -24,7 +24,7 @@ public partial class MainWindow
         {var value=kind.Key;Item(insert,kind.Value,"",()=>InsertKind(value));}
         AddScreenplayMenus(insert,Item);
         var script=Group("_Guion");Item(script,"Fusionar escenas…","",()=>MergeScenes_Click(this,new()));Item(script,"Eliminar escena…","",()=>RemoveScene_Click(this,new()));Item(script,"Subir escena","",()=>MoveScene(-1));Item(script,"Bajar escena","",()=>MoveScene(1));script.Items.Add(new Separator());Item(script,"Fichas de personajes","",()=>Characters_Click(this,new()));Item(script,"Conteo de diálogos","",()=>{_contextOpen=true;InspectorTabs.SelectedIndex=1;ApplyPanelLayout();});
-        var tools=Group("_Herramientas");Item(tools,"Buscar comando…","Ctrl+Mayús+P",ShowPalette);Item(tools,"Revisar estructura del guion…","",ShowValidation);Item(tools,"Carpeta de Drive…","",()=>Drive_Click(this,new()));Item(tools,"Resolver cambios externos…","",()=>ResolveConflict_Click(this,new()));Item(tools,"Comandos y atajos","",ShowCommands);
+        var tools=Group("_Herramientas");Item(tools,"Panel de herramientas…","",ShowToolbox);Item(tools,"Buscar comando…","Ctrl+Mayús+P",ShowPalette);Item(tools,"Revisar estructura del guion…","",ShowValidation);Item(tools,"Carpeta de Drive…","",()=>Drive_Click(this,new()));Item(tools,"Resolver cambios externos…","",()=>ResolveConflict_Click(this,new()));Item(tools,"Comandos y atajos","",ShowCommands);
         var settings=Group("_Configuración");Item(settings,"Cuenta y administración del estudio…","",ShowStudioAccount);
         var help=Group("A_yuda");Item(help,"Comandos y formatos","",ShowCommands);
     }

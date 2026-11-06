@@ -22,3 +22,5 @@ test('native callback returns no session in URI and proof-bound delivery survive
  assert.equal((await f.call('/v1/mobile/ack',body)).status,200);assert.equal((await f.call('/v1/mobile/poll',body)).status,401);
  }finally{f.db.close();}
 });
+
+test('authentication throttling is atomic, scoped and expires without storing raw IP',async()=>{const f=await setup();try{for(let i=0;i<30;i++)assert.equal((await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)})).status,200);const denied=await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)});assert.equal(denied.status,429);assert.equal(denied.headers.get('Retry-After'),'60');assert.equal(String(f.db.prepare('SELECT bucket FROM auth_throttle').get()!.bucket).length,64);f.db.exec('UPDATE auth_throttle SET expires_at=0');assert.equal((await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)})).status,200);}finally{f.db.close();}});

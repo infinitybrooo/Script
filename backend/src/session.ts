@@ -1,5 +1,5 @@
 import type {JWTPayload} from "jose";
-import {ApiError,foundersReady,hash,randomToken} from "./security";
+import {ApiError,foundersReady,hash,randomToken,safeGooglePicture} from "./security";
 import {now,response,type User} from "./administration";
 async function readiness(env: Env): Promise<boolean> {
   const result = await env.DB.prepare("SELECT f.verified_sub,COALESCE(u.active,0) active,COALESCE(u.role,'') role FROM founder_candidates f LEFT JOIN users u ON u.sub=f.verified_sub").all<{verified_sub: string | null; active: number; role: string}>();
@@ -26,7 +26,7 @@ export async function issueSession(payload:JWTPayload,env:Env):Promise<Response>
           user=await env.DB.prepare("SELECT * FROM users WHERE sub=?").bind(payload.sub).first<User>();
         }
         if(!user||!user.active)throw new ApiError(403,"user_not_authorized");
-        const picture=typeof payload.picture==='string'&&/^https:\/\/[^/]*googleusercontent\.com\//.test(payload.picture)&&payload.picture.length<2048?payload.picture:'';
+        const picture=safeGooglePicture(payload.picture);
         await env.DB.prepare("INSERT INTO user_profiles(user_sub,picture_url) VALUES(?,?) ON CONFLICT(user_sub) DO UPDATE SET picture_url=excluded.picture_url").bind(user.sub,picture).run();
         const session=randomToken(),expiresAt=now()+8*3600;
         await env.DB.batch([env.DB.prepare("DELETE FROM sessions WHERE expires_at<=?").bind(now()),env.DB.prepare("INSERT INTO sessions VALUES(?,?,?)").bind(await hash(session),user.sub,expiresAt)]);
