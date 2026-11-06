@@ -1,0 +1,21 @@
+{
+  "windows": {
+    "version": "1.3.5",
+    "bytes": 51543768,
+    "sha256": "359fbb5357a068e7b5a4ba409e90c1039c358999cfbccbce582d450491821c9b",
+    "installed": true
+  },
+  "android": {
+    "version": "0.1.4",
+    "versionCode": 5,
+    "package": "studio.infinitybrothers.script",
+    "bytes": 64968398,
+    "sha256": "f026d15f0c7cc5f52237a0acd47a5ce973a49cf41600fb10b9823495480a5c69",
+    "certificateSha256": "5d9424b2da05cf51f12c4ad050b74524e72d0236fc5697fa7e86b0a572c4c218",
+    "abis": [
+      "arm64-v8a",
+      "x86_64"
+    ]
+  },
+  "distribution": "Local validation builds; no release, OTA or backend deployment."
+}

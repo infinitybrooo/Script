@@ -2,7 +2,9 @@
 
 Fases A y B · 5 de noviembre de 2026, hora de México.
 
-**Estado: propuesta para revisión. No se ha aplicado el rediseño a Windows ni a Android.**
+**Estado actualizado: dirección Windows · Producción y Android · Biblioteca aprobada e implementada. Windows 1.3.5 instalada; APK privada de prueba 0.1.4 generada.**
+
+Consulta [implementación y validación nativa C/D/E](05_IMPLEMENTACION_Y_VALIDACION.md). Los documentos A/B y sus capturas conservan el historial de la propuesta.
 
 Se revisaron el código y las aplicaciones actuales. Se prepararon dos alternativas para Windows y una propuesta móvil navegable. El icono aprobado se utiliza exactamente como fue entregado dentro de la propuesta; los iconos de los ejecutables siguen intactos.
 
@@ -30,6 +32,6 @@ Se conserva un manifiesto de SHA-256 en [baseline/source-hashes.json](baseline/s
 
 ## Límite de aprobación
 
-El encargo indica: **«ESPERA APROBACIÓN ANTES DEL REDISEÑO GENERAL»**. La siguiente decisión es aprobar una dirección de diseño o indicar ajustes; las fases C, D y E vendrán después.
+El encargo exigió aprobación previa. El usuario aprobó la opción propuesta y autorizó continuar. Las fases C/D/E se ejecutaron con los límites descritos en el informe final.
 
-El editor de Windows y el de Android continúan fuera del alcance. Tampoco se cambian CGS, guiones, fichas, autenticación, permisos, Drive, endpoints, firmas, instaladores ni publicaciones.
+El editor de Windows y el de Android continúan fuera del alcance. No se cambian CGS, guiones de producción, fichas, autenticación, permisos, Drive, endpoints ni firmas. El instalador conserva su identidad y política; solo se actualizan recursos de marca y versión para la instalación autorizada. No se publican versiones automáticamente.

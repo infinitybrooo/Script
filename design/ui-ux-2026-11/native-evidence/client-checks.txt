@@ -1,0 +1,35 @@
+PASS New editable saved in application workspace
+PASS Document and scene identities preserved
+PASS All existing block kinds round trip
+PASS Undo preserves previous scene
+PASS Redo restores block set
+PASS Merge retains block identity and removes scene slot
+PASS Unicode survives save and reopen
+PASS Portable Word package generated
+PASS Word contains the current merged text
+PASS Markdown carries editable identity
+PASS Workspace lists only CGS documents
+PASS Live snapshot establishes semantic bases
+PASS Local semantic edit records pending base
+PASS Pending collaborative bases survive restart
+PASS Drive base version persists separately from editor
+PASS Opening a replacement persists it before process exit
+PASS API download checks hash and document identity
+PASS Changed download hash rejected
+PASS CAS conflict reported without replacing local editable
+PASS Native upload sends matching CGS, Word and base version
+PASS Library sorts seasons and numeric episodes rather than titles
+PASS Chapter labels preserve real numbering and do not invent missing numbers
+PASS Rejected initialization is not presented as a permission error or destructive conflict
+PASS Expired session is cleared locally before any network request
+PASS Server 401 clears revoked session so sign-in can be shown again
+PASS Project 403 does not sign out or elevate the account
+PASS Late 401 from an old request cannot erase a newer session
+PASS Unknown or reader permissions never unlock studio editing; local documents remain available
+PASS Avatar URL checks require a real Google host and no credentials
+PASS Damaged remote state is preserved separately and does not block or alter the editable
+PASS Damaged collaboration cache is quarantined without preventing local recovery
+PASS Undo marks a studio document pending publication
+PASS Redo marks a studio document pending publication
+PASS Remote response size is rejected before decoding an oversized editable
+34 checks passed; temporary fixtures: C:\Users\Ramon\AppData\Local\Temp\ibs-android-test-7f38140a-84c6-4e03-bfe5-8f746598ba4f

@@ -1,0 +1,6 @@
+PASS local marker retained after force-stop and reopening
+PASS tablet 1067dp width font130 navigation and sign-in visible
+PASS final signed APK installed on API29 and API36
+PASS final phone 320dp font130 navigation labels observed without truncation
+PASS final tablet 1067dp font130 rail labels and Google entry observed
+PASS emulator size/density/font overrides restored

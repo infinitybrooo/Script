@@ -1,0 +1,424 @@
+{
+  "baseline": "01d7b9d1cb1702e6ee52583ca0f64f9255d30208",
+  "checks": [
+    {
+      "path": "app/App.xaml",
+      "unchanged": true,
+      "sha256": "616c30d85235b164e44a6c8e2281cea72082ef387cba745bb15e7ee2064f0eb3"
+    },
+    {
+      "path": "app/BlockEditor.cs",
+      "unchanged": true,
+      "sha256": "a0e591c78a085961bc7e739e7cc7f7504b9d650dff00c567ee18fdc09db0e9d8"
+    },
+    {
+      "path": "app/Client/DocumentWorkspace.cs",
+      "unchanged": true,
+      "sha256": "d97039b947997d9e2d4922884852dfd20b2318c62fe35047b24807da02509280"
+    },
+    {
+      "path": "app/Client/DocxWriter.cs",
+      "unchanged": true,
+      "sha256": "9e7badad9adee6b34439c81a6b8eaa3812b468d36ad8e41dc9b5fd52054311fe"
+    },
+    {
+      "path": "app/Client/EpisodeLibrary.cs",
+      "unchanged": true,
+      "sha256": "555f5f9d76bec04d609e93eb9e39f9e325128bec8098faf30bc1ac2bcdbbf09f"
+    },
+    {
+      "path": "app/Client/InfinityScript.Client.csproj",
+      "unchanged": true,
+      "sha256": "f90eac7f15658e21df867748baf00899a14cb14132c54a42a2645c9cbf6ce177"
+    },
+    {
+      "path": "app/Client/LiveSession.cs",
+      "unchanged": true,
+      "sha256": "eb311c0db7935958a21022cfb6ec7be2d467b85efb5fdcdf7e7aaf7f86b28997"
+    },
+    {
+      "path": "app/Client/StudioClient.cs",
+      "unchanged": true,
+      "sha256": "8f9513895b4724ee4e8d81f6e0956a33c53bee397cf0cf5655ae8d09ff8582d8"
+    },
+    {
+      "path": "app/ContinuousEditor.cs",
+      "unchanged": true,
+      "sha256": "226168ab67d9a8d4818074bdfaf900f9e8de356d652390c78340520a82762178"
+    },
+    {
+      "path": "app/Core/CharacterDossier.cs",
+      "unchanged": true,
+      "sha256": "09d79d480fed858530815e93d586eab2e84c178415e693288da53e6d48f98180"
+    },
+    {
+      "path": "app/Core/CharacterHierarchy.cs",
+      "unchanged": true,
+      "sha256": "fbe3326325210d7c592052d31d8986dd681dbeb3ad6540700bbf963b7a798736"
+    },
+    {
+      "path": "app/Core/CheatGuys.Script.Core.csproj",
+      "unchanged": true,
+      "sha256": "e1a91ad3b17614202de10e44136c7dbcc5e9cf97d5dea39cdae0418edeb2e8b9"
+    },
+    {
+      "path": "app/Core/ClassificationHints.cs",
+      "unchanged": true,
+      "sha256": "5733ae063b3462c3fb9b89bfb4c2134aa84ffb7d1db7c1393b8454a0c353d00e"
+    },
+    {
+      "path": "app/Core/DocxImporter.cs",
+      "unchanged": true,
+      "sha256": "2b2c48d0c526fc8d02bb46d32072360d2911f185848c64087e2b297cedaf6cf5"
+    },
+    {
+      "path": "app/Core/DriveApi.cs",
+      "unchanged": true,
+      "sha256": "f59c3d5078ed4603698d07fc7fe6a9deb0558ef90aaa86b1dbd572d04a0269d7"
+    },
+    {
+      "path": "app/Core/EpisodeOrder.cs",
+      "unchanged": true,
+      "sha256": "e14ab795440fcce88d24031f356ea1c262db0fbc6d5f8887a178dd751c4e2c78"
+    },
+    {
+      "path": "app/Core/ImportReview.cs",
+      "unchanged": true,
+      "sha256": "63c70d0aa1c911876881a8fe904e665e4117c16208d9f529e234e18f1b1ef9c2"
+    },
+    {
+      "path": "app/Core/LinkedProject.cs",
+      "unchanged": true,
+      "sha256": "87abeb6ad5afcc99a74251a3537a977b3a0ae1991ebe32a9ca80f28feb45490d"
+    },
+    {
+      "path": "app/Core/LocalStateFile.cs",
+      "unchanged": true,
+      "sha256": "2bbf07e4f151f8113a84e1fe09d39f6197a17519766e3ad42cb762580312f49a"
+    },
+    {
+      "path": "app/Core/MarkdownExport.cs",
+      "unchanged": true,
+      "sha256": "6ef8049ca8c67f0054f58a9038d00cc54ddc2b05cd69d6b8fbcca9beb99c8b7c"
+    },
+    {
+      "path": "app/Core/ProjectEquivalence.cs",
+      "unchanged": true,
+      "sha256": "44c9564a45d9c02cc1dea6afe80744a8f2e2cce7e23c7dfb328531bca77adac6"
+    },
+    {
+      "path": "app/Core/SceneEditing.cs",
+      "unchanged": true,
+      "sha256": "b42c855de1d22cf5fadeaafecae48b327e5d87cf3967d3f49257b1ac6046a1a0"
+    },
+    {
+      "path": "app/Core/ScreenplayAdapters.cs",
+      "unchanged": true,
+      "sha256": "fadb77a4e959f0b14e1632ea28f686b76d11fcf18495deb6d3e7da8ce1899d5e"
+    },
+    {
+      "path": "app/Core/ScriptModel.cs",
+      "unchanged": true,
+      "sha256": "4dc3fedde6b9b7dca8768e75f4afa3aa4d7089077139f45f36dcda83f6a05fb7"
+    },
+    {
+      "path": "app/Core/ScriptValidation.cs",
+      "unchanged": true,
+      "sha256": "1ddae1ddc90b4d8d871cb464e5464a0da77ee4a395992b08262469845e21d3fc"
+    },
+    {
+      "path": "app/Core/SessionSafety.cs",
+      "unchanged": true,
+      "sha256": "94fbc4b72bcc6a5e6487e79e13ad9debaa88dcae659ebb0cfd9c6dca885ec3ee"
+    },
+    {
+      "path": "app/Core/SharedScript.cs",
+      "unchanged": true,
+      "sha256": "5da5518a9414ba1beab721e35de1a429d879eec52e38c1b39ee069e655638f83"
+    },
+    {
+      "path": "app/Core/StudioCatalog.cs",
+      "unchanged": true,
+      "sha256": "4c2fa60a70c4acf41adc22a596ee9d6e5e929ac97e572d2e23a2ad9df3793bdb"
+    },
+    {
+      "path": "app/Core/TextSearch.cs",
+      "unchanged": true,
+      "sha256": "5e406edd36969b37ed3c4e33b3b61548a930cf6e7073b9c8f5e41abfc0ba3bb5"
+    },
+    {
+      "path": "app/DesktopFeatures.cs",
+      "unchanged": true,
+      "sha256": "d2c160d5f38af790128aea60550f81156051acc53b771fea6cb37d07cb7b270b"
+    },
+    {
+      "path": "app/DocumentTabs.cs",
+      "unchanged": true,
+      "sha256": "6954977500e132fceca3dafd56243e6a1e9329ce236e7205971b809227b9c7c2"
+    },
+    {
+      "path": "app/MainWindow.xaml",
+      "unchanged": true,
+      "sha256": "8b3bd9e1f741581d08dc2e3844758c2fcdf4b678a617b3bd6873a754b375de4c"
+    },
+    {
+      "path": "app/MainWindow.xaml.cs",
+      "unchanged": true,
+      "sha256": "6ae3fcc6f5a432159aef43e914c7e13480fc36263c45f0aa9f0710eec2af3a9c"
+    },
+    {
+      "path": "app/Mobile/App.xaml",
+      "unchanged": true,
+      "sha256": "ab0fb820fba35cfa7670bfc932a21ccf4b3db05a5727bb9cc8a482c97a45c5b4"
+    },
+    {
+      "path": "app/Mobile/App.xaml.cs",
+      "unchanged": true,
+      "sha256": "141e8855b0a02af0162bd27e378ad3d86b0ef8a2c94da925e558f37f8e909a3d"
+    },
+    {
+      "path": "app/Mobile/LivePages.cs",
+      "unchanged": true,
+      "sha256": "68e8967a504bd7086f332cf85a34a8b11bff8d99dfd67316548a676d2ba8f124"
+    },
+    {
+      "path": "app/Mobile/MauiProgram.cs",
+      "unchanged": true,
+      "sha256": "a082f6d134943daa06c28093ab9a9d529a08f4a37461fe29c977914101e658ba"
+    },
+    {
+      "path": "app/Mobile/StudioSheet.cs",
+      "unchanged": true,
+      "sha256": "c12bba2c3a08768e627677627efd7bb4eccea790bda319e00c4dc29509dcac77"
+    },
+    {
+      "path": "app/Mobile/WritingToolbox.cs",
+      "unchanged": true,
+      "sha256": "c678aa63e8c93fb79a501a0d294a995a266fcc4f6850b69f4964b08fb17e8d54"
+    },
+    {
+      "path": "app/ProfilePanel.cs",
+      "unchanged": true,
+      "sha256": "b756ffc5b9bbbf4d873c659696a2053fc5412fd501bdba5577ac0bbf8794fc40"
+    },
+    {
+      "path": "app/WritingToolbox.cs",
+      "unchanged": true,
+      "sha256": "e8ab18fd4175dac4e59db437be6b64e1b7596238aeb0bc1fb80f111bba5189a5"
+    },
+    {
+      "path": "backend/README.md",
+      "unchanged": true,
+      "sha256": "f30d0cc8fecba972c1dee5c96b74c8223ebfcff7b94ac1caa90e21e3d4aa9ad7"
+    },
+    {
+      "path": "backend/RECUPERACION_ADMINISTRATIVA.md",
+      "unchanged": true,
+      "sha256": "8c9cac60db3b2e990d6e80955b736daf042b87db0a60367a2f5f7ea74f1cfae7"
+    },
+    {
+      "path": "backend/migrations/0001_studio.sql",
+      "unchanged": true,
+      "sha256": "4fc826fc93c1ab5752413776f8eeb612ec42f3cedb044c27760226e9a28d52b1"
+    },
+    {
+      "path": "backend/migrations/0002_invitations.sql",
+      "unchanged": true,
+      "sha256": "410268d728df284c64987da3df147f248d4cbf4091fcfcc0cc17841e8076e81a"
+    },
+    {
+      "path": "backend/migrations/0003_drive_connection.sql",
+      "unchanged": true,
+      "sha256": "6f323336b33d1613c3d056359346f108084621ad1e7fb164631ca5a34ce38624"
+    },
+    {
+      "path": "backend/migrations/0004_project_storage.sql",
+      "unchanged": true,
+      "sha256": "4dd80f270819f4f0356e8c4a2d75b327c367eace945fcb913437771236dda8b0"
+    },
+    {
+      "path": "backend/migrations/0005_api_documents.sql",
+      "unchanged": true,
+      "sha256": "eb81854193326bf813ae7eb8d721d91e8f0056ba0e1e739aa2e2df6af6e2fe00"
+    },
+    {
+      "path": "backend/migrations/0006_profiles.sql",
+      "unchanged": true,
+      "sha256": "125ba1aa2c730a5ae05ef27e1b2b9be5f37be3f620141080ef05153e6b31448d"
+    },
+    {
+      "path": "backend/migrations/0007_mobile_login.sql",
+      "unchanged": true,
+      "sha256": "bfd276fc5e86d6a104d24c8a944477fe7dcf64a6cde424c998eda16e6eca13b5"
+    },
+    {
+      "path": "backend/migrations/0008_document_details.sql",
+      "unchanged": true,
+      "sha256": "9edf092b8448122aee0d2051c4846fa96d509133cf7cf354146a65371d973ad8"
+    },
+    {
+      "path": "backend/migrations/0009_auth_throttle.sql",
+      "unchanged": true,
+      "sha256": "05eef3e404c4da5bdc626a71f8225869c7e066f88f0824fd3b9be735ea81d74b"
+    },
+    {
+      "path": "backend/package-lock.json",
+      "unchanged": true,
+      "sha256": "9289e262bba84a2b701bd5ef9bfef3d9bd7c8d999497eaa636e7d59f3b415a96"
+    },
+    {
+      "path": "backend/package.json",
+      "unchanged": true,
+      "sha256": "db7e4ea88480cb67a253485eb3a324b21ea0fb947d6f76fd09c2606b9111826b"
+    },
+    {
+      "path": "backend/src/administration.ts",
+      "unchanged": true,
+      "sha256": "d8712b6edb5851448b2a632633c8e9cec420441f7c9b58c9cdb413fc0a034cd8"
+    },
+    {
+      "path": "backend/src/auth-throttle.ts",
+      "unchanged": true,
+      "sha256": "93f8c4d20952371e5153c779ce99c541c8bed877dd162b0846df8d410a2354b4"
+    },
+    {
+      "path": "backend/src/collaboration-model.ts",
+      "unchanged": true,
+      "sha256": "c02be7a98be5c421e962db00a2593597e088094dcfc871860af251791ad48594"
+    },
+    {
+      "path": "backend/src/collaboration-room.ts",
+      "unchanged": true,
+      "sha256": "6685ac8466ea3d13306a12352eacbc60cb1d649c506fac7f64c7b81089b6a0ba"
+    },
+    {
+      "path": "backend/src/document-sync.ts",
+      "unchanged": true,
+      "sha256": "9d14e2cbb9e4db86aec268ffff24b0c93b1ec5f461aac661e2e5cea15e52347b"
+    },
+    {
+      "path": "backend/src/drive.ts",
+      "unchanged": true,
+      "sha256": "6a7a09dd249cb3b416c46db8eecd4e3b855b1b2cfbce9b2ac2df7a0d3697f077"
+    },
+    {
+      "path": "backend/src/index.ts",
+      "unchanged": true,
+      "sha256": "c29b34b1e85909a39e5442bf7ff7f7dbf297ac53c51e96f718401d1680bcdc95"
+    },
+    {
+      "path": "backend/src/mobile-auth.ts",
+      "unchanged": true,
+      "sha256": "27f2a22a99770e7373f1687453c74d911248c0ed68f75c9c7d057512b0334738"
+    },
+    {
+      "path": "backend/src/profiles.ts",
+      "unchanged": true,
+      "sha256": "debe7b514c0cc7ad3f51926de10a39b76be4b431dd3955ea04a170b42e9d4a8f"
+    },
+    {
+      "path": "backend/src/project-storage.ts",
+      "unchanged": true,
+      "sha256": "b10cd8722db3cf6099de90de9fdf39e954f6c738219342ba6fc82d1f62d82b02"
+    },
+    {
+      "path": "backend/src/script-model.ts",
+      "unchanged": true,
+      "sha256": "4f2dd83e892cfb7c143a4d97d9761cef936c977a94f6d4950f3c22fc08e4c3cc"
+    },
+    {
+      "path": "backend/src/script-room.ts",
+      "unchanged": true,
+      "sha256": "12224272b79a072b9eaa80d5ce05f7c32e4e6bfba178080ddaf32f131d44e445"
+    },
+    {
+      "path": "backend/src/security.ts",
+      "unchanged": true,
+      "sha256": "f43d0d11e375eb3ee3bad3932347ec211bd41c51aa49f7480eb14b6ca507e621"
+    },
+    {
+      "path": "backend/src/session.ts",
+      "unchanged": true,
+      "sha256": "2396f4b85092edd36b93dff619157023c97b6402b00768fdfab26f55a8ec493a"
+    },
+    {
+      "path": "backend/src/worker.ts",
+      "unchanged": true,
+      "sha256": "b7a15659772e62094cc5ad366db3a4cf00c6737218d6ffc0891540df0aa1be83"
+    },
+    {
+      "path": "backend/tests/api.test.ts",
+      "unchanged": true,
+      "sha256": "851669bab2755840c524eff151c21485009fdf9d75be01c7cb3f66ec31aab248"
+    },
+    {
+      "path": "backend/tests/collaboration.test.ts",
+      "unchanged": true,
+      "sha256": "a405e710dea0219967a4fded7b58cc141768152814590e73c3d641adc575b1ed"
+    },
+    {
+      "path": "backend/tests/database.test.ts",
+      "unchanged": true,
+      "sha256": "3656a7d90bb3f589054a6c6e96c01ad54cf9b591e5e6af8348639c3f7b08a35a"
+    },
+    {
+      "path": "backend/tests/document-sync.test.ts",
+      "unchanged": true,
+      "sha256": "2d9235dee9a673ae7c2ca1abafaf7a91ed67f7180c8b53153cbb7bd767690efd"
+    },
+    {
+      "path": "backend/tests/mobile-auth.test.ts",
+      "unchanged": true,
+      "sha256": "28cdd278e7db58411aec2d4ca86723bb8ce94e39cd1cd56d020ca063e66b5d75"
+    },
+    {
+      "path": "backend/tests/project-storage.test.ts",
+      "unchanged": true,
+      "sha256": "12ccedbd0f3b36da0f2fb6cec4a2712bf31277a99164885668524968c82e3a17"
+    },
+    {
+      "path": "backend/tests/script-model.test.ts",
+      "unchanged": true,
+      "sha256": "3e8ee64ef82bcee1768587aab4e986759d7b7c2f68a92bda2cd1437d766c7ea1"
+    },
+    {
+      "path": "backend/tests/security.test.ts",
+      "unchanged": true,
+      "sha256": "a1fc4ddc33949485ef90fc6dce53cbe3c24325a25a1f6a753facf406b1817677"
+    },
+    {
+      "path": "backend/tests/sync-fixture.ts",
+      "unchanged": true,
+      "sha256": "01642e0fe110cf533a92d4056df5f797ce915ced1b73476e0fd0751eca6b259c"
+    },
+    {
+      "path": "backend/tools/prepare-drive-secrets.py",
+      "unchanged": true,
+      "sha256": "150ccea11da975d1a277484e47a2f95e9dacc4e0fb74fa157f31c4fc6ad5cbe9"
+    },
+    {
+      "path": "backend/tools/recover-founders.sql",
+      "unchanged": true,
+      "sha256": "0a802ab405dd25c56acb11cde634bd0a367fc4d6f57d196957a03dcd1dd4308f"
+    },
+    {
+      "path": "backend/tsconfig.json",
+      "unchanged": true,
+      "sha256": "39e9b6f0251edb6fb1703c1d850d07199afddc8dd04c85b6cebf5337bba06114"
+    },
+    {
+      "path": "backend/wrangler.jsonc",
+      "unchanged": true,
+      "sha256": "5508084b84dd321433da7219e79aef4bafef9954782be383b5f37ba3b888eb1f"
+    },
+    {
+      "path": "app/Mobile/WorkbenchPage.cs from  void Open(ScriptProject document)",
+      "unchanged": true
+    },
+    {
+      "path": "app/Mobile/CharactersAndFiles.cs from  async Task Dossier(",
+      "unchanged": true
+    }
+  ],
+  "passed": true
+}

@@ -1,6 +1,6 @@
 # Evidencia, comprobaciones y registro de cambios · A/B
 
-**Esta entrega contiene documentación y diseño de prueba. No contiene un rediseño instalado de las aplicaciones.**
+**Registro histórico A/B. La implementación aprobada y las capturas nativas nuevas se documentan en [05_IMPLEMENTACION_Y_VALIDACION.md](05_IMPLEMENTACION_Y_VALIDACION.md).** Las afirmaciones de este archivo describen el punto anterior a la aprobación.
 
 ## Aplicaciones reales observadas
 

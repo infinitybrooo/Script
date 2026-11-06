@@ -1,0 +1,51 @@
+{
+  "original_sha256": "a98105395cb7436f17e41439b9f88d0bd8b718a781f488a16a0180b1e4a51eb3",
+  "original_encoding": "JPEG",
+  "assets": [
+    {
+      "path": "app/Assets/infinity-script.png",
+      "same_decoded_pixels": true,
+      "sha256": "992b3ee764af9a531ea0db45d256fc30f39f17568995f4ef3db3c1044a34a404"
+    },
+    {
+      "path": "app/Mobile/Resources/AppIcon/infinity_script.png",
+      "same_decoded_pixels": true,
+      "sha256": "992b3ee764af9a531ea0db45d256fc30f39f17568995f4ef3db3c1044a34a404"
+    },
+    {
+      "path": "app/Mobile/Resources/Images/infinity_brand.png",
+      "same_decoded_pixels": true,
+      "sha256": "992b3ee764af9a531ea0db45d256fc30f39f17568995f4ef3db3c1044a34a404"
+    }
+  ],
+  "ico_sizes": [
+    [
+      16,
+      16
+    ],
+    [
+      24,
+      24
+    ],
+    [
+      32,
+      32
+    ],
+    [
+      48,
+      48
+    ],
+    [
+      64,
+      64
+    ],
+    [
+      128,
+      128
+    ],
+    [
+      256,
+      256
+    ]
+  ]
+}

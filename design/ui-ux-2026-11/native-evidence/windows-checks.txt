@@ -1,0 +1,17 @@
+PASS library fits compact desktop window with embedded navigation
+PASS grouped toolbox opens inside the editor
+PASS server 401 returns signed-out account instead of blocking the account screen
+PASS revoked fixture session was removed from protected storage
+PASS signed-out account exposes its recovery view
+PASS 1000-row library remains usable at 1440x920
+PASS document list recycles visual containers
+PASS 1000-row library remains usable at 960x600
+PASS document list recycles visual containers
+PASS 1000-row library remains usable at 1920x1080
+PASS document list recycles visual containers
+PASS episode search filters a large native library
+PASS returning restores production and search context
+PASS external character list keeps the production cast
+PASS all thirty project entries remain reachable
+PASS exterior account exposes sign-in without an authenticated request
+RESULT: recovery and native layout checks passed; no real accounts used.

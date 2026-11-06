@@ -1,6 +1,6 @@
 # Fase B · sistema visual y propuesta de navegación
 
-**Propuesta, pendiente de aprobación.** No describe una versión ya instalada. Se conserva WPF en Windows y .NET MAUI en Android, sin cambios de autenticación, almacenamiento, contenido o editores.
+**Documento original de propuesta A/B. Dirección aprobada y posteriormente implementada; véase [resultado C/D/E](05_IMPLEMENTACION_Y_VALIDACION.md).** Este documento conserva la especificación de diseño. Se conserva WPF en Windows y .NET MAUI en Android, sin cambios de autenticación, almacenamiento, contenido o editores.
 
 ## 1. Decisión de diseño
 
