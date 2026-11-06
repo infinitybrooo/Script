@@ -1,0 +1,80 @@
+{
+  "kind": "HTML proposal checks, not native application regression",
+  "checkedAt": "2026-11-06T04:10:35.487Z",
+  "browser": "156.0.4314.58",
+  "viewports": [
+    {
+      "variant": "Windows · Producción",
+      "width": 1024,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Windows · Producción",
+      "width": 736,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Windows · Producción",
+      "width": 390,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Windows · Producción",
+      "width": 320,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Windows · Archivo",
+      "width": 1024,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Windows · Archivo",
+      "width": 736,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Windows · Archivo",
+      "width": 390,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Windows · Archivo",
+      "width": 320,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Android · Biblioteca",
+      "width": 1024,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Android · Biblioteca",
+      "width": 736,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Android · Biblioteca",
+      "width": 390,
+      "noHorizontalClipping": true
+    },
+    {
+      "variant": "Android · Biblioteca",
+      "width": 320,
+      "noHorizontalClipping": true
+    }
+  ],
+  "interactions": [
+    "project navigation",
+    "season selection",
+    "episode search",
+    "character group filtering",
+    "protected editor and dossier handoffs",
+    "keyboard Escape closes dialog",
+    "account navigation",
+    "dark/light design tokens",
+    "expired-session re-entry",
+    "one/multiple-project examples"
+  ],
+  "pageErrors": []
+}

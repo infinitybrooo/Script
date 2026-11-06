@@ -1,0 +1,82 @@
+{
+  "dark-text": {
+    "colors": [
+      "#F1F0F5",
+      "#141519"
+    ],
+    "contrast": 16.09,
+    "threshold": 4.5
+  },
+  "dark-secondary": {
+    "colors": [
+      "#B6B8C6",
+      "#1C1E24"
+    ],
+    "contrast": 8.46,
+    "threshold": 4.5
+  },
+  "dark-primary": {
+    "colors": [
+      "#211334",
+      "#C2ACFF"
+    ],
+    "contrast": 8.81,
+    "threshold": 4.5
+  },
+  "dark-selected": {
+    "colors": [
+      "#C2ACFF",
+      "#332B47"
+    ],
+    "contrast": 6.74,
+    "threshold": 4.5
+  },
+  "dark-control": {
+    "colors": [
+      "#737787",
+      "#1C1E24"
+    ],
+    "contrast": 3.74,
+    "threshold": 3
+  },
+  "light-text": {
+    "colors": [
+      "#24232C",
+      "#F7F7FA"
+    ],
+    "contrast": 14.53,
+    "threshold": 4.5
+  },
+  "light-secondary": {
+    "colors": [
+      "#595B6A",
+      "#FFFFFF"
+    ],
+    "contrast": 6.71,
+    "threshold": 4.5
+  },
+  "light-primary": {
+    "colors": [
+      "#FFFFFF",
+      "#6840B9"
+    ],
+    "contrast": 6.95,
+    "threshold": 4.5
+  },
+  "light-selected": {
+    "colors": [
+      "#6840B9",
+      "#EEE6FB"
+    ],
+    "contrast": 5.74,
+    "threshold": 4.5
+  },
+  "light-control": {
+    "colors": [
+      "#808391",
+      "#FFFFFF"
+    ],
+    "contrast": 3.77,
+    "threshold": 3
+  }
+}

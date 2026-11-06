@@ -1,0 +1,12 @@
+{
+  "communitytoolkit.maui": {
+    "latestStable": "15.0.1"
+  },
+  "communitytoolkit.mvvm": {
+    "latestStable": "8.4.2"
+  },
+  "flaui.uia3": {
+    "latestStable": "5.0.0"
+  },
+  "auditStatus": "Completed on retry; see nuget-advisories.json"
+}

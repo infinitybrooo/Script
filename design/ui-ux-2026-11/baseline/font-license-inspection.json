@@ -1,0 +1,8 @@
+{
+  "method": "Read TTF name table with Python standard-library struct; no package installed",
+  "files": [
+    {"path": "app/Mobile/Resources/Fonts/OpenSans-Regular.ttf", "nameId5": "Version 1.10", "nameId13": "Licensed under the Apache License, Version 2.0", "nameId14": "http://www.apache.org/licenses/LICENSE-2.0"},
+    {"path": "app/Mobile/Resources/Fonts/OpenSans-Semibold.ttf", "nameId5": "Version 1.10", "nameId13": "Licensed under the Apache License, Version 2.0", "nameId14": "http://www.apache.org/licenses/LICENSE-2.0"}
+  ],
+  "followUp": "Include/verify required notices before a subsequent distribution. No font or application resource changed."
+}
