@@ -55,10 +55,12 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**APK de prueba generada: 0.1.4 (versionCode 5); última distribuida: 0.1.3.** La 0.1.4 incorpora el rediseño exterior, conserva el paquete y firma originales y se validó en Android 10/16 emulados. No se ha distribuido automáticamente. La aplicación está desarrollada con .NET MAUI y el núcleo compartido de Windows. Corrige el cierre al iniciar de la 0.1.0.
+**APK privada actual: 0.1.5 (versionCode 6).** Incluye el rediseño exterior y actualizaciones privadas OTA con instalación manual. Conserva el paquete y la firma originales. Desarrollada con .NET MAUI y el núcleo compartido de Windows.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
-- [Descargar APK privada 0.1.3](https://drive.google.com/file/d/1QNJ7xNE5F1Yl-Tu7lWu3M6A8NvFVw0D9/view): 63,9 MB; acceso con la cuenta oficial del estudio. Mantiene la firma y actualiza la instalación anterior.
+- [Descargar APK privada 0.1.5](https://drive.google.com/file/d/1fRgXOR91G9BdPy78m1D7K3yUgn9kO9UK/view): 64.992.974 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
+- **Mi cuenta → Actualizaciones:** consultar catálogo privado, descargar, verificar y guardar la APK para instalarla manualmente desde Archivos.
+- [OTA: arquitectura, seguridad y pruebas](design/ANDROID_OTA_PRIVADO_0.1.5.md). R2 aún no está habilitado en la cuenta: el almacén activo es Drive oficial privado detrás del Worker.
 - Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
 - Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
 - Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.

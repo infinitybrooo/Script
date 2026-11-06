@@ -1,6 +1,6 @@
 # Preparación para actualizaciones privadas · etapa futura
 
-**Solo documento técnico. OTA no se ha implementado ni configurado en este encargo.** No se cambiaron claves, identificadores, instaladores, permisos de instalación ni endpoints.
+**Documento histórico de preparación.** La etapa posterior de OTA Android fue autorizada e implementada en [0.1.5](../ANDROID_OTA_PRIVADO_0.1.5.md). El actualizador Windows sigue pendiente. No se cambiaron claves, identificadores, instaladores, permisos de instalación ni endpoints.
 
 ## Estado real y límites
 

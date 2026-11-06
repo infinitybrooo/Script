@@ -11,10 +11,10 @@ public partial class WorkbenchPage
     // These helpers are used only by exterior views; do not replace editor helpers.
     static readonly Color OutsideInk=Color.FromArgb("#F1F0F5"),OutsideMuted=Color.FromArgb("#B6B8C6"),OutsideAccent=Color.FromArgb("#C2ACFF"),OutsideSurface=Color.FromArgb("#1C1E24"),OutsideLine=Color.FromArgb("#3C3F4D");
     Label OutsideText(string text,double size=15,bool muted=false,bool strong=false)=>new(){Text=text,FontSize=size,TextColor=muted?OutsideMuted:OutsideInk,FontFamily=strong?"OpenSansSemibold":"OpenSansRegular",LineBreakMode=LineBreakMode.WordWrap};
-    Button OutsideButton(string label,Func<Task> run,string? icon=null,bool primary=false)
+    Button OutsideButton(string label,Func<Task> run,string? icon=null,bool primary=false,bool managedState=false)
     {
         var button=new Button{Text=label,FontFamily="OpenSansRegular",FontSize=14,TextColor=primary?Color.FromArgb("#211334"):OutsideInk,BackgroundColor=primary?OutsideAccent:Colors.Transparent,CornerRadius=10,MinimumHeightRequest=48,Padding=new Thickness(12,10)};
-        if(icon!=null)button.ImageSource=icon+".png";button.Clicked+=async(_,_)=>{if(!button.IsEnabled)return;button.IsEnabled=false;try{await Run(run);}finally{button.IsEnabled=true;}};return button;
+        if(icon!=null)button.ImageSource=icon+".png";button.Clicked+=async(_,_)=>{if(!button.IsEnabled)return;button.IsEnabled=false;try{await Run(run);}finally{if(!managedState)button.IsEnabled=true;}};return button;
     }
     Border OutsideCard(View content)=>new(){Content=content,Padding=18,BackgroundColor=OutsideSurface,Stroke=OutsideLine,StrokeThickness=1,StrokeShape=new RoundRectangle{CornerRadius=14}};
     ExteriorSheet OutsidePage(string title)=>new(title);

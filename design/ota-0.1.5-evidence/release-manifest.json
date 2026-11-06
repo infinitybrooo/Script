@@ -1,0 +1,13 @@
+{
+  "channel": "stable",
+  "version": "0.1.5",
+  "versionCode": 6,
+  "package": "studio.infinitybrothers.script",
+  "size": 64992974,
+  "sha256": "0f8f08b1d51eba8f371e19730cec1692241a98bbcd184bad3c6a7a3539d8d586",
+  "certificateSha256": "5d9424b2da05cf51f12c4ad050b74524e72d0236fc5697fa7e86b0a572c4c218",
+  "minSdk": 29,
+  "notes": "Actualizaciones privadas desde Mi cuenta → Actualizaciones. Comprueba, descarga y guarda una APK verificada para instalarla manualmente. Conserva el rediseño de biblioteca y los guiones locales. Firma original.",
+  "provider": "drive",
+  "artifactId": "1fRgXOR91G9BdPy78m1D7K3yUgn9kO9UK"
+}

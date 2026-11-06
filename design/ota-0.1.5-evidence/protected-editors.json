@@ -1,0 +1,53 @@
+{
+  "baseline": "a3825d9",
+  "checks": [
+    {
+      "path": "app/MainWindow.xaml",
+      "unchanged": true
+    },
+    {
+      "path": "app/MainWindow.xaml.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/App.xaml",
+      "unchanged": true
+    },
+    {
+      "path": "app/ContinuousEditor.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/BlockEditor.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/DocumentTabs.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/WritingToolbox.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/ProfilePanel.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/Mobile/WorkbenchPage.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/Mobile/CharactersAndFiles.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/Mobile/StudioSheet.cs",
+      "unchanged": true
+    },
+    {
+      "path": "app/Mobile/WritingToolbox.cs",
+      "unchanged": true
+    }
+  ]
+}
