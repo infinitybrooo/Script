@@ -42,6 +42,10 @@ public sealed class StudioProject
     public string StorageState {get;set;}="unconfigured";
     public List<StudioStorageFolder> StorageFolders {get;set;}=[];
     public string? CoverImageBase64 {get;set;}
+    public Dictionary<string,long> CharacterImageVersions {get;set;}=[];
+    public HashSet<string> CharacterImagesPending {get;set;}=[];
+    public long CoverRevision {get;set;}
+    public bool CoverPending {get;set;}
     public List<Character> Characters {get;set;}=[];
     public List<CatalogDocument> Documents {get;set;}=[];
     public List<SupportMaterial> Materials {get;set;}=[];
@@ -104,8 +108,9 @@ public sealed class StudioCatalog(string root)
     public void SetCover(Guid id,string? image)
     {
         if(image!=null){if(image.Length>2000000)throw new InvalidDataException("La carátula supera el tamaño permitido.");try{Convert.FromBase64String(image);}catch(FormatException){throw new InvalidDataException("Carátula inválida.");}}
-        using var gate=Gate();var list=Read();list.Single(p=>p.ProjectId==id).CoverImageBase64=image;Write(list);
+        using var gate=Gate();var list=Read();var project=list.Single(p=>p.ProjectId==id);project.CoverImageBase64=image;project.CoverPending=true;Write(list);
     }
+    public void AcceptCover(Guid id,string? image,long version){using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);p.CoverImageBase64=image;p.CoverRevision=version;p.CoverPending=false;Write(list);}
     public string CreateDocument(Guid id,string title,ScriptCategory kind,int? season,string episode)
     {
         Validate(title,kind,season,episode);using var gate=Gate();var list=Read();var p=list.Single(x=>x.ProjectId==id);
@@ -144,8 +149,9 @@ public sealed class StudioCatalog(string root)
     }
     public void SaveCharacter(Guid id,Character character)
     {
-        using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);p.Characters.RemoveAll(c=>c.Id==character.Id);p.Characters.Add(character);Write(list);
+        using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);if(p.Characters.FirstOrDefault(c=>c.Id==character.Id)?.ReferenceImageBase64!=character.ReferenceImageBase64)p.CharacterImagesPending.Add(character.Id);p.Characters.RemoveAll(c=>c.Id==character.Id);p.Characters.Add(character);Write(list);
     }
+    public void AcceptCharacterImage(Guid id,string character,string? image,long version){using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);var c=p.Characters.FirstOrDefault(c=>c.Id==character);if(c!=null)c.ReferenceImageBase64=image;p.CharacterImageVersions[character]=version;p.CharacterImagesPending.Remove(character);Write(list);}
     public void AddMaterial(Guid id,string path)
     {
         if(!File.Exists(path))throw new FileNotFoundException("No se encontró el material.");using var gate=Gate();var list=Read();var p=list.Single(x=>x.ProjectId==id);

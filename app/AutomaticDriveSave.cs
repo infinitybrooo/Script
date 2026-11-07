@@ -38,7 +38,7 @@ public partial class MainWindow
   if(_verificationMode)return;
   driveTimer.Tick+=async(_,_)=>{
    if(driveTickBusy||_isClosing)return;driveTickBusy=true;
-   try{foreach(var session in _sessions.ToArray())if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);}
+   try{if(DateTimeOffset.UtcNow>=nextCoverSync)await SyncProjectCovers();foreach(var session in _sessions.ToArray())if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);}
    finally{driveTickBusy=false;}
   };driveTimer.Start();Closed+=(_,_)=>driveTimer.Stop();
  }

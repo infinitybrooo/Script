@@ -24,10 +24,10 @@ export async function hash(value: string): Promise<string> {
 }
 export function randomToken(): string { return Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join(""); }
 export class ApiError extends Error { constructor(public status: number, public code: string) { super(code); } }
-export async function jsonBody(request: Request): Promise<Record<string, unknown>> {
+export async function jsonBody(request: Request,maximum=32768): Promise<Record<string, unknown>> {
   const reader = request.body?.getReader(); if (!reader) throw new ApiError(400, "missing_body");
   const chunks: Uint8Array[] = []; let length = 0;
-  try { while (true) { const {value, done} = await reader.read(); if (done) break; length += value.length; if (length > 32768) { await reader.cancel(); throw new ApiError(413, "body_too_large"); } chunks.push(value); } }
+  try { while (true) { const {value, done} = await reader.read(); if (done) break; length += value.length; if (length > maximum) { await reader.cancel(); throw new ApiError(413, "body_too_large"); } chunks.push(value); } }
   finally { reader.releaseLock(); }
   const bytes = new Uint8Array(length); let offset = 0; for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
   try { const value = JSON.parse(new TextDecoder().decode(bytes)); if (value === null || Array.isArray(value) || typeof value !== "object") throw new Error(); return value; }

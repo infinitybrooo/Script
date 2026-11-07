@@ -1,3 +1,4 @@
+import {projectCover} from './project-covers';
 import {limitAuthentication} from './auth-throttle';
 import {issueSession} from "./session";
 import {mobileAuth,mobileCallback} from "./mobile-auth";
@@ -65,6 +66,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
       if(request.method==="POST"&&path==="/v1/logout"){
         await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(request.headers.get("Authorization")!.slice(7))).run();return response({signedOut:true});
       }
+      const cover=await projectCover(request,env,user,path);if(cover)return cover;
       const synced=await documentSync(request,env,user,path,googleFetch);if(synced)return synced;
       const storage=await projectStorage(request,env,user,path,googleFetch);if(storage)return storage;
       const drive=await driveAdministration(request,env,user,path,googleFetch);if(drive)return drive;

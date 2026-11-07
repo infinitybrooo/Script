@@ -17,7 +17,7 @@ public partial class MainWindow
     {
         if(_project.Identity!=null)
         {
-            if(shared&&_developmentLibrary&&_project.Identity.ProjectId is Guid id)Catalog.SaveCharacter(id,character);
+            if(shared&&!_verificationMode&&_project.Identity.ProjectId is Guid id&&Catalog.Read().Any(p=>p.ProjectId==id))Catalog.SaveCharacter(id,character);
             Mutate(()=>{_project.Characters.RemoveAll(c=>c.Id==character.Id);_project.Characters.Add(character);});SaveNow();return;
         }
         var next=_library.Where(c=>c.Id!=character.Id).Append(character).ToList();

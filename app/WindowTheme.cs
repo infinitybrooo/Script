@@ -14,7 +14,9 @@ static class WindowTheme
         window.FontFamily=new System.Windows.Media.FontFamily("Segoe UI");
         window.FontSize=14;
         if(App.CheckMode)window.ShowActivated=false;
-        window.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/infinity-script.ico"));
+        var decoder=System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri("pack://application:,,,/Assets/infinity-script.ico"),System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+        void Icon(){var target=64*System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;window.Icon=decoder.Frames.OrderBy(f=>f.PixelWidth).FirstOrDefault(f=>f.PixelWidth>=target)??decoder.Frames.OrderByDescending(f=>f.PixelWidth).First();}
+        Icon();window.DpiChanged+=(_,_)=>Icon();
         if(window is not MainWindow)window.ContentRendered+=(_,_)=>UiMotion.Enter(window.Content as FrameworkElement);
         window.SourceInitialized+=(_,_)=>
     {

@@ -5,11 +5,12 @@ using System.Text;
 using System.Text.Json;
 using CheatGuys.Script.Core;
 namespace InfinityScript.Client;
+public record ProjectPicture(string? Image,long Version,bool Pending=false);
 public record MobileStart(string Id,string Url,int ExpiresIn);
 public record StudioSession(string Session,long ExpiresAt,StudioUser User);
 public record StudioUser(string Sub,string DisplayName,string Role);
 public record StudioProfile(string Sub,string DisplayName,string Role,string? Picture_url,string? Job_title,List<string> Permissions);
-public record StudioProject(string Id,string Name,string? Effective_role=null);
+public record StudioProject(string Id,string Name,string? Effective_role=null,string? Cover_image_base64=null,long Cover_revision=0,List<CheatGuys.Script.Core.ProjectCharacterImage>? Character_images=null);
 public record RemoteDocument(string Project_id,string Document_id,string Hash,string Title,int Season,string? Episode=null,string? Category=null,long Updated_at=0);
 public sealed class StudioApiException(int status,string message,string? code=null):IOException(message){public int Status{get;}=status;public string? Code{get;}=code;}
 public sealed class StudioClient
@@ -21,6 +22,8 @@ public sealed class StudioClient
  public Action? SessionInvalidated;
  public void Invalidate(StudioSession? expected=null){if(expected!=null&&!ReferenceEquals(expected,Session))return;var hadSession=Session!=null;Session=null;if(hadSession)SessionInvalidated?.Invoke();}
  public StudioClient(HttpMessageHandler? handler=null){http=handler==null?new(new HttpClientHandler{AllowAutoRedirect=false}):new(handler);http.BaseAddress=Endpoint;http.Timeout=TimeSpan.FromSeconds(120);}
+ public Task<ProjectPicture> CharacterImage(string project,string character)=>JsonRequest<ProjectPicture>(HttpMethod.Get,$"v1/projects/{project}/characters/{Uri.EscapeDataString(character)}/image");
+ public Task<ProjectPicture> SaveCharacterImage(string project,string character,string? image,long version)=>JsonRequest<ProjectPicture>(HttpMethod.Put,$"v1/projects/{project}/characters/{Uri.EscapeDataString(character)}/image",new{image,version});
  public static string Proof()=>Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
  public static string Hash(string text)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
  async Task<HttpResponseMessage> Send(HttpRequestMessage request,CancellationToken ct,bool auth=true){using(request){var used=Session;if(auth){if(!HasSession){Invalidate(used);throw new StudioApiException(401,"Tu sesión terminó. Entra de nuevo; el borrador local está conservado.");}request.Headers.Authorization=new("Bearer",used!.Session);}var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,ct);if(!response.IsSuccessStatusCode){var status=(int)response.StatusCode;string? code=null;try{if(response.Content.Headers.ContentLength is null or <=32768){await using var errorStream=await response.Content.ReadAsStreamAsync(ct);var errorBytes=new byte[32769];var size=0;while(size<errorBytes.Length){var n=await errorStream.ReadAsync(errorBytes.AsMemory(size),ct);if(n==0)break;size+=n;}if(size>32768)throw new JsonException();using var error=JsonDocument.Parse(errorBytes.AsMemory(0,size));if(error.RootElement.TryGetProperty("error",out var field))code=field.GetString();}}catch(JsonException){}response.Dispose();if(auth&&status==401)Invalidate(used);throw new StudioApiException(status,status==409?"Hay una revisión más reciente. Tu copia está conservada; revisa el conflicto antes de publicar.":status==403?"Tu cuenta no tiene permiso para esta operación.":status==401?"Tu sesión terminó. Entra de nuevo; el borrador local está conservado.":$"No se completó la operación ({status}). Tu copia local está conservada.",code);}return response;}}

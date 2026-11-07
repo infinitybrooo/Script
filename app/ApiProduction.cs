@@ -64,7 +64,7 @@ public partial class MainWindow
         try{
             var account=_apiAccountOverride??_identityAccount;
             var authorized=await account.Projects(timeout.Token);foreach(var remoteProject in authorized)Catalog.RegisterStudioProject(Guid.Parse(remoteProject.Id),remoteProject.Name,remoteProject.System_key,remoteProject.Drive_folder_id,remoteProject.Drive_folder_name,remoteProject.Storage_state,remoteProject.Folders??[],remoteProject.System_key=="cheatguys"?_baseCharacters:null);
-            foreach(var production in Catalog.Read().Where(p=>authorized.Any(r=>r.Id==p.ProjectId.ToString()))){
+            await SyncProjectCovers();foreach(var production in Catalog.Read().Where(p=>authorized.Any(r=>r.Id==p.ProjectId.ToString()))){
             var settings=Production(production.ProjectId);if(settings?.Mode!="api")continue;
             var project=Catalog.Project(settings.ProjectId);
             foreach(var local in project.Documents.Where(d=>File.Exists(d.Location+".pending"))){
