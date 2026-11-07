@@ -1,0 +1,364 @@
+
+> infinity-script-api@0.1.0 test
+> tsx --test tests/*.test.ts
+
+TAP version 13
+# (node:9480) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: OTA remains private and returns an explicit empty catalog
+ok 1 - OTA remains private and returns an explicit empty catalog
+  ---
+  duration_ms: 103.2883
+  type: 'test'
+  ...
+# Subtest: administrator publishes verified artifact and authenticated download streams exact bytes
+ok 2 - administrator publishes verified artifact and authenticated download streams exact bytes
+  ---
+  duration_ms: 94.5155
+  type: 'test'
+  ...
+# Subtest: reader can query updates but cannot publish or read beta
+ok 3 - reader can query updates but cannot publish or read beta
+  ---
+  duration_ms: 25.3012
+  type: 'test'
+  ...
+# Subtest: wrong certificate package hash size and folder never publish
+ok 4 - wrong certificate package hash size and folder never publish
+  ---
+  duration_ms: 47.9739
+  type: 'test'
+  ...
+# Subtest: versions are monotonic and revocation cannot silently serve older versions
+ok 5 - versions are monotonic and revocation cannot silently serve older versions
+  ---
+  duration_ms: 37.7209
+  type: 'test'
+  ...
+# Subtest: mutation of published bytes blocks further downloads
+ok 6 - mutation of published bytes blocks further downloads
+  ---
+  duration_ms: 46.791
+  type: 'test'
+  ...
+# Subtest: unconfigured R2 does not silently publish against another store
+ok 7 - unconfigured R2 does not silently publish against another store
+  ---
+  duration_ms: 24.112
+  type: 'test'
+  ...
+# Subtest: R2 adapter checks immutable object version and streams without public URL
+ok 8 - R2 adapter checks immutable object version and streams without public URL
+  ---
+  duration_ms: 5.9611
+  type: 'test'
+  ...
+# Subtest: R2 content-addressed keys carry the published digest and ETag pins replacement
+ok 9 - R2 content-addressed keys carry the published digest and ETag pins replacement
+  ---
+  duration_ms: 5.7148
+  type: 'test'
+  ...
+# Subtest: R2 absent artifact never returns a body
+ok 10 - R2 absent artifact never returns a body
+  ---
+  duration_ms: 2.1778
+  type: 'test'
+  ...
+# (node:18872) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: Drive secrets are authenticated, purpose-bound and never returned to the desktop
+ok 11 - Drive secrets are authenticated, purpose-bound and never returned to the desktop
+  ---
+  duration_ms: 280.1837
+  type: 'test'
+  ...
+# Subtest: Drive callback rejects wrong accounts, state and administrators blocked after starting
+ok 12 - Drive callback rejects wrong accounts, state and administrators blocked after starting
+  ---
+  duration_ms: 99.6838
+  type: 'test'
+  ...
+# Subtest: Google verification, verified email, nonce and one-use challenge remain mandatory
+ok 13 - Google verification, verified email, nonce and one-use challenge remain mandatory
+  ---
+  duration_ms: 122.9756
+  type: 'test'
+  ...
+# Subtest: operator recovery restores verified founders only and revokes their sessions
+ok 14 - operator recovery restores verified founders only and revokes their sessions
+  ---
+  duration_ms: 14.2953
+  type: 'test'
+  ...
+# Subtest: admin endpoints require live administrator session
+ok 15 - admin endpoints require live administrator session
+  ---
+  duration_ms: 25.1243
+  type: 'test'
+  ...
+# Subtest: authorized verified email binds to stable Google sub only at first login
+ok 16 - authorized verified email binds to stable Google sub only at first login
+  ---
+  duration_ms: 114.8564
+  type: 'test'
+  ...
+# Subtest: expired and revoked authorizations cannot create users
+ok 17 - expired and revoked authorizations cannot create users
+  ---
+  duration_ms: 78.5169
+  type: 'test'
+  ...
+# Subtest: project access intersects studio and project roles and revocation is immediate
+ok 18 - project access intersects studio and project roles and revocation is immediate
+  ---
+  duration_ms: 38.3593
+  type: 'test'
+  ...
+# Subtest: account blocking invalidates sessions and cannot remove last admin
+ok 19 - account blocking invalidates sessions and cannot remove last admin
+  ---
+  duration_ms: 66.6537
+  type: 'test'
+  ...
+# sync_failure {
+#   name: 'Error',
+#   frames: [
+#     '    at Statement.run (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\tests\\\\api.test.ts:17:49)',
+#     '    at Object.batch (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\tests\\\\api.test.ts:23:90)',
+#     '    at async administration (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\src\\\\administration.ts:31:5)',
+#     '    at async Object.fetch (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\src\\\\index.ts:71:21)'
+#   ]
+# }
+# Subtest: administrative writes roll back if audit persistence fails
+ok 20 - administrative writes roll back if audit persistence fails
+  ---
+  duration_ms: 51.6813
+  type: 'test'
+  ...
+# Subtest: different blocks converge; same block refuses a stale edit without overwriting
+ok 21 - different blocks converge; same block refuses a stale edit without overwriting
+  ---
+  duration_ms: 5.2796
+  type: 'test'
+  ...
+# Subtest: reconnect retries are idempotent, bound to user and immutable operation payload
+ok 22 - reconnect retries are idempotent, bound to user and immutable operation payload
+  ---
+  duration_ms: 0.7125
+  type: 'test'
+  ...
+# Subtest: invalid and oversized edits preserve room state
+ok 23 - invalid and oversized edits preserve room state
+  ---
+  duration_ms: 1.4127
+  type: 'test'
+  ...
+# (node:15444) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: database refuses demotion, blocking and deletion of the last active admin
+ok 24 - database refuses demotion, blocking and deletion of the last active admin
+  ---
+  duration_ms: 18.7595
+  type: 'test'
+  ...
+# (node:13204) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: project discovery exposes only authorized projects to collaborators
+ok 25 - project discovery exposes only authorized projects to collaborators
+  ---
+  duration_ms: 238.1316
+  type: 'test'
+  ...
+# Subtest: a failed pair remains unpublished and resumes without duplicating the first file
+ok 26 - a failed pair remains unpublished and resumes without duplicating the first file
+  ---
+  duration_ms: 251.1914
+  type: 'test'
+  ...
+# Subtest: retry refuses a remotely altered incomplete snapshot
+ok 27 - retry refuses a remotely altered incomplete snapshot
+  ---
+  duration_ms: 101.0057
+  type: 'test'
+  ...
+# Subtest: API publishing checks identity and conflicts and reuses snapshots
+ok 28 - API publishing checks identity and conflicts and reuses snapshots
+  ---
+  duration_ms: 69.1075
+  type: 'test'
+  ...
+# Subtest: document listing includes episode and category bound to its exact published hash
+ok 29 - document listing includes episode and category bound to its exact published hash
+  ---
+  duration_ms: 56.0096
+  type: 'test'
+  ...
+# Subtest: numeric enum metadata from native publishers preserves the episode category
+ok 30 - numeric enum metadata from native publishers preserves the episode category
+  ---
+  duration_ms: 30.9095
+  type: 'test'
+  ...
+# (node:18404) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: mobile login uses server OAuth, identity scopes only, PKCE, nonce and proof-bound one-time delivery
+ok 31 - mobile login uses server OAuth, identity scopes only, PKCE, nonce and proof-bound one-time delivery
+  ---
+  duration_ms: 180.9387
+  type: 'test'
+  ...
+# Subtest: mobile nonce failure never issues a session
+ok 32 - mobile nonce failure never issues a session
+  ---
+  duration_ms: 56.5465
+  type: 'test'
+  ...
+# Subtest: mobile login refuses uninvited accounts and expires stale challenges
+ok 33 - mobile login refuses uninvited accounts and expires stale challenges
+  ---
+  duration_ms: 87.6284
+  type: 'test'
+  ...
+# Subtest: cancelled or malformed mobile login makes no Google exchange
+ok 34 - cancelled or malformed mobile login makes no Google exchange
+  ---
+  duration_ms: 20.8693
+  type: 'test'
+  ...
+# Subtest: native callback returns no session in URI and proof-bound delivery survives a lost response until acknowledgement
+ok 35 - native callback returns no session in URI and proof-bound delivery survives a lost response until acknowledgement
+  ---
+  duration_ms: 30.2477
+  type: 'test'
+  ...
+# Subtest: authentication throttling is atomic, scoped and expires without storing raw IP
+ok 36 - authentication throttling is atomic, scoped and expires without storing raw IP
+  ---
+  duration_ms: 757.7113
+  type: 'test'
+  ...
+# (node:13432) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: folder specifications reject traversal, excessive depth, invalid names and ambiguous case
+ok 37 - folder specifications reject traversal, excessive depth, invalid names and ambiguous case
+  ---
+  duration_ms: 9.7804
+  type: 'test'
+  ...
+# Subtest: CheatGuys links to its actual existing folder exactly once without creating folders
+ok 38 - CheatGuys links to its actual existing folder exactly once without creating folders
+  ---
+  duration_ms: 109.1551
+  type: 'test'
+  ...
+# Subtest: concurrent project roots, duplicate names, expired plans and leases are rejected before writes
+ok 39 - concurrent project roots, duplicate names, expired plans and leases are rejected before writes
+  ---
+  duration_ms: 271.5753
+  type: 'test'
+  ...
+# Subtest: preview writes no Drive files; commit creates nested folders with stable ids and is idempotent
+ok 40 - preview writes no Drive files; commit creates nested folders with stable ids and is idempotent
+  ---
+  duration_ms: 144.6417
+  type: 'test'
+  ...
+# sync_failure {
+#   name: 'Error',
+#   frames: [
+#     '    at http (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\tests\\\\project-storage.test.ts:19:272)',
+#     '    at DriveFolders.call (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\src\\\\project-storage.ts:38:24)',
+#     '    at DriveFolders.create (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\src\\\\project-storage.ts:48:84)',
+#     '    at projectStorage (C:\\\\Users\\\\Ramon\\\\.codex\\\\.chatgpt-projects\\\\g-p-6a64038040c48191a3da63551ebe7fa4\\\\work\\\\cheatguys-script\\\\backend\\\\src\\\\project-storage.ts:135:169)'
+#   ]
+# }
+# Subtest: lost create response can resume, even after preview expiry, without duplicate folders
+ok 41 - lost create response can resume, even after preview expiry, without duplicate folders
+  ---
+  duration_ms: 117.0648
+  type: 'test'
+  ...
+# Subtest: existing folders are reused; unchecked folders are retained, and another project cannot share the root
+ok 42 - existing folders are reused; unchecked folders are retained, and another project cannot share the root
+  ---
+  duration_ms: 77.7576
+  type: 'test'
+  ...
+# Subtest: authorization and preview changes are enforced by the server; denied writes leave a resumable project
+ok 43 - authorization and preview changes are enforced by the server; denied writes leave a resumable project
+  ---
+  duration_ms: 50.2385
+  type: 'test'
+  ...
+# (node:10172) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: semantic block batches preserve metadata and reject stale mixed batches atomically
+ok 44 - semantic block batches preserve metadata and reject stale mixed batches atomically
+  ---
+  duration_ms: 3.6556
+  type: 'test'
+  ...
+# Subtest: profile job title never elevates permissions and unsafe fields do not become roles
+ok 45 - profile job title never elevates permissions and unsafe fields do not become roles
+  ---
+  duration_ms: 328.4083
+  type: 'test'
+  ...
+# Subtest: production-sized layouts are accepted without widening individual block limits
+ok 46 - production-sized layouts are accepted without widening individual block limits
+  ---
+  duration_ms: 24.8388
+  type: 'test'
+  ...
+# Subtest: Google picture validation rejects lookalike hosts, credentials and insecure URLs
+ok 47 - Google picture validation rejects lookalike hosts, credentials and insecure URLs
+  ---
+  duration_ms: 9.1546
+  type: 'test'
+  ...
+# Subtest: roles enforce editing and commenting boundaries
+ok 48 - roles enforce editing and commenting boundaries
+  ---
+  duration_ms: 2.1846
+  type: 'test'
+  ...
+# Subtest: both distinct active verified founders are required
+ok 49 - both distinct active verified founders are required
+  ---
+  duration_ms: 0.5548
+  type: 'test'
+  ...
+# Subtest: session secrets use random values and stored hashes
+ok 50 - session secrets use random values and stored hashes
+  ---
+  duration_ms: 212.3833
+  type: 'test'
+  ...
+# Subtest: request body is bounded even without content-length
+ok 51 - request body is bounded even without content-length
+  ---
+  duration_ms: 417.1946
+  type: 'test'
+  ...
+# Subtest: invalid JSON and non-object bodies are rejected
+ok 52 - invalid JSON and non-object bodies are rejected
+  ---
+  duration_ms: 2.6198
+  type: 'test'
+  ...
+# Subtest: normal JSON parsed
+ok 53 - normal JSON parsed
+  ---
+  duration_ms: 5.2058
+  type: 'test'
+  ...
+1..53
+# tests 53
+# suites 0
+# pass 53
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4664.5249

@@ -1,0 +1,15 @@
+PASS native dark tools grouped by writing/scenes/review/share
+PASS dark choice dialog and text prompt replace native app popups
+PASS fourth block stayed visible after selection (editor top remained 452 pixels)
+PASS typing with keyboard retained fourth block instead of returning to block one
+PASS cancelling a choice retained the selected block and draft marker
+PASS QA_SCROLL_016 persisted after terminating and reopening the process
+PASS original-signed Release APK installed and launched on Android 10 and 16
+PASS APK zip alignment and native 16 KB alignment verified
+PASS native installer rejected truncated cache copy before granting file access
+PASS native installer opened source permission screen on Android 16
+PASS full verified APK opened Android update confirmation through FileProvider
+PASS user-triggered Android Update completed with App installed
+NOTE installer plumbing tested through Debug/virtual .qa sidecar, not a mobile Google session
+NOTE emulator System UI ANR on startup resolved with Wait; separate from app and no app crash observed
+NOTE physical device acceptance and Play Protect behavior remain untested

@@ -8,7 +8,7 @@ import { ApiError, foundersReady, hash, jsonBody, randomToken, validRole, type R
 import {administration,auditStatement,now,response,type User} from "./administration";
 import {driveAdministration,driveCallback} from "./drive";
 import {projectStorage} from "./project-storage";
-import {androidReleases} from './android-releases';
+import {androidReleases,R2ApkStore} from './android-releases';
 
 // Public Google keys may be cached; no user/session data is held in module globals.
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -57,7 +57,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         return await issueSession(payload,env);
       }
       const user=await userFor(request,env);
-      const update=await androidReleases(request,env,user,path,googleFetch);if(update)return update;
+      const update=await androidReleases(request,env,user,path,googleFetch,env.SCRIPT_UPDATES?new R2ApkStore(env.SCRIPT_UPDATES):undefined);if(update)return update;
       const lab=/^\/v1\/collaboration\/lab\/([a-f0-9-]{36})$/.exec(path);
       if(lab){if(user.role!=='administrator')throw new ApiError(403,'administrator_required');if(request.method!=='GET')throw new ApiError(405,'method_not_allowed');const headers=new Headers({Upgrade:request.headers.get('Upgrade')??'', 'x-lab-member':JSON.stringify({sub:user.sub,name:user.display_name,sessionHash:await hash(request.headers.get('Authorization')!.slice(7))})});return await env.COLLAB_LAB.getByName(lab[1]!).fetch(new Request('https://lab/socket',{headers}));}
       if(request.method==="GET"&&path==="/v1/me")return response({...await profile(user,env),foundersReady:await readiness(env)});

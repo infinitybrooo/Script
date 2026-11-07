@@ -38,7 +38,7 @@ public partial class WorkbenchPage
     hero.Add(Stack(OutsideAccountText(profile.DisplayName,22,bold:true),OutsideAccountText(string.IsNullOrWhiteSpace(profile.Job_title)?"Equipo del estudio":profile.Job_title,13,Muted),OutsideAccountText(EpisodeLibrary.Role(profile.Role),12,Accent,true)),1,0);body.Add(hero);
     var permissions=Stack(OutsideAccountText("Acceso al estudio",16,bold:true));foreach(var permission in profile.Permissions??[])permissions.Add(OutsideAccountText("✓  "+permission,14,Muted));body.Add(OutsideCard(permissions));
     body.Add(OutsideAccountButton("Abrir producciones",StudioProjects,true));
-    body.Add(OutsideAccountButton("Editar mi cargo",async()=>{var title=await DisplayPromptAsync("Cargo en el estudio","No cambia tus permisos.","Guardar","Cancelar",initialValue:profile?.Job_title??"",maxLength:100);if(title!=null){profile=await api.UpdateJobTitle(title);Render();}}));
+    body.Add(OutsideAccountButton("Editar mi cargo",async()=>{var title=await AskText("Cargo en el estudio","No cambia tus permisos.","Guardar","Cancelar",initialValue:profile?.Job_title??"",maxLength:100);if(title!=null){profile=await api.UpdateJobTitle(title);Render();}}));
    }else{
     body.Add(OutsideAccountText(needsLogin?"Volvamos al estudio.":"Tu estudio, contigo.",28,bold:true));
     body.Add(OutsideAccountText("Abre tus producciones con la cuenta de Google autorizada. Tus guiones locales están disponibles sin conexión.",15,Muted));

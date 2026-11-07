@@ -14,8 +14,8 @@ export interface ArtifactStore {head(id:string):Promise<Artifact>;read(id:string
 // Supply this adapter after the owner enables R2 and adds a binding to this Worker.
 export class R2ApkStore implements ArtifactStore {
  constructor(readonly bucket:R2Bucket){}
- async head(id:string){const o=await this.bucket.head(id);if(!o)throw new ApiError(404,'artifact_unavailable');return {size:o.size,sha256:o.customMetadata?.sha256??'',version:o.version};}
- async read(id:string,version:string){const o=await this.bucket.get(id);if(!o||o.version!==version)throw new ApiError(409,'artifact_changed');return o.body;}
+ async head(id:string){const o=await this.bucket.head(id);if(!o)throw new ApiError(404,'artifact_unavailable');const declared=/^android\/sha256\/([a-f0-9]{64})\.apk$/.exec(id)?.[1];return {size:o.size,sha256:o.customMetadata?.sha256??declared??'',version:o.etag};}
+ async read(id:string,version:string){const o=await this.bucket.get(id);if(!o||o.etag!==version)throw new ApiError(409,'artifact_changed');return o.body;}
 }
 class DriveApkStore implements ArtifactStore {
  constructor(readonly env:Env,readonly http:typeof fetch){}

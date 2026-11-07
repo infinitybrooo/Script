@@ -1,0 +1,13 @@
+{
+  "channel": "stable",
+  "version": "0.1.6",
+  "versionCode": 7,
+  "package": "studio.infinitybrothers.script",
+  "size": 65026549,
+  "sha256": "0e7eb4da8234aeda1ad9c6ea0c4d021afe4dbb4519c42e7ecdba75a3c367d863",
+  "certificateSha256": "5d9424b2da05cf51f12c4ad050b74524e72d0236fc5697fa7e86b0a572c4c218",
+  "minSdk": 29,
+  "notes": "Biblioteca y herramientas más próximas al concepto aprobado. Menús oscuros, selectores integrados y conservación del desplazamiento al cambiar de bloque. Actualizaciones desde R2 privado: descarga verificada y apertura del instalador de Android con confirmación del sistema. Conserva documentos, paquete y firma originales.",
+  "provider": "r2",
+  "artifactId": "android/sha256/0e7eb4da8234aeda1ad9c6ea0c4d021afe4dbb4519c42e7ecdba75a3c367d863.apk"
+}

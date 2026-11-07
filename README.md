@@ -4,15 +4,15 @@ Editor nativo de guiones para **Infinity Brothers Studios**, con biblioteca mult
 
 ## Descargar e instalar
 
-**Versión Windows instalada y validada: 1.3.5.** Rediseño exterior aprobado de biblioteca, producciones, personajes y cuenta, con el nuevo icono oficial. [Capturas y comprobaciones](design/ui-ux-2026-11/05_IMPLEMENTACION_Y_VALIDACION.md).
+**Versión Windows instalada y validada: 1.3.6.** Biblioteca con producciones horizontales, carátulas, jerarquía tipográfica y recientes compactos. [Cambios, capturas y pruebas actuales](design/UI_R2_0.1.6_1.3.6.md).
 
-La descarga distribuida previamente continúa en **1.3.4**; el instalador 1.3.5 se generó e instaló localmente. No se publica una versión automáticamente en esta tarea.
+El instalador 1.3.6 actualiza la instalación existente y conserva la biblioteca local. La aplicación de Windows todavía no tiene un actualizador OTA propio.
 
-- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.4-Setup.exe)
-- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.4-Setup.exe)
+- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.6-Setup.exe)
+- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.6-Setup.exe)
 - [Comprobar SHA-256](downloads/SHA256SUMS.txt)
 
-Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.3.5 se instaló y verificó en la PC de desarrollo.
+Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.3.6 se instaló y verificó en la PC de desarrollo.
 
 ## Escribir y organizar
 
@@ -55,19 +55,19 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**APK privada actual: 0.1.5 (versionCode 6).** Incluye el rediseño exterior y actualizaciones privadas OTA con instalación manual. Conserva el paquete y la firma originales. Desarrollada con .NET MAUI y el núcleo compartido de Windows.
+**APK privada actual: 0.1.6 (versionCode 7).** Incluye biblioteca y herramientas revisadas, menús oscuros y conservación del desplazamiento al editar bloques. Las actualizaciones se descargan desde R2 privado y abren el instalador oficial de Android después de verificar el archivo. Conserva el paquete y la firma originales. Desarrollada con .NET MAUI y el núcleo compartido de Windows.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
-- [Descargar APK privada 0.1.5](https://drive.google.com/file/d/1fRgXOR91G9BdPy78m1D7K3yUgn9kO9UK/view): 64.992.974 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
-- **Mi cuenta → Actualizaciones:** consultar catálogo privado, descargar, verificar y guardar la APK para instalarla manualmente desde Archivos.
-- [OTA: arquitectura, seguridad y pruebas](design/ANDROID_OTA_PRIVADO_0.1.5.md). R2 aún no está habilitado en la cuenta: el almacén activo es Drive oficial privado detrás del Worker.
+- [Descargar APK privada 0.1.6](https://drive.google.com/file/d/1VTzvsC72y-qWtYF1tDP7LIG2_lZhFBso/view): 65.026.549 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
+- **Mi cuenta → Actualizaciones → Descargar e instalar:** consulta privada, descarga, verificación de integridad/firma y apertura del instalador Android. Se conserva la opción de guardar la APK para después. La autorización del sistema sigue siendo necesaria.
+- [R2 activo, interfaz y pruebas](design/UI_R2_0.1.6_1.3.6.md). El Worker autenticado sirve las APK desde un bucket R2 privado exclusivo del editor. Drive conserva una copia de entrega; los guiones continúan en Drive por API.
 - Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
 - Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
 - Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.
 
 **Instalación y arranque verificados con el APK Release en emuladores Android 10 y Android 16**, además de escritura, teclado, reapertura y conservación de cambios locales. Se corrigieron la navegación y los recortes de barras al volver de otras pantallas. El propietario habilitó la aceleración del equipo para estas pruebas. Siguen pendientes la aceptación en los teléfonos/tablet y el inicio Google y sincronización Windows/Android desde un dispositivo móvil.
 
-La 0.1.3 recupera el acceso tras caducidad o revocación, conserva los borradores y refuerza permisos, descargas y recuperación de estados. El rediseño de las pantallas exteriores se implementó en la 0.1.4; los editores mantienen su diseño aprobado. Incluye pestañas por temporada, capítulos numerados y retorno nativo del acceso Google. Se corrigió el rechazo de estructuras grandes que se mostraba como fallo de permisos; los roles siguen comprobándose en el servidor.
+La 0.1.3 recupera el acceso tras caducidad o revocación, conserva los borradores y refuerza permisos, descargas y recuperación de estados. El rediseño de las pantallas exteriores se implementó en la 0.1.4; la versión 0.1.6 revisa también las herramientas Android y corrige el desplazamiento del editor por bloques. Incluye pestañas por temporada, capítulos numerados y retorno nativo del acceso Google. Se corrigió el rechazo de estructuras grandes que se mostraba como fallo de permisos; los roles siguen comprobándose en el servidor.
 
 Consulta [correcciones y pruebas de Android 0.1.3 / Windows 1.3.4](design/ANDROID_PRIVADO_0.1.3.md) y el [informe de seguridad y estabilidad](security_best_practices_report.md), [alcance funcional inicial](design/ANDROID_PRIVADO_0.1.0.md), [el plan visual y técnico](design/PLAN_ANDROID_INTERFAZ_Y_ARQUITECTURA.md) y [el entorno de compilación](design/ENTORNO_ANDROID_PRIVADO.md).
 
@@ -79,12 +79,12 @@ Requisitos: Windows, SDK .NET 10 y NuGet; Inno Setup para generar el instalador.
 dotnet build app/CheatGuys.Script.csproj -c Release
 dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
 dotnet run --project app/CheatGuys.Script.csproj
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.5
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.6
 ```
 
 `installer.iss` empaqueta esa publicación. Para revisar las rutas Android de esta PC: `./tools/Check-AndroidEnvironment.ps1`.
 
-El backend en `backend/` usa un Worker, D1 y Durable Objects exclusivos del editor; está separado de la página pública de CheatGuys!. Los comandos y secretos se documentan sin incluir credenciales.
+El backend en `backend/` usa un Worker, D1, Durable Objects y R2 exclusivos del editor; está separado de la página pública de CheatGuys!. Los comandos y secretos se documentan sin incluir credenciales.
 
 ## Datos y versiones
 

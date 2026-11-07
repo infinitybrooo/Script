@@ -6,16 +6,16 @@ public partial class WorkbenchPage
  {
   Flush();var page=OutsidePage("Actualizaciones");var body=new VerticalStackLayout{Padding=20,Spacing=16};page.Body=new ScrollView{Content=body};
   body.Add(OutsideText("Infinity Script",26,false,true));body.Add(OutsideText($"Instalada: {AppInfo.Current.VersionString} · compilación {AppInfo.Current.BuildString}",13,true));
-  body.Add(OutsideText("Canal privado · estable",13,true));body.Add(OutsideText("Comprueba y descarga la APK del estudio. Tú eliges cuándo guardarla e instalarla desde Archivos. Tus guiones permanecen en el dispositivo.",15,true));
+  body.Add(OutsideText("Canal privado · estable",13,true));body.Add(OutsideText("Descarga la actualización del estudio. Al verificarla abriremos el instalador de Android; confirma allí la instalación. Tus guiones se conservan.",15,true));
   var status=OutsideText("Pulsa Buscar actualizaciones.",15);body.Add(OutsideCard(status));var detail=OutsideText("",14,true);body.Add(detail);var bar=new ProgressBar{ProgressColor=OutsideAccent,IsVisible=false};body.Add(bar);
   AndroidRelease? release=null;string? verifiedPath=null;CancellationTokenSource? operation=null;var service=new AndroidUpdateClient(api);
   bool busy=false;Button check=null!,download=null!,save=null!,cancel=null!;
   check=OutsideButton("Buscar actualizaciones",async()=>await Check(),"redo",true,managedState:true);body.Add(check);
-  download=OutsideButton("Descargar APK",async()=>await Guard(async ct=>{
+  download=OutsideButton("Descargar e instalar",async()=>await Guard(async ct=>{
    if(release==null)return;var selected=release;var latest=await service.Latest(ct);if(latest?.Id!=selected.Id)throw new IOException("El catálogo cambió. Comprueba la versión de nuevo.");
    bar.IsVisible=true;status.Text="Descargando… Puedes cancelar sin afectar tus guiones.";
    verifiedPath=await service.Download(selected,Path.Combine(FileSystem.CacheDirectory,"Updates"),new Progress<double>(v=>{bar.Progress=v;status.Text=$"Descargando APK · {v:P0}";}),ct);
-   await AndroidUpdatePolicy.VerifyFile(verifiedPath,selected,ct);VerifiedApk.Validate(verifiedPath,selected);status.Text="APK verificada. Lista para guardar e instalar manualmente.";
+   await AndroidUpdatePolicy.VerifyFile(verifiedPath,selected,ct);VerifiedApk.Validate(verifiedPath,selected);status.Text="APK verificada. Se abre el instalador de Android.";Flush();ApkInstallActivity.Begin(verifiedPath,selected);
   }),"download",managedState:true);download.IsEnabled=false;download.IsVisible=false;body.Add(download);
   save=OutsideButton("Guardar APK para instalar después",async()=>await Guard(async ct=>{
    if(release==null||verifiedPath==null)return;var current=await service.Latest(ct);if(current?.Id!=release.Id)throw new IOException("Esta versión fue retirada o reemplazada. Comprueba de nuevo.");

@@ -1,0 +1,106 @@
+PASS: multilinea y acotación cuentan como un parlamento, V.O. conserva identidad
+PASS: palabras excluyen acotaciones y encabezados
+PASS: escenas únicas con voz
+PASS: desglose de modalidades sin inflar voz
+PASS: sin asignar se conserva separado
+PASS: HUD, pantallas, notas y vacío excluidos de voz
+PASS: Unicode y saltos sobreviven JSON
+PASS: IDs estables al reabrir
+PASS: notas excluidas de entrega limpia
+PASS: recursos compuestos con cierres
+PASS: etiqueta HUD T3
+PASS: cambiar modalidad recalcula sin duplicar
+PASS: rechazo de esquema futuro
+PASS: rechazo de IDs duplicados
+PASS: rechazo de proyecto sin escenas
+PASS: guardado y relectura
+PASS: respaldo recupera revisión anterior
+PASS: fallo de validación no modifica el archivo existente
+PASS: no quedan archivos temporales tras guardar
+PASS: conteo de 2000 intervenciones
+PASS: Drive añade autorización sin persistirla en el guion
+PASS: Drive crea una copia etiquetada en lugar de sobrescribir originales
+PASS: respaldo sube el JSON completo sin modificarlo
+PASS: subida verifica la huella que devuelve Drive
+PASS: Drive añade autorización sin persistirla en el guion
+PASS: listado limitado a respaldos de la aplicación
+PASS: listado interpreta los metadatos del respaldo
+PASS: Drive añade autorización sin persistirla en el guion
+PASS: restauración conserva identidad y contenido
+PASS: Drive añade autorización sin persistirla en el guion
+PASS: restauración rechaza una descarga alterada
+PASS: restauración rechaza identificadores inválidos antes de llamar a Drive
+PASS: restauración limita el tamaño del archivo
+PASS: error HTTP conserva el estado y omite la respuesta privada
+PASS: subida con huella incorrecta no se declara verificada
+PASS: cancelación interrumpe una operación de Drive
+PASS: fusionar intervalo mantiene orden e identidades
+PASS: fusión conserva encabezados secundarios como acciones
+PASS: numeración de importados se recalcula al fusionar
+PASS: cambio de episodio actualiza números importados
+PASS: eliminar escena no deja huecos
+PASS: mover escena no conserva un número obsoleto
+PASS: fusión sin encabezados conserva solo los bloques originales
+PASS: última escena protegida
+PASS: Markdown conserva Unicode y usa cercas seguras para texto literal
+PASS: Markdown no revela notas editoriales
+PASS: Markdown incorpora reglas disponibles y conteos
+PASS: conflicto externo bloquea escritura
+PASS: lectura devuelve huella del mismo contenido validado
+PASS: fuente original protegida como destino de conversión
+PASS: un Word común no se convierte por una numeración casual
+PASS: guion sin números detecta personaje desconocido y diálogo huérfano
+PASS: diálogo exige atribución explícita
+PASS: la clasificación del usuario decide la identidad del diálogo
+PASS: reclasificar como acción conserva el texto del encabezado y parlamento
+PASS: un rótulo técnico no se confunde con un personaje
+PASS: un cierre con estilo Scene conserva su texto sin contar otra escena ni desbordar la verificación Word
+PASS: un personaje importado con sufijo de edad reutiliza su identidad sin duplicar IDs ni perder parlamentos
+PASS: minisodios EX y sangría heredada simétrica reconocen escena y diálogo conocido sin falsas dudas de formato
+PASS: el nombre del personaje en portada no invalida el formato de sus parlamentos posteriores
+PASS: búsqueda controla mayúsculas y encuentra cada coincidencia
+PASS: reemplazo completo conserva puntuación
+PASS: reemplazar todas no se limita a los 5000 resultados visibles
+PASS: ficha respeta voz específica T1
+PASS: ficha distingue referencia general y etapa T1
+PASS: atributos conservan los rótulos documentados sin derivar una edad actual
+PASS: editar voz mantiene separada la fuente
+PASS: apartados fuera de plantilla siguen accesibles en referencia completa
+PASS: relación usa identidad verificada del catálogo
+PASS: ficha sin fuente no inventa rasgos
+PASS: proyecto antiguo migra conservando apartados editables
+PASS: favorito se conserva al guardar y reabrir
+PASS: jerarquía agrupa variantes documentadas y mantiene sin clasificar los desconocidos
+PASS: tipo de trabajo cambia grupo sin inventar una referencia canónica
+PASS: Markdown distingue criterio de trabajo y excluye notas personales
+PASS: estructura inválida de ficha se rechaza antes de guardar
+PASS: proyectos independientes con identidad permanente
+PASS: CheatSad T4 E14 pertenece al proyecto elegido y no se infiere CheatGuys
+PASS: elencos de proyectos separados
+PASS: duplicado rechazado sin sobrescritura
+PASS: cine sin temporada ni episodio artificial
+PASS: renombrar y cambiar ubicación conserva DocumentId SceneId BlockId
+PASS: compatibilidad esquema anterior 1
+PASS: compatibilidad esquema anterior 2
+PASS: compatibilidad esquema anterior 3
+PASS: compatibilidad esquema anterior 4
+PASS: compatibilidad esquema anterior 5
+PASS: Fountain importado a copia con diálogo y acotación; fuente intacta
+PASS: documento registrado no se duplica
+PASS: no cambia pertenencia de documento de otro proyecto
+PASS: FDX conserva texto desconocido y advierte limitaciones sin modificar original
+PASS: material de apoyo no se convierte en guion
+PASS: catálogo conserva respaldo previo
+PASS: guardar ficha no contamina otro proyecto
+PASS: metadatos inválidos rechazados
+PASS: ruta sugiere clasificación sin deducir ProjectId
+PASS: indicios ambiguos no inventan temporada
+PASS: carátula persiste únicamente en el proyecto seleccionado
+PASS: carátula inválida no reemplaza la guardada
+PASS: quitar carátula conserva documentos e identidad
+PASS: CheatGuys está precreado una sola vez con identidad estable
+PASS: vincular Drive conserva personajes, documentos e identidades locales
+PASS: proyecto remoto con nombre ambiguo no sustituye la producción local
+PASS: metadatos de guardado distintos no crean un conflicto de contenido
+PASS: una diferencia real de diálogo conserva el conflicto
+RESULT: 105 checks passed. Temporary evidence: C:\Users\Ramon\AppData\Local\Temp\CheatGuysScript-Tests-663364610eb344feb996938a38204ad2

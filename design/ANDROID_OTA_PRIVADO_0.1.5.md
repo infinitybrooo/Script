@@ -1,5 +1,7 @@
 # Android 0.1.5 · actualizaciones privadas OTA con instalación manual
 
+> Registro histórico de 0.1.5. R2 y la apertura del instalador se habilitaron en [0.1.6](UI_R2_0.1.6_1.3.6.md). Las limitaciones y el proveedor descritos abajo corresponden a aquella entrega.
+
 Implementación autorizada después del rediseño exterior. Windows conserva su instalación 1.3.5 y su editor. No se implementó un actualizador Windows.
 
 ## Uso

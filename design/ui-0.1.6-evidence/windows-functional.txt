@@ -1,0 +1,19 @@
+PASS: abrir minisodio de biblioteca en editor existente
+PASS: proyecto elegido y elenco vacío independiente de CheatGuys
+PASS: bloques diálogos personaje y autoguardado local
+PASS: deshacer y rehacer preservados
+PASS: escritura continua conservada
+PASS: ficha compartida no mezcla proyectos
+PASS: película independiente sin temporada
+PASS: pestañas recuperan contexto y elenco
+PASS: carátula real queda separada por proyecto y se puede visualizar
+PASS: inicio integrado: exactamente una ventana visible
+PASS: recientes en la misma ventana sin modal adicional
+PASS: volver al editor conserva guion y libera vista de inicio
+PASS: exportaciones DOCX y PDF del minisodio
+PASS: guion anterior abre con elenco y 62 escenas
+PASS: 716 parlamentos del capítulo intactos
+PASS: documento de producción de referencia intacto
+PASS: clasificación persiste al reabrir catálogo
+PASS: invitado puede crear documento independiente sin elenco ajeno
+RESULT: 18 studio functional checks passed.

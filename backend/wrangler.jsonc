@@ -2,23 +2,66 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "infinity-script-api-staging",
   "main": "src/worker.ts",
-  "durable_objects": {"bindings":[{"name":"COLLAB_LAB","class_name":"CollaborationLab"},{"name":"SCRIPT_ROOMS","class_name":"ScriptRoom"}]},
-  "migrations": [{"tag":"collaboration-lab-v1","new_sqlite_classes":["CollaborationLab"]},{"tag":"script-rooms-v1","new_sqlite_classes":["ScriptRoom"]}],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "COLLAB_LAB",
+        "class_name": "CollaborationLab"
+      },
+      {
+        "name": "SCRIPT_ROOMS",
+        "class_name": "ScriptRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "collaboration-lab-v1",
+      "new_sqlite_classes": [
+        "CollaborationLab"
+      ]
+    },
+    {
+      "tag": "script-rooms-v1",
+      "new_sqlite_classes": [
+        "ScriptRoom"
+      ]
+    }
+  ],
   "compatibility_date": "2026-11-03",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "workers_dev": true,
   "preview_urls": false,
-  "observability": { "enabled": true, "redact_query_string": true },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true
+  },
   "vars": {
-    "GOOGLE_CLIENT_ID": "942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com", "ENFORCE_ACCESS": "false",
+    "GOOGLE_CLIENT_ID": "942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com",
+    "ENFORCE_ACCESS": "false",
     "DRIVE_WEB_CLIENT_ID": "942199313029-vrdm2kpcbsp5ckernjepv6vgqr12lomb.apps.googleusercontent.com",
     "DRIVE_ACCOUNT_EMAIL": "infinitybrooothers@gmail.com"
   },
-  "secrets": { "required": ["DRIVE_CLIENT_SECRET", "DRIVE_TOKEN_KEY"] },
-  "d1_databases": [{
-    "binding": "DB",
-    "database_name": "infinity-script-staging",
-    "database_id": "b2c4a5d0-15d0-4aed-8252-dadfa9c7f7a1",
-    "migrations_dir": "migrations"
-  }]
+  "secrets": {
+    "required": [
+      "DRIVE_CLIENT_SECRET",
+      "DRIVE_TOKEN_KEY"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "infinity-script-staging",
+      "database_id": "b2c4a5d0-15d0-4aed-8252-dadfa9c7f7a1",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "SCRIPT_UPDATES",
+      "bucket_name": "infinity-script-updates-private"
+    }
+  ]
 }
