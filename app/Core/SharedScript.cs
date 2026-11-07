@@ -2,6 +2,11 @@ using System.Text.Json;
 namespace CheatGuys.Script.Core;
 public static class SharedScript
 {
+    public static string Fingerprint(Dictionary<string,string> values)
+    {
+        var text=string.Concat(values.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>$"{p.Key.Length}:{p.Key}{p.Value.Length}:{p.Value}"));
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(text))).ToLowerInvariant();
+    }
     public static Dictionary<string,string> Elements(ScriptProject project)
     {
         var values=new Dictionary<string,string> { ["metadata"]=JsonSerializer.Serialize(new {project.Title,project.Authors,project.Season,project.Episode,project.SceneNumberOffset}),["layout"]=JsonSerializer.Serialize(project.Scenes.Select(s=>new {s.Id,Blocks=s.Blocks.Select(b=>b.Id).ToArray()}))};

@@ -1,0 +1,59 @@
+using CheatGuys.Script.Core;
+using InfinityScript.Client;
+namespace InfinityScript.Mobile;
+
+public partial class WorkbenchPage
+{
+ readonly Dictionary<Guid,DriveSaveState> driveStates=[];
+ bool leavingDocument;
+ DriveSaveState DriveState(ScriptProject doc)
+ {
+  if(!driveStates.TryGetValue(doc.Id,out var state)){
+   state=new();driveStates[doc.Id]=state;state.Observe(DriveSaveState.Content(doc),DateTimeOffset.UtcNow);
+   var receipt=workspace.Remote(doc.Id);
+   if(receipt!=null&&StudioClient.Hash(ProjectCodec.Encode(doc))==receipt.Hash)state.Confirm(state.Current,receipt.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(receipt.Updated_at):DateTimeOffset.UnixEpoch);
+  }
+  return state;
+ }
+ void MarkDriveChanged(){if(workspace.Document?.Identity?.ProjectId!=null)DriveState(Doc).MarkChanged(DateTimeOffset.UtcNow);}
+ void ApplyDriveReceipt(){if(workspace.Document?.Identity?.ProjectId!=null&&DriveState(Doc).Pending&&live?.DriveReceipt is {} receipt&&!live.Pending&&!live.Conflict&&!File.Exists(workspace.PathFor(Doc.Id)+".pending")&&receipt.Fingerprint==SharedScript.Fingerprint(SharedScript.Elements(Doc)))DriveState(Doc).Confirm(DriveState(Doc).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
+ string DriveLabel()=>workspace.Document is not {Identity.ProjectId:not null} doc?workspace.Status:DriveState(doc).Label;
+ void RefreshSaveIndicator(){ApplyDriveReceipt();var label=DriveLabel();var changed=saveLabel.Text!=label;saveLabel.Text=label;if(homeSaveStatus!=null&&homeSaveId==workspace.Document?.Id)homeSaveStatus.Text=label;saveLabel.TextColor=workspace.Document?.Identity?.ProjectId!=null&&!DriveState(Doc).Pending?Color.FromArgb("#95DBB5"):Muted;if(changed)refreshHistory?.Invoke();}
+
+ public async Task<bool> AutoPublish(bool force=false)
+ {
+  if(workspace.Document?.Identity?.ProjectId==null)return true;ApplyDriveReceipt();
+  var state=DriveState(Doc);if(!state.Pending){RefreshSaveIndicator();return true;}
+  if(!force&&!state.Due(DateTimeOffset.UtcNow))return false;
+  if(force)await publishing.WaitAsync();else if(!await publishing.WaitAsync(0))return false;
+  var id=Doc.Id;state=DriveState(Doc);
+  try{
+   if(!state.Pending)return true;
+   state.Begin();RefreshSaveIndicator();Flush();
+   if(!api.HasSession)throw new IOException("inicia sesión para continuar");
+   if(!CanEdit)throw new IOException("revisa los permisos de este guion");
+   var previous=workspace.Remote(id);if(previous==null)throw new IOException("elige el proyecto desde Guardar en Drive");
+   if(live?.Ready!=true||liveDocument!=id)await ConnectLive();
+   for(var i=0;i<100&&live?.Ready!=true;i++)await Task.Delay(100);
+   if(workspace.Document?.Id!=id||live?.Ready!=true)throw new IOException("sin conexión; se reintentará");
+   await FlushLive();
+   if(live.Conflict)throw new IOException("conflicto; conserva ambas versiones");
+   if(live.Pending)throw new IOException("esperando confirmación compartida");
+   var snapshot=ProjectCodec.Clone(Doc);var signature=state.Current;
+   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,SharedScript.Fingerprint(SharedScript.Elements(snapshot)));
+   workspace.RememberRemote(id,row);
+   state.Confirm(signature,row.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(row.Updated_at):DateTimeOffset.UtcNow);if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
+   return !state.Pending;
+  }catch(Exception ex){state.Failed(ex is StudioApiException{Status:401}?"sesión finalizada":ex is StudioApiException{Status:409,Code:"shared_document_changed"}?"hay cambios compartidos nuevos; se reintentará":ex is StudioApiException{Status:409}?"revisión remota por comprobar":ex is HttpRequestException or System.Net.WebSockets.WebSocketException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);return false;}
+  finally{state.End();publishing.Release();if(workspace.Document?.Id==id)RefreshSaveIndicator();}
+ }
+ async Task ReturnHome()
+ {
+  if(leavingDocument)return;leavingDocument=true;
+  try{
+   Flush();if(!await AutoPublish(true)&&!await Confirm("Guardado en Drive pendiente",DriveLabel()+". Tu copia local está guardada y se reintentará al volver a abrirla.","Ir al inicio","Seguir editando"))return;
+   Clear("home");ExteriorHome();
+  }finally{leavingDocument=false;}
+ }
+ protected override bool OnBackButtonPressed(){if(route=="editor"){_ = Run(ReturnHome);return true;}return base.OnBackButtonPressed();}
+}

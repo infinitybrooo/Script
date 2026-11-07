@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         CharacterPicker.ItemsSource = _characters; CharacterPicker.SelectedIndex = 0;
         SeasonPicker.ItemsSource = new[] {1,2,3,4}; SeasonPicker.SelectedItem = 1;
         _rendering = false;
-        InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeNativeCollaboration();
+        InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeNativeCollaboration();InitializeDriveAutosave();
         Directory.CreateDirectory(_local);
         _autosave.Tick += (_, _) => SavePendingSessions();
         PreviewKeyDown += GlobalKeys;
@@ -73,6 +73,7 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-api-sync"){await RunApiSyncChecks(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration"){await VerifyCollaboration(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration-official"){await VerifyOfficialCollaboration(args[1],args[2]);Close();return;}
+            if(args.Length==3&&args[0]=="--verify-drive-autosave"){await VerifyAutomaticDrive(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-native-editor"){await VerifyNativeEditor(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-native-profile"){await VerifyNativeProfile(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-real-pair"){await VerifyRealPair(args[1],args[2]);Close();return;}
@@ -151,7 +152,7 @@ public partial class MainWindow : Window
     }
     private void Changed(bool render = false)
     {
-        _project.Revision++; _project.UpdatedAt = DateTimeOffset.UtcNow; _dirty = true;
+        _project.Revision++; _project.UpdatedAt = DateTimeOffset.UtcNow; _dirty = true;MarkDriveChanged(_session);
         SaveStatus.Text = "Cambios locales · guardado pendiente…";
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         _autosave.Stop(); _autosave.Start();
@@ -172,7 +173,7 @@ public partial class MainWindow : Window
             if(_developmentLibrary)Catalog.Update(session.Project,session.Path);
             session.SaveStatus="Guardado en este equipo · "+DateTime.Now.ToString("HH:mm");
             if(!_verificationMode&&session.Project.Identity?.ProjectId is Guid projectId&&Production(projectId)?.Mode=="api"&&Catalog.Project(projectId).Documents.Any(d=>d.DocumentId==session.Project.Id)){File.WriteAllText(session.Path+".pending","Pendiente de confirmación por Drive API");Catalog.SetSyncState(projectId,session.Project.Id,"Guardado local · subida pendiente");session.SaveStatus+=" · Drive pendiente";}
-            if(session==_session){SaveStatus.Text=session.SaveStatus;SaveStatus.ToolTip=session.Path;}
+            if(session==_session){SaveStatus.Text=session.SaveStatus;SaveStatus.ToolTip=session.Path;RefreshDriveIndicator(session);}
             return true;
         }
         catch(Exception ex)
@@ -189,7 +190,7 @@ public partial class MainWindow : Window
         TitleInput.Text = _project.Title; EpisodeInput.Text = _project.Episode; SeasonPicker.SelectedItem = _project.Season;
         var selectedPerson=(CharacterPicker.SelectedItem as Character)?.Id;
         CharacterPicker.ItemsSource=_characters;CharacterPicker.SelectedItem=_characters.FirstOrDefault(c=>c.Id==selectedPerson)??_characters.FirstOrDefault();
-        DocumentTitle.Text = _project.Title; Title = _project.Title + " — Infinity Brothers Script Editor · 1.3.2";
+        DocumentTitle.Text = _project.Title; Title = _project.Title + " — Infinity Brothers Script Editor · "+(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");
         Breadcrumb.Text = "GUION / "+ScriptText.DocumentLabel(_project);
         SceneList.ItemsSource = _project.Scenes.Select((s,i) => $"{_project.Episode}.{i+1:00}   {s.Heading}").ToList(); SceneList.SelectedIndex = _sceneIndex;
         HeadingInput.Text = ActiveScene.Heading;
@@ -253,7 +254,7 @@ public partial class MainWindow : Window
         if(_rendering || TitleInput==null || EpisodeInput==null)return;
         Capture("metadata");_project.Title=TitleInput.Text;_project.Episode=EpisodeInput.Text;
         var rendering=_rendering;_rendering=true;SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;_rendering=rendering;
-        DocumentTitle.Text=_project.Title;Title=_project.Title+" — Infinity Brothers Script Editor · 1.3.2";Changed();
+        DocumentTitle.Text=_project.Title;Title=_project.Title+" — Infinity Brothers Script Editor · "+(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");Changed();
     }
     private void Heading_Changed(object sender,TextChangedEventArgs e)
     {
@@ -317,7 +318,7 @@ public partial class MainWindow : Window
         {
             nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;
             var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+Path.GetFileName(path)};
-            AttachSession(next);Remember(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
+            AttachSession(next);Remember(next);if(!_verificationMode&&next.Project.Identity?.ProjectId is Guid autoProject&&Production(autoProject)?.Mode=="api")_ = ConnectOpenedStudio(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
         }
         catch(Exception ex){nextLock?.Dispose();if(!quiet)Error("No se pudo abrir el proyecto. Puede estar abierto en otra ventana, dañado o ser incompatible. La copia .bak conserva el guardado anterior.",ex);return false;}
     }

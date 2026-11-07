@@ -1,0 +1,263 @@
+{
+  "document": {
+    "SchemaVersion": 5,
+    "Id": "931a8f3c-4006-4cb9-adad-16790bea77b7",
+    "Title": "Revisión descargada",
+    "Identity": {
+      "ProjectId": "acab6bdf-f0dd-4790-a586-5f6a9a06e8ca",
+      "Category": "Episode",
+      "Season": 1,
+      "Episode": "01"
+    },
+    "Authors": "Prueba",
+    "Season": 1,
+    "SceneNumberOffset": 0,
+    "Episode": "01",
+    "Status": "Borrador · Pendiente de aprobación",
+    "Revision": 5,
+    "UpdatedAt": "2026-11-07T04:49:25.1731236+00:00",
+    "Scenes": [
+      {
+        "Id": "cf1c399d-08c2-4136-9f3e-3f37fac98ba0",
+        "Heading": "INT. [LUGAR] — [MOMENTO]",
+        "SourceHeading": null,
+        "Blocks": [
+          {
+            "Id": "089392cf-61e2-48f0-8264-1f6bedcb287f",
+            "Kind": "Action",
+            "CharacterId": null,
+            "Mode": "Spoken",
+            "Parenthetical": "",
+            "Text": "Edición local",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "b6c2d107-f7a6-486b-b05e-38a168a20ebb",
+            "Kind": "Action",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Action",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "e0c4c058-fe2b-4bd1-a850-4d69ccf1cbf3",
+            "Kind": "Dialogue",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Dialogue",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "395e0936-afb0-4f9a-a77d-8fa83ac7b6d6",
+            "Kind": "Hud",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Hud",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "0b641a5e-b3aa-4759-a772-9ea047f7bfde",
+            "Kind": "Subjective",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Subjective",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "47245269-bab2-4c77-bf29-df8b0c43ca95",
+            "Kind": "Screen",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Screen",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "f239bd78-32b2-41f0-ad55-bf0e01ef0718",
+            "Kind": "ObjectText",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de ObjectText",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "95ed444a-8c34-45e3-87ec-3eedbb18f2f8",
+            "Kind": "Sound",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Sound",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "25af01d5-86b5-4546-b64c-4ee7c757b4e9",
+            "Kind": "Note",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Note",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "9835ce19-05bc-46dc-837c-00e5bd02e3b7",
+            "Kind": "Imported",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Imported",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "93ebdb5c-c3a0-480a-879b-610deb794b69",
+            "Kind": "Transition",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Transition",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "36a61178-b921-40d6-85ba-1ebf16c3dea2",
+            "Kind": "SequenceStart",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de SequenceStart",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "0ef3acdb-384b-422e-a4cf-346eedb07645",
+            "Kind": "SequenceEnd",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de SequenceEnd",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "3400546d-6328-4668-9866-34ae3a83ef9a",
+            "Kind": "Camera",
+            "CharacterId": "fixture",
+            "Mode": "Spoken",
+            "Parenthetical": "con pausa",
+            "Text": "Texto de Camera",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "af80a33b-1a0e-4d51-90ad-5862a7ee8943",
+            "Kind": "Action",
+            "CharacterId": null,
+            "Mode": "Spoken",
+            "Parenthetical": "",
+            "Text": "INT. [LUGAR] — [MOMENTO]",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          },
+          {
+            "Id": "193f4db3-6c06-44fa-9d28-7a209cc32009",
+            "Kind": "Action",
+            "CharacterId": null,
+            "Mode": "Spoken",
+            "Parenthetical": "",
+            "Text": "Segunda escena",
+            "Cue": "",
+            "SpeakerCue": null,
+            "ExportStyle": "Action",
+            "SourceLines": null
+          }
+        ]
+      }
+    ],
+    "Characters": [
+      {
+        "Id": "fixture",
+        "Name": "PRUEBA",
+        "FullName": "Personaje de prueba",
+        "VoiceT1": "",
+        "SourceUrl": "",
+        "BibleProfile": "",
+        "WorkingProfile": "",
+        "Notes": "",
+        "AccentColor": "#AA77FF",
+        "ReferenceImageBase64": null,
+        "ProfileFields": {},
+        "Favorite": false
+      }
+    ],
+    "SourceFileName": null,
+    "SourceSha256": null,
+    "SourceParagraphs": 0,
+    "ImportWarnings": []
+  },
+  "values": {
+    "metadata": "{\"Title\":\"Revisi\\u00F3n descargada\",\"Authors\":\"Prueba\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+    "layout": "[{\"Id\":\"cf1c399d-08c2-4136-9f3e-3f37fac98ba0\",\"Blocks\":[\"089392cf-61e2-48f0-8264-1f6bedcb287f\",\"b6c2d107-f7a6-486b-b05e-38a168a20ebb\",\"e0c4c058-fe2b-4bd1-a850-4d69ccf1cbf3\",\"395e0936-afb0-4f9a-a77d-8fa83ac7b6d6\",\"0b641a5e-b3aa-4759-a772-9ea047f7bfde\",\"47245269-bab2-4c77-bf29-df8b0c43ca95\",\"f239bd78-32b2-41f0-ad55-bf0e01ef0718\",\"95ed444a-8c34-45e3-87ec-3eedbb18f2f8\",\"25af01d5-86b5-4546-b64c-4ee7c757b4e9\",\"9835ce19-05bc-46dc-837c-00e5bd02e3b7\",\"93ebdb5c-c3a0-480a-879b-610deb794b69\",\"36a61178-b921-40d6-85ba-1ebf16c3dea2\",\"0ef3acdb-384b-422e-a4cf-346eedb07645\",\"3400546d-6328-4668-9866-34ae3a83ef9a\",\"af80a33b-1a0e-4d51-90ad-5862a7ee8943\",\"193f4db3-6c06-44fa-9d28-7a209cc32009\"]}]",
+    "scene:cf1c399d-08c2-4136-9f3e-3f37fac98ba0": "{\"Heading\":\"INT. [LUGAR] \\u2014 [MOMENTO]\",\"SourceHeading\":null}",
+    "block:089392cf-61e2-48f0-8264-1f6bedcb287f": "{\r\n  \"Id\": \"089392cf-61e2-48f0-8264-1f6bedcb287f\",\r\n  \"Kind\": \"Action\",\r\n  \"CharacterId\": null,\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"\",\r\n  \"Text\": \"Edición local\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:b6c2d107-f7a6-486b-b05e-38a168a20ebb": "{\r\n  \"Id\": \"b6c2d107-f7a6-486b-b05e-38a168a20ebb\",\r\n  \"Kind\": \"Action\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Action\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:e0c4c058-fe2b-4bd1-a850-4d69ccf1cbf3": "{\r\n  \"Id\": \"e0c4c058-fe2b-4bd1-a850-4d69ccf1cbf3\",\r\n  \"Kind\": \"Dialogue\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Dialogue\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:395e0936-afb0-4f9a-a77d-8fa83ac7b6d6": "{\r\n  \"Id\": \"395e0936-afb0-4f9a-a77d-8fa83ac7b6d6\",\r\n  \"Kind\": \"Hud\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Hud\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:0b641a5e-b3aa-4759-a772-9ea047f7bfde": "{\r\n  \"Id\": \"0b641a5e-b3aa-4759-a772-9ea047f7bfde\",\r\n  \"Kind\": \"Subjective\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Subjective\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:47245269-bab2-4c77-bf29-df8b0c43ca95": "{\r\n  \"Id\": \"47245269-bab2-4c77-bf29-df8b0c43ca95\",\r\n  \"Kind\": \"Screen\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Screen\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:f239bd78-32b2-41f0-ad55-bf0e01ef0718": "{\r\n  \"Id\": \"f239bd78-32b2-41f0-ad55-bf0e01ef0718\",\r\n  \"Kind\": \"ObjectText\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de ObjectText\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:95ed444a-8c34-45e3-87ec-3eedbb18f2f8": "{\r\n  \"Id\": \"95ed444a-8c34-45e3-87ec-3eedbb18f2f8\",\r\n  \"Kind\": \"Sound\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Sound\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:25af01d5-86b5-4546-b64c-4ee7c757b4e9": "{\r\n  \"Id\": \"25af01d5-86b5-4546-b64c-4ee7c757b4e9\",\r\n  \"Kind\": \"Note\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Note\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:9835ce19-05bc-46dc-837c-00e5bd02e3b7": "{\r\n  \"Id\": \"9835ce19-05bc-46dc-837c-00e5bd02e3b7\",\r\n  \"Kind\": \"Imported\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Imported\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:93ebdb5c-c3a0-480a-879b-610deb794b69": "{\r\n  \"Id\": \"93ebdb5c-c3a0-480a-879b-610deb794b69\",\r\n  \"Kind\": \"Transition\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Transition\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:36a61178-b921-40d6-85ba-1ebf16c3dea2": "{\r\n  \"Id\": \"36a61178-b921-40d6-85ba-1ebf16c3dea2\",\r\n  \"Kind\": \"SequenceStart\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de SequenceStart\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:0ef3acdb-384b-422e-a4cf-346eedb07645": "{\r\n  \"Id\": \"0ef3acdb-384b-422e-a4cf-346eedb07645\",\r\n  \"Kind\": \"SequenceEnd\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de SequenceEnd\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:3400546d-6328-4668-9866-34ae3a83ef9a": "{\r\n  \"Id\": \"3400546d-6328-4668-9866-34ae3a83ef9a\",\r\n  \"Kind\": \"Camera\",\r\n  \"CharacterId\": \"fixture\",\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"con pausa\",\r\n  \"Text\": \"Texto de Camera\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:af80a33b-1a0e-4d51-90ad-5862a7ee8943": "{\r\n  \"Id\": \"af80a33b-1a0e-4d51-90ad-5862a7ee8943\",\r\n  \"Kind\": \"Action\",\r\n  \"CharacterId\": null,\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"\",\r\n  \"Text\": \"INT. [LUGAR] — [MOMENTO]\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}",
+    "block:193f4db3-6c06-44fa-9d28-7a209cc32009": "{\r\n  \"Id\": \"193f4db3-6c06-44fa-9d28-7a209cc32009\",\r\n  \"Kind\": \"Action\",\r\n  \"CharacterId\": null,\r\n  \"Mode\": \"Spoken\",\r\n  \"Parenthetical\": \"\",\r\n  \"Text\": \"Segunda escena\",\r\n  \"Cue\": \"\",\r\n  \"SpeakerCue\": null,\r\n  \"ExportStyle\": \"Action\",\r\n  \"SourceLines\": null\r\n}"
+  },
+  "fingerprint": "0a4c8af9c6c0444e593797e98cf4a960d025e8beec6e89253017735fd2cad59e"
+}

@@ -1,4 +1,4 @@
-﻿using CheatGuys.Script.Core;using InfinityScript.Client;using System.Text.Json;using System.IO.Compression;
+using CheatGuys.Script.Core;using InfinityScript.Client;using System.Text.Json;using System.IO.Compression;
 var root=Path.Combine(Path.GetTempPath(),"ibs-android-test-"+Guid.NewGuid());Directory.CreateDirectory(root);int checks=0;
 void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;Console.WriteLine("PASS "+description);}
 var cast=new[]{new Character{Id="fixture",Name="PRUEBA",FullName="Personaje de prueba",AccentColor="#AA77FF"}};
@@ -51,6 +51,18 @@ using(var updates=new AndroidUpdateClient(updateAccount,new ResponseHandler(_=>n
 using(var updates=new AndroidUpdateClient(new StudioClient(){Session=valid},new ResponseHandler(_=>new(System.Net.HttpStatusCode.OK){Content=new StringContent(new string('x',40000))}))){try{await updates.Latest();throw new Exception("Oversized OTA catalog accepted");}catch(IOException){checks++;Console.WriteLine("PASS OTA caps manifest bytes before parsing");}}
 
 using(var cancelled=new CancellationTokenSource()){var destination=Path.Combine(root,"cancelled-update");cancelled.Cancel();using var updates=new AndroidUpdateClient(new StudioClient(){Session=valid},new ResponseHandler(_=>ApkResponse(apkBytes)));try{await updates.Download(release,destination,ct:cancelled.Token);throw new Exception("Cancelled OTA accepted");}catch(OperationCanceledException){Check(!Directory.EnumerateFiles(destination).Any(),"OTA cancellation leaves no partial or installable APK");}}
+// Deterministic autosave timing and confirmation races.
+var clock=DateTimeOffset.Parse("2026-11-06T12:00:00Z");var policy=new DriveSaveState();policy.Observe("A",clock);
+Check(!policy.Due(clock.AddSeconds(4))&&policy.Due(clock.AddSeconds(5)),"Drive autosave waits five idle seconds");
+for(var sec=1;sec<=29;sec++)policy.Observe("typing-"+sec,clock.AddSeconds(sec));
+Check(policy.Due(clock.AddSeconds(30)),"Continuous typing cannot postpone Drive indefinitely beyond thirty seconds");
+policy.Begin();var sent=policy.Current;policy.MarkChanged(clock.AddSeconds(31));policy.Confirm(sent,clock.AddSeconds(32));policy.End();
+Check(policy.Pending&&policy.ConfirmedAt!=null,"Late Drive confirmation never clears edits made during upload");
+policy.Failed("offline",clock.AddSeconds(32));Check(!policy.Due(clock.AddSeconds(34))&&policy.Due(clock.AddSeconds(37)),"Failed Drive save remains pending and retries after backoff");
+Check(policy.Due(clock.AddSeconds(33),true),"Closing the script bypasses the debounce and retry delay");policy.Begin();Check(!policy.Due(clock.AddSeconds(60),true),"An in-flight Drive upload is never started twice");policy.End();policy.Confirm(policy.Current,clock.AddSeconds(38));Check(!policy.Pending&&policy.Label.Contains("Guardado en Drive"),"Only a matching server confirmation exposes the saved status");
+var signatureA=DriveSaveState.Content(replacement);replacement.Revision++;replacement.UpdatedAt=DateTimeOffset.UtcNow;Check(signatureA==DriveSaveState.Content(replacement),"Drive content identity ignores local save bookkeeping");
+var cross=SharedScript.Elements(replacement);File.WriteAllText(Path.Combine(root,"shared-cross.json"),JsonSerializer.Serialize(new{document=replacement,values=cross,fingerprint=SharedScript.Fingerprint(cross)},ProjectCodec.Options));
+using(var receiptLive=new LiveSession(Path.Combine(root,"receipt.live.json"))){await receiptLive.Accept(JsonSerializer.SerializeToElement(new{type="drive",drive=new{hash=new string('a',64),fingerprint=SharedScript.Fingerprint(cross),at=clock.ToUnixTimeSeconds()}}),replacement,false);Check(receiptLive.DriveReceipt?.At==clock.ToUnixTimeSeconds()&&!receiptLive.Status.Contains("Drive por publicar"),"Shared Drive receipt is handled without inventing a pending status");}
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 
 sealed class FixtureHandler(byte[] bytes):HttpMessageHandler

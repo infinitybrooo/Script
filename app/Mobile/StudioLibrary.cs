@@ -28,12 +28,12 @@ public partial class WorkbenchPage
    var cached=workspace.Remote(downloaded.Id);
    if(cached==null||StudioClient.Hash(ProjectCodec.Encode(existing))!=cached.Hash){
     var choice=await AskChoice("Hay una copia diferente en el teléfono","Cancelar",null,"Abrir mi copia local","Respaldar local y abrir Drive");
-    if(choice=="Abrir mi copia local"){Open(existing);await Navigation.PopToRootAsync();return;}
+    if(choice=="Abrir mi copia local"){if(await Open(existing))await Navigation.PopToRootAsync();return;}
     if(choice!="Respaldar local y abrir Drive")return;
     var backup=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+existing.Id+".cgs.json");Directory.CreateDirectory(System.IO.Path.GetDirectoryName(backup)!);ProjectStore.Save(backup,existing);
    }
   }
-  Open(downloaded);workspace.RememberRemote(downloaded.Id,row);Flush();await Navigation.PopToRootAsync();await ConnectLive();
+  if(!await Open(downloaded))return;workspace.RememberRemote(downloaded.Id,row);Flush();await Navigation.PopToRootAsync();await ConnectLive();
  }
 
 }

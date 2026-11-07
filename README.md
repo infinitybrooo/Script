@@ -4,15 +4,15 @@ Editor nativo de guiones para **Infinity Brothers Studios**, con biblioteca mult
 
 ## Descargar e instalar
 
-**Versión Windows instalada y validada: 1.3.7.** Corrige el solapamiento de texto en Recientes e incorpora carga inicial y transiciones discretas. El logo oficial conserva su dibujo y proporciones. [Cambios, capturas y pruebas actuales](design/PRESENTACION_0.1.7_1.3.7.md).
+**Windows actual: 1.3.8.** Guardado automático en el Drive oficial, confirmación con hora y protección de cambios escritos durante una subida. Conserva el diseño y el logo oficial. [Funcionamiento, pruebas y límites](design/GUARDADO_AUTOMATICO_0.1.8_1.3.8.md).
 
-El instalador 1.3.7 actualiza la instalación existente y conserva la biblioteca local. La aplicación de Windows todavía no tiene un actualizador OTA propio.
+El instalador 1.3.8 actualiza la instalación existente y conserva la biblioteca local. La aplicación de Windows todavía no tiene un actualizador OTA propio.
 
-- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.7-Setup.exe)
-- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.7-Setup.exe)
+- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.8-Setup.exe)
+- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.8-Setup.exe)
 - [Comprobar SHA-256](downloads/SHA256SUMS.txt)
 
-Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.3.7 se instaló y verificó en la PC de desarrollo.
+Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.3.8 se instaló y verificó en la PC de desarrollo.
 
 ## Escribir y organizar
 
@@ -40,7 +40,8 @@ El formato nativo es **`.cgs.json`**, con identificadores permanentes de proyect
 - Inicio con Google, perfil, cargo editable, rol y permisos del estudio.
 - Administración dentro de la aplicación: colaboradores, autorizaciones, permisos por proyecto y actividad.
 - Almacenamiento en el **Drive oficial del estudio mediante API**, independiente de Drive para escritorio.
-- Al cerrar un guion de producción se publica una pareja editable/Word; al iniciar o actualizar se recuperan las versiones confirmadas.
+- Pareja editable/Word por API: intenta guardar tras 5 segundos de pausa o cada 30 segundos de escritura continua, y al cerrar el guion. El botón «Guardar en Drive ahora» sigue disponible.
+- Indicadores separados para colaboración, Drive pendiente, subida en curso y guardado confirmado con hora. Los fallos conservan el borrador y se reintentan con espera progresiva.
 - Caché local, estados de sincronización, detección de conflictos y respaldos antes de resolverlos.
 
 La foto de Google se obtiene al iniciar sesión con esta versión. Las sesiones anteriores muestran iniciales hasta su siguiente inicio. El cargo no concede permisos.
@@ -55,12 +56,12 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**APK privada actual: 0.1.7 (versionCode 8).** Incorpora el logo oficial adaptado, carga inicial y transiciones en paneles. Conserva los menús oscuros y la corrección del desplazamiento al editar bloques. Las actualizaciones se descargan desde R2 privado y abren el instalador oficial de Android después de verificar el archivo. Conserva el paquete y la firma originales. Desarrollada con .NET MAUI y el núcleo compartido de Windows.
+**APK privada actual: 0.1.8 (versionCode 9).** Guarda automáticamente el editable y su Word en Drive, espera la subida al salir del guion y muestra la confirmación en el editor, historial y tarjeta de continuación. Mantiene el paquete, la firma, los menús oscuros y las actualizaciones privadas R2.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
-- [Descargar APK privada 0.1.7](https://drive.google.com/file/d/1fwxEkwYQWYmKnMeRWjtgh_RJG9UYXf7M/view): 64.935.346 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
+- [Descargar APK privada 0.1.8](https://drive.google.com/file/d/14OgYhKXTka9BT5ymCeKzuu-T2W83vkt3/view): 64.612.888 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
 - **Mi cuenta → Actualizaciones → Descargar e instalar:** consulta privada, descarga, verificación de integridad/firma y apertura del instalador Android. Se conserva la opción de guardar la APK para después. La autorización del sistema sigue siendo necesaria.
-- [R2 activo, interfaz y pruebas](design/PRESENTACION_0.1.7_1.3.7.md). El Worker autenticado sirve las APK desde un bucket R2 privado exclusivo del editor. Drive conserva una copia de entrega; los guiones continúan en Drive por API.
+- [R2 activo, interfaz y pruebas](design/GUARDADO_AUTOMATICO_0.1.8_1.3.8.md). El Worker autenticado sirve las APK desde un bucket R2 privado exclusivo del editor. Drive conserva una copia de entrega; los guiones continúan en Drive por API.
 - Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
 - Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
 - Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.
@@ -79,7 +80,7 @@ Requisitos: Windows, SDK .NET 10 y NuGet; Inno Setup para generar el instalador.
 dotnet build app/CheatGuys.Script.csproj -c Release
 dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
 dotnet run --project app/CheatGuys.Script.csproj
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.7
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.8
 ```
 
 `installer.iss` empaqueta esa publicación. Para revisar las rutas Android de esta PC: `./tools/Check-AndroidEnvironment.ps1`.

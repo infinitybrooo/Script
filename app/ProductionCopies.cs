@@ -23,7 +23,8 @@ public partial class MainWindow
     }
     bool SaveProductionCopy(DocumentSession session)
     {
-        try{
+        closingDrive.Add(session.Project.Id);try{
+            WaitForAutomaticDrive(session);
             if(!EnsureLiveConfirmed(session))return false;
             var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;if(settings==null)return true;
             if(!Catalog.Project(settings.ProjectId).Documents.Any(d=>d.DocumentId==session.Project.Id))return true;
@@ -39,7 +40,7 @@ public partial class MainWindow
             var cast=session.Project.Characters.Concat(Catalog.Project(settings.ProjectId).Characters).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
             try{ScriptExport.Docx(session.Project,cast,temporary);File.Move(temporary,word,true);}finally{if(File.Exists(temporary))File.Delete(temporary);}
             Catalog.Update(session.Project,session.Path);if(settings.Mode=="api")PublishApiCopy(session,word);return true;
-        }catch(Exception ex){if(_apiAccountOverride!=null)throw;Error("No se cerró el guion: falta confirmar la pareja editable/Word en Drive. La copia local se conserva. "+ex.Message);return false;}
+        }catch(Exception ex){if(_apiAccountOverride!=null)throw;Error("No se cerró el guion: falta confirmar la pareja editable/Word en Drive. La copia local se conserva. "+ex.Message);return false;}finally{closingDrive.Remove(session.Project.Id);}
     }
     void DiscoverProductionCopies()
     {

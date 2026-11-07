@@ -20,6 +20,7 @@ internal sealed class DocumentSession
     public Stack<string> Redo {get;}=new();
     public string? LastEditKey {get;set;}
     public DateTime LastEdit {get;set;}
+    public DriveSaveState? DriveSave {get;set;}
     public string SaveStatus {get;set;}="Proyecto local";
     public double ScrollOffset {get;set;}
     public int SelectionStart {get;set;}
@@ -70,7 +71,7 @@ public partial class MainWindow
         var end=ScriptEditor.Document.ContentStart.GetPositionAtOffset(Math.Clamp(session.SelectionEnd,0,limit));
         if(start!=null&&end!=null)ScriptEditor.Selection.Select(start,end);
         if(_workspace=="people")PeopleHost.Content=CreateCharacterPanel();
-        SaveStatus.Text=session.Dirty?"Cambios pendientes en esta pestaña":session.SaveStatus;SaveStatus.ToolTip=session.Path;
+        SaveStatus.Text=session.Dirty?"Cambios pendientes en esta pestaña":session.SaveStatus;SaveStatus.ToolTip=session.Path;RefreshDriveIndicator(session);
         SaveWorkspace();
     }
     private void AttachSession(DocumentSession next)

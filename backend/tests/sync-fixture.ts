@@ -1,4 +1,4 @@
-﻿import {createHash} from 'node:crypto';import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';import {DatabaseSync,type SQLInputValue} from 'node:sqlite';import {URL as NodeURL} from 'node:url';
 import {createApi} from '../src/index';import {hash} from '../src/security';import {seal} from '../src/drive';import {storageSpec} from '../src/project-storage';
 class Statement {
@@ -26,5 +26,5 @@ export async function fixture(){
   const env={DB:binding,GOOGLE_CLIENT_ID:'fixture',DRIVE_WEB_CLIENT_ID:'fixture',DRIVE_CLIENT_SECRET:'fixture',DRIVE_TOKEN_KEY:key,DRIVE_ACCOUNT_EMAIL:'studio@example.test'} as unknown as Env;const api=createApi(undefined,http);
   async function call(path:string,body?:unknown,authorized=true,method='POST'){return await api.fetch!(new Request('https://test'+path,{method,headers:authorized?{Authorization:'Bearer '+token}:{},...(body===undefined?{}:{body:body instanceof FormData?body:JSON.stringify(body)})}) as Request<unknown,IncomingRequestCfProperties>,env,{} as ExecutionContext) as Response;}
   async function finish(planId:string){for(let i=0;i<20;i++){const result=await call('/v1/admin/project-storage/commit',{planId});if(result.status!==202)return result;}throw new Error('commit did not complete');}
-  return {db,call,finish,folders,add,contents,failUpload:(nth:number)=>{failUpload=nth;},created:()=>created,loseNext:()=>{loseResponse=true;},deny:(value:boolean)=>{deny=value;}};
+  return {db,call,finish,setRoom:(value:unknown)=>{env.SCRIPT_ROOMS={getByName:()=>value} as unknown as Env["SCRIPT_ROOMS"];},folders,add,contents,failUpload:(nth:number)=>{failUpload=nth;},created:()=>created,loseNext:()=>{loseResponse=true;},deny:(value:boolean)=>{deny=value;}};
 }
