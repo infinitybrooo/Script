@@ -17,6 +17,8 @@ parser.add_argument("--serial", required=True)
 parser.add_argument("--output", required=True, type=Path)
 parser.add_argument("--expected-text", help="Optional local QA paragraph that must survive reopening and resizing")
 parser.add_argument("--compact-only", action="store_true", help="Retest the narrow layout after a compact-toolbar-only change")
+parser.add_argument("--create-fixture", action="store_true", help="Create a new local QA action paragraph through the UI (emulator only)")
+parser.add_argument("--keep-running", action="store_true", help="Use the running library after a separately verified cold launch")
 args = parser.parse_args()
 if not re.fullmatch(r"emulator-\d+", args.serial):
     raise SystemExit("Only emulator serials are allowed.")
@@ -30,7 +32,7 @@ def adb(*command):
                           timeout=45, check=True).stdout.decode("utf-8", errors="replace").strip()
 
 
-def snapshot(name, required):
+def snapshot(name, required, capture=True):
     for attempt in range(12):
         result = adb("shell", "uiautomator", "dump", "/sdcard/ibs-compat.xml")
         if "dumped to" in result:
@@ -39,9 +41,10 @@ def snapshot(name, required):
             if "isn't responding" in raw:
                 raise RuntimeError("Android/system ANR visible; test is not a pass")
             if all(value in raw for value in required):
-                (args.output / (name + ".xml")).write_text(raw, encoding="utf-8")
-                adb("shell", "screencap", "-p", "/sdcard/ibs-compat.png")
-                adb("pull", "/sdcard/ibs-compat.png", str(args.output / (name + ".png")))
+                if capture:
+                    (args.output / (name + ".xml")).write_text(raw, encoding="utf-8")
+                    adb("shell", "screencap", "-p", "/sdcard/ibs-compat.png")
+                    adb("pull", "/sdcard/ibs-compat.png", str(args.output / (name + ".png")))
                 return root
         time.sleep(1)
     if 'raw' in locals():
@@ -66,6 +69,14 @@ def override(kind):
     return match[1] if match else "reset"
 
 
+def type_fixture(value, name):
+    # Wait for the actual field, rather than sending Back while injected key events
+    # are still being processed by a cold software-rendered emulator/keyboard.
+    for position in range(0, len(value), 8):
+        adb("shell", "input", "text", value[position:position + 8].replace(" ", "%s"))
+        snapshot(name + "-typing", [value[:position + 8]], capture=False)
+
+
 original = {"size": override("size"), "density": override("density"),
             "font": adb("shell", "settings", "get", "system", "font_scale")}
 results = {"serial": args.serial, "android": adb("shell", "getprop", "ro.build.version.release"),
@@ -78,9 +89,31 @@ try:
     # Establish the phone layout first. Later sizes change while the app stays alive.
     adb("shell", "wm", "size", "720x1280")
     adb("shell", "wm", "density", "320")
-    adb("shell", "am", "force-stop", PACKAGE)
-    adb("shell", "am", "start", "-W", "-n", activity)
-    snapshot("initial-home", ["Tu biblioteca"])
+    if not args.keep_running:
+        adb("shell", "am", "force-stop", PACKAGE)
+        adb("shell", "am", "start", "-W", "-n", activity)
+    root = snapshot("initial-home", ["Tu biblioteca"])
+    if args.create_fixture:
+        args.expected_text = args.expected_text or "PRUEBA COMPATIBILIDAD 2023 - BORRADOR LOCAL"
+        if not re.fullmatch(r"[A-Za-z0-9 .:_-]+", args.expected_text):
+            raise ValueError("The emulator fixture takes literal ASCII text only")
+        tap(root, "Nuevo guion")
+        root = snapshot("fixture-title", ["Crear"])
+        tap(root, "android.widget.EditText", "class")
+        type_fixture("Compatibilidad QA", "fixture-title")
+        root = snapshot("fixture-create", ["Crear", "Compatibilidad QA"])
+        tap(root, "Crear")
+        root = snapshot("fixture-empty-editor", ["Biblioteca", "Herramientas del guion"])
+        tap(root, "android.widget.EditText", "class")
+        type_fixture(args.expected_text, "fixture-body")
+        adb("shell", "input", "keyevent", "4")
+        root = snapshot("fixture-saved-editor", [args.expected_text, "Guardado en este dispositivo"])
+        tap(root, "Biblioteca", "content-desc")
+        snapshot("fixture-saved-home", ["Tu biblioteca", "Continuar escribiendo"])
+        adb("shell", "am", "force-stop", PACKAGE)
+        adb("shell", "am", "start", "-W", "-n", activity)
+        snapshot("fixture-restarted", ["Tu biblioteca", "Continuar escribiendo"])
+        results["createdLocalFixture"] = True
     scenarios = [
         ("phone360", "720x1280", "320", "1.0"),
         ("tablet800", "1600x2560", "320", "1.0"),

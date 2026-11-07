@@ -2,6 +2,8 @@
 
 Fecha: 7 de noviembre de 2026. Proyecto: Infinity Brothers Script Editor.
 
+**Registro de la campaña inicial con candidatos 0.2.0.** La [entrega 0.2.1](ANDROID_PRIVADO_0.2.1.md) completa las pruebas Android 14/15 y ya está publicada por OTA y en el Drive oficial. Los pendientes indicados más abajo corresponden a esta campaña anterior.
+
 ## Alcance y decisión
 
 El propietario confirmó **solo Android de 64 bits**. La ampliación se centra en teléfonos y tablets recientes, sin añadir ARM de 32 bits ni Android Go de 32 bits. No se mantiene una lista cerrada de marcas o modelos.

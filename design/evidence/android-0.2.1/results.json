@@ -1,0 +1,198 @@
+{
+  "version": "0.2.1",
+  "versionCode": 12,
+  "manifest": {
+    "channel": "stable",
+    "version": "0.2.1",
+    "versionCode": 12,
+    "package": "studio.infinitybrothers.script",
+    "size": 64951730,
+    "sha256": "877cc64b10d4168b4f5d23e461028d87304860887252972d62ae58327d588c74",
+    "certificateSha256": "5d9424b2da05cf51f12c4ad050b74524e72d0236fc5697fa7e86b0a572c4c218",
+    "minSdk": 29,
+    "provider": "r2",
+    "artifactId": "android/sha256/877cc64b10d4168b4f5d23e461028d87304860887252972d62ae58327d588c74.apk",
+    "notes": "Mejoras de compatibilidad y navegación para Android de 64 bits: inicio adaptable a teléfono y tablet, controles compactos sin etiquetas recortadas y título superior ajustado. Correcciones preparadas para teléfonos y tablets recientes."
+  },
+  "releaseId": "13fa6148-343f-4f48-8d60-5ccc309ab057",
+  "otaVerified": true,
+  "driveVerified": true,
+  "driveAccount": "infinitybrooothers@gmail.com",
+  "driveFolderId": "1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV",
+  "driveFileId": "1RHgInx8grxo6oQ_LQypAZ-aIIaR9nSW8",
+  "driveSize": 64951730,
+  "driveSha256": "877cc64b10d4168b4f5d23e461028d87304860887252972d62ae58327d588c74",
+  "launches": [
+    {
+      "Serial": "emulator-5554",
+      "Package": "studio.infinitybrothers.script",
+      "Pid": "2851",
+      "Sha256": "877cc64b10d4168b4f5d23e461028d87304860887252972d62ae58327d588c74",
+      "Android": "13",
+      "Result": "PASS: instalación, arranque y biblioteca"
+    },
+    {
+      "Serial": "emulator-5554",
+      "Package": "studio.infinitybrothers.script",
+      "Pid": "8198",
+      "Sha256": "877cc64b10d4168b4f5d23e461028d87304860887252972d62ae58327d588c74",
+      "Android": "14",
+      "Result": "PASS: instalación, arranque y biblioteca"
+    },
+    {
+      "Serial": "emulator-5558",
+      "Package": "studio.infinitybrothers.script",
+      "Pid": "3218",
+      "Sha256": "877cc64b10d4168b4f5d23e461028d87304860887252972d62ae58327d588c74",
+      "Android": "15",
+      "Result": "PASS: instalación, arranque y biblioteca"
+    },
+    {
+      "Serial": "emulator-5556",
+      "Package": "studio.infinitybrothers.script",
+      "Pid": "3854",
+      "Sha256": "877cc64b10d4168b4f5d23e461028d87304860887252972d62ae58327d588c74",
+      "Android": "16",
+      "Result": "PASS: instalación, arranque y biblioteca"
+    }
+  ],
+  "layoutRuns": [
+    {
+      "serial": "emulator-5554",
+      "android": "13",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "returnAfterResize": "PASS"
+    },
+    {
+      "serial": "emulator-5554",
+      "android": "14",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "phone360",
+          "size": "720x1280",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "tablet800",
+          "size": "1600x2560",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "landscape1280",
+          "size": "2560x1600",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "createdLocalFixture": true,
+      "returnAfterResize": "PASS"
+    },
+    {
+      "serial": "emulator-5558",
+      "android": "15",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "phone360",
+          "size": "720x1280",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "tablet800",
+          "size": "1600x2560",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "landscape1280",
+          "size": "2560x1600",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "createdLocalFixture": true,
+      "returnAfterResize": "PASS"
+    },
+    {
+      "serial": "emulator-5556",
+      "android": "16",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "returnAfterResize": "PASS"
+    }
+  ],
+  "elf16KB": true,
+  "zip16KB": true,
+  "unauthenticatedCatalogStatus": 401,
+  "limitations": [
+    "Ejecucion en x86_64; ARM64 incluido y revisado estaticamente, pendiente hardware fisico.",
+    "ANR iniciales de System UI y foco de la app en emuladores 13/14; reintentos documentados.",
+    "Primer ensayo de escritura ADB en Android 15 incompleto; repetido con comprobacion de cada fragmento antes de cerrar el teclado.",
+    "No se repitio OAuth movil real ni colaboracion simultanea fisica."
+  ]
+}

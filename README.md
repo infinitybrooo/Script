@@ -56,19 +56,19 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**APK privada actual: 0.2.0 (versionCode 11).** Imágenes compartidas del estudio, referencias por personaje y recursos del logo optimizados por densidad. Conserva el guardado automático, la firma y las actualizaciones R2.
+**APK privada actual: 0.2.1 (versionCode 12).** Inicio adaptable a teléfono y tablet, controles compactos y mejoras de compatibilidad. Incluye las imágenes compartidas, el guardado automático y las actualizaciones privadas R2.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
-- [Descargar APK privada 0.2.0](https://drive.google.com/file/d/1HzYJifhQFSmMYZMqbbJz0sGhgn_c5F0k/view): 64.951.730 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
+- [Descargar APK privada 0.2.1](https://drive.google.com/file/d/1RHgInx8grxo6oQ_LQypAZ-aIIaR9nSW8/view): 64.951.730 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
 - **Mi cuenta → Actualizaciones → Descargar e instalar:** consulta privada, descarga, verificación de integridad/firma y apertura del instalador Android. Se conserva la opción de guardar la APK para después. La autorización del sistema sigue siendo necesaria.
-- [R2 activo, interfaz y pruebas](design/IMAGENES_COMPARTIDAS_0.2.0_1.4.0.md). El Worker autenticado sirve las APK desde un bucket R2 privado exclusivo del editor. Drive conserva una copia de entrega; los guiones continúan en Drive por API.
+- [R2 activo, compatibilidad y pruebas 0.2.1](design/ANDROID_PRIVADO_0.2.1.md). El Worker autenticado sirve las APK desde un bucket R2 privado exclusivo del editor. Drive conserva una copia de entrega; los guiones continúan en Drive por API.
 - Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
 - Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
 - Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.
 
-La validación nueva se centra en teléfonos y tablets de **2023 en adelante, con Android de 64 bits**. Se conserva el mínimo técnico existente para no excluir equipos innecesariamente. La corrección adaptable de inicio y la matriz de pruebas se documentan en [Compatibilidad Android 2023+](design/ANDROID_COMPATIBILIDAD_2023.md); corresponden a un candidato local de pruebas, todavía sin publicar como actualización OTA.
+La validación nueva se centra en teléfonos y tablets de **2023 en adelante, con Android de 64 bits**. Se conserva el mínimo técnico existente para no excluir equipos innecesariamente. La corrección adaptable y las pruebas de Android 13, 14, 15 y 16 se documentan en [Compatibilidad y publicación 0.2.1](design/ANDROID_PRIVADO_0.2.1.md). La actualización ya está activa en el catálogo OTA privado y su descarga completa fue verificada.
 
-**Instalación y arranque verificados con el APK Release en emuladores Android 10 y Android 16**, además de escritura, teclado, reapertura y conservación de cambios locales. Se corrigieron la navegación y los recortes de barras al volver de otras pantallas. El propietario habilitó la aceleración del equipo para estas pruebas. Siguen pendientes la aceptación en los teléfonos/tablet y el inicio Google y sincronización Windows/Android desde un dispositivo móvil.
+**La APK 0.2.1 se instaló y abrió en emuladores Android 13, 14, 15 y 16.** Se comprobaron tamaños de teléfono/tablet, escritura, reapertura y conservación del texto. El [informe](design/ANDROID_PRIVADO_0.2.1.md) documenta también los reintentos por ANR y los límites de la emulación. La aceptación en dispositivos físicos y las pruebas móviles reales de Google/colaboración siguen pendientes.
 
 La 0.1.3 recupera el acceso tras caducidad o revocación, conserva los borradores y refuerza permisos, descargas y recuperación de estados. El rediseño de las pantallas exteriores se implementó en la 0.1.4; la versión 0.1.6 revisa también las herramientas Android y corrige el desplazamiento del editor por bloques. Incluye pestañas por temporada, capítulos numerados y retorno nativo del acceso Google. Se corrigió el rechazo de estructuras grandes que se mostraba como fallo de permisos; los roles siguen comprobándose en el servidor.
 
