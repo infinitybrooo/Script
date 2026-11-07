@@ -14,7 +14,7 @@ internal sealed class StudioDialog<T>:ContentPage
   var body=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star),new(GridLength.Auto)},Padding=new Thickness(22,28,22,18),RowSpacing=18,MaximumWidthRequest=620,HorizontalOptions=LayoutOptions.Fill};
   body.Add(new Label{Text="INFINITY SCRIPT",FontSize=10,TextColor=Color.FromArgb("#C2ACFF"),CharacterSpacing=1.2});
   var heading=new VerticalStackLayout{Spacing=8};heading.Add(new Label{Text=title,FontFamily="OpenSansSemibold",FontSize=25,TextColor=Color.FromArgb("#F1F0F5")});if(!string.IsNullOrWhiteSpace(message))heading.Add(new Label{Text=message,FontSize=14,TextColor=Color.FromArgb("#B6B8C6")});body.Add(heading,0,1);
-  body.Add(new ScrollView{Content=Items},0,2);body.Add(Actions,0,3);Content=body;
+  body.Add(new ScrollView{Content=Items},0,2);body.Add(Actions,0,3);StudioMotion.Attach(body);Content=body;
  }
  internal static Button Command(string title,bool primary=false)=>new(){Text=title,FontSize=15,FontFamily="OpenSansSemibold",TextColor=Color.FromArgb(primary?"#211334":"#F1F0F5"),BackgroundColor=Color.FromArgb(primary?"#C2ACFF":"#252831"),CornerRadius=10,MinimumHeightRequest=50,Padding=new Thickness(16,12)};
  internal async Task Finish(T value){if(closing)return;closing=true;try{if(Navigation.ModalStack.LastOrDefault()==this)await Navigation.PopModalAsync();result.TrySetResult(value);}catch(Exception ex){result.TrySetException(ex);}}

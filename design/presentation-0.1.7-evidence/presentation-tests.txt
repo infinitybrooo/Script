@@ -1,0 +1,17 @@
+PASS recent button fills 360px row
+PASS recent metadata and Drive status do not overlap at 360px
+PASS Drive status remains readable
+PASS recent button fills 700px row
+PASS recent metadata and Drive status do not overlap at 700px
+PASS Drive status remains readable
+PASS recent button fills 1100px row
+PASS recent metadata and Drive status do not overlap at 1100px
+PASS Drive status remains readable
+PASS recent button fills 1700px row
+PASS recent metadata and Drive status do not overlap at 1700px
+PASS Drive status remains readable
+PASS loading overlay opens inside the existing window
+PASS startup does not create a second window
+PASS loading overlay is removed when initialization completes
+PASS verification mode disables animation without changing system settings
+RESULT: presentation regression checks passed.

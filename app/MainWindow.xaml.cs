@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--configure-identity-client")||args.Contains("--export-production-pairs")||args.Contains("--migrate-production-api");
         _sessions.Add(_session);
         InitializeComponent();
+        if(!_verificationMode)BeginStartupScreen();
         WindowTheme.Apply(this);
         using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("CheatGuys.Script.Characters.json")!;
         _baseCharacters = JsonSerializer.Deserialize<List<Character>>(stream, ProjectCodec.Options)!;
@@ -64,6 +65,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-presentation"){await VerifyPresentation(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-session-recovery"){await VerifySessionRecovery(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-production"){VerifyProductionCopies(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--migrate-production-api"){MigrateProductionApi(args[1],args[2]);Close();return;}
@@ -114,7 +116,11 @@ public partial class MainWindow : Window
                 catch(Exception ex) { File.WriteAllText(Path.Combine(exportFolder, "export-result.txt"), ex.ToString()); }
                 Close(); return;
             }
-            if(!_verificationMode){await ReconcileApiProduction();await RefreshProfile();}
+            try{
+            await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Render);
+            StartupStatus("Comprobando las versiones del estudio…");
+            if(!_verificationMode){await ReconcileApiProduction();StartupStatus("Recuperando tu cuenta…");await RefreshProfile();}
+            StartupStatus("Abriendo tu biblioteca y borradores…");
             var supplied=args.FirstOrDefault(a=>a.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase)||(Path.GetExtension(a).ToLowerInvariant() is ".fdx" or ".fountain")||WordFormats.Contains(Path.GetExtension(a).ToLowerInvariant())||ViewFormats.Contains(Path.GetExtension(a).ToLowerInvariant()));
             if (supplied != null && OpenProject(supplied)) return;
             if(supplied==null&&RestoreWorkspace()){ShowHome();return;}
@@ -125,6 +131,7 @@ public partial class MainWindow : Window
                 if (File.Exists(last) && OpenProject(last,true)){ShowHome();return;}
             }
             _project.Identity=new();_path = NewDraftPath(); AcquireInitialLock(); _dirty = true; RenderAll(); SaveNow();ShowHome();
+            }finally{await EndStartupScreen();}
         };
     }
 

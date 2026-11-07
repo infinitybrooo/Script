@@ -1,0 +1,13 @@
+{
+  "channel": "stable",
+  "version": "0.1.7",
+  "versionCode": 8,
+  "package": "studio.infinitybrothers.script",
+  "size": 64935346,
+  "sha256": "2df1787cb41e80d0892395113545a2f994b4fa328cac90c8295021ba1f6cb772",
+  "certificateSha256": "5d9424b2da05cf51f12c4ad050b74524e72d0236fc5697fa7e86b0a572c4c218",
+  "minSdk": 29,
+  "notes": "Logo oficial del estudio conservado, con tamaños y márgenes adaptados a Android. Pantalla de carga durante la preparación real de la biblioteca y transiciones discretas en inicio, paneles y menús. Conserva los guiones, firma y actualizador privado R2.",
+  "provider": "r2",
+  "artifactId": "android/sha256/2df1787cb41e80d0892395113545a2f994b4fa328cac90c8295021ba1f6cb772.apk"
+}

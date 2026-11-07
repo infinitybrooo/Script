@@ -1,4 +1,4 @@
-﻿using CheatGuys.Script.Core;
+using CheatGuys.Script.Core;
 using InfinityScript.Client;
 using Microsoft.Maui.Controls.Shapes;
 using Character=CheatGuys.Script.Core.Character;
@@ -56,7 +56,7 @@ public partial class WorkbenchPage
         var documents=workspace.Documents().ToList();if(documents.FirstOrDefault().Document is {} recent){var content=new VerticalStackLayout{Spacing=5};content.Add(OutsideText("CONTINUAR ESCRIBIENDO",10,true));content.Add(OutsideText(recent.Title,21,false,true));content.Add(OutsideText($"T{recent.Season:00} · Cap. {recent.Episode}",12,true));var open=OutsideButton("Continuar escribiendo",()=>{Open(recent);return Task.CompletedTask;},null,true);open.Margin=new Thickness(0,10,0,0);content.Add(open);body.Add(OutsideCard(content));}
         var heading=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};heading.Add(OutsideText("Producciones",18,false,true));heading.Add(OutsideButton("Ver todas",StudioProjects),1);body.Add(heading);var productions=new VerticalStackLayout{Spacing=6};body.Add(productions);outsideProductionPreview=productions;productions.Add(OutsideText(api.HasSession?"Cargando biblioteca…":"Entra para abrir las producciones del estudio.",13,true));if(api.HasSession)_ = LoadOutsidePreview(productions);
         body.Add(OutsideText("Empieza algo nuevo",17,false,true));var actions=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Star)},ColumnSpacing=8};actions.Add(OutsideButton("Nuevo guion",NewDocument,"plus"));actions.Add(OutsideButton("Abrir archivo",Import,"download"),1);body.Add(actions);body.Add(OutsideActionRow("En este dispositivo",$"{documents.Count} guiones locales y recientes","library",LocalLibrary));
-        var scroll=new ScrollView{Content=body};if(Width>=600){var layout=new Grid{ColumnDefinitions={new(new GridLength(98)),new(GridLength.Star)}};layout.Add(OutsideNavigation(true));layout.Add(scroll,1);Add(layout,1);}else{Add(scroll,1);Add(OutsideNavigation(),2);}
+        StudioMotion.Attach(body);var scroll=new ScrollView{Content=body};if(Width>=600){var layout=new Grid{ColumnDefinitions={new(new GridLength(98)),new(GridLength.Star)}};layout.Add(OutsideNavigation(true));layout.Add(scroll,1);Add(layout,1);}else{Add(scroll,1);Add(OutsideNavigation(),2);}
     }
     VerticalStackLayout? outsideProductionPreview;
     async Task LoadOutsidePreview(VerticalStackLayout host)

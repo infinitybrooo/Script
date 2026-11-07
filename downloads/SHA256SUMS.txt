@@ -3,3 +3,4 @@
 5fe7382d1ba06db3ffc284be9ecf2bd589b41422ada23d92a66b948c4bd5bb85  Infinity-Brothers-Script-Editor-1.3.3-Setup.exe
 30e8526c904c7bcd3f70fdc16b65e1d5556e1e8b80fd0fef34ea6fba5554cb6b  Infinity-Brothers-Script-Editor-1.3.4-Setup.exe
 bd3760d1e4a309be0948d4df878cfcdc9932f24624ca6a7a2ae5daffe77fdf2e  Infinity-Brothers-Script-Editor-1.3.6-Setup.exe
+21a49c5710ca704bb1d7ed7ed54898c2d6b2b5179dda3bd53e935873a1180f19  Infinity-Brothers-Script-Editor-1.3.7-Setup.exe

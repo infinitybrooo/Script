@@ -14,12 +14,12 @@ internal static class ExteriorUi
 {
     static readonly Dictionary<string,string> Colors=new(){["AppBackground"]="#141519",["Panel"]="#1C1E24",["Input"]="#252831",["Ink"]="#F1F0F5",["Muted"]="#B6B8C6",["Accent"]="#C2ACFF",["Line"]="#3C3F4D",["ControlBorder"]="#737787",["Selected"]="#332B47"};
     internal static Brush Brush(string key)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(Colors.GetValueOrDefault(key,key)));
-    internal static void Apply(FrameworkElement view){if(view is Control c){c.Background=Brush("AppBackground");c.Foreground=Brush("Ink");c.FontFamily=new FontFamily("Segoe UI");c.FontSize=14;} }
+    internal static void Apply(FrameworkElement view){if(view is Control c){c.Background=Brush("AppBackground");c.Foreground=Brush("Ink");c.FontFamily=new FontFamily("Segoe UI");c.FontSize=14;}if(view is UserControl)UiMotion.Attach(view); }
     internal static TextBlock Text(string value,int size=14,bool muted=false)=>new(){Text=value,FontSize=size,FontWeight=size>=17?FontWeights.SemiBold:FontWeights.Normal,Foreground=Brush(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)};
     internal static void Label(Panel parent,string value,int size=14,bool muted=false)=>parent.Children.Add(Text(value,size,muted));
     internal static UIElement Icon(Symbol symbol,int size=20)=>new Wpf.Ui.Controls.SymbolIcon{Symbol=symbol,FontSize=size,Foreground=Brush("Accent"),VerticalAlignment=VerticalAlignment.Center};
     internal static UIElement ProductionIcon(int size=28)=>new Viewbox{Width=size,Height=size,Child=new System.Windows.Shapes.Path{Data=Geometry.Parse("M3 10h18v10H3ZM3 6l17-4 1 5-17 4Z M8 5l4 4m3-6 4 4"),Stroke=Brush("Accent"),StrokeThickness=1.8,StrokeLineJoin=PenLineJoin.Round,Width=24,Height=24,Stretch=Stretch.Uniform}};
-    internal static Image Brand(int size=36)=>new(){Source=new BitmapImage(new Uri("pack://application:,,,/Assets/infinity-script.png")),Width=size,Height=size,Stretch=Stretch.Uniform};
+    internal static Image Brand(int size=36)=>new(){Source=new BitmapImage(new Uri("pack://application:,,,/Assets/infinity-mark.png")),Width=size,Height=size,Stretch=Stretch.Uniform};
     internal static Border Card(UIElement content)=>new(){Child=content,Background=Brush("Panel"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(18),Margin=new Thickness(0,0,0,14)};
     internal static Button Button(string title,Symbol symbol,Action action,bool primary=false)
     {

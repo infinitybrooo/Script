@@ -38,6 +38,7 @@ public partial class MainWindow
         FontPicker.SelectedItem=FontPicker.Items.Cast<string>().Contains(_preferences.Font)?_preferences.Font:"Courier New";
         ViewPicker.SelectedIndex=_preferences.View;_viewRendering=false;
         _externalPoll.Tick+=(_,_)=>PollExternalChanges();if(!_verificationMode)_externalPoll.Start();
+        ToolsPopup.Opened+=(_,_)=>UiMotion.Enter(ToolsPopup.Child as FrameworkElement);
         EditorScroll.SizeChanged+=(_,_)=>SizePaper();
     }
     private void SavePreferences()

@@ -1,4 +1,4 @@
-﻿namespace InfinityScript.Mobile;
+namespace InfinityScript.Mobile;
 
 // Keep the native NavigationPage bar hidden on every page. Toggling that bar
 // invalidates Android window insets on the older API levels we support.
@@ -20,6 +20,6 @@ internal sealed class StudioSheet : ContentPage
   SemanticProperties.SetDescription(back,"Volver");
   back.Clicked+=async(_,_)=>{if(!back.IsEnabled)return;back.IsEnabled=false;try{if(Navigation.NavigationStack.Count>1)await Navigation.PopAsync();}finally{back.IsEnabled=true;}};
   header.Add(back,0,0);header.Add(new Label{Text=title,FontFamily="OpenSansSemibold",FontSize=20,TextColor=Color.FromArgb("#F1F0F5"),VerticalOptions=LayoutOptions.Center},1,0);
-  frame.Add(header,0,0);base.Content=frame;
+  StudioMotion.Attach(frame);  frame.Add(header,0,0);base.Content=frame;
  }
 }

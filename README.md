@@ -4,15 +4,15 @@ Editor nativo de guiones para **Infinity Brothers Studios**, con biblioteca mult
 
 ## Descargar e instalar
 
-**Versión Windows instalada y validada: 1.3.6.** Biblioteca con producciones horizontales, carátulas, jerarquía tipográfica y recientes compactos. [Cambios, capturas y pruebas actuales](design/UI_R2_0.1.6_1.3.6.md).
+**Versión Windows instalada y validada: 1.3.7.** Corrige el solapamiento de texto en Recientes e incorpora carga inicial y transiciones discretas. El logo oficial conserva su dibujo y proporciones. [Cambios, capturas y pruebas actuales](design/PRESENTACION_0.1.7_1.3.7.md).
 
-El instalador 1.3.6 actualiza la instalación existente y conserva la biblioteca local. La aplicación de Windows todavía no tiene un actualizador OTA propio.
+El instalador 1.3.7 actualiza la instalación existente y conserva la biblioteca local. La aplicación de Windows todavía no tiene un actualizador OTA propio.
 
-- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.6-Setup.exe)
-- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.6-Setup.exe)
+- [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.3.7-Setup.exe)
+- [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.3.7-Setup.exe)
 - [Comprobar SHA-256](downloads/SHA256SUMS.txt)
 
-Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.3.6 se instaló y verificó en la PC de desarrollo.
+Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.3.7 se instaló y verificó en la PC de desarrollo.
 
 ## Escribir y organizar
 
@@ -55,12 +55,12 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**APK privada actual: 0.1.6 (versionCode 7).** Incluye biblioteca y herramientas revisadas, menús oscuros y conservación del desplazamiento al editar bloques. Las actualizaciones se descargan desde R2 privado y abren el instalador oficial de Android después de verificar el archivo. Conserva el paquete y la firma originales. Desarrollada con .NET MAUI y el núcleo compartido de Windows.
+**APK privada actual: 0.1.7 (versionCode 8).** Incorpora el logo oficial adaptado, carga inicial y transiciones en paneles. Conserva los menús oscuros y la corrección del desplazamiento al editar bloques. Las actualizaciones se descargan desde R2 privado y abren el instalador oficial de Android después de verificar el archivo. Conserva el paquete y la firma originales. Desarrollada con .NET MAUI y el núcleo compartido de Windows.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
-- [Descargar APK privada 0.1.6](https://drive.google.com/file/d/1VTzvsC72y-qWtYF1tDP7LIG2_lZhFBso/view): 65.026.549 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
+- [Descargar APK privada 0.1.7](https://drive.google.com/file/d/1fwxEkwYQWYmKnMeRWjtgh_RJG9UYXf7M/view): 64.935.346 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
 - **Mi cuenta → Actualizaciones → Descargar e instalar:** consulta privada, descarga, verificación de integridad/firma y apertura del instalador Android. Se conserva la opción de guardar la APK para después. La autorización del sistema sigue siendo necesaria.
-- [R2 activo, interfaz y pruebas](design/UI_R2_0.1.6_1.3.6.md). El Worker autenticado sirve las APK desde un bucket R2 privado exclusivo del editor. Drive conserva una copia de entrega; los guiones continúan en Drive por API.
+- [R2 activo, interfaz y pruebas](design/PRESENTACION_0.1.7_1.3.7.md). El Worker autenticado sirve las APK desde un bucket R2 privado exclusivo del editor. Drive conserva una copia de entrega; los guiones continúan en Drive por API.
 - Editor por escenas y bloques, fichas con color RGB e imagen, importación/revisión DOCX, exportación CGS/Word/MD, guardado local y conexión a la API del estudio.
 - Acceso Google en navegador, proyectos autorizados, publicación editable/Word y colaboración por elementos integrada.
 - Android 10 o posterior, ARM64. Distribución privada; sin publicación en Google Play.
@@ -79,7 +79,7 @@ Requisitos: Windows, SDK .NET 10 y NuGet; Inno Setup para generar el instalador.
 dotnet build app/CheatGuys.Script.csproj -c Release
 dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
 dotnet run --project app/CheatGuys.Script.csproj
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.6
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.3.7
 ```
 
 `installer.iss` empaqueta esa publicación. Para revisar las rutas Android de esta PC: `./tools/Check-AndroidEnvironment.ps1`.

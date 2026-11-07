@@ -15,6 +15,7 @@ static class WindowTheme
         window.FontSize=14;
         if(App.CheckMode)window.ShowActivated=false;
         window.Icon=System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/Assets/infinity-script.ico"));
+        if(window is not MainWindow)window.ContentRendered+=(_,_)=>UiMotion.Enter(window.Content as FrameworkElement);
         window.SourceInitialized+=(_,_)=>
     {
         // Per-window appearance only; never changes the user's Windows theme.
