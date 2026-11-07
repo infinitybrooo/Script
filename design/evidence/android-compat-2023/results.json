@@ -1,0 +1,167 @@
+{
+  "date": "2026-11-07",
+  "scope": "Android 64 bits, dispositivos 2023+; emuladores x86_64, no certificacion fisica ARM64",
+  "fullMatrixApkSha256": "63d6eaed0b36dcbf3e1a2091b4983b9f3e79f71f7e30e78dca1e69c302a6a296",
+  "reviewedApkSha256": "104281e117e2d92f254d19560aa8695b28fdddb907e88caedaca066af2209c1d",
+  "packageFacts": [
+    "package: name='studio.infinitybrothers.script' versionCode='11' versionName='0.2.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'",
+    "sdkVersion:'29'",
+    "targetSdkVersion:'36'",
+    "supports-screens: 'small' 'normal' 'large' 'xlarge'",
+    "native-code: 'arm64-v8a' 'x86_64'"
+  ],
+  "elf16KB": true,
+  "zip16KB": true,
+  "nativeLibraries": 20,
+  "fullMatrix": [
+    {
+      "serial": "emulator-5558",
+      "android": "13",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "phone360",
+          "size": "720x1280",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "tablet800",
+          "size": "1600x2560",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "landscape1280",
+          "size": "2560x1600",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "returnAfterResize": "PASS"
+    },
+    {
+      "serial": "emulator-5556",
+      "android": "16",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "phone360",
+          "size": "720x1280",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "tablet800",
+          "size": "1600x2560",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "landscape1280",
+          "size": "2560x1600",
+          "density": "320",
+          "fontScale": "1.0",
+          "rail": true,
+          "editorTested": true,
+          "result": "PASS"
+        },
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "returnAfterResize": "PASS"
+    }
+  ],
+  "compactRegression": [
+    {
+      "serial": "emulator-5558",
+      "android": "13",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "returnAfterResize": "PASS"
+    },
+    {
+      "serial": "emulator-5556",
+      "android": "16",
+      "abi": "x86_64",
+      "pageSize": "4096",
+      "scenarios": [
+        {
+          "name": "compact320-font130",
+          "size": "640x1280",
+          "density": "320",
+          "fontScale": "1.3",
+          "rail": false,
+          "editorTested": true,
+          "result": "PASS"
+        }
+      ],
+      "returnAfterResize": "PASS"
+    }
+  ],
+  "reviewedLaunch": [
+    {
+      "Serial": "emulator-5558",
+      "Package": "studio.infinitybrothers.script",
+      "Pid": "9629",
+      "Sha256": "104281e117e2d92f254d19560aa8695b28fdddb907e88caedaca066af2209c1d",
+      "Android": "13",
+      "Result": "PASS: instalación, arranque y biblioteca"
+    },
+    {
+      "Serial": "emulator-5556",
+      "Package": "studio.infinitybrothers.script",
+      "Pid": "3823",
+      "Sha256": "104281e117e2d92f254d19560aa8695b28fdddb907e88caedaca066af2209c1d",
+      "Android": "16",
+      "Result": "PASS: instalación, arranque y biblioteca"
+    }
+  ],
+  "filePickerAndroid13": "Selector nativo abierto y cancelado; no se importo un archivo",
+  "reviewedApkBytes": 64616984,
+  "fullMatrixApkBytes": 64951730
+}
