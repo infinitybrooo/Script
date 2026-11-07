@@ -24,6 +24,8 @@ public sealed class DriveSaveState
  public void Begin(){Busy=true;Error=null;}
  public void End()=>Busy=false;
  public void Failed(string reason,DateTimeOffset now){Error=reason;RetryAt=now+TimeSpan.FromSeconds(Math.Min(60,5*(1<<Math.Min(failures++,4))));}
- public string Label=>Busy?"Guardando en Drive…":!Pending&&ConfirmedAt!=null?(ConfirmedAt==DateTimeOffset.UnixEpoch?"✓ Guardado en Drive":$"✓ Guardado en Drive · {ConfirmedAt.Value.LocalDateTime:HH:mm:ss}"):Error!=null?$"Drive pendiente · {Error}":ConfirmedAt!=null?$"Cambios por guardar · último Drive {ConfirmedAt.Value.LocalDateTime:HH:mm:ss}":"Drive pendiente · copia local conservada";
+ public string Label=>Describe(DateTimeOffset.Now);
+ public string Describe(DateTimeOffset now){var stamp=ConfirmedAt?.LocalDateTime;var when=stamp?.ToString(stamp?.Date==now.LocalDateTime.Date?"HH:mm:ss":"dd/MM/yyyy HH:mm");return Busy?"Guardando en Drive…":!Pending&&ConfirmedAt!=null?(ConfirmedAt==DateTimeOffset.UnixEpoch?"✓ Guardado en Drive":$"✓ Guardado en Drive · {when}"):Error!=null?$"Drive pendiente · {Error}":ConfirmedAt!=null?(ConfirmedAt==DateTimeOffset.UnixEpoch?"Cambios por guardar · copia local conservada":$"Cambios por guardar · último Drive {when}"):"Drive pendiente · copia local conservada";}
+
  public static string Content(ScriptProject project){var copy=ProjectCodec.Clone(project);copy.Revision=0;copy.UpdatedAt=DateTimeOffset.UnixEpoch;return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ProjectCodec.Encode(copy)))).ToLowerInvariant();}
 }

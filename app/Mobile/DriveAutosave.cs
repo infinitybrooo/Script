@@ -31,6 +31,7 @@ public partial class WorkbenchPage
    if(!state.Pending)return true;
    state.Begin();RefreshSaveIndicator();Flush();
    if(!api.HasSession)throw new IOException("inicia sesión para continuar");
+   if(studioAccess==null)await RefreshStudioAccess();
    if(!CanEdit)throw new IOException("revisa los permisos de este guion");
    var previous=workspace.Remote(id);if(previous==null)throw new IOException("elige el proyecto desde Guardar en Drive");
    if(live?.Ready!=true||liveDocument!=id)await ConnectLive();

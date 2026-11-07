@@ -16,7 +16,7 @@ public partial class WorkbenchPage
 
  readonly SemaphoreSlim publishing=new(1);
 
- public async Task ResumeSync(){try{if(workspace.Document?.Identity?.ProjectId!=null&&api.HasSession&&workspace.Remote(Doc.Id)!=null){if(live?.Ready!=true)await ConnectLive();for(var i=0;i<50&&live?.Ready!=true;i++)await Task.Delay(100);await AutoPublish(true);}}catch{saveLabel.Text="Sin conexión · copia local conservada";}}
+ public async Task ResumeSync(){try{if(api.HasSession)await RefreshStudioAccess();if(workspace.Document?.Identity?.ProjectId!=null&&api.HasSession&&workspace.Remote(Doc.Id)!=null){if(live?.Ready!=true)await ConnectLive();for(var i=0;i<50&&live?.Ready!=true;i++)await Task.Delay(100);await AutoPublish(true);}}catch{saveLabel.Text="Sin conexión · copia local conservada";}}
 
 
  async Task Recovery(){var folder=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery");var page=Sheet("Copias de recuperación");var body=Stack(Text("Versiones conservadas",26,bold:true));body.Padding=20;if(Directory.Exists(folder))foreach(var file in Directory.EnumerateFiles(folder,"*.cgs.json").OrderDescending()){var path=file;var doc=ProjectStore.Read(path);body.Add(Button(doc.Title+" · "+File.GetLastWriteTime(path).ToString("g"),async()=>{var choice=await AskChoice("Copia de recuperación","Cancelar",null,"Compartir editable","Abrir como guion independiente");if(choice=="Compartir editable")await Share.RequestAsync(new ShareFileRequest{File=new ShareFile(path)});if(choice=="Abrir como guion independiente"){doc.Id=Guid.NewGuid();doc.Identity=null;if(!await Open(doc))return;Flush();await Navigation.PopToRootAsync();}}));}if(body.Children.Count==1)body.Add(Text("No hay copias de recuperación.",16,Muted));page.Body=Scroll(body);await Navigation.PushAsync(page);}

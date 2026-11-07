@@ -6,12 +6,14 @@ namespace InfinityScript.Mobile;
 
 public partial class WorkbenchPage
 {
+ StudioAccessSnapshot? studioAccess;
+ async Task RefreshStudioAccess(){var refreshed=await StudioAccessSnapshot.Load(api);studioAccess=refreshed;profile=refreshed.Profile;UpdateAccountHeader();if(activeEditor!=null)activeEditor.IsReadOnly=!CanEdit;}
  bool needsLogin,voluntarySignOut;
  ExteriorSheet? accountPage;
  void SessionEnded()
  {
   if(api.HasSession)return; // A late failure from an older request cannot clear a new login.
-  if(activeEditor!=null)activeEditor.IsReadOnly=true;profile=null;needsLogin=!voluntarySignOut;SecureStorage.Remove("studio-session");
+  if(activeEditor!=null)activeEditor.IsReadOnly=true;profile=null;studioAccess=null;needsLogin=!voluntarySignOut;SecureStorage.Remove("studio-session");
   live?.Dispose();live=null;liveDocument=null;saveLabel.Text="Sesión finalizada · borrador local conservado";
   UpdateAccountHeader();if(initialized&&route=="home")Home();
  }
@@ -60,7 +62,7 @@ public partial class WorkbenchPage
      if(!SessionSafety.IsCurrent(session.Session,session.ExpiresAt))throw new IOException("No se recibió una sesión válida. Intenta entrar otra vez.");
      await SecureStorage.SetAsync("studio-session",JsonSerializer.Serialize(session));api.Session=session;needsLogin=false;
      try{await api.CompleteLogin(start.Id,proof,login.Token);}catch(Exception ex)when(ex is HttpRequestException or IOException or OperationCanceledException){}
-     profile=await api.Profile();await Navigation.PopToRootAsync();Home();
+     await RefreshStudioAccess();await Navigation.PopToRootAsync();Home();
     }catch(OperationCanceledException){status="Acceso cancelado. Puedes intentarlo otra vez.";}
     catch(StudioApiException ex)when(ex.Status==401){SessionEnded();status="No se completó la sesión. Intenta entrar otra vez.";}
     catch(Exception ex)when(ex is IOException or HttpRequestException){status=ex is StudioApiException apiError&&apiError.Status==403?"Esta cuenta no está autorizada para el estudio.":"No se completó el acceso. Revisa la conexión e inténtalo de nuevo.";}
@@ -73,7 +75,7 @@ public partial class WorkbenchPage
    body.Add(OutsideAccountText("Tus archivos y el acceso al estudio se guardan por separado.",12,Muted));body.Add(OutsideAccountText("Infinity Script · Android "+AppInfo.Current.VersionString,11,Muted));
   }
   Render();page.Body=Scroll(body);await Navigation.PushAsync(page); // Always expose sign-in before any network request.
-  if(api.HasSession)try{profile=await api.Profile();if(Navigation.NavigationStack.Contains(page))Render();}
+  if(api.HasSession)try{await RefreshStudioAccess();if(Navigation.NavigationStack.Contains(page))Render();}
   catch(StudioApiException ex)when(ex.Status==401){SessionEnded();status="Tu sesión terminó. Puedes iniciar de nuevo.";Render();}
   catch(Exception ex)when(ex is IOException or HttpRequestException){status="Sin conexión con el estudio. Puedes reintentar o entrar con otra cuenta.";Render();}
  }

@@ -86,7 +86,7 @@ public partial class MainWindow
         if(_live.Remove(session.Project.Id,out var live)){PersistLive(live);live.Socket?.Dispose();}
         var index=_sessions.IndexOf(session);session.Lock?.Dispose();_sessions.Remove(session);
         if(_sessions.Count==0){_session=new DocumentSession();_sessions.Add(_session);_session.Path=NewDraftPath();AcquireInitialLock();_dirty=true;RenderAll();SaveNow();}
-        else if(_session==session){_session=_sessions[Math.Clamp(index,0,_sessions.Count-1)];RenderAll();SaveStatus.Text=_session.SaveStatus;}
+        else if(_session==session){_session=_sessions[Math.Clamp(index,0,_sessions.Count-1)];RenderAll();RefreshDriveIndicator(_session);RefreshLivePanel();}
         RefreshTabs();SaveWorkspace();
     }
     private bool ImportWord(string path)
