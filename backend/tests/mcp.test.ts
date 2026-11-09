@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import {URL as NodeURL} from 'node:url';
+import {createApi} from '../src/index';
+import {allowedRedirect,MCP_ORIGIN,MCP_RESOURCE,pkce} from '../src/mcp-oauth';
+import {hash} from '../src/security';
+import {blockChanges,scriptElements,applyScript,scriptLines,wordSnapshot} from '../src/mcp-documents';
+import {unzipSync,strFromU8} from 'fflate';
+
+class Statement {
+ values:any[]=[];constructor(readonly db:DatabaseSync,readonly sql:string){}
+ bind(...values:any[]){this.values=values;return this;}
+ async first(){return this.db.prepare(this.sql).get(...this.values)??null;}
+ async all(){return {results:this.db.prepare(this.sql).all(...this.values),success:true};}
+ async run(){return {success:true,meta:{changes:this.db.prepare(this.sql).run(...this.values).changes}};}
+}
+function fixture(){
+ const db=new DatabaseSync(':memory:');db.exec('PRAGMA foreign_keys=ON');const migrations=new NodeURL('../migrations/',import.meta.url);
+ for(const name of readdirSync(migrations).filter(n=>n.endsWith('.sql')).sort())db.exec(readFileSync(new NodeURL(name,migrations),'utf8'));
+ const binding={prepare:(sql:string)=>new Statement(db,sql),batch:async(statements:Statement[])=>{db.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());db.exec('COMMIT');return r;}catch(e){db.exec('ROLLBACK');throw e;}}};
+ db.prepare('INSERT INTO users VALUES(?,?,?,?,1,1)').run('tester','tester@example.test','Verified tester','administrator');
+ let nonce='',sub='tester';
+ const env={DB:binding,DRIVE_WEB_CLIENT_ID:'fake-google-client',DRIVE_CLIENT_SECRET:'local-test-only',DRIVE_TOKEN_KEY:btoa('x'.repeat(32)),GOOGLE_CLIENT_ID:'fake-client'} as unknown as Env;
+ const api=createApi(async()=>({sub,email:sub+'@example.test',email_verified:true,nonce,name:'Verified tester'}),async()=>Response.json({id_token:'local-test-only'}));
+ async function call(path:string,body?:any,token?:string){const headers:any={};if(body instanceof URLSearchParams)headers['Content-Type']='application/x-www-form-urlencoded';else if(body!==undefined)headers['Content-Type']='application/json';if(token)headers.Authorization='Bearer '+token;return api.fetch!(new Request(MCP_ORIGIN+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:body instanceof URLSearchParams?body:JSON.stringify(body)}) as Request<unknown,IncomingRequestCfProperties>,env,{} as ExecutionContext) as Promise<Response>;}
+ async function authorize(scope='scripts:read scripts:write scripts:comment'){
+  const registered=await call('/oauth/register',{redirect_uris:['https://chatgpt.com/connector_platform_oauth_redirect'],token_endpoint_auth_method:'none',client_name:'Work <unsafe>'});assert.equal(registered.status,201);const client=await registered.json() as any;
+  const verifier='v'.repeat(64),params={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource:MCP_RESOURCE,response_type:'code',scope,state:'external-state',code_challenge:await pkce(verifier),code_challenge_method:'S256'};
+  const consent=await call('/oauth/authorize?'+new URLSearchParams(params)),html=await consent.text();assert.match(html,/Work &lt;unsafe&gt;/);assert.doesNotMatch(html,/Work <unsafe>/);
+  const id=/name="id" value="([^"]+)"/.exec(html)![1]!,secret=/name="consent" value="([^"]+)"/.exec(html)![1]!;
+  const accepted=await call('/oauth/consent',new URLSearchParams({id,consent:secret}));assert.equal(accepted.status,302);const google=new URL(accepted.headers.get('Location')!);nonce=google.searchParams.get('nonce')!;
+  const callback=await call('/v1/drive/oauth/callback?'+new URLSearchParams({state:google.searchParams.get('state')!,code:'fake-google-code'}));assert.equal(callback.status,302);const url=new URL(callback.headers.get('Location')!);
+  assert.equal(url.searchParams.get('iss'),MCP_ORIGIN);assert.equal(url.searchParams.get('state'),'external-state');
+  return {client,verifier,url};
+ }
+ return {db,env,call,authorize,setSub:(s:string)=>sub=s};
+}
+test('OAuth only allows exact ChatGPT callbacks or local Codex loopback',()=>{
+ for(const u of ['https://evil.test/callback','https://chatgpt.com.evil.test/connector_platform_oauth_redirect','https://chatgpt.com/connector_platform_oauth_redirect?next=evil','http://192.168.1.4/callback','http://localhost/other','https://user:pass@chatgpt.com/connector_platform_oauth_redirect'])assert.equal(allowedRedirect(u),false,u);
+ assert.equal(allowedRedirect('https://chatgpt.com/connector_platform_oauth_redirect'),true);assert.equal(allowedRedirect('http://127.0.0.1:4123/callback'),true);
+});
+test('MCP exposes discovery but requires authentication for tools',async()=>{
+ const f=fixture();const meta=await f.call('/.well-known/oauth-authorization-server');assert.equal((await meta.json() as any).authorization_response_iss_parameter_supported,true);
+ const denied=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'});assert.equal(denied.status,401);assert.match(denied.headers.get('WWW-Authenticate')!,/oauth-protected-resource\/mcp/);f.db.close();
+});
+test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, refresh and revocation',async()=>{
+ const f=fixture();const {client,verifier,url}=await f.authorize('scripts:read');const code=url.searchParams.get('code')!;assert.ok(code);
+ const base={grant_type:'authorization_code',client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource:MCP_RESOURCE,code,code_verifier:verifier};
+ assert.equal((await f.call('/oauth/token',new URLSearchParams({...base,code_verifier:'z'.repeat(64)}))).status,400);
+ assert.equal((await f.call('/oauth/token',new URLSearchParams({...base,resource:'https://evil.test'}))).status,400);
+ const issued=await f.call('/oauth/token',new URLSearchParams(base));assert.equal(issued.status,200);const token=await issued.json() as any;
+ assert.equal((await f.call('/oauth/token',new URLSearchParams(base))).status,400);
+ const stored=f.db.prepare('SELECT * FROM mcp_grants').get() as any;assert.notEqual(stored.access_hash,token.access_token);assert.notEqual(stored.refresh_hash,token.refresh_token);assert.equal(stored.access_hash,await hash(token.access_token));
+ assert.equal((await f.call('/v1/me',undefined,token.access_token)).status,401,'connector token cannot access general API/admin');
+ const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);assert.equal((await tools.json() as any).result.tools.length,6);
+ const edit=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'edit_script_blocks',arguments:{}}},token.access_token);assert.match(JSON.stringify(await edit.json()),/insufficient_scope/);
+ const refresh=new URLSearchParams({grant_type:'refresh_token',client_id:client.client_id,resource:MCP_RESOURCE,refresh_token:token.refresh_token});
+ const rotated=await f.call('/oauth/token',refresh);assert.equal(rotated.status,200);const next=await rotated.json() as any;
+ assert.equal((await f.call('/mcp',{jsonrpc:'2.0',id:3,method:'ping'},token.access_token)).status,401);
+ assert.equal((await f.call('/oauth/token',refresh)).status,400);
+ await f.call('/oauth/revoke',new URLSearchParams({client_id:client.client_id,token:next.refresh_token}));
+ assert.equal((await f.call('/mcp',{jsonrpc:'2.0',id:4,method:'ping'},next.access_token)).status,401);f.db.close();
+});
+test('Google identity outside studio allowlist never receives a connector code',async()=>{
+ const f=fixture();f.setSub('unknown');const a=await f.authorize();assert.equal(a.url.searchParams.get('error'),'access_denied');assert.equal(a.url.searchParams.has('code'),false);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM mcp_grants').get()!.n,0);f.db.close();
+});
+test('expired or disabled account cannot refresh',async()=>{
+ const f=fixture(),a=await f.authorize();const r=await f.call('/oauth/token',new URLSearchParams({grant_type:'authorization_code',client_id:a.client.client_id,redirect_uri:a.client.redirect_uris[0],resource:MCP_RESOURCE,code:a.url.searchParams.get('code')!,code_verifier:a.verifier}));const token=await r.json() as any;
+ // Downgrade first: the database deliberately protects the last administrator.
+ f.db.prepare("INSERT INTO users VALUES('other','other@example.test','Other','administrator',1,1)").run();f.db.prepare("UPDATE users SET active=0 WHERE sub='tester'").run();
+ const refresh=await f.call('/oauth/token',new URLSearchParams({grant_type:'refresh_token',client_id:a.client.client_id,resource:MCP_RESOURCE,refresh_token:token.refresh_token}));assert.equal(refresh.status,400);f.db.close();
+});
+test('block patches preserve identities and forbid arbitrary metadata or paths',()=>{
+ const fixtureDoc=JSON.parse(readFileSync(new NodeURL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+ const values=Object.fromEntries(Object.entries(scriptElements(fixtureDoc)).map(([key,value])=>[key,{value,revision:4}]));
+ const key=Object.keys(values).find(k=>k.startsWith('block:'))!,old=JSON.parse(values[key]!.value);
+ const change=blockChanges(values,[{key,base:4,fields:{Text:'Cambio & <seguro> 日本語'}}])[0]!;
+ const modified=JSON.parse(change.value);assert.equal(modified.Id,old.Id);assert.equal(modified.Kind,old.Kind);assert.equal(modified.SourceLines,null);
+ assert.throws(()=>blockChanges(values,[{key,base:4,fields:{Id:crypto.randomUUID()}}]));assert.throws(()=>blockChanges(values,[{key:'metadata',base:4,fields:{Text:'x'}}]));
+ const applied=applyScript(fixtureDoc,{...values,[key]:{value:change.value,revision:5}});assert.equal(applied.Id,fixtureDoc.Id);assert.equal(applied.Identity.ProjectId,fixtureDoc.Identity.ProjectId);
+ const zipped=unzipSync(wordSnapshot(applied)),xml=strFromU8(zipped['word/document.xml']!);assert.match(xml,/Cambio &amp; &lt;seguro&gt; 日本語/);assert.match(xml,/w:w="12240"/);assert.match(strFromU8(zipped['word/styles.xml']!),/Courier New/);
+ assert.deepEqual(wordSnapshot(applied),wordSnapshot(applied),'Word bytes remain stable for an unchanged revision');
+ assert.equal(scriptLines(applied).some(l=>l.Text==='Cambio & <seguro> 日本語'),true);
+});

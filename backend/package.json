@@ -11,6 +11,7 @@
     "db:local": "wrangler d1 migrations apply infinity-script-staging --local"
   },
   "dependencies": {
+    "fflate": "^0.8.3",
     "jose": "^6.2.15"
   },
   "devDependencies": {

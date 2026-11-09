@@ -10,6 +10,8 @@ import {administration,auditStatement,now,response,type User} from "./administra
 import {driveAdministration,driveCallback} from "./drive";
 import {projectStorage} from "./project-storage";
 import {androidReleases,R2ApkStore} from './android-releases';
+import {mcpOAuth,mcpGoogleCallback} from './mcp-oauth';
+import {mcp} from './mcp';
 
 // Public Google keys may be cached; no user/session data is held in module globals.
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -32,6 +34,9 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       const path = new URL(request.url).pathname;
+      if(path==='/mcp')return await mcp(request,env,googleFetch);
+      const connector=await mcpOAuth(request,env,path,verify,googleFetch);if(connector)return connector;
+      if(request.method==='GET'&&path==='/v1/drive/oauth/callback'&&new URL(request.url).searchParams.get('state')?.startsWith('mcp.'))return await mcpGoogleCallback(request,env,verify,googleFetch);
       if(request.method==="GET"&&path==="/v1/drive/oauth/callback"){if(new URL(request.url).searchParams.get("state")?.startsWith("mobile."))return await mobileCallback(request,env,verify,googleFetch);return await driveCallback(request,env,verify,googleFetch);}
       const mobile=await mobileAuth(request,env,path);if(mobile)return mobile;
       if (request.method === "GET" && path === "/health") return response({service:"infinity-script-api",stage:"staging",googleConfigured:!!env.GOOGLE_CLIENT_ID,centralSync:true,collaboration:false});

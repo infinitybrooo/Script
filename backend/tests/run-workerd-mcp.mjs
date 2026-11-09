@@ -1,0 +1,31 @@
+// Isolated loopback workerd + mocked Google/Drive. Does not use real accounts or files.
+import assert from 'node:assert/strict';
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
+import {randomUUID,createHash} from 'node:crypto';
+import WebSocket from 'ws';
+import {unzipSync,strFromU8} from 'fflate';
+const origin='http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+const projectId=doc.Identity.ProjectId,documentId=doc.Id,results=[],migrations=new URL('../migrations/',import.meta.url);
+const schema=readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync(new URL(f,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
+let response=await fetch(origin+'/__seed',{method:'POST',body:JSON.stringify({schema,project:projectId,document:documentId})});assert.equal(response.status,200,await response.text());
+response=await fetch(origin+'/__seed-work',{method:'POST',body:JSON.stringify(doc)});assert.equal(response.status,200,await response.text());
+const messages=[],socket=new WebSocket(origin.replace('http','ws')+`/v1/projects/${projectId}/documents/${documentId}/live`,{headers:{Authorization:'Bearer '+'a'.repeat(64)}});
+socket.on('message',b=>messages.push(JSON.parse(b)));await new Promise((resolve,reject)=>{socket.once('open',resolve);socket.once('error',reject);});
+async function call(name,args={},reader=false){const r=await fetch(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer mcp_'+(reader?'c':'b').repeat(64),'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args}})});assert.equal(r.status,200,await r.clone().text());const rpc=await r.json();return {error:rpc.result?.isError,value:JSON.parse(rpc.result.content[0].text)};}
+const projects=await call('studio_projects');assert.equal(projects.value[0].projectId,projectId);results.push('PASS connector lists only assigned studio projects');
+let read=await call('read_script',{projectId,documentId});assert.ok(!read.error);const block=read.value.scenes[0].Blocks[0];const originalId=block.Id;
+const args={projectId,documentId,requestId:randomUUID(),changes:[{key:block.key,base:block.base,fields:{Text:'Cambio de Work verificado ñ 日本語',Parenthetical:'con calma'}}]};
+const denied=await call('edit_script_blocks',args,true);assert.equal(denied.value.error,'editor_required');results.push('PASS reader cannot edit even with write scope');
+const edit=await call('edit_script_blocks',args);assert.ok(!edit.error,JSON.stringify(edit));assert.equal(edit.value.changeRegistered,true);assert.equal(edit.value.guardadoDrive,true,JSON.stringify(edit));results.push('PASS real RPC edits native block, records history and commits both files');
+for(let n=0;n<100&&!messages.some(m=>m.type==='snapshot'&&m.history?.some(h=>h.id===args.requestId));n++)await new Promise(r=>setTimeout(r,50));
+const broadcast=messages.find(m=>m.type==='snapshot'&&m.history?.some(h=>h.id===args.requestId));assert.ok(broadcast);assert.equal(broadcast.history.find(h=>h.id===args.requestId).author,'work-editor');results.push('PASS native WebSocket receives Work change with authenticated author');
+read=await call('read_script',{projectId,documentId});assert.equal(read.value.scenes[0].Blocks[0].Id,originalId);assert.equal(read.value.scenes[0].Blocks[0].Text,'Cambio de Work verificado ñ 日本語');
+const duplicate=await call('edit_script_blocks',args);assert.equal(duplicate.value.guardadoDrive,true);read=await call('read_script',{projectId,documentId});assert.equal(read.value.history.filter(h=>h.id===args.requestId).length,1);results.push('PASS retry uses same operation ID without duplicate history');
+const stale=await call('edit_script_blocks',{...args,requestId:randomUUID(),changes:[{...args.changes[0],fields:{Text:'Do not overwrite'}}]});assert.equal(stale.value.error,'revision_conflict_read_again');results.push('PASS stale revision cannot overwrite another change');
+const comment=await call('comment_script_change',{projectId,documentId,requestId:randomUUID(),target:args.requestId,text:'Nota de revisión desde Work',kind:'note'});assert.equal(comment.value.status,'accepted');results.push('PASS notes target native change history');
+const apiPath=`/v1/projects/${projectId}/documents/${documentId}`;
+const cgs=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});assert.equal(cgs.status,200);const raw=await cgs.text(),saved=JSON.parse(raw);assert.equal(saved.Id,documentId);assert.equal(createHash('sha256').update(raw).digest('hex'),edit.value.hash);assert.equal(saved.Scenes[0].Blocks[0].SourceLines,null);
+const word=await fetch(origin+apiPath+'/word',{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),bytes=new Uint8Array(await word.arrayBuffer());assert.equal(word.status,200);const zip=unzipSync(bytes);assert.match(strFromU8(zip['word/document.xml']),/Cambio de Work verificado ñ 日本語/);results.push('PASS API downloads complete native editable and Word with updated text and matching hash');
+await fetch(origin+'/__fail',{method:'POST',body:'{}'});const updated=read.value.scenes[0].Blocks[0],retryId=randomUUID();const partial=await call('edit_script_blocks',{projectId,documentId,requestId:retryId,changes:[{key:updated.key,base:updated.base,fields:{Text:'Cambio guardado tras reintento'}}]});assert.equal(partial.value.changeRegistered,true);assert.equal(partial.value.guardadoDrive,false);results.push('PASS failed Drive upload reports shared change recorded and Drive pending');
+const retry=await call('save_script',{projectId,documentId});assert.equal(retry.value.guardadoDrive,true,JSON.stringify(retry));results.push('PASS save_script retries incomplete pair without repeating the edit');
+socket.close();writeFileSync(process.argv[2]??'mcp-results.txt',results.join('\n')+'\nRESULT '+results.length+' checks passed (local workerd, mocked Google/Drive)\n');console.log(results.join('\n'));

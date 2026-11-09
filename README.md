@@ -54,6 +54,10 @@ La conexión pertenece al guion abierto. Muestra participantes y cambios con aut
 
 La implementación es incremental: **no es un CRDT carácter por carácter**, ni incluye cursores remotos. La prueba simultánea con Ramón y Ángel pasó para edición por elementos, comentarios, conflicto y reconexión; el cierre/reapertura de Drive se verificó tras corregir un falso conflicto de fecha en 1.3.2. Véase [la evidencia y sus límites](design/PRUEBA_SIMULTANEA_WINDOWS_1.3.2.md). La publicación en Drive mantiene su comprobación independiente de versiones. Véase el [alcance y las pruebas de 1.3.1](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
 
+## Work y guiones del estudio
+
+El [conector MCP de Infinity Script](design/CONECTOR_WORK_MCP.md) permite leer y editar bloques de los guiones registrados, con identidad Google, roles del estudio, historial nativo y publicación del editable y Word en Drive. Servidor: `https://infinity-script-api-staging.ramonhern11.workers.dev/mcp`. Cada cuenta de Work debe agregarlo y autorizar OAuth antes de usarlo. El conector de Cloudflare sirve para infraestructura; la escritura narrativa utiliza este acceso limitado.
+
 ## Android privado
 
 **APK publicada: 0.2.1 (versionCode 12).** Inicio adaptable a teléfono y tablet, controles compactos y mejoras de compatibilidad. Incluye las imágenes compartidas, el guardado automático y las actualizaciones privadas R2.

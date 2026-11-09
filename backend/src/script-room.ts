@@ -1,10 +1,42 @@
 import {DurableObject} from 'cloudflare:workers';
-import {fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
+import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
 import {applyElements,validateElements,type Elements} from './script-model';
 function preview(value:string){try{const v=JSON.parse(value);return String(v.Text??v.Heading??v.Title??'Estructura del guion actualizada').slice(0,1600);}catch{return 'Elemento actualizado';}}
 import {projectRole,canEdit,canComment,type Role} from './security';
+import {ApiError,hash} from './security';
 type Member={sub:string;name:string;sessionHash:string;project:string;document:string};
 export class ScriptRoom extends DurableObject<Env> {
+ async connectorSnapshot(m:Member){if(!await this.role(m))throw new ApiError(403,'project_not_authorized');return this.snapshot();}
+ async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>){
+  const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
+  if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(initial))throw new ApiError(400,'invalid_changes');
+  const digest=await hash(JSON.stringify(changes)),receipt=m.sub+':work:'+opId;
+  let status='invalid';this.ctx.storage.transactionSync(()=>{
+   const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
+   if(seen){status=seen.result===digest?'duplicate':'invalid';return;}
+   let current=this.snapshot().values;
+   if(!Object.keys(current).length)current=Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
+   // A native collaborator may have removed this block after Work read it.
+   const active=activeElements(current);if(changes.some(c=>!active[c.key])){status='conflict';return;}
+   const result=applyElements(current,changes);status=result.status;if(status!=='accepted')return;
+   // The initial snapshot and accepted edit commit together; failed edits initialize nothing.
+   for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
+   for(const c of changes)this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',c.key,c.value,c.base+1);
+   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(changes.map(c=>({key:c.key,before:preview(current[c.key]?.value??''),after:preview(c.value),source:'ChatGPT Work'}))));
+   this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
+  });
+  if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});
+  return {status,...this.snapshot()};
+ }
+ async connectorComment(m:Member,id:string,target:string,text:string,kind:string){
+  const role=await this.role(m);if(!role||!canComment(role))throw new ApiError(403,'commenter_required');
+  if(!/^[a-f0-9-]{36}$/.test(id)||!['comment','note'].includes(kind)||!text.trim()||text.length>3000)throw new ApiError(400,'invalid_comment');
+  if(!this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? AND kind=?',target,'change').toArray().length)throw new ApiError(404,'change_missing');
+  const receipt=m.sub+':work-comment:'+id,digest=await hash(JSON.stringify({target,text,kind}));let status='accepted';
+  this.ctx.storage.transactionSync(()=>{const old=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(old){status=old.result===digest?'duplicate':'invalid';return;}
+   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',id,Date.now(),m.name,m.sub,kind,target,text.trim());this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
+  });if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status};
+ }
  constructor(ctx:DurableObjectState,env:Env){super(ctx,env);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
  async checkDriveSave(m:Member,fingerprint:string,raw:string){const access=await this.role(m);if(!access||!canEdit(access))return false;const values=this.snapshot().values;return raw.length<=5*1024*1024&&Object.keys(values).length>0&&matchesSharedDocument(raw,values,m.project,m.document)&&await fingerprintElements(values)===fingerprint;}
  async confirmDriveSave(m:Member,fingerprint:string,hash:string){const access=await this.role(m);if(!access||!canEdit(access)||!/^[a-f0-9]{64}$/.test(fingerprint))return;const row=await this.env.DB.prepare('SELECT hash,updated_at FROM api_documents WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{hash:string;updated_at:number}>();if(!row||row.hash!==hash)return;this.ctx.storage.sql.exec('INSERT INTO drive_checkpoint VALUES(1,?,?,?) ON CONFLICT(slot) DO UPDATE SET hash=excluded.hash,fingerprint=excluded.fingerprint,at=excluded.at',hash,fingerprint,row.updated_at);await this.sendAll({type:'drive',drive:{hash,fingerprint,at:row.updated_at}});}
