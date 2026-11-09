@@ -2,6 +2,8 @@ using System.Text.Json;
 namespace CheatGuys.Script.Core;
 public static class SharedScript
 {
+    // The server accepts at most 500 changes. Publish layout after its new nodes exist.
+    public static string[] BatchKeys(IEnumerable<string> keys)=>keys.OrderBy(k=>k=="layout"?1:0).Take(500).ToArray();
     public static string Fingerprint(Dictionary<string,string> values)
     {
         var text=string.Concat(values.OrderBy(p=>p.Key,StringComparer.Ordinal).Select(p=>$"{p.Key.Length}:{p.Key}{p.Value.Length}:{p.Value}"));

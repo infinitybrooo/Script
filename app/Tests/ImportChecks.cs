@@ -22,6 +22,28 @@ static class ImportChecks
         check(analysis.Project.Scenes[0].Blocks.Single(b=>b.Id==q.BlockId).CharacterId=="akane","la clasificación del usuario decide la identidad del diálogo");
         ImportReview.Resolve(analysis.Project,analysis.Questions[0],ImportRole.Action);
         check(analysis.Project.Scenes[0].Blocks[0].Text.Contains("INVITADO\nMi parlamento."),"reclasificar como acción conserva el texto del encabezado y parlamento");
+        var chapter=new ScriptProject {Title="Título oficial",Season=2,Episode="03",Authors="Autor oficial",
+            Identity=new(){ProjectId=Guid.NewGuid(),Category=ScriptCategory.Episode,Season=2,Episode="03"},
+            Characters=[new(){Id="akane",Name="AKANE",Notes="Ficha conservada"}],
+            Scenes=[new(){Heading="INT. CASA — DÍA",Blocks=[new(){Text="Original"},new(){Text="Sin cambios"}]}]};
+        var chapterId=chapter.Id;var sceneId=chapter.Scenes[0].Id;var blockId=chapter.Scenes[0].Blocks[0].Id;
+        var unchangedId=chapter.Scenes[0].Blocks[1].Id;
+        var incoming=new ScriptProject {Title="Nombre del Word",Season=4,Episode="99",SourceFileName="revision.docx",
+            Characters=[new(){Id="akane",Name="AKANE",Notes="No sustituir ficha"},new(){Id="invitado",Name="INVITADO"}],
+            Scenes=[new(){Heading="INT. CASA — DÍA",Blocks=[new(){Text="Texto revisado"},new(){Text="Sin cambios"},new(){Text="Nuevo párrafo"}]}]};
+        var originalImport=ProjectCodec.Encode(incoming);var previous=ProjectCodec.Clone(chapter);
+        WordChapterUpdate.Apply(chapter,incoming);
+        check(chapter.Id==chapterId&&chapter.Identity!.ProjectId==previous.Identity!.ProjectId&&chapter.Title==previous.Title&&chapter.Season==2&&chapter.Episode=="03"&&chapter.Authors==previous.Authors,"actualizar desde Word conserva identidad, proyecto y datos del capítulo elegido");
+        check(chapter.Scenes[0].Id==sceneId&&chapter.Scenes[0].Blocks[0].Id==blockId&&chapter.Scenes[0].Blocks[1].Id==unchangedId&&chapter.Scenes[0].Blocks[0].Text=="Texto revisado","actualización conserva IDs de escena y bloques reconocidos con texto nuevo");
+        check(chapter.Characters.Single(c=>c.Id=="akane").Notes=="Ficha conservada"&&chapter.Characters.Any(c=>c.Id=="invitado")&&chapter.SourceFileName=="revision.docx","actualización conserva fichas e incorpora personajes y procedencia del Word");
+        check(ProjectCodec.Encode(incoming)==originalImport&&previous.Scenes[0].Blocks[0].Text=="Original","actualización no modifica el Word convertido ni el respaldo anterior");
+        check(SharedScript.Apply(previous,SharedScript.Elements(chapter)).Scenes[0].Blocks[0].Text=="Texto revisado","contenido importado compatible con el motor compartido existente");
+        var pendingKeys=new[]{"layout"}.Concat(Enumerable.Range(0,1200).Select(i=>"block:"+i)).ToList();
+        var batches=new List<string[]>();while(pendingKeys.Count>0){var batch=SharedScript.BatchKeys(pendingKeys);batches.Add(batch);pendingKeys.RemoveAll(batch.Contains);}
+        check(batches.Count==3&&batches.All(b=>b.Length<=500)&&batches[^1][^1]=="layout","importaciones grandes respetan el límite compartido de 500 elementos y envían la estructura al final");
+        var inserted=ProjectCodec.Clone(incoming);inserted.Scenes[0].Blocks.Insert(0,new(){Text="Al principio"});
+        WordChapterUpdate.Apply(chapter,inserted);
+        check(chapter.Scenes[0].Blocks[2].Id==unchangedId&&ProjectCodec.Clone(chapter).Scenes.Count==1,"insertar párrafos conserva la identidad de los párrafos intactos sin IDs duplicados");
         var technical=Word("tecnico",P("01.01 INT. SALA — DÍA")+P("RECURSO SUBJETIVO")+P("Una imagen de ensayo."));
         var tech=ImportReview.Analyze(technical,cast).Project!;
         check(!tech.Scenes[0].Blocks.Any(b=>b.Kind==BlockKind.Dialogue),"un rótulo técnico no se confunde con un personaje");

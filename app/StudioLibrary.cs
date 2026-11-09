@@ -82,6 +82,10 @@ public partial class MainWindow
             {
                 var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar una copia a "+project.Name};if(pick.ShowDialog(this)!=true)return false;source=pick.FileName;
                 parsed=ReadForLibrary(source,project.Characters);if(parsed==null)return false;
+                if(WordFormats.Contains(Path.GetExtension(source).ToLowerInvariant())){
+                    var existing=ChooseWordChapter(out var chapter,project.ProjectId);if(existing==null)return false;
+                    if(existing==true)return ImportIntoExistingChapter(parsed,source,chapter!);
+                }
             }
             var metadata=new LibraryMetadataWindow(project.Name,parsed,source){Owner=this};if(metadata.ShowDialog()!=true)return false;
             var path=parsed==null?Catalog.CreateDocument(project.ProjectId,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode):Catalog.Import(project.ProjectId,parsed,source!,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode);
@@ -131,7 +135,9 @@ public partial class MainWindow
     private void ImportIndependent()
     {
         var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar guion independiente · original intacto"};if(pick.ShowDialog(this)!=true)return;
-        try{var doc=ReadForLibrary(pick.FileName,[]);if(doc==null)return;var metadata=new LibraryMetadataWindow("Documento independiente",doc,pick.FileName){Owner=this};if(metadata.ShowDialog()!=true)return;doc.Title=metadata.DocumentTitle;doc.Identity=new(){Category=metadata.Category,Season=metadata.Season,Episode=metadata.Episode};doc.Season=metadata.Season??1;doc.Episode=metadata.Episode;var analysis=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(analysis);if(target!=null)CommitImport(analysis,pick.FileName,target);}
+        try{var doc=ReadForLibrary(pick.FileName,[]);if(doc==null)return;
+            if(WordFormats.Contains(Path.GetExtension(pick.FileName).ToLowerInvariant())){var existing=ChooseWordChapter(out var chapter);if(existing==null)return;if(existing==true){ImportIntoExistingChapter(doc,pick.FileName,chapter!);return;}}
+            var metadata=new LibraryMetadataWindow("Documento independiente",doc,pick.FileName){Owner=this};if(metadata.ShowDialog()!=true)return;doc.Title=metadata.DocumentTitle;doc.Identity=new(){Category=metadata.Category,Season=metadata.Season,Episode=metadata.Episode};doc.Season=metadata.Season??1;doc.Episode=metadata.Episode;var analysis=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(analysis);if(target!=null)CommitImport(analysis,pick.FileName,target);}
         catch(Exception ex){Error("No se pudo importar una copia.",ex);}
     }
 }

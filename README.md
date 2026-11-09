@@ -4,15 +4,15 @@ Editor nativo de guiones para **Infinity Brothers Studios**, con biblioteca mult
 
 ## Descargar e instalar
 
-**Windows actual: 1.4.0.** Corrige la superposición de retratos e iniciales, sincroniza imágenes de proyectos y personajes y adapta el logo a cada uso y densidad. [Cambios y comprobaciones](design/IMAGENES_COMPARTIDAS_0.2.0_1.4.0.md).
+**Windows local: 1.4.1.** Añade importación de Word como capítulo nuevo o actualización de uno existente. La base 1.4.0 corrige la superposición de retratos e iniciales, sincroniza imágenes de proyectos y personajes y adapta el logo a cada uso y densidad. [Cambios y comprobaciones](design/IMAGENES_COMPARTIDAS_0.2.0_1.4.0.md).
 
-El instalador 1.4.0 actualiza la instalación existente y conserva la biblioteca local. La aplicación de Windows todavía no tiene un actualizador OTA propio.
+El instalador publicado 1.4.0 actualiza la instalación existente y conserva la biblioteca local. La aplicación de Windows todavía no tiene un actualizador OTA propio.
 
 - [Descargar instalador Windows x64](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.4.0-Setup.exe)
 - [Abrir la página del instalador en GitHub](downloads/Infinity-Brothers-Script-Editor-1.4.0-Setup.exe)
 - [Comprobar SHA-256](downloads/SHA256SUMS.txt)
 
-Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.4.0 se instaló y verificó en la PC de desarrollo.
+Este repositorio y la descarga son **privados**. Inicia sesión en GitHub con una cuenta que tenga acceso al repositorio. El instalador instala o actualiza el programa en Windows; no es una edición portable. La actualización 1.4.1 se instaló y verificó en la PC de desarrollo.
 
 ## Escribir y organizar
 
@@ -56,7 +56,7 @@ La implementación es incremental: **no es un CRDT carácter por carácter**, ni
 
 ## Android privado
 
-**APK privada actual: 0.2.1 (versionCode 12).** Inicio adaptable a teléfono y tablet, controles compactos y mejoras de compatibilidad. Incluye las imágenes compartidas, el guardado automático y las actualizaciones privadas R2.
+**APK publicada: 0.2.1 (versionCode 12).** Inicio adaptable a teléfono y tablet, controles compactos y mejoras de compatibilidad. Incluye las imágenes compartidas, el guardado automático y las actualizaciones privadas R2.
 
 - [Carpeta de APK en el Drive oficial](https://drive.google.com/drive/folders/1Izyob6wbgn5okvizeSNhSiz-0TMPqJjV): instalador, SHA-256 y guía.
 - [Descargar APK privada 0.2.1](https://drive.google.com/file/d/1RHgInx8grxo6oQ_LQypAZ-aIIaR9nSW8/view): 64.951.730 bytes; acceso con la cuenta oficial del estudio. Instalar sobre la anterior sin desinstalarla.
@@ -82,7 +82,7 @@ Requisitos: Windows, SDK .NET 10 y NuGet; Inno Setup para generar el instalador.
 dotnet build app/CheatGuys.Script.csproj -c Release
 dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
 dotnet run --project app/CheatGuys.Script.csproj
-dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.4.0
+dotnet publish app/CheatGuys.Script.csproj -c Release -r win-x64 --self-contained true -o ../../outputs/cheatguys-script/Windows-1.4.1
 ```
 
 `installer.iss` empaqueta esa publicación. Para revisar las rutas Android de esta PC: `./tools/Check-AndroidEnvironment.ps1`.
@@ -100,3 +100,9 @@ Los cambios se trabajan localmente y se respaldan mediante commits. Documentaci�
 - [Drive API y sus límites](design/DRIVE_API_1.2.3.md).
 - [Colaboración nativa, perfil e historial](design/EDITOR_NATIVO_COMPARTIDO_1.3.1.md).
 
+
+### Importar una revisión de Word
+
+Al importar un Word reconocido como guion, se puede crear un capítulo nuevo o elegir un capítulo existente de la lista ordenada por proyecto, temporada y episodio. Actualizar conserva su DocumentId y clasificación, respalda el contenido anterior y utiliza la confirmación compartida y el guardado por API de Drive. El Word original no se modifica. Una sesión caducada, un conflicto o una falta de conexión impiden reemplazar sin verificar la versión compartida.
+
+Windows 1.4.1 está instalado en la PC de desarrollo. Android 0.2.2 (13) está compilado, firmado con el certificado original y verificado en R2 privado; su activación OTA está pendiente de renovar la sesión de administrador. El instalador Windows enlazado arriba continúa siendo el último paquete distribuido (1.4.0).

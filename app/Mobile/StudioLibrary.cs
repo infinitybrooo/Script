@@ -21,19 +21,19 @@ public partial class WorkbenchPage
   await Load();
  }
 
- async Task OpenStudioDocument(RemoteDocument row)
+ async Task<bool> OpenStudioDocument(RemoteDocument row)
  {
   var downloaded=await api.Download(row);var existing=workspace.Documents().FirstOrDefault(d=>d.Document.Id==downloaded.Id).Document;
   if(existing!=null&&!ProjectEquivalence.SameContent(existing,downloaded)){
    var cached=workspace.Remote(downloaded.Id);
    if(cached==null||StudioClient.Hash(ProjectCodec.Encode(existing))!=cached.Hash){
     var choice=await AskChoice("Hay una copia diferente en el teléfono","Cancelar",null,"Abrir mi copia local","Respaldar local y abrir Drive");
-    if(choice=="Abrir mi copia local"){if(await Open(existing))await Navigation.PopToRootAsync();return;}
-    if(choice!="Respaldar local y abrir Drive")return;
+    if(choice=="Abrir mi copia local"){if(!await Open(existing))return false;await Navigation.PopToRootAsync();await ConnectLive();return true;}
+    if(choice!="Respaldar local y abrir Drive")return false;
     var backup=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+existing.Id+".cgs.json");Directory.CreateDirectory(System.IO.Path.GetDirectoryName(backup)!);ProjectStore.Save(backup,existing);
    }
   }
-  if(!await Open(downloaded))return;workspace.RememberRemote(downloaded.Id,row);Flush();await Navigation.PopToRootAsync();await ConnectLive();
+  if(!await Open(downloaded))return false;workspace.RememberRemote(downloaded.Id,row);Flush();await Navigation.PopToRootAsync();await ConnectLive();return true;
  }
 
 }

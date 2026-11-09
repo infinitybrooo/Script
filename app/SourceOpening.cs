@@ -25,6 +25,8 @@ public partial class MainWindow
     {
         if(analysis.Project==null)throw new InvalidDataException("No hay un guion para convertir.");
         SourceExport.ValidateDestination(source,destination);destination=Path.GetFullPath(destination);
+        if(Catalog.Read().SelectMany(p=>p.Documents).Any(d=>Path.GetFullPath(d.Location).Equals(destination,StringComparison.OrdinalIgnoreCase)))
+            throw new IOException("Ese archivo pertenece a un capítulo registrado. Elige Actualizar capítulo existente para conservar su identificador.");
         var next=new DocumentSession {Project=analysis.Project,Path=destination};next.Lock=LockFor(destination);
         try{next.DiskHash=LinkedProject.Save(destination,next.Project,LinkedProject.Fingerprint(destination));}
         catch{next.Lock.Dispose();throw;}
