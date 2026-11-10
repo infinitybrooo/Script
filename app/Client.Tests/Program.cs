@@ -8,6 +8,23 @@ w.Change(d=>d.Scenes.Add(new(){Blocks=[new(){Text="Segunda escena"}]}));var sour
 var docx=Path.Combine(root,"export.docx");DocxWriter.Docx(w.Document,cast,docx);using(var zip=ZipFile.OpenRead(docx)){Check(zip.GetEntry("word/document.xml")!=null&&zip.GetEntry("word/styles.xml")!=null,"Portable Word package generated");using var reader=new StreamReader(zip.GetEntry("word/document.xml")!.Open());Check(reader.ReadToEnd().Contains("Segunda escena"),"Word contains the current merged text");}
 Check(MarkdownExport.Write(w.Document,cast).Contains(w.Document.Id.ToString()),"Markdown carries editable identity");Check(w.Documents().Count()==1,"Workspace lists only CGS documents");
 var live=new LiveSession(Path.Combine(root,"live.json"));var elements=SharedScript.Elements(w.Document);var values=elements.ToDictionary(e=>e.Key,e=>new{value=e.Value,revision=1});var snapshot=JsonSerializer.SerializeToElement(new{type="snapshot",values,history=Array.Empty<object>()});await live.Accept(snapshot,w.Document,false);Check(live.Ready&&!live.Pending,"Live snapshot establishes semantic bases");w.Change(d=>d.Scenes[0].Blocks[0].Text="Edición local");live.Capture(w.Document);Check(live.Pending,"Local semantic edit records pending base");live.Dispose();var recovered=new LiveSession(Path.Combine(root,"live.json"));Check(recovered.Pending,"Pending collaborative bases survive restart");recovered.Dispose();
+// Work uses compact JSON, while native block serialization is indented.
+using(var workLive=new LiveSession(Path.Combine(root,"work-format.json"))){
+ var native=SharedScript.Elements(w.Document!);var wire=native.ToDictionary(p=>p.Key,p=>JsonSerializer.Serialize(JsonDocument.Parse(p.Value).RootElement));
+ var remoteValues=wire.ToDictionary(p=>p.Key,p=>new{value=p.Value,revision=3});
+ await workLive.Accept(JsonSerializer.SerializeToElement(new{type="snapshot",values=remoteValues,history=Array.Empty<object>()}),w.Document!,false);
+ workLive.Capture(w.Document!);Check(!workLive.Pending&&!workLive.Conflict,"Work JSON formatting creates no phantom local edit");
+ Check(workLive.Fingerprint(w.Document!)==SharedScript.Fingerprint(wire),"Drive fingerprint preserves Work wire representation");
+ var stalePath=Path.Combine(root,"work-stale-conflict.json");var opId=Guid.NewGuid();
+ File.WriteAllText(stalePath,JsonSerializer.Serialize(new{known=remoteValues,bases=wire.ToDictionary(p=>p.Key,p=>0),operation=new{type="edit",opId,changes=new[]{new{key=wire.Keys.First(),@base=0,value=wire.Values.First()}}},comments=new{}}));
+ using(var stale=new LiveSession(stalePath)){
+  await stale.Accept(JsonSerializer.SerializeToElement(new{type="ack",opId,status="conflict",values=remoteValues,history=Array.Empty<object>()}),w.Document!,true);
+  await stale.Accept(JsonSerializer.SerializeToElement(new{type="snapshot",values=remoteValues,history=Array.Empty<object>()}),w.Document!,true);
+  Check(!stale.Conflict&&!stale.Pending,"Refreshing an identical Work revision clears a persisted phantom conflict");
+ }
+
+ var changed=ProjectCodec.Clone(w.Document!);changed.Scenes[0].Blocks[0].Text+=" cambio real";workLive.Capture(changed);Check(workLive.Pending,"Real text edits remain pending after semantic comparison");
+}
 var remote=new RemoteDocument(Guid.NewGuid().ToString(),p.Id.ToString(),"hash","fixture",1);w.RememberRemote(p.Id,remote);Check(w.Remote(p.Id)==remote,"Drive base version persists separately from editor");
 var replacement=ProjectCodec.Clone(w.Document!);replacement.Title="Revisión descargada";w.Open(replacement);Check(ProjectStore.Read(w.PathFor(replacement.Id)).Title==replacement.Title,"Opening a replacement persists it before process exit");
 var remoteProject=Guid.NewGuid();replacement.Identity=new(){ProjectId=remoteProject,Season=1,Episode="01",Category=ScriptCategory.Episode};

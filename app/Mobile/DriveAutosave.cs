@@ -16,7 +16,7 @@ public partial class WorkbenchPage
   return state;
  }
  void MarkDriveChanged(){if(workspace.Document?.Identity?.ProjectId!=null)DriveState(Doc).MarkChanged(DateTimeOffset.UtcNow);}
- void ApplyDriveReceipt(){if(workspace.Document?.Identity?.ProjectId!=null&&DriveState(Doc).Pending&&live?.DriveReceipt is {} receipt&&!live.Pending&&!live.Conflict&&!File.Exists(workspace.PathFor(Doc.Id)+".pending")&&receipt.Fingerprint==SharedScript.Fingerprint(SharedScript.Elements(Doc)))DriveState(Doc).Confirm(DriveState(Doc).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
+ void ApplyDriveReceipt(){if(workspace.Document?.Identity?.ProjectId!=null&&DriveState(Doc).Pending&&live?.DriveReceipt is {} receipt&&!live.Pending&&!live.Conflict&&!File.Exists(workspace.PathFor(Doc.Id)+".pending")&&receipt.Fingerprint==live.Fingerprint(Doc))DriveState(Doc).Confirm(DriveState(Doc).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
  string DriveLabel()=>workspace.Document is not {Identity.ProjectId:not null} doc?workspace.Status:DriveState(doc).Label;
  void RefreshSaveIndicator(){ApplyDriveReceipt();var label=DriveLabel();var changed=saveLabel.Text!=label;saveLabel.Text=label;if(homeSaveStatus!=null&&homeSaveId==workspace.Document?.Id)homeSaveStatus.Text=label;saveLabel.TextColor=workspace.Document?.Identity?.ProjectId!=null&&!DriveState(Doc).Pending?Color.FromArgb("#95DBB5"):Muted;if(changed)refreshHistory?.Invoke();}
 
@@ -41,7 +41,16 @@ public partial class WorkbenchPage
    if(live.Conflict)throw new IOException("conflicto; conserva ambas versiones");
    if(live.Pending)throw new IOException("esperando confirmación compartida");
    var snapshot=ProjectCodec.Clone(Doc);var signature=state.Current;
-   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,SharedScript.Fingerprint(SharedScript.Elements(snapshot)));
+   // A Work revision can already be in Drive while this device still remembers the old hash.
+   // Confirm only after downloading and comparing the complete document (including profiles).
+   if(live.DriveReceipt is {} confirmed&&confirmed.Fingerprint==live.Fingerprint(snapshot)){
+    var latest=(await api.Documents(snapshot.Identity!.ProjectId!.Value.ToString())).SingleOrDefault(r=>r.Document_id==id.ToString());
+    if(latest!=null&&latest.Hash==confirmed.Hash&&ProjectEquivalence.SameContent(snapshot,await api.Download(latest))){
+     workspace.RememberRemote(id,latest);state.Confirm(signature,DateTimeOffset.FromUnixTimeSeconds(latest.Updated_at));
+     if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");return !state.Pending;
+    }
+   }
+   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot));
    workspace.RememberRemote(id,row);
    state.Confirm(signature,row.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(row.Updated_at):DateTimeOffset.UtcNow);if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
    return !state.Pending;
