@@ -6,6 +6,18 @@ import {projectRole,canEdit,canComment,type Role} from './security';
 import {ApiError,hash} from './security';
 type Member={sub:string;name:string;sessionHash:string;project:string;document:string};
 export class ScriptRoom extends DurableObject<Env> {
+ // Replays an immutable creation already authorized and reserved in D1, including on read/recovery.
+ async connectorCreate(m:Member,opId:string,values:Record<string,string>,author:string,sub:string,at:number){
+  if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
+  if(!validateElements(values)||!/^[a-f0-9-]{36}$/.test(opId))throw new ApiError(400,'invalid_creation');
+  const digest=await hash(JSON.stringify(values)),receipt='create:'+opId;let status='accepted';
+  this.ctx.storage.transactionSync(()=>{
+   const old=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(old){status=old.result===digest?'duplicate':'invalid';return;}
+   if(!this.ctx.storage.sql.exec('SELECT key FROM elements LIMIT 1').toArray().length)for(const [key,value] of Object.entries(values))this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,1)',key,value);
+   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,at,author,sub,'change',null,JSON.stringify([{key:'metadata',before:'Guion inexistente',after:JSON.parse(values.metadata!).Title,source:'ChatGPT Work · creación de guion'}]));
+   this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
+  });if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status};
+ }
  async connectorImport(m:Member,opId:string,expected:string,values:Record<string,string>,metadata:Record<string,unknown>,initial:Record<string,string>){
   const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
   if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(values)||!validateElements(initial)||!(/^[a-f0-9]{64}$/.test(expected)))throw new ApiError(400,'invalid_revision');
