@@ -57,13 +57,14 @@ public partial class MainWindow : Window
         CharacterPicker.ItemsSource = _characters; CharacterPicker.SelectedIndex = 0;
         SeasonPicker.ItemsSource = new[] {1,2,3,4}; SeasonPicker.SelectedItem = 1;
         _rendering = false;
-        InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeNativeCollaboration();InitializeDriveAutosave();
+        InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeStudioAccessWatch();InitializeNativeCollaboration();InitializeDriveAutosave();
         Directory.CreateDirectory(_local);
         _autosave.Tick += (_, _) => SavePendingSessions();
         PreviewKeyDown += GlobalKeys;
         Closing += OnClosing;
         Loaded += async (_, _) =>
         {
+            if(args.Length==2&&args[0]=="--verify-studio-access"){await VerifyStudioAccess(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-word-chapter"){VerifyWordChapter(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-presentation"){await VerifyPresentation(args[1]);Close();return;}
@@ -317,7 +318,7 @@ public partial class MainWindow : Window
         FileStream? nextLock=null;
         try
         {
-            nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;
+            nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;if(candidate.Identity?.ProjectId is Guid studioId&&!RequireStudioProject(studioId,!quiet)){nextLock.Dispose();return false;}
             var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+Path.GetFileName(path)};
             if(next.Project.Identity?.ProjectId is Guid pictureProject&&Catalog.Read().FirstOrDefault(p=>p.ProjectId==pictureProject) is {} pictureCatalog)foreach(var c in next.Project.Characters)if(pictureCatalog.CharacterImageVersions.ContainsKey(c.Id))c.ReferenceImageBase64=pictureCatalog.Characters.FirstOrDefault(x=>x.Id==c.Id)?.ReferenceImageBase64;
             AttachSession(next);Remember(next);if(!_verificationMode&&next.Project.Identity?.ProjectId is Guid autoProject&&Production(autoProject)?.Mode=="api")_ = ConnectOpenedStudio(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;

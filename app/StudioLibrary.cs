@@ -8,7 +8,7 @@ namespace CheatGuys.Script;
 public partial class MainWindow
 {
     internal ExteriorLibraryState ExteriorNavigation {get;}=new();
-    internal IReadOnlyList<RecentScript> ExteriorRecent=>_preferences.Recent;
+    internal IReadOnlyList<RecentScript> ExteriorRecent=>_preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList();
     internal StudioIdentity? ExteriorIdentity=>_profile;
     internal FrameworkElement ExteriorAvatar(int size){var view=(Border)Avatar(_profile,size);_ = LoadPhoto(_profile,view);return view;}
     internal void ShowExteriorAdministration(string section)
@@ -19,6 +19,7 @@ public partial class MainWindow
     internal async void ShowExteriorAccount(){new ExteriorAccountWindow(_identityAccount,()=>ShowExteriorAdministration("Proyectos")){Owner=this}.ShowDialog();await RefreshProfile();if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();}
     internal void ShowExteriorCharacter(StudioProject project,string id)
     {
+        if(!RequireStudioProject(project.ProjectId))return;
         var browser=new CharacterBrowser(project.Characters,1,[],_=>{},()=>false,id,c=>Catalog.SaveCharacter(project.ProjectId,c),new ScriptProject{Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();
     }
     private StudioCatalog? _studioCatalog;
@@ -38,6 +39,7 @@ public partial class MainWindow
     }
     private void ShowStudioHome()
     {
+        RequireStudioProject(notify:false);
         ProfileButton.Visibility=Visibility.Collapsed;
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
@@ -51,10 +53,12 @@ public partial class MainWindow
     private void ShowStudioAccount()
     {
         new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this}.ShowDialog();
+        if(_project.Identity?.ProjectId is Guid locked&&!RequireStudioProject(locked,false)){ShowStudioHome();return;}
         if(!_isClosing&&IsLoaded&&!Dispatcher.HasShutdownStarted&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
     }
     private void HideHome()
     {
+        if(_project.Identity?.ProjectId is Guid id&&!RequireStudioProject(id))return;
         ProfileButton.Visibility=Visibility.Visible;
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();
         if(Selected!=null)FocusContinuous(Selected.Id);
@@ -63,18 +67,20 @@ public partial class MainWindow
     {
         ProfileButton.Visibility=Visibility.Collapsed;
         HomeSurface.Content=new RecentDocumentsView(
-            _sessions.Where(s=>s.Path.Length>0).Select(s=>new RecentScript(s.Path,s.Project.Title,s.Project.Scenes.Count,DateTimeOffset.Now)).ToList(),
-            _preferences.Recent,_preferences.WorkFolder,path=>OpenProject(path),()=>New_Click(this,new()),
+            _sessions.Where(s=>s.Path.Length>0&&CanShowRecent(s.Path)).Select(s=>new RecentScript(s.Path,s.Project.Title,s.Project.Scenes.Count,DateTimeOffset.Now)).ToList(),
+            _preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList(),_preferences.WorkFolder,path=>OpenProject(path),()=>New_Click(this,new()),
             ()=>{var pick=new OpenFileDialog {Filter=SourceFilter,Multiselect=true};if(pick.ShowDialog(this)!=true)return false;var opened=false;foreach(var path in pick.FileNames)opened|=OpenProject(path);return opened;},
             ()=>{var pick=new OpenFolderDialog {Title="Carpeta de trabajo"};if(pick.ShowDialog(this)==true){_preferences.WorkFolder=pick.FolderName;SavePreferences();}return _preferences.WorkFolder;},HideHome,ShowStudioHome);
     }
 
     private void ShowProjectCharacters(StudioProject project)
     {
+        if(!RequireStudioProject(project.ProjectId))return;
         var browser=new CharacterBrowser(project.Characters,1,[],_=>{},()=>false,null,c=>Catalog.SaveCharacter(project.ProjectId,c),new ScriptProject {Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();RenderAll();
     }
     private bool CreateLibraryDocument(StudioProject project,bool import)
     {
+        if(!RequireStudioProject(project.ProjectId))return false;
         try
         {
             ScriptProject? parsed=null;string? source=null;
@@ -116,6 +122,7 @@ public partial class MainWindow
     }
     private void IncorporateActive()
     {
+        if(!RequireStudioProject())return;
         if(!_developmentLibrary){Error("Abre el modo de desarrollo local desde Inicio para administrar proyectos.");return;}
         var projects=Catalog.Read();if(projects.Count==0){Error("Crea primero un proyecto.");return;}
         var picker=new Window {Title="Incorporar copia del guion activo",Width=470,Height=260,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(picker);
