@@ -33,3 +33,15 @@ Worker independiente desplegado: versión `7c991b6e-4254-4e91-bc1b-03f4f950657a`
 CheatDelivery!, T2 E12: Word de 30 escenas frente a 17 escenas en el editable registrado. Preparación local validada: 1.337 bloques; conserva 16 IDs de escena y 585 IDs de bloque. Se comprobó la igualdad exacta y ordenada de los párrafos del cuerpo respecto al Word. La nota vocal de portada se conserva en Status. El archivo original permanece intacto.
 
 **Estado al guardar este documento:** la revisión real todavía NO se ha aplicado ni publicado. Se solicitó Actualizar herramientas en el complemento; este chat aún expone las seis herramientas anteriores, sin `import_script_revision`. Continuar en un turno con la herramienta disponible, releer el capítulo y verificar su base antes de importar. No usar escritura directa en Drive o SQL para simular una intervención de Work.
+
+## Corrección del descubrimiento del catálogo
+
+El siguiente turno seguía ofreciendo las seis herramientas antiguas. Se comprobó que el servidor exigía OAuth también para `initialize` y `tools/list`, lo que puede impedir la actualización del catálogo desde la administración de Work sin una cuenta seleccionada.
+
+Se permite consultar únicamente esos dos métodos con sus esquemas estáticos, sin datos de usuarios, proyectos ni guiones. Cada `tools/call` sigue requiriendo token válido, alcance y rol; `ping` también conserva su comprobación de sesión. Los esquemas incluyen `securitySchemes` y su equivalente `_meta.securitySchemes`; versión del servidor 1.1.0. No cambian credenciales ni permisos concedidos.
+
+Verificación: 67 pruebas unitarias y 13 comprobaciones de integración aprobadas nuevamente. La prueba de descubrimiento verifica que las siete herramientas rechazan invocaciones anónimas. En el servidor real se comprobó catálogo de siete herramientas y rechazo HTTP 401 de una importación sin autorización. Despliegue `bbf6338f-e1f9-4415-b1a1-52478c0ace9d`.
+
+Se volvió a solicitar Actualizar herramientas en Work después del despliegue. El turno de ejecución aún no incluye la función nueva; se pidió volver a abrir el chat para cargar el catálogo. La revisión narrativa continúa preparada y NO aplicada al capítulo real.
+
+Referencia del formato de autenticación por herramienta: [documentación oficial de OpenAI](https://developers.openai.com/plugins/build/auth).
