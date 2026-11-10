@@ -75,3 +75,9 @@ export function wordSnapshot(doc:Script):Uint8Array{
  const timestamp=Date.parse(doc.UpdatedAt)||Date.UTC(1980,0,1);
  return zipSync(files,{level:0,mtime:new Date(Math.max(Date.UTC(1980,0,1),Math.min(Date.UTC(2107,11,31),timestamp)))});
 }
+
+export function mergeImportMetadata(source:Script,metadata:Script){
+ const characters=[...source.Characters,...(metadata.Characters??[]).filter((c:any)=>!source.Characters.some((prior:any)=>prior.Id===c.Id))];
+ if(source.SourceSha256!==metadata.SourceSha256)Object.assign(source,metadata);
+ source.Characters=characters;return source;
+}

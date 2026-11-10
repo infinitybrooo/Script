@@ -3,7 +3,7 @@ import {response,now,type User} from './administration';
 import {documentSync} from './document-sync';
 import {activeElements,fingerprintElements} from './drive-checkpoint';
 import {mcpPrincipal,MCP_ORIGIN} from './mcp-oauth';
-import {applyScript,blockChanges,scriptElements,wordSnapshot,type Script} from './mcp-documents';
+import {mergeImportMetadata,applyScript,blockChanges,scriptElements,wordSnapshot,type Script} from './mcp-documents';
 import {limitAuthentication} from './auth-throttle';
 import {validateImportedRevision} from './script-import';
 
@@ -29,7 +29,7 @@ async function getDocument(env:Env,user:User,token:string,project:string,documen
  const source=JSON.parse(text) as Script;if(source.Id!==document||source.Identity?.ProjectId!==project||!Array.isArray(source.Scenes)||!source.Characters)throw new ApiError(409,'invalid_document');
  const member={sub:user.sub,name:user.display_name,sessionHash:await hash(token),project,document};
  const room=env.SCRIPT_ROOMS.getByName(project+':'+document),snapshot=await room.connectorSnapshot(member);
- if(snapshot.importMetadata)Object.assign(source,JSON.parse(snapshot.importMetadata));
+ if(snapshot.importMetadata)mergeImportMetadata(source,JSON.parse(snapshot.importMetadata));
  const values=Object.keys(snapshot.values).length?snapshot.values:Object.fromEntries(Object.entries(scriptElements(source)).map(([key,value])=>[key,{value,revision:0}]));
  return {row,role,source,member,room,snapshot,values,headers,path};
 }

@@ -6,7 +6,7 @@ import {URL as NodeURL} from 'node:url';
 import {createApi} from '../src/index';
 import {allowedRedirect,MCP_ORIGIN,MCP_RESOURCE,pkce} from '../src/mcp-oauth';
 import {hash} from '../src/security';
-import {blockChanges,scriptElements,applyScript,scriptLines,wordSnapshot} from '../src/mcp-documents';
+import {mergeImportMetadata,blockChanges,scriptElements,applyScript,scriptLines,wordSnapshot} from '../src/mcp-documents';
 import {unzipSync,strFromU8} from 'fflate';
 import {validateImportedRevision} from '../src/script-import';
 
@@ -103,4 +103,10 @@ test('block patches preserve identities and forbid arbitrary metadata or paths',
 test('typed subjective export generates readable boundaries without authored labels',()=>{
  const doc={Season:2,Episode:'12',Characters:[{Id:'momo',Name:'MOMO'}],Scenes:[{Heading:'INT. SALA — DÍA',Blocks:[{Id:'fixture',Kind:'Subjective',CharacterId:'momo',Mode:'Spoken',Text:'Imagen de prueba.',Cue:'',Parenthetical:'',SourceLines:null}]}]};
  const lines=scriptLines(doc);assert.ok(lines.some(l=>l.Text==='SUBJETIVA DE MOMO'));assert.ok(lines.some(l=>l.Text==='REGRESO A LA ESCENA'));assert.ok(lines.some(l=>l.Text==='Imagen de prueba.'));assert.equal(doc.Scenes[0].Blocks[0].Text,'Imagen de prueba.');
+});
+
+test('Work import metadata preserves characters subsequently created in native editor',()=>{
+ const source={SourceSha256:'same',Status:'Actual',Characters:[{Id:'momo',Name:'MOMO',Notes:'Perfil actualizado'},{Id:'new',Name:'NUEVO'}]};
+ mergeImportMetadata(source,{SourceSha256:'same',Status:'Antiguo',Characters:[{Id:'momo',Name:'MOMO',Notes:'Anterior'},{Id:'import',Name:'IMPORTADO'}]});
+ assert.deepEqual(source.Characters.map(c=>c.Id),['momo','new','import']);assert.equal(source.Characters[0].Notes,'Perfil actualizado');assert.equal(source.Status,'Actual');
 });

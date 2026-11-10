@@ -64,3 +64,11 @@ var pendingBlock=pendingProject.Scenes[0].Blocks[0];var pendingId=pendingBlock.I
 pendingBlock.SourceLines=[new("Action","Texto ambiguo")];ImportReview.Resolve(pendingProject,unresolved.Questions[0],ImportRole.Subjective,"momo");Check(pendingBlock.Id==pendingId&&pendingBlock.Text=="Texto ambiguo"&&BlockPresentation.Pending(pendingProject,cast).Questions.Count==0,"Resolver subjetiva conserva identidad y texto y retira el pendiente");
 var resourceLines=ScriptText.Lines(pendingProject,cast);Check(resourceLines.Any(l=>l.Text=="SUBJETIVA DE MOMO")&&resourceLines.Any(l=>l.Text=="REGRESO A LA ESCENA")&&!resourceLines.Any(l=>l.Text=="Etiqueta heredada"),"Exportacion genera delimitadores del recurso desde su funcion");Check(BlockPresentation.Label(pendingBlock,cast)=="SUBJETIVA · MOMO","Etiqueta visual del recurso pertenece a interfaz");
 Console.WriteLine($"RESULT: {checks} checks passed including resources");
+
+var phoneBlock=new ScriptBlock{Kind=BlockKind.Dialogue,CharacterId="akane",Text="Texto de prueba",SpeakerCue="AKANE (O.S)",SourceLines=[new("Character","AKANE (O.S)"),new("Dialogue","Texto de prueba")]};
+Check(DialoguePresentation.Label(phoneBlock,"AKANE")=="AKANE (O.S.)","Android reconoce O.S sin punto final en indicacion importada");
+DialoguePresentation.SetMode(phoneBlock,VoiceMode.Phone);Check(DialoguePresentation.Label(phoneBlock,"AKANE")=="AKANE (TELÉFONO)"&&phoneBlock.SpeakerCue==null&&phoneBlock.SourceLines==null,"Cambiar modalidad elimina etiquetas heredadas para evitar exportar una voz anterior");
+foreach(var voiceMode in Enum.GetValues<VoiceMode>()){DialoguePresentation.SetMode(phoneBlock,voiceMode);var label=DialoguePresentation.Label(phoneBlock,"AKANE");Check(voiceMode==VoiceMode.Spoken?label=="AKANE":label.Contains(ScriptText.ModeLabel(voiceMode)),"Modalidad visible: "+voiceMode);}
+Console.WriteLine($"RESULT: {checks} checks passed including dialogue modes");
+
+var inheritedVoice=new ScriptBlock{Kind=BlockKind.Dialogue,Mode=VoiceMode.Spoken,SpeakerCue="AKANE (V.O)",Text="Ensayo"};DialoguePresentation.SetSpeaker(inheritedVoice,"momo");Check(inheritedVoice.Mode==VoiceMode.VoiceOver&&inheritedVoice.CharacterId=="momo"&&inheritedVoice.SpeakerCue==null,"Cambiar personaje conserva modalidad importada y evita nombre anterior");Console.WriteLine($"RESULT: {checks} checks passed with speaker reassignment");
