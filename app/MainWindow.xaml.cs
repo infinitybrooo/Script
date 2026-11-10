@@ -321,7 +321,7 @@ public partial class MainWindow : Window
             nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;if(candidate.Identity?.ProjectId is Guid studioId&&!RequireStudioProject(studioId,!quiet)){nextLock.Dispose();return false;}
             var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+Path.GetFileName(path)};
             if(next.Project.Identity?.ProjectId is Guid pictureProject&&Catalog.Read().FirstOrDefault(p=>p.ProjectId==pictureProject) is {} pictureCatalog)foreach(var c in next.Project.Characters)if(pictureCatalog.CharacterImageVersions.ContainsKey(c.Id))c.ReferenceImageBase64=pictureCatalog.Characters.FirstOrDefault(x=>x.Id==c.Id)?.ReferenceImageBase64;
-            AttachSession(next);Remember(next);if(!_verificationMode&&next.Project.Identity?.ProjectId is Guid autoProject&&Production(autoProject)?.Mode=="api")_ = ConnectOpenedStudio(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
+            AttachSession(next);Remember(next);if(!_verificationMode)ReviewOpenedDocument(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
         }
         catch(Exception ex){nextLock?.Dispose();if(!quiet)Error("No se pudo abrir el proyecto. Puede estar abierto en otra ventana, dañado o ser incompatible. La copia .bak conserva el guardado anterior.",ex);return false;}
     }

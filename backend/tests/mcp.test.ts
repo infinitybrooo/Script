@@ -99,3 +99,8 @@ test('block patches preserve identities and forbid arbitrary metadata or paths',
  assert.deepEqual(wordSnapshot(applied),wordSnapshot(applied),'Word bytes remain stable for an unchanged revision');
  assert.equal(scriptLines(applied).some(l=>l.Text==='Cambio & <seguro> 日本語'),true);
 });
+
+test('typed subjective export generates readable boundaries without authored labels',()=>{
+ const doc={Season:2,Episode:'12',Characters:[{Id:'momo',Name:'MOMO'}],Scenes:[{Heading:'INT. SALA — DÍA',Blocks:[{Id:'fixture',Kind:'Subjective',CharacterId:'momo',Mode:'Spoken',Text:'Imagen de prueba.',Cue:'',Parenthetical:'',SourceLines:null}]}]};
+ const lines=scriptLines(doc);assert.ok(lines.some(l=>l.Text==='SUBJETIVA DE MOMO'));assert.ok(lines.some(l=>l.Text==='REGRESO A LA ESCENA'));assert.ok(lines.some(l=>l.Text==='Imagen de prueba.'));assert.equal(doc.Scenes[0].Blocks[0].Text,'Imagen de prueba.');
+});

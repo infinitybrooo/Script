@@ -58,3 +58,9 @@ CharacterChecks.Run(Check);
 CheatGuys.Script.Tests.StudioChecks.Run(Check);
 var equivalent=ProjectCodec.Clone(p);equivalent.Revision+=10;equivalent.UpdatedAt=equivalent.UpdatedAt.AddHours(1);Check(ProjectEquivalence.SameContent(p,equivalent),"metadatos de guardado distintos no crean un conflicto de contenido");equivalent.Scenes[0].Blocks[0].Text+=" cambio real";Check(!ProjectEquivalence.SameContent(p,equivalent),"una diferencia real de diálogo conserva el conflicto");
 Console.WriteLine($"RESULT: {checks} checks passed. Temporary evidence: {location}");
+
+var pendingProject=new ScriptProject{Characters=cast.ToList(),Scenes=[new(){Blocks=[new(){Kind=BlockKind.Imported,Text="Texto ambiguo"}]}]};
+var pendingBlock=pendingProject.Scenes[0].Blocks[0];var pendingId=pendingBlock.Id;var unresolved=BlockPresentation.Pending(pendingProject,cast);Check(unresolved.Questions.Count==1,"Apertura detecta texto sin funcion sin convertirlo en accion");
+pendingBlock.SourceLines=[new("Action","Texto ambiguo")];ImportReview.Resolve(pendingProject,unresolved.Questions[0],ImportRole.Subjective,"momo");Check(pendingBlock.Id==pendingId&&pendingBlock.Text=="Texto ambiguo"&&BlockPresentation.Pending(pendingProject,cast).Questions.Count==0,"Resolver subjetiva conserva identidad y texto y retira el pendiente");
+var resourceLines=ScriptText.Lines(pendingProject,cast);Check(resourceLines.Any(l=>l.Text=="SUBJETIVA DE MOMO")&&resourceLines.Any(l=>l.Text=="REGRESO A LA ESCENA")&&!resourceLines.Any(l=>l.Text=="Etiqueta heredada"),"Exportacion genera delimitadores del recurso desde su funcion");Check(BlockPresentation.Label(pendingBlock,cast)=="SUBJETIVA · MOMO","Etiqueta visual del recurso pertenece a interfaz");
+Console.WriteLine($"RESULT: {checks} checks passed including resources");

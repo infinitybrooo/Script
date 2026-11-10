@@ -41,7 +41,7 @@ export function scriptLines(p:Script){
    switch(b.Kind){
     case 'Dialogue':add('Character',b.SpeakerCue??person+(mode?` (${mode})`:''));if(b.Parenthetical?.trim())add('Parenthetical','('+b.Parenthetical.trim().replace(/^[()]+|[()]+$/g,'')+')');add(b.Mode==='Written'?'VisibleText':'Dialogue',b.Text);break;
     case 'Hud':add('ScreenHeader',p.Season===3?'HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA':'HUD DE AKANE — SOBREIMPRESIÓN');if(b.Cue?.trim())add('Action',b.Cue);add('VisibleLabel','TEXTO VISIBLE:');add('VisibleText',b.Text);add('ScreenEnd','FIN DEL HUD');break;
-    case 'Subjective':add('ScreenHeader','RECURSO SUBJETIVO DE '+person);add('Action',b.Text);add('ScreenEnd','FIN DEL RECURSO SUBJETIVO');break;
+    case 'Subjective':add('ScreenHeader','SUBJETIVA DE '+person);add('Action',b.Text);add('ScreenEnd','REGRESO A LA ESCENA');break;
     case 'Screen':case 'ObjectText':add('ScreenHeader',(b.Kind==='Screen'?'INSERTO DE PANTALLA — ':'INSERTO DE OBJETO — ')+(b.Cue?.trim()?b.Cue:'[SOPORTE POR DEFINIR]'));add('VisibleLabel','TEXTO VISIBLE:');add('VisibleText',b.Text);add('ScreenEnd','FIN DEL INSERTO');break;
     case 'Transition':add('Transition',b.Text);break;
     case 'SequenceStart':add('ScreenHeader',b.Text);break;

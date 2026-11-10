@@ -186,8 +186,8 @@ public static class ScriptText
                         if (!string.IsNullOrWhiteSpace(b.Cue)) result.Add(new("Action", b.Cue));
                         result.Add(new("VisibleLabel", "TEXTO VISIBLE:")); result.Add(new("VisibleText", b.Text)); result.Add(new("ScreenEnd", "FIN DEL HUD")); break;
                     case BlockKind.Subjective:
-                        result.Add(new("ScreenHeader", "RECURSO SUBJETIVO DE " + person));
-                        result.Add(new("Action", b.Text)); result.Add(new("ScreenEnd", "FIN DEL RECURSO SUBJETIVO")); break;
+                        result.Add(new("ScreenHeader", "SUBJETIVA DE " + person));
+                        result.Add(new("Action", b.Text)); result.Add(new("ScreenEnd", "REGRESO A LA ESCENA")); break;
                     case BlockKind.Screen:
                     case BlockKind.ObjectText:
                         result.Add(new("ScreenHeader", (b.Kind == BlockKind.Screen ? "INSERTO DE PANTALLA — " : "INSERTO DE OBJETO — ") + (string.IsNullOrWhiteSpace(b.Cue) ? "[SOPORTE POR DEFINIR]" : b.Cue)));

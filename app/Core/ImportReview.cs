@@ -3,7 +3,7 @@ namespace CheatGuys.Script.Core;
 public sealed class ComplexWordDocumentException():IOException("El documento contiene tablas o imágenes y se abrirá en el visor para conservar su composición.");
 public sealed record ImportQuestion(Guid BlockId,string Reason,string Scene,string OriginalText);
 public sealed record ImportAnalysis(ScriptProject? Project,List<ImportQuestion> Questions);
-public enum ImportRole { Dialogue,Action,VisibleText,Parenthetical,Character,Note,Unclassified }
+public enum ImportRole { Dialogue,Action,VisibleText,Parenthetical,Character,Note,Unclassified,Subjective,Hud,ObjectText }
 public static class ImportReview
 {
     public static ImportAnalysis Analyze(string path,IEnumerable<Character> characters)
@@ -36,6 +36,8 @@ public static class ImportReview
             var c=project.Characters.FirstOrDefault(c=>c.Name.Equals(newCharacter.Trim(),StringComparison.OrdinalIgnoreCase));
             if(c==null){c=new Character {Id="local:"+Guid.NewGuid().ToString("N"),Name=newCharacter.Trim().ToUpperInvariant(),FullName=newCharacter.Trim()};project.Characters.Add(c);}characterId=c.Id;
         }
+        if(role==ImportRole.Subjective&&string.IsNullOrWhiteSpace(characterId))throw new InvalidOperationException("Elige el personaje de la subjetiva.");
+        if(role is ImportRole.Subjective or ImportRole.Hud or ImportRole.ObjectText or ImportRole.VisibleText){block.Kind=role switch {ImportRole.Subjective=>BlockKind.Subjective,ImportRole.Hud=>BlockKind.Hud,ImportRole.ObjectText=>BlockKind.ObjectText,_=>BlockKind.Screen};block.CharacterId=role==ImportRole.Hud?"akane":characterId;block.SourceLines=null;block.SpeakerCue=null;return;}
         var wasDialogue=block.Kind==BlockKind.Dialogue;
         block.SourceLines=null;
         if(role==ImportRole.Dialogue){block.Kind=BlockKind.Dialogue;block.CharacterId=characterId;block.SpeakerCue=null;if(!wasDialogue)block.Text=question.OriginalText;}

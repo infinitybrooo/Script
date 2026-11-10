@@ -52,12 +52,12 @@ public partial class MainWindow
                 }
                 if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)
                 {
-                    Label(b,b.Kind==BlockKind.Hud?"HUD DE AKANE · TEXTO VISIBLE":b.Kind==BlockKind.Subjective?"RECURSO SUBJETIVO · "+CharacterNameFor(b.CharacterId):b.Kind==BlockKind.Screen?"INSERTO DE PANTALLA":"INSERTO DE OBJETO");
+                    Label(b,BlockPresentation.Label(b,_characters));
                     if(b.Cue.Length>0)doc.Blocks.Add(MakeParagraph(b.Id,"cue",b.Cue));
                 }
                 var style=b.Kind switch {BlockKind.Dialogue=>"Dialogue",BlockKind.Transition=>"Transition",BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera=>"ScreenHeader",BlockKind.Note=>"Note",BlockKind.Imported=>b.ExportStyle,_=>"Action"};
-                var body=MakeParagraph(b.Id,"text",b.Text,style);doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
-                if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)Label(b,b.Kind==BlockKind.Hud?"FIN DEL HUD":b.Kind==BlockKind.Subjective?"FIN DEL RECURSO SUBJETIVO":"FIN DEL INSERTO");
+                var body=MakeParagraph(b.Id,"text",b.Text,style);if(BlockPresentation.Resource(b.Kind)){body.Background=ExteriorUi.Brush("#211D2B");body.BorderBrush=ExteriorUi.Brush("Accent");body.BorderThickness=new Thickness(3,0,0,0);body.Padding=new Thickness(12,8,12,8);}if(b.Kind==BlockKind.Imported&&b.ExportStyle=="Action")Label(b,"SIN CLASIFICAR");doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
+
             }
             ScriptEditor.Document=doc;
         }
