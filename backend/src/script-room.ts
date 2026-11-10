@@ -6,6 +6,29 @@ import {projectRole,canEdit,canComment,type Role} from './security';
 import {ApiError,hash} from './security';
 type Member={sub:string;name:string;sessionHash:string;project:string;document:string};
 export class ScriptRoom extends DurableObject<Env> {
+ async connectorImport(m:Member,opId:string,expected:string,values:Record<string,string>,metadata:Record<string,unknown>,initial:Record<string,string>){
+  const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
+  if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(values)||!validateElements(initial)||!(/^[a-f0-9]{64}$/.test(expected)))throw new ApiError(400,'invalid_revision');
+  const digest=await hash(JSON.stringify({values,metadata})),receipt=m.sub+':work-import:'+opId;
+  const before=this.snapshot().values,current=Object.keys(before).length?before:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
+  const basis=JSON.stringify(activeElements(current)),fingerprint=await fingerprintElements(current);let status='invalid';
+  this.ctx.storage.transactionSync(()=>{
+   const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
+   if(seen){status=seen.result===digest?'duplicate':'invalid';return;}
+   const latest=this.snapshot().values;if(Object.keys(latest).length&&JSON.stringify(activeElements(latest))!==basis){status='conflict';return;}
+   if(fingerprint!==expected){status='conflict';return;}
+   // Preserve unreferenced elements for native clients and history, but replace layout atomically.
+   for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
+   const changes=[];for(const [key,value] of Object.entries(values))if(current[key]?.value!==value){
+    changes.push({key,before:preview(current[key]?.value??''),after:preview(value),source:'ChatGPT Work · importación Word'});
+    this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',key,value,(current[key]?.revision??0)+1);
+   }
+   this.ctx.storage.sql.exec('INSERT INTO import_metadata VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET value=excluded.value',JSON.stringify(metadata));
+   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(changes));
+   this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);status='accepted';
+  });
+  if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status,...this.snapshot()};
+ }
  async connectorSnapshot(m:Member){if(!await this.role(m))throw new ApiError(403,'project_not_authorized');return this.snapshot();}
  async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>){
   const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
@@ -37,11 +60,11 @@ export class ScriptRoom extends DurableObject<Env> {
    this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',id,Date.now(),m.name,m.sub,kind,target,text.trim());this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
   });if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status};
  }
- constructor(ctx:DurableObjectState,env:Env){super(ctx,env);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
+ constructor(ctx:DurableObjectState,env:Env){super(ctx,env);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS import_metadata(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
  async checkDriveSave(m:Member,fingerprint:string,raw:string){const access=await this.role(m);if(!access||!canEdit(access))return false;const values=this.snapshot().values;return raw.length<=5*1024*1024&&Object.keys(values).length>0&&matchesSharedDocument(raw,values,m.project,m.document)&&await fingerprintElements(values)===fingerprint;}
  async confirmDriveSave(m:Member,fingerprint:string,hash:string){const access=await this.role(m);if(!access||!canEdit(access)||!/^[a-f0-9]{64}$/.test(fingerprint))return;const row=await this.env.DB.prepare('SELECT hash,updated_at FROM api_documents WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{hash:string;updated_at:number}>();if(!row||row.hash!==hash)return;this.ctx.storage.sql.exec('INSERT INTO drive_checkpoint VALUES(1,?,?,?) ON CONFLICT(slot) DO UPDATE SET hash=excluded.hash,fingerprint=excluded.fingerprint,at=excluded.at',hash,fingerprint,row.updated_at);await this.sendAll({type:'drive',drive:{hash,fingerprint,at:row.updated_at}});}
  async role(m:Member){const u=await this.env.DB.prepare("SELECT u.role,pp.role assigned FROM users u JOIN sessions s ON s.user_sub=u.sub LEFT JOIN project_permissions pp ON pp.project_id=? AND pp.user_sub=u.sub WHERE u.sub=? AND u.active=1 AND s.token_hash=? AND s.expires_at>unixepoch()").bind(m.project,m.sub,m.sessionHash).first<{role:Role;assigned:Role|null}>();return u?projectRole(u.role,u.assigned):null;}
- snapshot(){const values:Elements={};for(const r of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[r.key]={value:r.value,revision:r.revision};return {values,drive:this.ctx.storage.sql.exec<{hash:string;fingerprint:string;at:number}>('SELECT hash,fingerprint,at FROM drive_checkpoint WHERE slot=1').toArray()[0]??null,history:this.ctx.storage.sql.exec('SELECT * FROM history ORDER BY at DESC,rowid DESC LIMIT 100').toArray()};}
+ snapshot(){const values:Elements={};for(const r of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[r.key]={value:r.value,revision:r.revision};return {values,importMetadata:this.ctx.storage.sql.exec<{value:string}>('SELECT value FROM import_metadata WHERE slot=1').toArray()[0]?.value??null,drive:this.ctx.storage.sql.exec<{hash:string;fingerprint:string;at:number}>('SELECT hash,fingerprint,at FROM drive_checkpoint WHERE slot=1').toArray()[0]??null,history:this.ctx.storage.sql.exec('SELECT * FROM history ORDER BY at DESC,rowid DESC LIMIT 100').toArray()};}
  async sendAll(value:unknown){for(const s of this.ctx.getWebSockets())try{if(await this.role(s.deserializeAttachment() as Member))s.send(JSON.stringify(value));else s.close(1008,'Access revoked');}catch{}}
  async presence(){const members=[];for(const s of this.ctx.getWebSockets()){const m=s.deserializeAttachment() as Member;if(await this.role(m))members.push({sub:m.sub,name:m.name});}await this.sendAll({type:'presence',members});}
  async fetch(request:Request){if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});if(this.ctx.getWebSockets().length>=12)return new Response('Full',{status:429});const m:Member=JSON.parse(request.headers.get('x-script-member')!);if(!await this.role(m))return new Response('Denied',{status:403});const pair=new WebSocketPair();this.ctx.acceptWebSocket(pair[1]);pair[1].serializeAttachment(m);pair[1].send(JSON.stringify({type:'snapshot',...this.snapshot()}));await this.presence();return new Response(null,{status:101,webSocket:pair[0]});}

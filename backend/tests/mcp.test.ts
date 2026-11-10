@@ -8,6 +8,7 @@ import {allowedRedirect,MCP_ORIGIN,MCP_RESOURCE,pkce} from '../src/mcp-oauth';
 import {hash} from '../src/security';
 import {blockChanges,scriptElements,applyScript,scriptLines,wordSnapshot} from '../src/mcp-documents';
 import {unzipSync,strFromU8} from 'fflate';
+import {validateImportedRevision} from '../src/script-import';
 
 class Statement {
  values:any[]=[];constructor(readonly db:DatabaseSync,readonly sql:string){}
@@ -54,7 +55,7 @@ test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, r
  assert.equal((await f.call('/oauth/token',new URLSearchParams(base))).status,400);
  const stored=f.db.prepare('SELECT * FROM mcp_grants').get() as any;assert.notEqual(stored.access_hash,token.access_token);assert.notEqual(stored.refresh_hash,token.refresh_token);assert.equal(stored.access_hash,await hash(token.access_token));
  assert.equal((await f.call('/v1/me',undefined,token.access_token)).status,401,'connector token cannot access general API/admin');
- const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);assert.equal((await tools.json() as any).result.tools.length,6);
+ const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);assert.equal((await tools.json() as any).result.tools.length,7);
  const edit=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'edit_script_blocks',arguments:{}}},token.access_token);assert.match(JSON.stringify(await edit.json()),/insufficient_scope/);
  const refresh=new URLSearchParams({grant_type:'refresh_token',client_id:client.client_id,resource:MCP_RESOURCE,refresh_token:token.refresh_token});
  const rotated=await f.call('/oauth/token',refresh);assert.equal(rotated.status,200);const next=await rotated.json() as any;
@@ -62,6 +63,15 @@ test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, r
  assert.equal((await f.call('/oauth/token',refresh)).status,400);
  await f.call('/oauth/revoke',new URLSearchParams({client_id:client.client_id,token:next.refresh_token}));
  assert.equal((await f.call('/mcp',{jsonrpc:'2.0',id:4,method:'ping'},next.access_token)).status,401);f.db.close();
+});
+test('whole revision import rejects identity changes and duplicate IDs before recording',()=>{
+ const baseline=JSON.parse(readFileSync(new NodeURL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+ const candidate={...structuredClone(baseline),SourceFileName:'approved.docx',SourceSha256:'a'.repeat(64),SourceParagraphs:20,ImportWarnings:[]};
+ const validated=validateImportedRevision(JSON.stringify(candidate),baseline,baseline.Identity.ProjectId,baseline.Id);
+ assert.equal(validated.document.Id,baseline.Id);
+ const changed=structuredClone(candidate);changed.Id=crypto.randomUUID();assert.throws(()=>validateImportedRevision(JSON.stringify(changed),baseline,baseline.Identity.ProjectId,baseline.Id));
+ const duplicated=structuredClone(candidate);duplicated.Scenes[0].Blocks.push(duplicated.Scenes[0].Blocks[0]);assert.throws(()=>validateImportedRevision(JSON.stringify(duplicated),baseline,baseline.Identity.ProjectId,baseline.Id));
+ const foreign=structuredClone(candidate);foreign.Scenes[0].Blocks[0].CharacterId='unknown-character';assert.throws(()=>validateImportedRevision(JSON.stringify(foreign),baseline,baseline.Identity.ProjectId,baseline.Id));
 });
 test('Google identity outside studio allowlist never receives a connector code',async()=>{
  const f=fixture();f.setSub('unknown');const a=await f.authorize();assert.equal(a.url.searchParams.get('error'),'access_denied');assert.equal(a.url.searchParams.has('code'),false);assert.equal(f.db.prepare('SELECT COUNT(*) n FROM mcp_grants').get()!.n,0);f.db.close();
