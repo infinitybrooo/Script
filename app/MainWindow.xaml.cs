@@ -64,10 +64,13 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         Loaded += async (_, _) =>
         {
+            if(!_verificationMode)_ = CheckWindowsUpdates();
             if(args.Length==2&&args[0]=="--verify-studio-access"){await VerifyStudioAccess(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-word-chapter"){VerifyWordChapter(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-presentation"){await VerifyPresentation(args[1]);Close();return;}
+            if(args.Length==3&&args[0]=="--verify-windows-updater"){await VerifyWindowsUpdates(args[1],args[2]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-windows-ota-live"){await VerifyLiveWindowsOta(args[1]);return;}
             if(args.Length==2&&args[0]=="--verify-sync-review"){await VerifySyncReview(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-session-recovery"){await VerifySessionRecovery(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-production"){VerifyProductionCopies(args[1]);Close();return;}

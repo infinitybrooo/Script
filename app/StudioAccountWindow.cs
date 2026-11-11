@@ -35,6 +35,7 @@ internal sealed class StudioAccountWindow:Window
         var header=new StackPanel();DockPanel.SetDock(header,Dock.Top);main.Children.Add(header);var toolbar=new DockPanel();header.Children.Add(toolbar);DockPanel.SetDock(_actions,Dock.Right);toolbar.Children.Add(_actions);toolbar.Children.Add(_heading);header.Children.Add(_subtitle);header.Children.Add(_status);
         _signIn=Action(_actions,"Iniciar con Google",SignIn);
         Action(_actions,"Actualizar",Refresh);
+        Action(_actions,"Actualizaciones",()=>{(Owner as MainWindow)?.ShowWindowsUpdates();return Task.CompletedTask;});
         var settings=ExteriorUi.Button("Opciones",Symbol.Settings24,()=>{});settings.ToolTip="Cuenta y configuración de acceso";var menu=new ContextMenu();var import=new MenuItem {Header="Configurar cliente Windows…"};import.Click+=async(_,_)=>await Run(async()=>{var pick=new OpenFileDialog {Filter="Configuración OAuth|*.json",Title="Cliente Windows · configuración protegida"};if(pick.ShowDialog(this)==true){await _account.ImportClient(pick.FileName);await Refresh();}});menu.Items.Add(import);var switchAccount=new MenuItem {Header="Usar otra cuenta Google"};switchAccount.Click+=async(_,_)=>await Run(SignIn);menu.Items.Add(switchAccount);var signOut=new MenuItem {Header="Cerrar sesión"};signOut.Click+=async(_,_)=>await Run(async()=>{await _account.SignOut(_closed.Token);await Refresh();});menu.Items.Add(signOut);settings.ContextMenu=menu;settings.Click+=(_,_)=>{menu.PlacementTarget=settings;menu.IsOpen=true;};_actions.Children.Add(settings);
         var template=new ControlTemplate(typeof(TabControl));var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetBinding(ContentPresenter.ContentProperty,new Binding("SelectedContent"){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});template.VisualTree=presenter;_tabs.Template=template;main.Children.Add(_tabs);
         _tabs.SelectionChanged+=(_,_)=>SyncNavigation();Loaded+=async(_,_)=>await Run(Refresh);Closed+=(_,_)=>_closed.Cancel();
@@ -42,7 +43,7 @@ internal sealed class StudioAccountWindow:Window
     static void Text(Panel parent,string text,int size=14,bool muted=false)=>parent.Children.Add(ExteriorUi.Text(text,size,muted));
     Button Action(Panel parent,string title,Func<Task> action)
     {
-        var icon=title=="Actualizar"?Symbol.ArrowClockwise24:title.Contains("Google")?Symbol.Cloud24:title.Contains("cuenta",StringComparison.OrdinalIgnoreCase)?Symbol.PersonAdd24:title.Contains("carpeta",StringComparison.OrdinalIgnoreCase)?Symbol.Folder24:title.Contains("Guardar")?Symbol.Checkmark24:Symbol.History24;
+        var icon=title.StartsWith("Actualiza",StringComparison.Ordinal)?Symbol.ArrowClockwise24:title.Contains("Google")?Symbol.Cloud24:title.Contains("cuenta",StringComparison.OrdinalIgnoreCase)?Symbol.PersonAdd24:title.Contains("carpeta",StringComparison.OrdinalIgnoreCase)?Symbol.Folder24:title.Contains("Guardar")?Symbol.Checkmark24:Symbol.History24;
         var button=ExteriorUi.Button(title,icon,async()=>await Run(action));parent.Children.Add(button);return button;
     }
     static ComboBox RolePicker(string selected,bool includeAdmin=true,bool includeNone=false)
