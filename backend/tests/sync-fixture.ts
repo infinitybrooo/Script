@@ -11,10 +11,10 @@ export async function fixture(){
   const token='a'.repeat(64),key=btoa('k'.repeat(32));db.exec("INSERT INTO users VALUES('admin','admin@example.test','Admin','administrator',1,1)");db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(await hash(token),'admin',Math.floor(Date.now()/1000)+3600);db.prepare('INSERT INTO drive_connection VALUES(?,?,?,?,?,?)').run('studio','official','studio@example.test',await seal('fake-refresh',key,'drive-refresh'),'scope',1);
   const folders=new Map<string,{id:string;name:string;mimeType:string;parents:string[]}>();const add=(id:string,name:string,parent='root')=>folders.set(id,{id,name,mimeType:'application/vnd.google-apps.folder',parents:[parent]});add('root','Mi unidad','');add('cheatguys','CHEATGUYS!');add('old-scripts','05 Guiones cinematográficos','cheatguys');
   const contents=new Map<string,Uint8Array>();let failUpload=0;
-  let created=0,sequence=0,loseResponse=false,deny=false;
+  let created=0,sequence=0,loseResponse=false,deny=false,oauthFailure=0;
   const http:typeof fetch=async function(this:unknown,input,init){
     assert.ok(this===undefined||this===globalThis,'fetch must not receive a client instance as this (workerd)');
-    const url=new URL(String(input));if(url.hostname==='oauth2.googleapis.com')return Response.json({access_token:'fake-access'});
+    const url=new URL(String(input));if(url.hostname==='oauth2.googleapis.com')return oauthFailure?Response.json({error:oauthFailure===400?'invalid_grant':'temporarily_unavailable'},{status:oauthFailure}):Response.json({access_token:'fake-access'});
     if(url.pathname==='/upload/drive/v3/files'){if(failUpload>0&&--failUpload===0)return Response.json({}, {status:502});const raw=Buffer.from(await (init!.body as Blob).arrayBuffer());const separator=raw.subarray(0,raw.indexOf('\r\n'));const begin=raw.indexOf('\r\n\r\n')+4;const jsonEnd=raw.indexOf('\r\n'+separator.toString(),begin);const v=JSON.parse(raw.subarray(begin,jsonEnd).toString());const bodyBegin=raw.indexOf('\r\n\r\n',jsonEnd)+4;const end=raw.indexOf('\r\n'+separator.toString(),bodyBegin);contents.set(v.id,raw.subarray(bodyBegin,end));folders.set(v.id,{id:v.id,name:v.name,mimeType:v.mimeType,parents:v.parents});return Response.json({id:v.id});}
     if(url.pathname.endsWith('/generateIds'))return Response.json({ids:['generated-'+(++sequence)]});
     if(url.pathname==='/drive/v3/files'&&init?.method==='POST'){
@@ -26,5 +26,5 @@ export async function fixture(){
   const env={DB:binding,GOOGLE_CLIENT_ID:'fixture',DRIVE_WEB_CLIENT_ID:'fixture',DRIVE_CLIENT_SECRET:'fixture',DRIVE_TOKEN_KEY:key,DRIVE_ACCOUNT_EMAIL:'studio@example.test'} as unknown as Env;const api=createApi(undefined,http);
   async function call(path:string,body?:unknown,authorized=true,method='POST'){return await api.fetch!(new Request('https://test'+path,{method,headers:authorized?{Authorization:'Bearer '+token}:{},...(body===undefined?{}:{body:body instanceof FormData?body:JSON.stringify(body)})}) as Request<unknown,IncomingRequestCfProperties>,env,{} as ExecutionContext) as Response;}
   async function finish(planId:string){for(let i=0;i<20;i++){const result=await call('/v1/admin/project-storage/commit',{planId});if(result.status!==202)return result;}throw new Error('commit did not complete');}
-  return {db,call,finish,setRoom:(value:unknown)=>{env.SCRIPT_ROOMS={getByName:()=>value} as unknown as Env["SCRIPT_ROOMS"];},folders,add,contents,failUpload:(nth:number)=>{failUpload=nth;},created:()=>created,loseNext:()=>{loseResponse=true;},deny:(value:boolean)=>{deny=value;}};
+  return {db,call,finish,oauthFailure:(status:number)=>{oauthFailure=status;},setRoom:(value:unknown)=>{env.SCRIPT_ROOMS={getByName:()=>value} as unknown as Env["SCRIPT_ROOMS"];},folders,add,contents,failUpload:(nth:number)=>{failUpload=nth;},created:()=>created,loseNext:()=>{loseResponse=true;},deny:(value:boolean)=>{deny=value;}};
 }

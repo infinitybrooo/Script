@@ -25,7 +25,11 @@ export async function driveAccess(env:Env,googleFetch:typeof fetch):Promise<stri
   if(!stored)throw new ApiError(409,"drive_not_connected");
   const refresh=await unseal(stored.refresh_encrypted,env.DRIVE_TOKEN_KEY,"drive-refresh");
   const result=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,grant_type:"refresh_token",refresh_token:refresh})});
-  if(!result.ok)throw new ApiError(409,"drive_reauthorization_required");
+  if(!result.ok){
+    let code:string|undefined;try{code=(await result.json() as {error?:string}).error;}catch{}
+    if(result.status===400&&code==='invalid_grant')throw new ApiError(409,'drive_reauthorization_required');
+    throw new ApiError(503,'drive_temporarily_unavailable');
+  }
   const token=await result.json() as {access_token?:string};if(!token.access_token)throw new ApiError(502,"drive_unavailable");return token.access_token;
 }
 function completePage(ok:boolean):Response {
@@ -60,7 +64,8 @@ export async function driveAdministration(request:Request,env:Env,user:User,path
   if(user.role!=="administrator")throw new ApiError(403,"administrator_required");
   if(request.method==="GET"&&path==="/v1/admin/drive/status") {
     const connection=await env.DB.prepare("SELECT email,scope,connected_at FROM drive_connection WHERE id='studio'").first();
-    return response({configured:configured(env),connected:!!connection,connection});
+    let error:string|null=null;if(connection)try{await driveAccess(env,googleFetch);}catch(e){if(e instanceof ApiError)error=e.code;else error='drive_temporarily_unavailable';}
+    return response({configured:configured(env),connected:!!connection&&!error,connection,error});
   }
   if(!configured(env))throw new ApiError(503,"drive_not_configured");
   if(request.method==="POST"&&path==="/v1/admin/drive/authorize") {
@@ -75,14 +80,9 @@ export async function driveAdministration(request:Request,env:Env,user:User,path
   if(request.method==="GET"&&path==="/v1/admin/drive/files") {
     const url=new URL(request.url),parent=url.searchParams.get("parent")??"root",page=url.searchParams.get("pageToken")??"";
     if(!/^[a-zA-Z0-9_-]{1,160}$/.test(parent)||page.length>2048)throw new ApiError(400,"invalid_drive_folder");
-    const stored=await env.DB.prepare("SELECT refresh_encrypted FROM drive_connection WHERE id='studio'").first<{refresh_encrypted:string}>();
-    if(!stored)throw new ApiError(409,"drive_not_connected");
-    const refresh=await unseal(stored.refresh_encrypted,env.DRIVE_TOKEN_KEY,"drive-refresh");
-    const tokenResponse=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,grant_type:"refresh_token",refresh_token:refresh})});
-    if(!tokenResponse.ok)throw new ApiError(409,"drive_reauthorization_required");
-    const token=await tokenResponse.json() as {access_token?:string};if(!token.access_token)throw new ApiError(502,"drive_unavailable");
+    const access=await driveAccess(env,googleFetch);
     const query=new URLSearchParams({q:"'"+parent+"' in parents and trashed=false",pageSize:"100",fields:"nextPageToken,files(id,name,mimeType,modifiedTime,version)",orderBy:"folder,name",...(page?{pageToken:page}:{})});
-    const files=await googleFetch("https://www.googleapis.com/drive/v3/files?"+query,{headers:{Authorization:"Bearer "+token.access_token},signal:AbortSignal.timeout(15000)});
+    const files=await googleFetch("https://www.googleapis.com/drive/v3/files?"+query,{headers:{Authorization:"Bearer "+access},signal:AbortSignal.timeout(15000)});
     if(!files.ok)throw new ApiError(502,"drive_unavailable");
     return response(await files.json());
   }

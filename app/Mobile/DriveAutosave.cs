@@ -54,7 +54,7 @@ public partial class WorkbenchPage
    workspace.RememberRemote(id,row);
    state.Confirm(signature,row.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(row.Updated_at):DateTimeOffset.UtcNow);if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
    return !state.Pending;
-  }catch(Exception ex){state.Failed(ex is StudioApiException{Status:401}?"sesión finalizada":ex is StudioApiException{Status:409,Code:"shared_document_changed"}?"hay cambios compartidos nuevos; se reintentará":ex is StudioApiException{Status:409}?"revisión remota por comprobar":ex is HttpRequestException or System.Net.WebSockets.WebSocketException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);return false;}
+  }catch(Exception ex){state.Failed(ex is StudioApiException{Code:"drive_reauthorization_required" or "drive_not_connected"}?"el administrador debe renovar Drive del estudio":ex is StudioApiException{Status:401}?"sesión finalizada":ex is StudioApiException{Status:409,Code:"shared_document_changed"}?"hay cambios compartidos nuevos; se reintentará":ex is StudioApiException{Status:409}?"revisión remota por comprobar":ex is HttpRequestException or System.Net.WebSockets.WebSocketException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);return false;}
   finally{state.End();publishing.Release();if(workspace.Document?.Id==id)RefreshSaveIndicator();}
  }
  async Task ReturnHome()
