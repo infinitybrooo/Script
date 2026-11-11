@@ -47,7 +47,11 @@ El manifiesto sin firmar debe usar las propiedades camelCase de `WindowsReleaseM
 - 95 pruebas de servidor aprobadas, incluidas ocho nuevas para Windows: acceso, publicación, reintento, firma alterada, manifiesto inválido, revocación, ETag y monotonicidad.
 - 22 pruebas del verificador de paquetes aprobadas con una clave efímera de ensayo, distinta de la de producción.
 - Siete verificaciones nativas aprobadas: descarga/firma, integridad, cancelación del cierre sin auxiliar, marcador durable, documento conservado, redirección rechazada y límite de catálogo.
-- La prueba real de instalación y reinicio se registra por separado al completarse. No se presenta como aprobada solo por compilar o publicar el catálogo.
+- 126 verificaciones del núcleo y 91 del cliente compartido aprobadas tras la integración. Al compilarlas en paralelo hubo un reintento de copia por acceso simultáneo al ensamblado común; ambas finalizaron con código 0.
+- Descarga completa autenticada desde la API/R2 aprobada: 74.958.370 bytes, firma válida y SHA-256 coincidente.
+- Prueba real en el equipo Windows del estudio: editor instalado **1.4.5 → 1.4.6**, cierre normal, ejecución del auxiliar, instalación y reapertura comprobados. Se usó un guion de ensayo aislado; no se editó ningún capítulo de producción. El auxiliar registró `PASS` el 11 de noviembre de 2026 a las 17:36:01 UTC. El ejecutable instalado confirmó `1.4.6.0` y producto `1.4.6+c840ae8…`.
+
+Publicación estable: `f0b5099f-65d6-4233-8517-a4d634c0cb15`, versión/código `1.4.6 / 1004006`. SHA-256 del instalador: `e3cf70d67be312eca6138d35c41648ee2f093f3bc062d730f78eac6ba8f74d08`. La evidencia local conserva el recibo de publicación, la verificación de descarga, el inicio del ensayo y el resultado del auxiliar. El auxiliar es autocontenido para Windows x64; no se requiere instalar un runtime global de .NET.
 
 En el registro de migraciones remoto aparecían 0011 y 0013 pendientes aunque sus tablas ya existían. Para esta función se aplicó exclusivamente 0014 y se registró esa migración; no se volvieron a ejecutar las históricas ni se modificaron capítulos para corregir su registro. Se conservó un bookmark de D1 previo, sin exportar tablas de sesiones o credenciales.
 

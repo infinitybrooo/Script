@@ -6,7 +6,7 @@ Editor de guiones de **Infinity Brothers Studios** para Windows y Android. Organ
 
 | Plataforma | Versión disponible | Descarga |
 | --- | --- | --- |
-| Windows x64 | **1.4.4** · instalador | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.4.4-Setup.exe) |
+| Windows x64 | **1.4.6** · instalador y OTA privado | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.4.6-Setup.exe) |
 | Android de 64 bits | **0.2.9** · APK privada | [Descargar APK](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.2.9.apk) |
 | Skill para IA | Guiones y conector actualizado | [Descargar skill ZIP](downloads/infinity-script-production.skill.zip) |
 
@@ -67,7 +67,9 @@ Si no hay conexión, conserva la copia y revisa el indicador antes de dar por pu
 
 La APK **0.2.9 (20)** está activa en el canal OTA estable. Su descarga autenticada desde R2 fue verificada por tamaño y SHA-256. También puede instalarse desde la descarga de este README.
 
-**Windows:** descarga el instalador actualizado de este README y cierra normalmente el editor antes de ejecutarlo. No tiene un actualizador OTA propio.
+**Windows:** desde **Mi cuenta → Actualizaciones de Windows**, comprueba la versión y elige **Actualizar y reiniciar**. Con tu sesión vigente, el programa también busca y descarga actualizaciones en segundo plano al iniciar. La descarga privada desde R2 se verifica mediante manifiesto firmado, tamaño y SHA-256. El editor cierra normalmente antes de instalar y vuelve a abrirse al terminar; no reinicia Windows.
+
+La versión **1.4.6** está activa en el canal OTA estable y se comprobó la actualización real de 1.4.5 a 1.4.6. Si todavía tienes una versión sin actualizador, instala **una vez** el paquete de este README; las siguientes actualizaciones se gestionan dentro del programa. La firma del manifiesto protege el paquete OTA, pero no sustituye una firma Authenticode ni elimina los avisos de seguridad de Windows. [Detalles y verificaciones](design/WINDOWS_OTA.md).
 
 Compatibilidad: Windows x64; Android 10 o posterior de **64 bits**, con validación enfocada en dispositivos de 2023 en adelante. La APK incluye ARM64 y x86_64. No se distribuye por Google Play.
 
