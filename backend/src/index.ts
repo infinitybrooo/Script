@@ -12,6 +12,7 @@ import {projectStorage} from "./project-storage";
 import {androidReleases,R2ApkStore} from './android-releases';
 import {mcpOAuth,mcpGoogleCallback} from './mcp-oauth';
 import {mcp} from './mcp';
+import {publicPages} from './public-pages';
 
 // Public Google keys may be cached; no user/session data is held in module globals.
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
@@ -34,6 +35,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       const path = new URL(request.url).pathname;
+      const information=publicPages(request);if(information)return information;
       if(path==='/mcp')return await mcp(request,env,googleFetch);
       const connector=await mcpOAuth(request,env,path,verify,googleFetch);if(connector)return connector;
       if(request.method==='GET'&&path==='/v1/drive/oauth/callback'&&new URL(request.url).searchParams.get('state')?.startsWith('mcp.'))return await mcpGoogleCallback(request,env,verify,googleFetch);
