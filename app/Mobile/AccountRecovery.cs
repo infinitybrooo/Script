@@ -9,13 +9,13 @@ public partial class WorkbenchPage
  StudioAccessSnapshot? studioAccess;
  async Task RefreshStudioAccess(){var refreshed=await StudioAccessSnapshot.Load(api);studioAccess=refreshed;profile=refreshed.Profile;UpdateAccountHeader();if(activeEditor!=null)activeEditor.IsReadOnly=!CanEdit;}
  bool needsLogin,voluntarySignOut;
- ExteriorSheet? accountPage;
+ ExteriorSheet? accountPage;Action? refreshAccountPage;
  void SessionEnded()
  {
   if(api.HasSession)return; // A late failure from an older request cannot clear a new login.
-  if(activeEditor!=null)activeEditor.IsReadOnly=true;profile=null;studioAccess=null;needsLogin=!voluntarySignOut;SecureStorage.Remove("studio-session");
+  Flush();profile=null;studioAccess=null;if(activeEditor!=null)activeEditor.IsReadOnly=!CanEdit;needsLogin=!voluntarySignOut;SecureStorage.Remove("studio-session");
   live?.Dispose();live=null;liveDocument=null;saveLabel.Text="Sesión finalizada · borrador local conservado";
-  UpdateAccountHeader();if(initialized&&route=="home")Home();
+  UpdateAccountHeader();refreshAccountPage?.Invoke();if(initialized&&route=="home")Home();
  }
  async Task ClearAccount()
  {
@@ -26,7 +26,7 @@ public partial class WorkbenchPage
  }
  async Task Account()
  {
-  if(accountPage!=null&&Navigation.NavigationStack.Contains(accountPage))return;
+  if(accountPage!=null&&Navigation.NavigationStack.Contains(accountPage)){refreshAccountPage?.Invoke();return;}
   if(api.Session!=null&&!api.HasSession){api.Invalidate(api.Session);SessionEnded();}
   var page=OutsidePage("Mi cuenta");accountPage=page;var body=new VerticalStackLayout{Spacing=16,Padding=20};
   string status=needsLogin?"Tu sesión terminó. Entra de nuevo para continuar con el estudio.":"";
@@ -75,7 +75,7 @@ public partial class WorkbenchPage
    body.Add(OutsideButton("Copias de recuperación",Recovery,"history"));body.Add(OutsideButton("En este dispositivo",LocalLibrary,"library"));
    body.Add(OutsideAccountText("Tus archivos y el acceso al estudio se guardan por separado.",12,Muted));body.Add(OutsideAccountText("Infinity Script · Android "+AppInfo.Current.VersionString,11,Muted));
   }
-  Render();page.Body=Scroll(body);await Navigation.PushAsync(page); // Always expose sign-in before any network request.
+  refreshAccountPage=Render;Render();page.Body=Scroll(body);await Navigation.PushAsync(page); // Always expose sign-in before any network request.
   if(api.HasSession)try{await RefreshStudioAccess();if(Navigation.NavigationStack.Contains(page))Render();}
   catch(StudioApiException ex)when(ex.Status==401){SessionEnded();status="Tu sesión terminó. Puedes iniciar de nuevo.";Render();}
   catch(Exception ex)when(ex is IOException or HttpRequestException){status="Sin conexión con el estudio. Puedes reintentar o entrar con otra cuenta.";Render();}

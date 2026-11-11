@@ -17,6 +17,7 @@ public partial class MainWindow
  {
   if(session.DriveSave!=null)return session.DriveSave;
   var state=new DriveSaveState();session.DriveSave=state;state.Observe(DriveSaveState.Content(session.Project),DateTimeOffset.UtcNow);
+  if(DriveCheckpointStore.Restore(session.Path+".drive.json",session.Project,state))return state;
   var path=session.Path+".api.json";
   if(File.Exists(path)){
    var receipt=LocalStateFile.Read<ApiDocument>(path);
@@ -26,12 +27,12 @@ public partial class MainWindow
   return state;
  }
  void MarkDriveChanged(DocumentSession session){if(session.Project.Identity?.ProjectId!=null)DriveState(session).MarkChanged(DateTimeOffset.UtcNow);}
- void ApplyNativeDriveReceipt(DocumentSession session){if(DriveState(session).Pending&&_live.TryGetValue(session.Project.Id,out var l)&&l.DriveReceipt is {} receipt&&l.Pending==null&&l.Bases.Count==0&&!l.Conflict&&!File.Exists(session.Path+".pending")&&receipt.Fingerprint==SharedScript.Fingerprint(SharedScript.Elements(session.Project)))DriveState(session).Confirm(DriveState(session).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
- string DriveLabel(DocumentSession session)=>session.Project.Identity?.ProjectId!=null&&Production(session.Project.Identity.ProjectId)?.Mode=="api"?DriveState(session).Label:session.SaveStatus;
+ void ApplyNativeDriveReceipt(DocumentSession session){if(DriveState(session).Pending&&_live.TryGetValue(session.Project.Id,out var l)&&l.DriveReceipt is {} receipt&&l.Pending==null&&l.Bases.Count==0&&!l.Conflict&&!File.Exists(session.Path+".pending")&&receipt.Fingerprint==SharedScript.Fingerprint(LiveWireElements(l,session.Project)))DriveState(session).Confirm(DriveState(session).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
+ string DriveLabel(DocumentSession session)=>session.Project.Identity?.ProjectId!=null&&Production(session.Project.Identity.ProjectId)?.Mode=="api"?session.Dirty?"Guardando en este equipo… · "+DriveState(session).Label:DriveState(session).Label:session.SaveStatus;
  void RefreshDriveIndicator(DocumentSession session)
  {
   ApplyNativeDriveReceipt(session);if(session!=_session)return;
-  SaveStatus.Text=DriveLabel(session);SaveStatus.ToolTip=session.Path;SaveStatus.Foreground=ExteriorUi.Brush(session.DriveSave is {Pending:false}?"#95DBB5":"Muted");
+  SaveStatus.Text=DriveLabel(session);SaveStatus.ToolTip=SaveStatusPresentation.Describe(session.Dirty,_live.TryGetValue(session.Project.Id,out var detailLive)&&detailLive.Ready,detailLive==null||detailLive.Pending!=null||detailLive.Bases.Count>0,detailLive?.Conflict==true,DriveState(session))+"\n"+session.Path;SaveStatus.Foreground=ExteriorUi.Brush(session.DriveSave is {Pending:false}?"#95DBB5":"Muted");
  }
  void InitializeDriveAutosave()
  {
@@ -64,12 +65,13 @@ public partial class MainWindow
    await FlushLive(live);
    for(var n=0;n<100&&(live.Pending!=null||live.Bases.Count>0)&&!live.Conflict;n++)await Task.Delay(100);
    if(live.Conflict)throw new IOException("conflicto; conserva ambas versiones");
+   if(live.Rejection!=null)throw new IOException(live.Rejection);
    if(live.Pending!=null||live.Bases.Count>0)throw new IOException("esperando confirmación compartida");
-   var stamp=state.Current;var snapshot=ProjectCodec.Clone(session.Project);var signature=SharedScript.Fingerprint(SharedScript.Elements(snapshot));
-   Directory.CreateDirectory(folder);var cgs=Path.Combine(folder,id+".cgs.json");var word=Path.Combine(folder,id+".docx");ProjectStore.Save(cgs,snapshot);ScriptExport.Docx(snapshot,snapshot.Characters,word);
+   var stamp=state.Current;var snapshot=ProjectCodec.Clone(session.Project);var signature=SharedScript.Fingerprint(LiveWireElements(live,snapshot));
+   Directory.CreateDirectory(folder);var cgs=Path.Combine(folder,id+".cgs.json");var word=Path.Combine(folder,id+".docx");await Task.Run(()=>{ProjectStore.Save(cgs,snapshot);ScriptExport.Docx(snapshot,snapshot.Characters,word);});
    var previous=LocalStateFile.Read<ApiDocument>(session.Path+".api.json");
    var row=await (_apiAccountOverride??_identityAccount).PublishDocument(project.Value,id,cgs,word,previous?.Hash,CancellationToken.None,sharedFingerprint:signature);
-   LocalStateFile.Write(session.Path+".api.json",row);state.Confirm(stamp,DateTimeOffset.FromUnixTimeSeconds(row.Updated_at));
+   LocalStateFile.Write(session.Path+".api.json",row);DriveCheckpointStore.Confirm(session.Path+".drive.json",snapshot,state,stamp,new(row.Hash,signature,row.Updated_at));
    if(!state.Pending){session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");session.SaveStatus=state.Label;Catalog.SetSyncState(project.Value,id,state.Label);}
   }catch(Exception ex){state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);}
   finally{state.End();try{foreach(var file in Directory.Exists(folder)?Directory.EnumerateFiles(folder):[])File.Delete(file);if(Directory.Exists(folder))Directory.Delete(folder);}catch(IOException){}catch(UnauthorizedAccessException){}RefreshDriveIndicator(session);RefreshLivePanel();}

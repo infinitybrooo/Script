@@ -6,8 +6,8 @@ Editor de guiones de **Infinity Brothers Studios** para Windows y Android. Organ
 
 | Plataforma | Versión disponible | Descarga |
 | --- | --- | --- |
-| Windows x64 | **1.4.3** · instalador | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.4.3-Setup.exe) |
-| Android de 64 bits | **0.2.8** · APK privada | [Descargar APK](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.2.8.apk) |
+| Windows x64 | **1.4.4** · instalador | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.4.4-Setup.exe) |
+| Android de 64 bits | **0.2.9** · APK privada | [Descargar APK](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.2.9.apk) |
 | Skill para IA | Guiones y conector actualizado | [Descargar skill ZIP](downloads/infinity-script-production.skill.zip) |
 
 [Sumas SHA-256 de los archivos](downloads/SHA256SUMS.txt) · [Página informativa](https://infinity-script-api-staging.ramonhern11.workers.dev/) · [Privacidad](https://infinity-script-api-staging.ramonhern11.workers.dev/privacy) · [Condiciones](https://infinity-script-api-staging.ramonhern11.workers.dev/terms)
@@ -50,12 +50,13 @@ Los administradores gestionan colaboradores y permisos desde Windows. En Android
 
 ## Guardado, colaboración y recuperación
 
-**Local, colaboración y Drive son estados distintos.** El indicador de guardado muestra si la pareja editable/Word está confirmada en Drive, pendiente o requiere atención.
+**Local, colaboración y Drive son estados distintos.** Android muestra las tres confirmaciones; en Windows el detalle también está disponible al pasar sobre el indicador. Los recibos del guardado automático se conservan entre reinicios. El indicador de guardado muestra si la pareja editable/Word está confirmada en Drive, pendiente o requiere atención.
 
 - El programa intenta publicar tras una pausa de escritura o periódicamente durante la edición, y al salir del guion. Sigue disponible «Guardar en Drive ahora».
 - La conexión central usa el **Drive oficial por API**, independiente de Google Drive para escritorio.
 - Historial por autor y fecha, comentarios/notas sobre cambios y presencia de colaboradores autorizados.
 - Las ediciones simultáneas se coordinan por bloques y estructura. No hay cursores remotos ni edición CRDT carácter por carácter.
+- La comparación de versiones muestra las diferencias y permite elegir la compartida o proponer la local, conservando antes dos respaldos. Si el contenido cambia mientras comparas, hay que revisarlo de nuevo.
 - Los errores conservan borradores; un conflicto real requiere revisar las versiones. La caducidad o revocación de Drive se distingue de un conflicto editorial y de la sesión del colaborador.
 
 Si no hay conexión, conserva la copia y revisa el indicador antes de dar por publicado el trabajo. «Mi cuenta» permite recuperar una sesión; las copias de recuperación están disponibles en Android.
@@ -63,6 +64,8 @@ Si no hay conexión, conserva la copia y revisa el indicador antes de dar por pu
 ## Actualizaciones
 
 **Android:** «Mi cuenta → Actualizaciones» consulta el canal privado y permite descargar e instalar la siguiente APK. La descarga pasa por la API autenticada desde R2 privado, con verificación de integridad y certificado. La confirmación del instalador corresponde a Android.
+
+La APK 0.2.9 también puede instalarse desde la descarga de este README. Su activación OTA está pendiente de renovar la sesión administradora de publicación; el canal anterior sigue disponible.
 
 **Windows:** descarga el instalador actualizado de este README y cierra normalmente el editor antes de ejecutarlo. No tiene un actualizador OTA propio.
 
@@ -110,3 +113,6 @@ npm --prefix backend test
 ```
 
 [Estabilidad y rendimiento 0.2.8](design/STABILITY_0.2.8.md) · [Recuperación de Drive 0.2.7](design/DRIVE_RECOVERY_0.2.7.md) · [Crear guiones mediante MCP](backend/CREATE_SCRIPT.md) · [Plan del programa](PLAN_DEL_PROGRAMA.md)
+
+[Primera sesión de fiabilidad: cambios y verificaciones](design/FIABILIDAD_1.4.4_0.2.9.md)
+

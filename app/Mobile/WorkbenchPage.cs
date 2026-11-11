@@ -52,6 +52,13 @@ if(AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)&&DeviceInfo.Devi
  var probe=new VerticalStackLayout{Padding=24,Spacing=20};probe.Add(Text("Ensayo del instalador · emulador QA",22));probe.Add(Button("Probar instalador verificado",async()=>{var release=JsonSerializer.Deserialize<AndroidRelease>(await File.ReadAllTextAsync(System.IO.Path.Combine(FileSystem.CacheDirectory,"Updates","probe.json")),new JsonSerializerOptions{PropertyNameCaseInsensitive=true})??throw new IOException("Falta el manifiesto de ensayo");ApkInstallActivity.Begin(System.IO.Path.Combine(FileSystem.CacheDirectory,"Updates","probe.apk"),release);}));Content=probe;return;
 }
 #endif
+#if DEBUG
+if(AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)&&DeviceInfo.DeviceType==DeviceType.Virtual&&Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario")=="conflict-review"){
+ var fixture=DocumentWorkspace.New("Comparación técnica · no canon",catalog);fixture.Identity=new(){ProjectId=Guid.NewGuid()};fixture.Scenes[0].Blocks[0].Text="Propuesta compartida";workspace.Open(fixture);liveDocument=fixture.Id;live=new LiveSession(workspace.PathFor(fixture.Id)+".live.json");
+ await live.Accept(JsonSerializer.SerializeToElement(new{type="snapshot",values=SharedScript.Elements(fixture).ToDictionary(p=>p.Key,p=>new{value=p.Value,revision=6}),history=Array.Empty<object>()}),Doc,false);
+ workspace.Change(p=>p.Scenes[0].Blocks[0].Text="Propuesta local conservada");Flush();live.Capture(Doc);RenderEditor();await ReviewConflict();return;
+}
+#endif
 if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMessage!=null)loadingMessage.Text="Recuperando tu cuenta y biblioteca…";if(api.HasSession)try{await RefreshStudioAccess();}catch(StudioApiException ex)when(ex.Status==401){SessionEnded();}catch(HttpRequestException){}catch(IOException){}if(workspace.Document==null&&api.HasSession){var pending=workspace.Documents().FirstOrDefault(d=>d.Document.Identity?.ProjectId!=null&&workspace.Remote(d.Document.Id)!=null&&File.Exists(d.Path+".pending")).Document;if(pending!=null)workspace.Open(pending);}Home();if(workspace.Document?.Identity?.ProjectId!=null&&api.HasSession)_ = ResumeSync();}catch(Exception ex){await Error(ex);Home();}}
 
  bool IsFocusedEditor()=>activeEditor?.IsFocused==true;

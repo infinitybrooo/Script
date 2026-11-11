@@ -10,6 +10,7 @@ public partial class WorkbenchPage
  {
   if(!driveStates.TryGetValue(doc.Id,out var state)){
    state=new();driveStates[doc.Id]=state;state.Observe(DriveSaveState.Content(doc),DateTimeOffset.UtcNow);
+   if(DriveCheckpointStore.Restore(workspace.PathFor(doc.Id)+".drive.json",doc,state))return state;
    var receipt=workspace.Remote(doc.Id);
    if(receipt!=null&&StudioClient.Hash(ProjectCodec.Encode(doc))==receipt.Hash)state.Confirm(state.Current,receipt.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(receipt.Updated_at):DateTimeOffset.UnixEpoch);
   }
@@ -17,7 +18,7 @@ public partial class WorkbenchPage
  }
  void MarkDriveChanged(){if(workspace.Document?.Identity?.ProjectId!=null)DriveState(Doc).MarkChanged(DateTimeOffset.UtcNow);}
  void ApplyDriveReceipt(){if(workspace.Document?.Identity?.ProjectId!=null&&DriveState(Doc).Pending&&live?.DriveReceipt is {} receipt&&!live.Pending&&!live.Conflict&&!File.Exists(workspace.PathFor(Doc.Id)+".pending")&&receipt.Fingerprint==live.Fingerprint(Doc))DriveState(Doc).Confirm(DriveState(Doc).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
- string DriveLabel()=>workspace.Document is not {Identity.ProjectId:not null} doc?workspace.Status:DriveState(doc).Label;
+ string DriveLabel()=>workspace.Document is not {Identity.ProjectId:not null} doc?workspace.Status:SaveStatusPresentation.Describe(workspace.Dirty,liveDocument==doc.Id&&live?.Ready==true,live?.Pending??true,live?.Conflict==true,DriveState(doc));
  void RefreshSaveIndicator(){ApplyDriveReceipt();var label=DriveLabel();var changed=saveLabel.Text!=label;saveLabel.Text=label;if(homeSaveStatus!=null&&homeSaveId==workspace.Document?.Id)homeSaveStatus.Text=label;saveLabel.TextColor=workspace.Document?.Identity?.ProjectId!=null&&!DriveState(Doc).Pending?Color.FromArgb("#95DBB5"):Muted;if(changed)refreshHistory?.Invoke();}
 
  public async Task<bool> AutoPublish(bool force=false)
@@ -30,7 +31,7 @@ public partial class WorkbenchPage
   try{
    if(!state.Pending)return true;
    state.Begin();RefreshSaveIndicator();Flush();
-   if(!api.HasSession)throw new IOException("inicia sesión para continuar");
+   if(!api.HasSession){api.Invalidate(api.Session);throw new IOException("inicia sesión para continuar");}
    if(studioAccess==null)await RefreshStudioAccess();
    if(!CanEdit)throw new IOException("revisa los permisos de este guion");
    var previous=workspace.Remote(id);if(previous==null)throw new IOException("elige el proyecto desde Guardar en Drive");
@@ -39,6 +40,7 @@ public partial class WorkbenchPage
    if(workspace.Document?.Id!=id||live?.Ready!=true)throw new IOException("sin conexión; se reintentará");
    await FlushLive();
    if(live.Conflict)throw new IOException("conflicto; conserva ambas versiones");
+   if(live.Rejection!=null)throw new IOException(live.Rejection);
    if(live.Pending)throw new IOException("esperando confirmación compartida");
    var snapshot=ProjectCodec.Clone(Doc);var signature=state.Current;
    // A Work revision can already be in Drive while this device still remembers the old hash.
@@ -46,13 +48,13 @@ public partial class WorkbenchPage
    if(live.DriveReceipt is {} confirmed&&confirmed.Fingerprint==live.Fingerprint(snapshot)){
     var latest=(await api.Documents(snapshot.Identity!.ProjectId!.Value.ToString())).SingleOrDefault(r=>r.Document_id==id.ToString());
     if(latest!=null&&latest.Hash==confirmed.Hash&&ProjectEquivalence.SameContent(snapshot,await api.Download(latest))){
-     workspace.RememberRemote(id,latest);state.Confirm(signature,DateTimeOffset.FromUnixTimeSeconds(latest.Updated_at));
+     workspace.RememberRemote(id,latest);DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,confirmed);
      if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");return !state.Pending;
     }
    }
    var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot));
    workspace.RememberRemote(id,row);
-   state.Confirm(signature,row.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(row.Updated_at):DateTimeOffset.UtcNow);if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
+   DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,new(row.Hash,live.Fingerprint(snapshot),row.Updated_at));if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
    return !state.Pending;
   }catch(Exception ex){state.Failed(ex is StudioApiException{Code:"drive_reauthorization_required" or "drive_not_connected"}?"el administrador debe renovar Drive del estudio":ex is StudioApiException{Status:401}?"sesión finalizada":ex is StudioApiException{Status:409,Code:"shared_document_changed"}?"hay cambios compartidos nuevos; se reintentará":ex is StudioApiException{Status:409}?"revisión remota por comprobar":ex is HttpRequestException or System.Net.WebSockets.WebSocketException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);return false;}
   finally{state.End();publishing.Release();if(workspace.Document?.Id==id)RefreshSaveIndicator();}

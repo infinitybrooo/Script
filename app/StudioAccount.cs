@@ -60,9 +60,10 @@ internal sealed partial class StudioAccount
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token);timeout.CancelAfter(TimeSpan.FromSeconds(path.Contains("project-storage/")?180:30));token=timeout.Token;
         using var request=new HttpRequestMessage(method,path);
-        if(authenticated){var session=await Session()??throw new StudioSessionExpiredException();request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",session.Session);}
+        StudioSession? usedSession=null;if(authenticated){usedSession=await Session()??throw new StudioSessionExpiredException();request.Headers.Authorization=new AuthenticationHeaderValue("Bearer",usedSession.Session);}
         if(body!=null)request.Content=JsonContent.Create(body);
         using var response=await _http.SendAsync(request,token);
+        if(authenticated&&!ReferenceEquals(usedSession,_session))throw new OperationCanceledException("La cuenta cambió durante la solicitud.");
         if(!response.IsSuccessStatusCode)
         {
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");throw new StudioSessionExpiredException();}

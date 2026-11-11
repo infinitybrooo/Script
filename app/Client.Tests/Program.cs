@@ -98,11 +98,38 @@ using(var fast=new LiveSession(fastPath)){
  Check(merged!=null&&merged.Scenes[0].Blocks[0].Text=="Local typing preserved"&&merged.Scenes[0].Blocks[^1].Text=="Remote update preserved"&&fast.Pending&&!fast.Conflict,"Fast block capture preserves typing when another block changes remotely");
 }
 using(var resumed=new LiveSession(fastPath))Check(resumed.Pending,"Fast typing bases persist when the shared state is captured for recovery");
-var large=DocumentWorkspace.New("Performance fixture",cast);large.Scenes=Enumerable.Range(0,30).Select(i=>new Scene{Heading=$"INT. QA {i}",Blocks=Enumerable.Range(0,40).Select(j=>new ScriptBlock{Text=new string('x',220)}).ToList()}).ToList();
+var large=DocumentWorkspace.New("Performance fixture",cast);large.Scenes=Enumerable.Range(0,30).Select(i=>new Scene{Heading=$"INT. QA {i}",Blocks=Enumerable.Range(0,50).Select(j=>new ScriptBlock{Text=new string('x',220)}).ToList()}).ToList();
+ProjectStore.Save(Path.Combine(root,"performance-1500.cgs.json"),large);
 async Task<(long Bytes,long Milliseconds)> MeasureCapture(bool whole){using var session=new LiveSession(Path.Combine(root,whole?"slow.live.json":"fast.live.json"));await session.Accept(JsonSerializer.SerializeToElement(new{type="snapshot",values=SharedScript.Elements(large).ToDictionary(e=>e.Key,e=>new{value=e.Value,revision=1}),history=Array.Empty<object>()}),large,false);var allocated=GC.GetAllocatedBytesForCurrentThread();var watch=System.Diagnostics.Stopwatch.StartNew();for(var i=0;i<20;i++){large.Scenes[0].Blocks[0].Text="Typing "+i;if(whole)session.Capture(large);else session.CaptureBlock(large.Scenes[0].Blocks[0]);}return(GC.GetAllocatedBytesForCurrentThread()-allocated,watch.ElapsedMilliseconds);}
 var fullCapture=await MeasureCapture(true);var blockCapture=await MeasureCapture(false);
-Check(blockCapture.Bytes<fullCapture.Bytes/4,"Typing capture allocates less than one quarter of the full-document path on a 1200-block fixture");
-Console.WriteLine($"PERFORMANCE 20 edits / 1200 blocks: full={fullCapture.Milliseconds}ms,{fullCapture.Bytes}B; block={blockCapture.Milliseconds}ms,{blockCapture.Bytes}B (host benchmark, not phone latency)");
+Check(blockCapture.Bytes<fullCapture.Bytes/4,"Typing capture allocates less than one quarter of the full-document path on a 1500-block fixture");
+Console.WriteLine($"PERFORMANCE 20 edits / 1500 blocks: full={fullCapture.Milliseconds}ms,{fullCapture.Bytes}B; block={blockCapture.Milliseconds}ms,{blockCapture.Bytes}B (host benchmark, not phone latency)");
+
+// Stage 1: a durable receipt is tied to authored content, not a local timestamp.
+var checkpointFile=Path.Combine(root,"confirmed.drive.json");var checkpointDoc=ProjectCodec.Clone(replacement);var cpState=new DriveSaveState();cpState.Observe(DriveSaveState.Content(checkpointDoc),clock);
+var cpReceipt=new DriveSaveReceipt(new string('a',64),SharedScript.Fingerprint(SharedScript.Elements(checkpointDoc)),clock.ToUnixTimeSeconds());
+DriveCheckpointStore.Confirm(checkpointFile,checkpointDoc,cpState,cpState.Current,cpReceipt);
+checkpointDoc.Revision+=10;checkpointDoc.UpdatedAt=DateTimeOffset.UtcNow;var restartedState=new DriveSaveState();restartedState.Observe(DriveSaveState.Content(checkpointDoc),clock);
+Check(DriveCheckpointStore.Restore(checkpointFile,checkpointDoc,restartedState)&&!restartedState.Pending&&restartedState.ConfirmedAt==clock,"Verified Drive receipt survives restart and local revision bookkeeping");
+checkpointDoc.Scenes[0].Blocks[0].Text+=" new local change";var changedState=new DriveSaveState();changedState.Observe(DriveSaveState.Content(checkpointDoc),clock);
+Check(!DriveCheckpointStore.Restore(checkpointFile,checkpointDoc,changedState)&&changedState.Pending,"An old receipt cannot confirm new offline edits");
+try{DriveCheckpointStore.Confirm(checkpointFile,checkpointDoc,changedState,changedState.Current,cpReceipt with{Hash="invalid"});throw new Exception("Invalid receipt accepted");}catch(InvalidDataException){Check(changedState.Pending,"Invalid receipt cannot show saved in Drive");}
+File.WriteAllText(checkpointFile,"{bad");Check(!DriveCheckpointStore.Restore(checkpointFile,checkpointDoc,changedState)&&Directory.GetFiles(root,"confirmed.drive.json.damaged-*").Length==1,"Damaged receipt is quarantined while the local document remains recoverable");
+Check(SaveStatusPresentation.Describe(true,true,true,false,changedState).Contains("Local: guardando")&&SaveStatusPresentation.Describe(false,true,false,false,changedState).Contains("Estudio: confirmado")&&SaveStatusPresentation.Describe(false,false,false,false,changedState).Contains("sin conexión"),"Local, shared and Drive states are independently visible");
+var reviewLocal=ProjectCodec.Clone(replacement);var reviewRemote=ProjectCodec.Clone(reviewLocal);reviewLocal.Scenes[0].Blocks[0].Text="Local proposal";reviewRemote.Scenes[0].Blocks[0].Text="Shared proposal";
+var reviewValues=SharedScript.Elements(reviewRemote);var comparison=SyncReview.Create(reviewLocal,reviewValues);
+Check(comparison.Differences.Count==1&&comparison.Differences[0].Local.Contains("Local proposal")&&comparison.Differences[0].Shared.Contains("Shared proposal"),"Conflict comparison shows both versions of the changed block");
+Check(comparison.IsCurrent(reviewLocal,reviewValues),"Comparison pins the local and shared revisions");reviewLocal.Scenes[0].Blocks[0].Parenthetical="changed while reviewing";Check(!comparison.IsCurrent(reviewLocal,reviewValues),"Changed local content invalidates a conflict decision");reviewLocal.Scenes[0].Blocks[0].Parenthetical=replacement.Scenes[0].Blocks[0].Parenthetical;
+var changedRemote=new Dictionary<string,string>(reviewValues);changedRemote["metadata"]=JsonSerializer.Serialize(new{Title="Another edit",reviewRemote.Authors,reviewRemote.Season,reviewRemote.Episode,reviewRemote.SceneNumberOffset});Check(!comparison.IsCurrent(reviewLocal,changedRemote),"A newer shared edit invalidates an open comparison");
+foreach(var outcome in new[]{"forbidden","invalid","conflict"}){
+ var op=Guid.NewGuid();var key="block:"+reviewLocal.Scenes[0].Blocks[0].Id;var file=Path.Combine(root,"outcome-"+outcome+".json");var rv=reviewValues.ToDictionary(e=>e.Key,e=>new{value=e.Value,revision=6});
+ File.WriteAllText(file,JsonSerializer.Serialize(new{known=rv,bases=new Dictionary<string,int>{{key,5}},operation=new{type="edit",opId=op,changes=new[]{new{key,@base=5,value=SharedScript.Elements(reviewLocal)[key]}}},comments=new{}}));
+ using var session=new LiveSession(file);await session.Accept(JsonSerializer.SerializeToElement(new{type="ack",opId=op,status=outcome,values=rv,history=Array.Empty<object>()}),reviewLocal,true);
+ Check(session.Conflict==(outcome=="conflict")&&(outcome=="conflict"||session.Rejection!=null)&&session.Pending,"Only an explicit concurrency conflict is classified as conflict: "+outcome);
+ var pinned=session.Review(reviewLocal);session.RetryLocal(reviewLocal,pinned);Check(!session.Conflict&&session.Rejection==null&&session.Pending&&!session.InFlight,"Reviewed local retry keeps changes but clears rejected operation: "+outcome);
+ var final=await session.TakeRemote(reviewLocal,session.Review(reviewLocal));Check(final.Scenes[0].Blocks[0].Text=="Shared proposal"&&!session.Pending&&!session.Conflict,"Taking reviewed shared state preserves source identity and clears only resolved pending edits: "+outcome);
+}
+var receiptRace=new DriveSaveState();receiptRace.Observe("sent",clock);receiptRace.MarkChanged(clock.AddSeconds(1));DriveCheckpointStore.Confirm(checkpointFile,replacement,receiptRace,"sent",cpReceipt);Check(receiptRace.Pending,"Persisting a Drive receipt cannot clear typing made during publication");
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 
 sealed class FixtureHandler(byte[] bytes):HttpMessageHandler
