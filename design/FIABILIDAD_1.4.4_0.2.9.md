@@ -58,7 +58,7 @@ Durante QA se corrigieron dos defectos del verificador anterior: medía cinco se
 
 - Instalador: `downloads/Infinity-Brothers-Script-Editor-1.4.4-Setup.exe`.
 - APK: `downloads/Infinity-Script-Android-0.2.9.apk`.
-- R2 contiene la APK firmada; la activación del canal OTA requiere renovar la sesión administradora de Windows. La solicitud de publicación se detuvo correctamente por sesión caducada. No se modificó manualmente la base de versiones para omitir esa validación.
+- R2 contiene la APK firmada y el canal OTA estable 0.2.9 (20) está activo. La primera solicitud se detuvo correctamente por sesión caducada; tras el inicio del administrador se publicó mediante la API normal y se descargaron los 64.996.786 bytes completos con SHA-256 coincidente. Release: `0fe2c217-9309-40ec-8a2b-2e7db7980e9e`. No se modificó manualmente la base de versiones para omitir permisos.
 - No hubo prueba simultánea con personas/cuentas reales, ni mediciones físicas en Poco X7, Moto G75 o Galaxy Tab S6 Lite. La prueba de servidor utilizó exclusivamente localhost y Drive simulado.
 - La cola actual reintenta el guion activo y recupera sus pendientes al reabrirlo. Publicar en segundo plano todos los documentos cerrados, sin reabrirlos, requiere una ampliación separada.
 - Pendientes de la siguiente validación: pruebas físicas con batería/IME/red variable; fusiones selectivas por campo; automatización de la prueba entre tres clientes reales; diagnóstico de disco lleno y recuperación durante una escritura fallida.
@@ -70,4 +70,3 @@ Las capturas y registros están en `outputs/cheatguys-script/stage1-*`, fuera de
 ![Comparador Windows](evidence-stage1/comparacion-windows.png)
 
 ![Comparador Android](evidence-stage1/comparacion-android.png)
-

@@ -65,7 +65,7 @@ Si no hay conexión, conserva la copia y revisa el indicador antes de dar por pu
 
 **Android:** «Mi cuenta → Actualizaciones» consulta el canal privado y permite descargar e instalar la siguiente APK. La descarga pasa por la API autenticada desde R2 privado, con verificación de integridad y certificado. La confirmación del instalador corresponde a Android.
 
-La APK 0.2.9 también puede instalarse desde la descarga de este README. Su activación OTA está pendiente de renovar la sesión administradora de publicación; el canal anterior sigue disponible.
+La APK **0.2.9 (20)** está activa en el canal OTA estable. Su descarga autenticada desde R2 fue verificada por tamaño y SHA-256. También puede instalarse desde la descarga de este README.
 
 **Windows:** descarga el instalador actualizado de este README y cierra normalmente el editor antes de ejecutarlo. No tiene un actualizador OTA propio.
 
@@ -115,4 +115,3 @@ npm --prefix backend test
 [Estabilidad y rendimiento 0.2.8](design/STABILITY_0.2.8.md) · [Recuperación de Drive 0.2.7](design/DRIVE_RECOVERY_0.2.7.md) · [Crear guiones mediante MCP](backend/CREATE_SCRIPT.md) · [Plan del programa](PLAN_DEL_PROGRAMA.md)
 
 [Primera sesión de fiabilidad: cambios y verificaciones](design/FIABILIDAD_1.4.4_0.2.9.md)
-
