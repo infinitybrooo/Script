@@ -10,9 +10,11 @@ public sealed class DocumentWorkspace
  public IEnumerable<(string Path,ScriptProject Document)> Documents(){foreach(var file in Directory.EnumerateFiles(root,"*.cgs.json").OrderByDescending(File.GetLastWriteTimeUtc)){ScriptProject? p=null;try{p=ProjectStore.Read(file);}catch(IOException){}catch(JsonException){}catch(InvalidDataException){}if(p!=null)yield return(file,p);}}
  public void Open(ScriptProject project){Flush();Document=ProjectCodec.Clone(project);undo.Clear();redo.Clear();Dirty=true;Flush();}
  public void Checkpoint(){if(Document==null)return;var json=ProjectCodec.Encode(Document);if(undo.Count==0||undo.Peek()!=json)undo.Push(json);redo.Clear();}
- public void Change(Action<ScriptProject> edit,bool checkpoint=true){if(Document==null)return;if(checkpoint)Checkpoint();edit(Document);Document.Revision++;Document.UpdatedAt=DateTimeOffset.UtcNow;Dirty=true;if(Document.Identity?.ProjectId!=null)File.WriteAllText(PathFor(Document.Id)+".pending","local");Status="Cambios en este dispositivo";}
+ public void Change(Action<ScriptProject> edit,bool checkpoint=true){if(Document==null)return;if(checkpoint)Checkpoint();edit(Document);Document.Revision++;Document.UpdatedAt=DateTimeOffset.UtcNow;Dirty=true;MarkPending();Status="Cambios en este dispositivo";}
  public void ReplaceRemote(ScriptProject project){Document=ProjectCodec.Clone(project);undo.Clear();redo.Clear();Dirty=true;Flush();}
- void MarkPending(){if(Document?.Identity?.ProjectId!=null)File.WriteAllText(PathFor(Document.Id)+".pending","local");}
+ void MarkPending(){if(Document?.Identity?.ProjectId!=null){var marker=PathFor(Document.Id)+".pending";if(!File.Exists(marker))File.WriteAllText(marker,"local");}}
+ public string[] DocumentPaths()=>Directory.GetFiles(root,"*.cgs.json");
+ public ScriptProject? Read(Guid id)=>File.Exists(PathFor(id))?ProjectStore.Read(PathFor(id)):null;
  public bool Undo(){if(Document==null||undo.Count==0)return false;redo.Push(ProjectCodec.Encode(Document));Document=ProjectCodec.Decode(undo.Pop());Dirty=true;MarkPending();Flush();return true;}
  public bool Redo(){if(Document==null||redo.Count==0)return false;undo.Push(ProjectCodec.Encode(Document));Document=ProjectCodec.Decode(redo.Pop());Dirty=true;MarkPending();Flush();return true;}
  public void Flush(){lock(gate){if(Document==null||!Dirty&&File.Exists(PathFor(Document.Id)))return;ProjectStore.Save(PathFor(Document.Id),Document);Dirty=false;Status="Guardado en este dispositivo";}}

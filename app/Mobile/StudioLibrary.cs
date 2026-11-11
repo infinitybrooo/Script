@@ -23,7 +23,7 @@ public partial class WorkbenchPage
 
  async Task<bool> OpenStudioDocument(RemoteDocument row)
  {
-  var current=await api.DownloadCurrent(row);row=current.Row;var downloaded=current.Document;var existing=workspace.Documents().FirstOrDefault(d=>d.Document.Id==downloaded.Id).Document;
+  var current=await api.DownloadCurrent(row);row=current.Row;var downloaded=current.Document;var existing=workspace.Read(downloaded.Id);
   if(existing!=null&&!ProjectEquivalence.SameContent(existing,downloaded)){
    var cached=workspace.Remote(downloaded.Id);
    if(cached==null||StudioClient.Hash(ProjectCodec.Encode(existing))!=cached.Hash){

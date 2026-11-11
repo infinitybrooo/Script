@@ -39,7 +39,7 @@ public partial class WorkbenchPage
         ProjectStore.Save(System.IO.Path.Combine(folder,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+id+"__"+Guid.NewGuid()+".cgs.json"),Doc);
         Changed(p=>WordChapterUpdate.Apply(p,imported));sceneIndex=0;selected=null;
         Flush();RenderEditor();
-        if(await AutoPublish(true))await Notice("Capítulo actualizado","El editable y su Word quedaron guardados en el Drive del estudio con el mismo identificador.","Aceptar");
+        if(await AutoPublish(true))RefreshSaveIndicator();
         else await Notice("Actualización pendiente",DriveLabel()+". La copia editable y su respaldo están conservados; vuelve a intentar Guardar en Drive.","Aceptar");
         return true;
     }
