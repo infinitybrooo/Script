@@ -8,6 +8,7 @@ export {ScriptRoom} from '../src/script-room';
 const folders=new Map<string,any>([['fixture-root',{id:'fixture-root',name:'Technical fixture',parents:[]}]]);
 const contents=new Map<string,Uint8Array>();let sequence=0,failUpload=0;
 const mock:typeof fetch=async(input,init)=>{
+ new Request(input,init); // Exercise workerd Request options even though Google is simulated.
  const url=new URL(String(input));if(url.hostname==='oauth2.googleapis.com')return Response.json({access_token:'local-fixture'});
  if(url.pathname==='/upload/drive/v3/files'){
   if(failUpload>0&&--failUpload===0)return new Response('',{status:502});

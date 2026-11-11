@@ -5,6 +5,9 @@ using System.Text;
 using System.Text.Json;
 using CheatGuys.Script.Core;
 namespace InfinityScript.Client;
+public record StudioDriveConnection(string Email,string Scope,long Connected_at);
+public record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection,string? Error,string? ExpectedAccount,bool ReauthorizationRequired,bool Retryable);
+public record StudioDriveAuthorization(string Url);
 public record ProjectPicture(string? Image,long Version,bool Pending=false);
 public record MobileStart(string Id,string Url,int ExpiresIn);
 public record StudioSession(string Session,long ExpiresAt,StudioUser User);
@@ -33,6 +36,8 @@ public sealed class StudioClient
  public Task<JsonElement> CompleteLogin(string id,string proof,CancellationToken ct)=>JsonRequest<JsonElement>(HttpMethod.Post,"v1/mobile/ack",new{id,proof},ct,false);
  public Task<StudioProfile> UpdateJobTitle(string jobTitle)=>JsonRequest<StudioProfile>(HttpMethod.Patch,"v1/me/profile",new{jobTitle});
  public async Task<StudioProfile> Profile(){var p=await JsonRequest<StudioProfile>(HttpMethod.Get,"v1/me");return SessionSafety.GooglePicture(p.Picture_url)?p:p with{Picture_url=null};}
+ public Task<StudioDriveStatus> DriveStatus()=>JsonRequest<StudioDriveStatus>(HttpMethod.Get,"v1/admin/drive/status");
+ public Task<StudioDriveAuthorization> AuthorizeStudioDrive(bool legacyRead)=>JsonRequest<StudioDriveAuthorization>(HttpMethod.Post,"v1/admin/drive/authorize",new{legacyRead,returnToApp=true});
  public Task<List<StudioProject>> Projects()=>JsonRequest<List<StudioProject>>(HttpMethod.Get,"v1/projects");
  public Task<List<RemoteDocument>> Documents(string project)=>JsonRequest<List<RemoteDocument>>(HttpMethod.Get,$"v1/projects/{project}/documents");
  // Refresh a stale library reference only; never retry an edit or relax hash verification.

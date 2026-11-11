@@ -1,6 +1,7 @@
+import {limitAuthentication} from './auth-throttle';
 import type {JWTPayload} from "jose";
 import {ApiError,hash,jsonBody,randomToken} from "./security";
-import {auditStatement,now,response,type User} from "./administration";
+import {now,response,type User} from "./administration";
 const origin="https://infinity-script-api-staging.ramonhern11.workers.dev";
 const callback=origin+"/v1/drive/oauth/callback";
 const fileScope="https://www.googleapis.com/auth/drive.file";
@@ -23,41 +24,68 @@ export async function driveAccess(env:Env,googleFetch:typeof fetch):Promise<stri
   if(!configured(env))throw new ApiError(503,"drive_not_configured");
   const stored=await env.DB.prepare("SELECT refresh_encrypted FROM drive_connection WHERE id='studio'").first<{refresh_encrypted:string}>();
   if(!stored)throw new ApiError(409,"drive_not_connected");
-  const refresh=await unseal(stored.refresh_encrypted,env.DRIVE_TOKEN_KEY,"drive-refresh");
-  const result=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,grant_type:"refresh_token",refresh_token:refresh})});
-  if(!result.ok){
-    let code:string|undefined;try{code=(await result.json() as {error?:string}).error;}catch{}
-    if(result.status===400&&code==='invalid_grant')throw new ApiError(409,'drive_reauthorization_required');
-    throw new ApiError(503,'drive_temporarily_unavailable');
+  // A transient Google outage must not turn into a revoked connection or a user logout.
+  for(let attempt=0;attempt<3;attempt++){
+    let result:Response;
+    try{
+      const refresh=await unseal(stored.refresh_encrypted,env.DRIVE_TOKEN_KEY,'drive-refresh');
+      result=await googleFetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,grant_type:'refresh_token',refresh_token:refresh})});
+    }catch{if(attempt<2){await new Promise(r=>setTimeout(r,200*(attempt+1)));continue;}throw new ApiError(503,'drive_temporarily_unavailable');}
+    if((result.status===429||result.status>=500)&&attempt<2){await result.body?.cancel();await new Promise(r=>setTimeout(r,200*(attempt+1)));continue;}
+    if(Number(result.headers.get('Content-Length'))>16384){await result.body?.cancel();throw new ApiError(502,'drive_unavailable');}
+    const reader=result.body?.getReader(),parts:Uint8Array[]=[];let size=0;
+    if(reader)while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>16384){await reader.cancel();throw new ApiError(502,'drive_unavailable');}parts.push(chunk.value);}
+    const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}const raw=new TextDecoder().decode(bytes);
+    let body:{error?:string;access_token?:string;refresh_token?:string};try{body=JSON.parse(raw);}catch{throw new ApiError(502,'drive_unavailable');}
+    if(!result.ok){
+      if(result.status===400&&body.error==='invalid_grant'){
+        // A late refresh failure cannot invalidate a connection just renewed by another admin.
+        const latest=await env.DB.prepare("SELECT refresh_encrypted FROM drive_connection WHERE id='studio'").first<{refresh_encrypted:string}>();
+        if(latest&&latest.refresh_encrypted!==stored.refresh_encrypted&&attempt<2){stored.refresh_encrypted=latest.refresh_encrypted;continue;}
+        throw new ApiError(409,'drive_reauthorization_required');
+      }
+      if(body.error==='invalid_client'||body.error==='unauthorized_client')throw new ApiError(503,'drive_configuration_required');
+      throw new ApiError(503,'drive_temporarily_unavailable');
+    }
+    if(typeof body.access_token!=='string'||!body.access_token)throw new ApiError(502,'drive_unavailable');
+    if(typeof body.refresh_token==='string'&&body.refresh_token){
+      const rotated=await seal(body.refresh_token,env.DRIVE_TOKEN_KEY,'drive-refresh');
+      await env.DB.prepare("UPDATE drive_connection SET refresh_encrypted=? WHERE id='studio' AND refresh_encrypted=?").bind(rotated,stored.refresh_encrypted).run();
+    }
+    return body.access_token;
   }
-  const token=await result.json() as {access_token?:string};if(!token.access_token)throw new ApiError(502,"drive_unavailable");return token.access_token;
+  throw new ApiError(503,'drive_temporarily_unavailable');
 }
-function completePage(ok:boolean):Response {
+
+function completePage(ok:boolean,mobile=false):Response {
+  if(mobile)return new Response(null,{status:302,headers:{Location:'studio.infinitybrothers.script.auth://complete?drive_status='+(ok?'connected':'failed'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   return new Response("<!doctype html><meta charset='utf-8'><title>Drive del estudio · Infinity Brothers</title><h1>"+(ok?"Drive autorizado":"No se completó la conexión")+"</h1><p>Vuelve al editor y pulsa Actualizar para comprobar el estado. No se ha convertido ni modificado ningún documento.</p>",{status:ok?200:400,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff"}});
 }
 export async function driveCallback(request:Request,env:Env,verify:Verify,googleFetch:typeof fetch):Promise<Response> {
   if(!configured(env))throw new ApiError(503,"drive_not_configured");
   const url=new URL(request.url),state=url.searchParams.get("state"),code=url.searchParams.get("code");
   if(!state||state.length>256)throw new ApiError(400,"invalid_oauth_return");
+  const mobile=/^drive\.app\.[a-f0-9]{64}$/.test(state);
   const challenge=await env.DB.prepare("DELETE FROM drive_oauth_challenges WHERE state_hash=? AND expires_at>? RETURNING *").bind(await hash(state),now()).first<{verifier_encrypted:string;nonce_hash:string;actor_sub:string}>();
-  if(!challenge)return completePage(false);
+  if(!challenge)return completePage(false,mobile);
   const actor=await env.DB.prepare("SELECT sub FROM users WHERE sub=? AND active=1 AND role='administrator'").bind(challenge.actor_sub).first();
-  if(!actor||url.searchParams.has("error")||!code||code.length>4096)return completePage(false);
+  if(!actor||url.searchParams.has("error")||!code||code.length>4096)return completePage(false,mobile);
   const verifier=await unseal(challenge.verifier_encrypted,env.DRIVE_TOKEN_KEY,"oauth-pkce");
   const tokens=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,code,redirect_uri:callback,grant_type:"authorization_code",code_verifier:verifier})});
-  if(!tokens.ok)return completePage(false);
+  if(!tokens.ok)return completePage(false,mobile);
   const result=await tokens.json() as {id_token?:string;refresh_token?:string;scope?:string};
-  if(!result.id_token||!result.refresh_token||!result.scope?.split(" ").includes(fileScope))return completePage(false);
-  let identity:JWTPayload;try{identity=await verify(result.id_token,env.DRIVE_WEB_CLIENT_ID);}catch{return completePage(false);}
-  if(!identity.sub||identity.email_verified!==true||typeof identity.email!=="string"||identity.email.toLowerCase()!==env.DRIVE_ACCOUNT_EMAIL.toLowerCase()||typeof identity.nonce!=="string"||await hash(identity.nonce)!==challenge.nonce_hash)return completePage(false);
-  const prior=await env.DB.prepare("SELECT account_sub FROM drive_connection WHERE id='studio'").first<{account_sub:string}>();
-  if(prior&&prior.account_sub!==identity.sub)return completePage(false);
-  const encrypted=await seal(result.refresh_token,env.DRIVE_TOKEN_KEY,"drive-refresh");
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO drive_connection VALUES('studio',?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET refresh_encrypted=excluded.refresh_encrypted,scope=excluded.scope,connected_at=excluded.connected_at WHERE drive_connection.account_sub=excluded.account_sub").bind(identity.sub,identity.email.toLowerCase(),encrypted,result.scope,now()),
-    auditStatement(env,challenge.actor_sub,"drive.connected",null)
+  if(!result.id_token||!result.scope?.split(" ").includes(fileScope))return completePage(false,mobile);
+  let identity:JWTPayload;try{identity=await verify(result.id_token,env.DRIVE_WEB_CLIENT_ID);}catch{return completePage(false,mobile);}
+  if(!identity.sub||identity.email_verified!==true||typeof identity.email!=="string"||identity.email.toLowerCase()!==env.DRIVE_ACCOUNT_EMAIL.toLowerCase()||typeof identity.nonce!=="string"||await hash(identity.nonce)!==challenge.nonce_hash)return completePage(false,mobile);
+  const prior=await env.DB.prepare("SELECT account_sub,refresh_encrypted FROM drive_connection WHERE id='studio'").first<{account_sub:string;refresh_encrypted:string}>();
+  if(prior&&prior.account_sub!==identity.sub)return completePage(false,mobile);
+  if(!result.refresh_token&&!prior)return completePage(false,mobile);
+  const encrypted=result.refresh_token?await seal(result.refresh_token,env.DRIVE_TOKEN_KEY,"drive-refresh"):prior!.refresh_encrypted;
+  const committed=await env.DB.batch([
+    env.DB.prepare("INSERT INTO drive_connection SELECT 'studio',?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE sub=? AND active=1 AND role='administrator') ON CONFLICT(id) DO UPDATE SET refresh_encrypted=excluded.refresh_encrypted,scope=excluded.scope,connected_at=excluded.connected_at WHERE drive_connection.account_sub=excluded.account_sub").bind(identity.sub,identity.email.toLowerCase(),encrypted,result.scope,now(),challenge.actor_sub),
+    env.DB.prepare("INSERT INTO admin_events SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE sub=? AND active=1 AND role='administrator') AND EXISTS(SELECT 1 FROM drive_connection WHERE id='studio' AND account_sub=? AND refresh_encrypted=?)").bind(crypto.randomUUID(),challenge.actor_sub,'drive.connected',null,now(),challenge.actor_sub,identity.sub,encrypted)
   ]);
-  return completePage(true);
+  return completePage(committed[0].meta.changes>0,mobile);
 }
 export async function driveAdministration(request:Request,env:Env,user:User,path:string,googleFetch:typeof fetch):Promise<Response|null> {
   if(!path.startsWith("/v1/admin/drive/"))return null;
@@ -65,12 +93,14 @@ export async function driveAdministration(request:Request,env:Env,user:User,path
   if(request.method==="GET"&&path==="/v1/admin/drive/status") {
     const connection=await env.DB.prepare("SELECT email,scope,connected_at FROM drive_connection WHERE id='studio'").first();
     let error:string|null=null;if(connection)try{await driveAccess(env,googleFetch);}catch(e){if(e instanceof ApiError)error=e.code;else error='drive_temporarily_unavailable';}
-    return response({configured:configured(env),connected:!!connection&&!error,connection,error});
+    return response({configured:configured(env),connected:!!connection&&!error,connection,error,expectedAccount:env.DRIVE_ACCOUNT_EMAIL,reauthorizationRequired:error==='drive_reauthorization_required'||!connection,retryable:error==='drive_temporarily_unavailable'});
   }
   if(!configured(env))throw new ApiError(503,"drive_not_configured");
   if(request.method==="POST"&&path==="/v1/admin/drive/authorize") {
     const body=await jsonBody(request);if(typeof body.legacyRead!=="boolean")throw new ApiError(400,"choose_drive_scope");
-    const state=randomToken(),nonce=randomToken(),verifier=randomToken();
+    await limitAuthentication(request,env,'studio-drive-authorize');
+    if(body.returnToApp!=null&&typeof body.returnToApp!=='boolean')throw new ApiError(400,'invalid_return');
+    const state=(body.returnToApp===true?'drive.app.':'')+randomToken(),nonce=randomToken(),verifier=randomToken();
     const encrypted=await seal(verifier,env.DRIVE_TOKEN_KEY,"oauth-pkce");
     await env.DB.batch([env.DB.prepare("DELETE FROM drive_oauth_challenges WHERE expires_at<=? OR actor_sub=?").bind(now(),user.sub),env.DB.prepare("INSERT INTO drive_oauth_challenges VALUES(?,?,?,?,?)").bind(await hash(state),encrypted,await hash(nonce),user.sub,now()+300)]);
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
