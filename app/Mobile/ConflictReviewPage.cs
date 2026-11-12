@@ -14,7 +14,7 @@ public partial class WorkbenchPage
     var remote=SharedScript.Apply(Doc,source.RemoteValues());var folder=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery");var stamp=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+documentId;
     ProjectStore.Save(System.IO.Path.Combine(folder,stamp+"-local.cgs.json"),Doc);ProjectStore.Save(System.IO.Path.Combine(folder,stamp+"-shared.cgs.json"),remote);
     if(shared){workspace.ReplaceRemote(remote);await source.TakeRemote(Doc);File.Delete(workspace.PathFor(documentId)+".pending");MarkDriveChanged();}else source.RetryLocal(Doc,review);
-    RefreshSaveIndicator();RenderEditor();await Navigation.PopAsync();
+    File.Delete(workspace.PathFor(documentId)+".conflict");File.Delete(PendingDriveQueue.StatePath(workspace.PathFor(documentId)));TrackPendingDrive();RefreshSaveIndicator();RenderEditor();await Navigation.PopAsync();
    }catch(Exception ex)when(ex is IOException or InvalidDataException){message.Text=ex.Message;}finally{receiveGate.Release();publishing.Release();}}
   body.Add(Button("Respaldar ambas y usar compartida",()=>Choose(true),true));body.Add(Button("Respaldar ambas y proponer local",()=>Choose(false)));body.Add(Button("Cancelar",async()=>await Navigation.PopAsync()));page.Body=Scroll(body);await Navigation.PushAsync(page);
  }

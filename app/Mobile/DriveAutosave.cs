@@ -49,13 +49,13 @@ public partial class WorkbenchPage
     var latest=(await api.Documents(snapshot.Identity!.ProjectId!.Value.ToString())).SingleOrDefault(r=>r.Document_id==id.ToString());
     if(latest!=null&&latest.Hash==confirmed.Hash&&ProjectEquivalence.SameContent(snapshot,await api.Download(latest))){
      workspace.RememberRemote(id,latest);DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,confirmed);
-     if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");return !state.Pending;
+     if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
     }
    }
    var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot));
    workspace.RememberRemote(id,row);
    DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,new(row.Hash,live.Fingerprint(snapshot),row.Updated_at));if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
-   return !state.Pending;
+   PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
   }catch(Exception ex){state.Failed(ex is StudioApiException{Code:"drive_reauthorization_required" or "drive_not_connected"}?"el administrador debe renovar Drive del estudio":ex is StudioApiException{Status:401}?"sesión finalizada":ex is StudioApiException{Status:409,Code:"shared_document_changed"}?"hay cambios compartidos nuevos; se reintentará":ex is StudioApiException{Status:409}?"revisión remota por comprobar":ex is HttpRequestException or System.Net.WebSockets.WebSocketException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);return false;}
   finally{state.End();publishing.Release();if(workspace.Document?.Id==id)RefreshSaveIndicator();}
  }
@@ -63,7 +63,7 @@ public partial class WorkbenchPage
  {
   if(leavingDocument)return;leavingDocument=true;
   try{
-   Flush();if(!await AutoPublish(true)&&!await Confirm("Guardado en Drive pendiente",DriveLabel()+". Tu copia local está guardada y se reintentará al volver a abrirla.","Ir al inicio","Seguir editando"))return;
+   Flush();if(!await AutoPublish(true)&&!await Confirm("Guardado en Drive pendiente",DriveLabel()+". Tu copia local está guardada; se reintentará con la aplicación abierta o al volver a ella.","Ir al inicio","Seguir editando"))return;
    Clear("home");ExteriorHome();
   }finally{leavingDocument=false;}
  }

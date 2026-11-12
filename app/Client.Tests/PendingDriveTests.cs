@@ -1,0 +1,31 @@
+using CheatGuys.Script.Core;
+static class PendingDriveTests
+{
+ public static async Task Run(string root,Action<bool,string> check)
+ {
+  root=Path.Combine(root,"closed-queue");Directory.CreateDirectory(root);var now=DateTimeOffset.UtcNow.AddMinutes(5);var owner="author";var project=Guid.NewGuid();
+  (string Path,ScriptProject Doc) New(string name){var doc=new ScriptProject{Title=name,Identity=new(){ProjectId=project,Category=ScriptCategory.Episode,Season=1,Episode=name}};var path=Path.Combine(root,doc.Id+".cgs.json");ProjectStore.Save(path,doc);File.WriteAllText(path+".pending","local");PendingDriveQueue.Track(path,doc,owner);return(path,doc);}
+  void Receipt(string path){var doc=ProjectStore.Read(path);var state=new DriveSaveState();var stamp=DriveSaveState.Content(doc);state.Observe(stamp,now);DriveCheckpointStore.Confirm(path+".drive.json",doc,state,stamp,new(new string('a',64),SharedScript.Fingerprint(SharedScript.Elements(doc)),DateTimeOffset.UtcNow.ToUnixTimeSeconds()));File.Delete(path+".pending");}
+  var a=New("A");var b=New("B");var c=New("C");var attempts=new List<string>();
+  await new PendingDriveQueue().RunOne([a.Path,b.Path,c.Path],p=>p==b.Path,owner,(p,j)=>{attempts.Add(p);throw new HttpRequestException("offline");},now);
+  check(PendingDriveQueue.Read(a.Path)?.Attempts==1&&File.Exists(a.Path+".pending"),"Closed queue persists a failed attempt and keeps the editable pending");
+  var restarted=new PendingDriveQueue();await restarted.RunOne([a.Path,b.Path,c.Path],p=>p==b.Path,owner,(p,j)=>{attempts.Add(p);Receipt(p);return Task.FromResult(true);},now.AddSeconds(1));
+  check(attempts.SequenceEqual([a.Path,c.Path])&&!File.Exists(PendingDriveQueue.StatePath(c.Path))&&File.Exists(b.Path+".pending"),"Restarted queue skips the active chapter and backoff without starving another closed chapter");
+  var called=false;await restarted.RunOne([a.Path],_=>false,"other-account",(p,j)=>{called=true;return Task.FromResult(true);},now.AddMinutes(1));
+  check(!called&&File.Exists(a.Path+".pending"),"Account switch cannot silently publish another author's queued work");
+  await restarted.RunOne([a.Path],_=>false,owner,(p,j)=>{File.Delete(p+".pending");return Task.FromResult(true);},now.AddMinutes(1));
+  check(File.Exists(a.Path+".pending")&&PendingDriveQueue.Read(a.Path)!.Status.Contains("recibo"),"An upload callback without a matching Drive receipt cannot report saved");
+  File.WriteAllText(a.Path+".conflict","review");PendingDriveQueue.Retry(a.Path);called=false;await restarted.RunOne([a.Path],_=>false,owner,(p,j)=>{called=true;return Task.FromResult(true);},now.AddMinutes(2));
+  check(!called&&File.Exists(a.Path+".conflict")&&File.Exists(a.Path+".pending"),"Retry never resolves a conflict or overwrites either version automatically");
+  var changed=New("changed");var oldJob=PendingDriveQueue.Read(changed.Path)!;await restarted.RunOne([changed.Path],_=>false,owner,(p,j)=>{var doc=ProjectStore.Read(p);doc.Scenes[0].Blocks[0].Text="New edit during the upload";ProjectStore.Save(p,doc);PendingDriveQueue.Track(p,doc,owner);throw new IOException("old failure");},now);
+  check(PendingDriveQueue.Read(changed.Path) is {Attempts:0} current&&current.Generation!=oldJob.Generation,"An old transfer failure cannot replace the queue entry for a newer edit");
+  var gate=New("serialized");var entered=new TaskCompletionSource();var release=new TaskCompletionSource();var running=restarted.RunOne([gate.Path],_=>false,owner,async(p,j)=>{entered.SetResult();await release.Task;Receipt(p);return true;},now);await entered.Task;
+  called=false;var duplicate=await restarted.RunOne([gate.Path],_=>false,owner,(p,j)=>{called=true;return Task.FromResult(true);},now);release.SetResult();await running;
+  check(!duplicate&&!called&&!File.Exists(gate.Path+".pending")&&!File.Exists(PendingDriveQueue.StatePath(gate.Path)),"Only one queue pass uploads a chapter and a verified receipt clears its durable entry");
+  var wrong=New("wrong-id");var other=ProjectCodec.Clone(wrong.Doc);other.Id=Guid.NewGuid();ProjectStore.Save(wrong.Path,other);called=false;await restarted.RunOne([wrong.Path],_=>false,owner,(p,j)=>{called=true;return Task.FromResult(true);},now);
+  check(!called&&File.Exists(wrong.Path+".pending"),"A changed document identity is rejected before network publication");
+  var damaged=New("damaged");File.WriteAllText(PendingDriveQueue.StatePath(damaged.Path),"{");check(PendingDriveQueue.Read(damaged.Path)==null&&Directory.GetFiles(root,"*.queue.json.damaged-*").Length==1&&ProjectStore.Read(damaged.Path).Id==damaged.Doc.Id,"Damaged queue metadata is quarantined without altering the script");
+  var missing=New("missing");File.Delete(missing.Path);called=false;await restarted.RunOne([missing.Path],_=>false,owner,(p,j)=>{called=true;return Task.FromResult(true);},now);
+  check(!called&&File.Exists(PendingDriveQueue.StatePath(missing.Path)),"A missing local document retains its recovery record");
+ }
+}

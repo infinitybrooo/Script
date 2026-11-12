@@ -13,7 +13,7 @@ public partial class WorkbenchPage
  void SessionEnded()
  {
   if(api.HasSession)return; // A late failure from an older request cannot clear a new login.
-  Flush();profile=null;studioAccess=null;if(activeEditor!=null)activeEditor.IsReadOnly=!CanEdit;needsLogin=!voluntarySignOut;SecureStorage.Remove("studio-session");
+  closedDriveCancellation?.Cancel();Flush();profile=null;studioAccess=null;if(activeEditor!=null)activeEditor.IsReadOnly=!CanEdit;needsLogin=!voluntarySignOut;SecureStorage.Remove("studio-session");
   live?.Dispose();live=null;liveDocument=null;saveLabel.Text="Sesión finalizada · borrador local conservado";
   UpdateAccountHeader();refreshAccountPage?.Invoke();if(initialized&&route=="home")Home();
  }

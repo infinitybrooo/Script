@@ -39,7 +39,8 @@ public partial class MainWindow
   if(_verificationMode)return;
   driveTimer.Tick+=async(_,_)=>{
    if(driveTickBusy||_isClosing)return;driveTickBusy=true;
-   try{if(DateTimeOffset.UtcNow>=nextCoverSync)await SyncProjectCovers();foreach(var session in _sessions.ToArray())if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);}
+   try{if(DateTimeOffset.UtcNow>=nextCoverSync)await SyncProjectCovers();foreach(var session in _sessions.ToArray())if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);await ProcessClosedDrive();}
+   catch(Exception ex)when(ex is IOException or System.Text.Json.JsonException or OperationCanceledException or System.Net.Http.HttpRequestException){/* Pending sidecars remain authoritative for the next attempt. */}
    finally{driveTickBusy=false;}
   };driveTimer.Start();Closed+=(_,_)=>driveTimer.Stop();
  }
@@ -69,11 +70,12 @@ public partial class MainWindow
    if(live.Pending!=null||live.Bases.Count>0)throw new IOException("esperando confirmación compartida");
    var stamp=state.Current;var snapshot=ProjectCodec.Clone(session.Project);var signature=SharedScript.Fingerprint(LiveWireElements(live,snapshot));
    Directory.CreateDirectory(folder);var cgs=Path.Combine(folder,id+".cgs.json");var word=Path.Combine(folder,id+".docx");await Task.Run(()=>{ProjectStore.Save(cgs,snapshot);ScriptExport.Docx(snapshot,snapshot.Characters,word);});
+   if(session.QueueOwner!=null&&await NativeAccount.QueueOwner()!=session.QueueOwner)throw new IOException("La cuenta cambió; pendiente para su autor");
    var previous=LocalStateFile.Read<ApiDocument>(session.Path+".api.json");
    var row=await (_apiAccountOverride??_identityAccount).PublishDocument(project.Value,id,cgs,word,previous?.Hash,CancellationToken.None,sharedFingerprint:signature);
    LocalStateFile.Write(session.Path+".api.json",row);DriveCheckpointStore.Confirm(session.Path+".drive.json",snapshot,state,stamp,new(row.Hash,signature,row.Updated_at));
-   if(!state.Pending){session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");session.SaveStatus=state.Label;Catalog.SetSyncState(project.Value,id,state.Label);}
-  }catch(Exception ex){state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);}
+   if(!state.Pending){session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");PendingDriveQueue.Complete(session.Path);session.SaveStatus=state.Label;Catalog.SetSyncState(project.Value,id,state.Label);}
+  }catch(Exception ex){if(_live.GetValueOrDefault(id)?.Conflict==true||ex is IOException&&ex.Message.StartsWith("El guion cambió en Drive",StringComparison.Ordinal))File.WriteAllText(session.Path+".conflict","Conflicto; conserva ambas versiones");state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);}
   finally{state.End();try{foreach(var file in Directory.Exists(folder)?Directory.EnumerateFiles(folder):[])File.Delete(file);if(Directory.Exists(folder))Directory.Delete(folder);}catch(IOException){}catch(UnauthorizedAccessException){}RefreshDriveIndicator(session);RefreshLivePanel();}
  }
  async Task ConnectOpenedStudio(DocumentSession session){try{await ConnectNativeScript(session);}catch(Exception ex){DriveState(session).Failed(ex is StudioSessionExpiredException?"inicia sesión de nuevo":"sin conexión; se reintentará",DateTimeOffset.UtcNow);RefreshDriveIndicator(session);}}

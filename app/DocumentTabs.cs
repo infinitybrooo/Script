@@ -21,6 +21,7 @@ internal sealed class DocumentSession
     public string? LastEditKey {get;set;}
     public DateTime LastEdit {get;set;}
     public DriveSaveState? DriveSave {get;set;}
+    public string? QueueOwner {get;set;}
     public string SaveStatus {get;set;}="Proyecto local";
     public double ScrollOffset {get;set;}
     public int SelectionStart {get;set;}
@@ -83,9 +84,10 @@ public partial class MainWindow
     private void CloseSession(DocumentSession session)
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
-        if(!SaveSession(session)||!SaveProductionCopy(session)){SwitchSession(session);Error("No se cerró la pestaña porque hay cambios que no se pudieron guardar.");return;}
+        if(!SaveSession(session)||!SaveProductionCopy(session,deferApi:true)){SwitchSession(session);Error("No se cerró la pestaña porque hay cambios que no se pudieron guardar.");return;}
         if(_live.Remove(session.Project.Id,out var live)){PersistLive(live);live.Socket?.Dispose();}
         var index=_sessions.IndexOf(session);session.Lock?.Dispose();_sessions.Remove(session);
+        nextClosedDriveScan=default;
         if(_sessions.Count==0){_session=new DocumentSession();_sessions.Add(_session);_session.Path=NewDraftPath();AcquireInitialLock();_dirty=true;RenderAll();SaveNow();}
         else if(_session==session){_session=_sessions[Math.Clamp(index,0,_sessions.Count-1)];RenderAll();RefreshDriveIndicator(_session);RefreshLivePanel();}
         RefreshTabs();SaveWorkspace();

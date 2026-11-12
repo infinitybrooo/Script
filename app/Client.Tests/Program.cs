@@ -130,6 +130,7 @@ foreach(var outcome in new[]{"forbidden","invalid","conflict"}){
  var final=await session.TakeRemote(reviewLocal,session.Review(reviewLocal));Check(final.Scenes[0].Blocks[0].Text=="Shared proposal"&&!session.Pending&&!session.Conflict,"Taking reviewed shared state preserves source identity and clears only resolved pending edits: "+outcome);
 }
 var receiptRace=new DriveSaveState();receiptRace.Observe("sent",clock);receiptRace.MarkChanged(clock.AddSeconds(1));DriveCheckpointStore.Confirm(checkpointFile,replacement,receiptRace,"sent",cpReceipt);Check(receiptRace.Pending,"Persisting a Drive receipt cannot clear typing made during publication");
+await PendingDriveTests.Run(root,Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 
 sealed class FixtureHandler(byte[] bytes):HttpMessageHandler

@@ -178,7 +178,7 @@ public partial class MainWindow : Window
             if(!_verificationMode&&session==_session)File.WriteAllText(Path.Combine(_local, "last-project.txt"), session.Path);
             if(_developmentLibrary)Catalog.Update(session.Project,session.Path);
             session.SaveStatus="Guardado en este equipo · "+DateTime.Now.ToString("HH:mm");
-            if(!_verificationMode&&session.Project.Identity?.ProjectId is Guid projectId&&Production(projectId)?.Mode=="api"&&Catalog.Project(projectId).Documents.Any(d=>d.DocumentId==session.Project.Id)){File.WriteAllText(session.Path+".pending","Pendiente de confirmación por Drive API");Catalog.SetSyncState(projectId,session.Project.Id,"Guardado local · subida pendiente");session.SaveStatus+=" · Drive pendiente";}
+            if(!_verificationMode&&session.Project.Identity?.ProjectId is Guid projectId&&Production(projectId)?.Mode=="api"&&Catalog.Project(projectId).Documents.Any(d=>d.DocumentId==session.Project.Id)){File.WriteAllText(session.Path+".pending","Pendiente de confirmación por Drive API");PendingDriveQueue.Track(session.Path,session.Project,_profile?.Sub);Catalog.SetSyncState(projectId,session.Project.Id,"Guardado local · subida pendiente");session.SaveStatus+=" · Drive pendiente";}
             if(session==_session){SaveStatus.Text=session.SaveStatus;SaveStatus.ToolTip=session.Path;RefreshDriveIndicator(session);}
             return true;
         }
@@ -319,6 +319,10 @@ public partial class MainWindow : Window
         if(ViewFormats.Contains(Path.GetExtension(path).ToLowerInvariant())){OpenViewer(path);return true;}
         var existing=_sessions.FirstOrDefault(s=>s.Path.Length>0&&Path.GetFullPath(s.Path).Equals(Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase));
         if(existing!=null){SwitchSession(existing);return true;}
+        if(backgroundDriveSession is {} queued&&string.Equals(Path.GetFullPath(queued.Path),Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase)){
+            if(queued.Project.Identity?.ProjectId is Guid queuedProject&&!RequireStudioProject(queuedProject,!quiet))return false;
+            AttachSession(queued);return true;
+        }
         FileStream? nextLock=null;
         try
         {
@@ -346,7 +350,7 @@ public partial class MainWindow : Window
         catch(Exception ex){next?.Dispose();Error("No se pudo guardar la copia. El proyecto actual permanece abierto.",ex);}
     }
     private void OnClosing(object? sender,CancelEventArgs e)
-    { if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave()){e.Cancel=true;return;} _externalPoll.Stop();_autosave.Stop();foreach(var session in _sessions)if(!SaveSession(session)||!SaveProductionCopy(session)){e.Cancel=true;SwitchSession(session);if(!_verificationMode)_externalPoll.Start();Error("Hay cambios sin guardar en esta pestaña. Usa Guardar copia antes de cerrar.");return;}SaveWorkspace();foreach(var session in _sessions)session.Lock?.Dispose();_isClosing=true; }
+    { if(_verificationMode){foreach(var session in _sessions)session.Lock?.Dispose();_isClosing=true;return;}if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave()){e.Cancel=true;return;}try{WaitForClosedDrive();}catch(OperationCanceledException){e.Cancel=true;return;} _externalPoll.Stop();_autosave.Stop();foreach(var session in _sessions)if(!SaveSession(session)||!SaveProductionCopy(session)){e.Cancel=true;SwitchSession(session);if(!_verificationMode)_externalPoll.Start();Error("Hay cambios sin guardar en esta pestaña. Usa Guardar copia antes de cerrar.");return;}SaveWorkspace();foreach(var session in _sessions)session.Lock?.Dispose();_isClosing=true; }
     private void Focus_Click(object sender,RoutedEventArgs e)
     {
         _focus=!_focus;ApplyPanelLayout();

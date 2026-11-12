@@ -23,7 +23,7 @@ public partial class MainWindow
    var remote=SharedScript.Apply(live.Session.Project,values);BackupLive(live);var folder=Path.Combine(Catalog.Root,"CollaborationBackups",live.Session.Project.Id.ToString());ProjectStore.Save(Path.Combine(folder,DateTime.UtcNow.Ticks+"-shared.cgs.json"),remote);
    if(useShared){_receivingLive=true;try{live.Session.Project=remote;live.Session.Dirty=true;if(!SaveSession(live.Session))throw new IOException("No se pudo guardar la versión elegida. Los respaldos están conservados.");live.Bases.Clear();live.Pending=null;live.Conflict=false;live.Rejection=null;live.Session.Undo.Clear();live.Session.Redo.Clear();MarkDriveChanged(live.Session);}finally{_receivingLive=false;}RenderAll();}
    else{foreach(var key in live.Bases.Keys.ToArray())live.Bases[key]=live.Known.GetValueOrDefault(key)?.Revision??0;live.Pending=null;live.Conflict=false;live.Rejection=null;}
-   PersistLive(live);live.Status=useShared?"Versión compartida elegida · ambas respaldadas":"Propuesta local pendiente de confirmación";RefreshDriveIndicator(live.Session);RefreshLivePanel();
+   File.Delete(live.Session.Path+".conflict");File.Delete(PendingDriveQueue.StatePath(live.Session.Path));PendingDriveQueue.Track(live.Session.Path,live.Session.Project,_profile?.Sub);PersistLive(live);live.Status=useShared?"Versión compartida elegida · ambas respaldadas":"Propuesta local pendiente de confirmación";RefreshDriveIndicator(live.Session);RefreshLivePanel();
   }catch(Exception ex){MessageBox.Show(this,ex.Message,"Comparación de versiones");}
  }
 }

@@ -21,12 +21,13 @@ public partial class MainWindow
         if(settings.Mode!="api")throw new IOException("Falta configurar la carpeta de producción de esta temporada.");
         target=new(season,Path.Combine(Catalog.Root,"api-cache",settings.ProjectId.ToString(),season.ToString()),"");settings.Destinations.Add(target);return target;
     }
-    bool SaveProductionCopy(DocumentSession session)
+    bool SaveProductionCopy(DocumentSession session,bool deferApi=false)
     {
         closingDrive.Add(session.Project.Id);try{
             WaitForAutomaticDrive(session);
-            if(!EnsureLiveConfirmed(session))return false;
-            var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;if(settings==null)return true;
+            var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;
+            if(!(deferApi&&settings?.Mode=="api")&&!EnsureLiveConfirmed(session))return false;
+            if(settings==null)return true;
             if(!Catalog.Project(settings.ProjectId).Documents.Any(d=>d.DocumentId==session.Project.Id))return true;
             var target=CacheDestination(settings,session.Project.Season);
             Directory.CreateDirectory(target.Path);var stem=Path.GetFileNameWithoutExtension(session.Path);if(stem.EndsWith(".cgs",StringComparison.OrdinalIgnoreCase))stem=stem[..^4];
@@ -34,12 +35,15 @@ public partial class MainWindow
             var editable=Path.Combine(target.Path,stem+".cgs.json");
             if(!Path.GetFullPath(editable).Equals(Path.GetFullPath(session.Path),StringComparison.OrdinalIgnoreCase)){
                 if(File.Exists(editable))throw new IOException("Ya existe otra copia de destino. Abre el guion desde su carpeta de producción.");
-                ProjectStore.Save(editable,session.Project);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
+                ProjectStore.Save(editable,session.Project);foreach(var suffix in new[]{".api.json",".live.json",".pending",".conflict",".drive.json",".queue.json"})if(File.Exists(session.Path+suffix))File.Copy(session.Path+suffix,editable+suffix,false);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
             }
             var word=Path.Combine(target.Path,stem+".docx");var temporary=word+".tmp";
             var cast=session.Project.Characters.Concat(Catalog.Project(settings.ProjectId).Characters).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
             try{ScriptExport.Docx(session.Project,cast,temporary);File.Move(temporary,word,true);}finally{if(File.Exists(temporary))File.Delete(temporary);}
-            Catalog.Update(session.Project,session.Path);if(settings.Mode=="api")PublishApiCopy(session,word);return true;
+            Catalog.Update(session.Project,session.Path);if(settings.Mode=="api"){
+                if(deferApi){PendingDriveQueue.Track(session.Path,session.Project,_profile?.Sub);Catalog.SetSyncState(settings.ProjectId,session.Project.Id,File.Exists(session.Path+".pending")?"En cola · guardado automático en Drive":DriveState(session).Label);}
+                else{PublishApiCopy(session,word);PendingDriveQueue.Complete(session.Path);}
+            }return true;
         }catch(Exception ex){if(_apiAccountOverride!=null)throw;Error("No se cerró el guion: falta confirmar la pareja editable/Word en Drive. La copia local se conserva. "+ex.Message);return false;}finally{closingDrive.Remove(session.Project.Id);}
     }
     void DiscoverProductionCopies()

@@ -7,10 +7,10 @@ public sealed record StudioAccessSnapshot(StudioProfile Profile,IReadOnlyList<St
 {
  public bool CanEdit(Guid? project)=>SessionSafety.CanEdit(project,Profile.Role,
   project is Guid id?Projects.FirstOrDefault(p=>p.Id==id.ToString())?.Effective_role:null);
- public static async Task<StudioAccessSnapshot> Load(StudioClient api)
+ public static async Task<StudioAccessSnapshot> Load(StudioClient api,CancellationToken token=default)
  {
-  var expected=api.Session;if(!api.HasSession)throw new StudioApiException(401,"Inicia sesión de nuevo.");
-  var profile=await api.Profile();var projects=await api.Projects();
+  var expected=api.Session;if(!api.HasSession){api.Invalidate(expected);throw new StudioApiException(401,"Inicia sesión de nuevo.");}
+  var profile=await api.Profile(token);var projects=await api.Projects(token);
   if(!ReferenceEquals(expected,api.Session)||profile.Sub!=expected!.User.Sub)throw new OperationCanceledException("La cuenta cambió durante la consulta.");
   return new(profile,projects);
  }
