@@ -36,8 +36,8 @@ for _ in range(20):
  time.sleep(.5);root=dump('comparison')
 before=doc();capture('comparison')
 check('Ver base anterior' in ET.tostring(root,encoding='unicode'),'Base/local/shared comparison is accessible')
-tap('Aplicar selección');root=dump('incomplete');check('Elige una' in ET.tostring(root,encoding='unicode') and doc()==before,'Incomplete selection keeps the original document')
-tap('Conservar compartida');tap('Aplicar selección');after=doc()
+tap('Aplicar selecciÃ³n');root=dump('incomplete');check('Elige una' in ET.tostring(root,encoding='unicode') and doc()==before,'Incomplete selection keeps the original document')
+tap('Conservar compartida');tap('Aplicar selecciÃ³n');after=doc()
 for _ in range(40):
  if after['Id']==before['Id'] and after['Scenes'][0]['Blocks'][0]['Text']=='Propuesta compartida':break
  time.sleep(.25);after=doc()

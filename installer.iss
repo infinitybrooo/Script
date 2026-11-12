@@ -1,5 +1,5 @@
 #ifndef AppVersion
-#define AppVersion "1.4.9"
+#define AppVersion "1.5.0"
 #endif
 #ifndef PublishDirectory
 #define PublishDirectory "..\..\outputs\cheatguys-script\Windows-" + AppVersion
