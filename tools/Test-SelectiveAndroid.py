@@ -32,12 +32,12 @@ def check(ok,label):
 def capture(name):run('shell','screencap','-p','/sdcard/selective.png');run('pull','/sdcard/selective.png',str(out/(name+'.png')))
 root=dump('comparison')
 for _ in range(20):
- if 'BASE ANTERIOR' in ET.tostring(root,encoding='unicode'):break
+ if 'Ver base anterior' in ET.tostring(root,encoding='unicode'):break
  time.sleep(.5);root=dump('comparison')
 before=doc();capture('comparison')
-check('BASE ANTERIOR' in ET.tostring(root,encoding='unicode'),'Base/local/shared comparison is accessible')
-tap('Respaldar y aplicar');root=dump('incomplete');check('Elige una' in ET.tostring(root,encoding='unicode') and doc()==before,'Incomplete selection keeps the original document')
-run('shell','input','swipe','540','600','540','1500','400');tap('Elegir versi');tap('Conservar compartida');tap('Respaldar y aplicar');after=doc()
+check('Ver base anterior' in ET.tostring(root,encoding='unicode'),'Base/local/shared comparison is accessible')
+tap('Aplicar selección');root=dump('incomplete');check('Elige una' in ET.tostring(root,encoding='unicode') and doc()==before,'Incomplete selection keeps the original document')
+tap('Conservar compartida');tap('Aplicar selección');after=doc()
 for _ in range(40):
  if after['Id']==before['Id'] and after['Scenes'][0]['Blocks'][0]['Text']=='Propuesta compartida':break
  time.sleep(.25);after=doc()
@@ -52,7 +52,7 @@ capture('resolved')
 run('shell','am','force-stop',pkg);time.sleep(1);run('shell','am','start','-W','-n',pkg+'/crc64e08a06e44a41fcb7.MainActivity','--es','ibs-qa-scenario','conflict-review')
 for _ in range(20):
  root=dump('cancel-comparison')
- if 'BASE ANTERIOR' in ET.tostring(root,encoding='unicode'):break
+ if 'Ver base anterior' in ET.tostring(root,encoding='unicode'):break
  time.sleep(.5)
 unchanged=doc();tap('Cancelar');check(doc()==unchanged,'Cancel leaves the unresolved local proposal intact');capture('canceled')
 (out/'checks.txt').write_text('\n'.join(checks)+'\n',encoding='utf-8')

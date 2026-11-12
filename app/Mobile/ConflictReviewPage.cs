@@ -3,12 +3,17 @@ using InfinityScript.Client;
 namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {
+ void AddPreview(VerticalStackLayout parent,string value){var text=Text(value,16);text.MaxLines=8;text.LineBreakMode=LineBreakMode.TailTruncation;parent.Add(text);if(value.Length>350||value.Count(c=>c=='\n')>=8){Button? toggle=null;toggle=Button("Leer texto completo",()=>{var expanded=text.MaxLines<0;text.MaxLines=expanded?8:-1;toggle!.Text=expanded?"Leer texto completo":"Mostrar menos";return Task.CompletedTask;});toggle.FontSize=12;parent.Add(toggle);}}
  async Task ReviewConflict()
  {
   var source=live;if(source?.Ready!=true||workspace.Document==null)return;
-  var documentId=Doc.Id;var review=source.Review(Doc);var choices=new Dictionary<string,bool>();var page=Sheet("Comparar versiones");var body=Stack(Text(Doc.Title,25,bold:true),Text($"{review.Differences.Count} diferencias. Se respaldan ambas versiones antes de elegir.",14,Muted));body.Padding=20;
-  foreach(var diff in review.Differences){var picker=new Picker{Title="Elegir versi√≥n",TextColor=Ink,ItemsSource=new[]{"Conservar local","Conservar compartida"}};picker.SelectedIndexChanged+=(_,_)=>{if(picker.SelectedIndex>=0)choices[diff.Key]=picker.SelectedIndex==0;};body.Add(Panel(Stack(Text(diff.Label,13,Accent),Text("BASE ANTERIOR",11,Muted),Text(diff.Base??"No disponible para este cambio antiguo",13,Muted),Text("EN ESTE DISPOSITIVO",11,Muted),Text(diff.Local,15),Text("COMPARTIDA EN EL ESTUDIO",11,Muted),Text(diff.Shared,15),picker)));}
-  var message=Text("Elegir la local enviar√° una propuesta con control de revisi√≥n; no sobrescribe sin comprobar.",13,Muted);body.Add(message);
+  var documentId=Doc.Id;var review=source.Review(Doc);var choices=new Dictionary<string,bool>();var page=Sheet("Comparar versiones");var body=Stack(Text(Doc.Title,25,bold:true),Text("Elige quÈ conservar. Ambas versiones quedar·n respaldadas.",13,Muted));body.Padding=20;
+  var progress=Text($"0 de {review.Differences.Count} diferencias elegidas",13,Accent);var message=Text("",12,Muted);
+  foreach(var diff in review.Differences){var content=Stack(Text(diff.Label,14,Accent,true));var localChoice=Button("Conservar local",()=>Task.CompletedTask);var sharedChoice=Button("Conservar compartida",()=>Task.CompletedTask);void Pick(bool local){choices[diff.Key]=local;localChoice.BackgroundColor=local?Accent:Raised;localChoice.TextColor=local?Bg:Ink;sharedChoice.BackgroundColor=local?Raised:Accent;sharedChoice.TextColor=local?Ink:Bg;progress.Text=$"{choices.Count} de {review.Differences.Count} diferencias elegidas";message.Text="";}
+   localChoice.Clicked+=(_,_)=>Pick(true);sharedChoice.Clicked+=(_,_)=>Pick(false);localChoice.BackgroundColor=Raised;sharedChoice.BackgroundColor=Raised;
+   content.Add(Text("TU VERSI”N",11,Muted));content.Add(localChoice);AddPreview(content,ReviewPresentation.Content(diff,true));content.Add(new BoxView{Color=Color.FromArgb("#3C3F4D"),HeightRequest=1,Margin=new Thickness(0,6)});content.Add(Text("VERSI”N DEL ESTUDIO",11,Muted));content.Add(sharedChoice);AddPreview(content,ReviewPresentation.Content(diff,false));
+   var previous=Text(diff.Base??"La base no se guardÛ para este cambio antiguo.",13,Muted);previous.IsVisible=false;var toggle=Button("Ver base anterior",()=>{previous.IsVisible=!previous.IsVisible;return Task.CompletedTask;});toggle.FontSize=12;content.Add(toggle);content.Add(previous);body.Add(Panel(content));
+  }
   async Task Choose(){if(!await publishing.WaitAsync(0)){message.Text="Espera a que termine el guardado actual y vuelve a intentarlo.";return;}await receiveGate.WaitAsync();try{
     if(live!=source||workspace.Document?.Id!=documentId||!review.IsCurrent(Doc,source.RemoteValues()))throw new IOException("Las versiones cambiaron. Cierra esta comparaci√≥n y √°brela de nuevo.");
     var resolved=SelectiveResolution.Build(Doc,source.RemoteValues(),review,choices);var remote=SharedScript.Apply(Doc,source.RemoteValues());var folder=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery");var stamp=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+documentId;

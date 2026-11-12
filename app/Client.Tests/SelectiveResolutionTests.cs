@@ -4,6 +4,7 @@ using System.Text.Json;
 static class SelectiveResolutionTests
 {
  public static async Task Run(string root,Action<bool,string> check){
+  var display=new SyncDifference("block:fixture","", "Tipo: Acción\nTexto: Hola\nTipo: texto literal\nTexto: otra línea\nEstilo de salida: Acción","Tipo: Acción\nTexto: Otra versión\nEstilo de salida: Acción");check(ReviewPresentation.Content(display,true)=="Hola\nTipo: texto literal\nTexto: otra línea","Compact comparison preserves literal screenplay text and removes only redundant framing");
   var baseDoc=new ScriptProject();baseDoc.Scenes[0].Blocks.Add(new(){Text="Base B"});baseDoc.Scenes[0].Blocks[0].Text="Base A";
   var local=ProjectCodec.Clone(baseDoc);var remote=ProjectCodec.Clone(baseDoc);local.Scenes[0].Blocks[0].Text="Local A";remote.Scenes[0].Blocks[1].Text="Remoto B";
   var rv=SharedScript.Elements(remote);var review=SyncReview.Create(local,rv,SharedScript.Elements(baseDoc));var choices=review.Differences.ToDictionary(d=>d.Key,d=>d.Key=="block:"+local.Scenes[0].Blocks[0].Id);
