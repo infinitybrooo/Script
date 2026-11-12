@@ -26,14 +26,14 @@ public static class DriveCheckpointStore
  static bool Valid(DriveSaveReceipt? receipt)=>receipt!=null&&receipt.At>0&&receipt.At<=253402300799&&Hex(receipt.Hash)&&Hex(receipt.Fingerprint);
  static bool Hex(string? value)=>value?.Length==64&&value.All(c=>c is >= '0' and <= '9' or >= 'a' and <= 'f');
 }
-public sealed record SyncDifference(string Key,string Label,string Local,string Shared);
+public sealed record SyncDifference(string Key,string Label,string Local,string Shared,string? Base=null);
 public sealed record SyncReview(string LocalFingerprint,string RemoteFingerprint,IReadOnlyList<SyncDifference> Differences)
 {
- public static SyncReview Create(ScriptProject local,Dictionary<string,string> remote)
+ public static SyncReview Create(ScriptProject local,Dictionary<string,string> remote,Dictionary<string,string>? baseline=null)
  {
   var current=SharedScript.Elements(local);var active=SharedScript.Elements(SharedScript.Apply(local,remote));
   var rows=current.Keys.Union(active.Keys).Where(k=>!Equal(current.GetValueOrDefault(k),active.GetValueOrDefault(k)))
-   .Select(k=>new SyncDifference(k,k=="layout"?"Orden y estructura de escenas":k=="metadata"?"Título y datos del capítulo":Label(local,k),Display(current.GetValueOrDefault(k),local,current),Display(active.GetValueOrDefault(k),local,active))).ToArray();
+   .Select(k=>new SyncDifference(k,k=="layout"?"Orden y estructura de escenas":k=="metadata"?"Título y datos del capítulo":Label(local,k),Display(current.GetValueOrDefault(k),local,current),Display(active.GetValueOrDefault(k),local,active),baseline!=null&&baseline.TryGetValue(k,out var original)?Display(original,local,current):null)).ToArray();
   return new(SharedScript.Fingerprint(current),SharedScript.Fingerprint(remote),rows);
  }
  public bool IsCurrent(ScriptProject local,Dictionary<string,string> remote)=>LocalFingerprint==SharedScript.Fingerprint(SharedScript.Elements(local))&&RemoteFingerprint==SharedScript.Fingerprint(remote);

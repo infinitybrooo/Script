@@ -131,6 +131,7 @@ foreach(var outcome in new[]{"forbidden","invalid","conflict"}){
 }
 var receiptRace=new DriveSaveState();receiptRace.Observe("sent",clock);receiptRace.MarkChanged(clock.AddSeconds(1));DriveCheckpointStore.Confirm(checkpointFile,replacement,receiptRace,"sent",cpReceipt);Check(receiptRace.Pending,"Persisting a Drive receipt cannot clear typing made during publication");
 await PendingDriveTests.Run(root,Check);
+await SelectiveResolutionTests.Run(root,Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 
 sealed class FixtureHandler(byte[] bytes):HttpMessageHandler
