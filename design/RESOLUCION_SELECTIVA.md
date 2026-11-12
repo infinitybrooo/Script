@@ -11,3 +11,6 @@ Ambas versiones se respaldan antes de aplicar. La selección se invalida si camb
 Módulos: `SelectiveResolution.cs`, `SyncReview.cs`, `NativeCollaboration.cs`, `LiveSession.cs`, `ConflictReviewWindow.cs`, `ConflictReviewPage.cs`.
 
 Verificación: 109 comprobaciones del cliente aprobadas, incluidas ocho nuevas: combinación, identidad, base visible y persistente, selección obligatoria, revisión obsoleta, estructura incompatible, escena nueva y propuesta pendiente. Windows compilado sin errores. La validación visual interactiva y las mediciones en teléfonos físicos no se sustituyen por estas pruebas. No se modificó el backend, su esquema ni capítulos de producción.
+
+Distribución: ambos paquetes publicados en el canal OTA estable de R2 privado; descargas completas verificadas por tamaño y SHA-256, y manifiesto Windows firmado. APK con certificado original, ARM64/x86_64 y alineación de 16 KiB; instalada sobre la versión anterior y biblioteca utilizable comprobada en emulador Android 10. Núcleo: 126 pruebas aprobadas; cliente: 109. Total 235 comprobaciones. No se instaló la nueva versión sobre el editor Windows abierto del usuario.
+
