@@ -56,7 +56,7 @@ Ambos paquetes están publicados en R2 privado y activos en el canal estable, co
 | Windows 1.4.7 | `7b0873cf-c43b-4f02-a072-83cc3db9f3f1` | 74.957.333 bytes | `5de11c199f3e439657d969156ca04ed45fffea6d333a795168642301174c7034` |
 | Android 0.2.10 (21) | `0be78231-f0ea-401f-bb5c-7e24a21e2420` | 65.033.650 bytes | `90046762fe3d23820724e892b892bcd47f1aaccdc6200cd14c0b8ef08affa3bd` |
 
-Windows verifica además el manifiesto firmado. La instalación del equipo del usuario se dejó abierta en 1.4.6; se ofrece la 1.4.7 mediante su botón de actualización sin cerrar trabajo del usuario. El ensayo anterior de actualización real 1.4.5 → 1.4.6 sigue documentado en `WINDOWS_OTA.md`.
+Windows verifica además el manifiesto firmado. Cuando el editor del usuario ya estaba cerrado, se ejecutó el ensayo aislado de OTA real **1.4.6 → 1.4.7**: el auxiliar registró PASS, el ejecutable instalado confirmó 1.4.7.0 y el editor volvió a iniciarse. Se conservan el inicio y el resultado en la evidencia local. El ensayo anterior 1.4.5 → 1.4.6 sigue documentado en `WINDOWS_OTA.md`.
 
 ![Biblioteca de la APK Release en emulador](evidence-closed-queue/android-biblioteca.png)
 
