@@ -6,8 +6,8 @@ Editor de guiones de **Infinity Brothers Studios** para Windows y Android. Organ
 
 | Plataforma | Versión disponible | Descarga |
 | --- | --- | --- |
-| Windows x64 | **1.4.6** · instalador y OTA privado | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.4.6-Setup.exe) |
-| Android de 64 bits | **0.2.9** · APK privada | [Descargar APK](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.2.9.apk) |
+| Windows x64 | **1.4.7** · instalador y OTA privado | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.4.7-Setup.exe) |
+| Android de 64 bits | **0.2.10** · APK privada | [Descargar APK](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.2.10.apk) |
 | Skill para IA | Guiones y conector actualizado | [Descargar skill ZIP](downloads/infinity-script-production.skill.zip) |
 
 [Sumas SHA-256 de los archivos](downloads/SHA256SUMS.txt) · [Página informativa](https://infinity-script-api-staging.ramonhern11.workers.dev/) · [Privacidad](https://infinity-script-api-staging.ramonhern11.workers.dev/privacy) · [Condiciones](https://infinity-script-api-staging.ramonhern11.workers.dev/terms)
@@ -53,6 +53,7 @@ Los administradores gestionan colaboradores y permisos desde Windows. En Android
 **Local, colaboración y Drive son estados distintos.** Android muestra las tres confirmaciones; en Windows el detalle también está disponible al pasar sobre el indicador. Los recibos del guardado automático se conservan entre reinicios. El indicador de guardado muestra si la pareja editable/Word está confirmada en Drive, pendiente o requiere atención.
 
 - El programa intenta publicar tras una pausa de escritura o periódicamente durante la edición, y al salir del guion. Sigue disponible «Guardar en Drive ahora».
+- La cola recupera también los pendientes de capítulos cerrados mientras la aplicación permanece abierta y al reiniciarla. Android permite consultarlos en **Inicio → Guardado en Drive**; Windows, en **Sincronización**. Un conflicto conserva ambas versiones y requiere revisión. Android puede suspender el proceso en segundo plano: la cola se recupera al volver a la aplicación.
 - La conexión central usa el **Drive oficial por API**, independiente de Google Drive para escritorio.
 - Historial por autor y fecha, comentarios/notas sobre cambios y presencia de colaboradores autorizados.
 - Las ediciones simultáneas se coordinan por bloques y estructura. No hay cursores remotos ni edición CRDT carácter por carácter.
@@ -65,11 +66,11 @@ Si no hay conexión, conserva la copia y revisa el indicador antes de dar por pu
 
 **Android:** «Mi cuenta → Actualizaciones» consulta el canal privado y permite descargar e instalar la siguiente APK. La descarga pasa por la API autenticada desde R2 privado, con verificación de integridad y certificado. La confirmación del instalador corresponde a Android.
 
-La APK **0.2.9 (20)** está activa en el canal OTA estable. Su descarga autenticada desde R2 fue verificada por tamaño y SHA-256. También puede instalarse desde la descarga de este README.
+La APK **0.2.10 (21)** está activa en el canal OTA estable e incorpora la cola de capítulos cerrados y su pantalla de pendientes. Se verificó su descarga completa por la API privada. También puede instalarse desde la descarga de este README.
 
 **Windows:** desde **Mi cuenta → Actualizaciones de Windows**, comprueba la versión y elige **Actualizar y reiniciar**. Con tu sesión vigente, el programa también busca y descarga actualizaciones en segundo plano al iniciar. La descarga privada desde R2 se verifica mediante manifiesto firmado, tamaño y SHA-256. El editor cierra normalmente antes de instalar y vuelve a abrirse al terminar; no reinicia Windows.
 
-La versión **1.4.6** está activa en el canal OTA estable y se comprobó la actualización real de 1.4.5 a 1.4.6. Si todavía tienes una versión sin actualizador, instala **una vez** el paquete de este README; las siguientes actualizaciones se gestionan dentro del programa. La firma del manifiesto protege el paquete OTA, pero no sustituye una firma Authenticode ni elimina los avisos de seguridad de Windows. [Detalles y verificaciones](design/WINDOWS_OTA.md).
+La versión **1.4.7** está activa en el canal OTA estable e incorpora la cola de capítulos cerrados y corrige un rechazo de guardado relacionado con la representación JSON de Work. Se verificó su descarga autenticada completa, firma y SHA-256. El mecanismo OTA se probó mediante actualización real de 1.4.5 a 1.4.6. Si todavía tienes una versión sin actualizador, instala **una vez** el paquete de este README; las siguientes actualizaciones se gestionan dentro del programa. La firma del manifiesto protege el paquete OTA, pero no sustituye una firma Authenticode ni elimina los avisos de seguridad de Windows. [Detalles del OTA](design/WINDOWS_OTA.md) · [Cola y pruebas de sincronización](design/COLA_DRIVE_1.4.7_0.2.10.md).
 
 Compatibilidad: Windows x64; Android 10 o posterior de **64 bits**, con validación enfocada en dispositivos de 2023 en adelante. La APK incluye ARM64 y x86_64. No se distribuye por Google Play.
 

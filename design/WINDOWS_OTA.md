@@ -33,7 +33,7 @@ Los objetos R2 siguen `windows/sha256/{digest}.exe`. El catálogo fija su ETag y
 La identidad privada original está protegida por DPAPI para el usuario Windows del equipo del estudio, fuera del repositorio, de los instaladores y de Drive. Las claves públicas se incluyen en el código. Si se pierde esa identidad no se crea otra silenciosamente; la recuperación o rotación requiere un procedimiento explícito. Conservar una copia segura de recuperación es una tarea administrativa separada.
 
 ```powershell
-./tools/Build-WindowsOta.ps1 -Version 1.4.6
+./tools/Build-WindowsOta.ps1 -Version 1.4.7
 .tools/dotnet/dotnet.exe run --project tools/WindowsReleaseOperator -- sign manifest.json signed.json
 # Subir el instalador exacto al objeto R2 indicado por el manifiesto.
 .tools/dotnet/dotnet.exe run --project tools/WindowsReleaseOperator -- publish signed.json publication.json
@@ -51,8 +51,10 @@ El manifiesto sin firmar debe usar las propiedades camelCase de `WindowsReleaseM
 - Descarga completa autenticada desde la API/R2 aprobada: 74.958.370 bytes, firma válida y SHA-256 coincidente.
 - Prueba real en el equipo Windows del estudio: editor instalado **1.4.5 → 1.4.6**, cierre normal, ejecución del auxiliar, instalación y reapertura comprobados. Se usó un guion de ensayo aislado; no se editó ningún capítulo de producción. El auxiliar registró `PASS` el 11 de noviembre de 2026 a las 17:36:01 UTC. El ejecutable instalado confirmó `1.4.6.0` y producto `1.4.6+c840ae8…`.
 
-Publicación estable: `f0b5099f-65d6-4233-8517-a4d634c0cb15`, versión/código `1.4.6 / 1004006`. SHA-256 del instalador: `e3cf70d67be312eca6138d35c41648ee2f093f3bc062d730f78eac6ba8f74d08`. La evidencia local conserva el recibo de publicación, la verificación de descarga, el inicio del ensayo y el resultado del auxiliar. El auxiliar es autocontenido para Windows x64; no se requiere instalar un runtime global de .NET.
+Publicación del ensayo inicial: `f0b5099f-65d6-4233-8517-a4d634c0cb15`, versión/código `1.4.6 / 1004006`. SHA-256 del instalador: `e3cf70d67be312eca6138d35c41648ee2f093f3bc062d730f78eac6ba8f74d08`. La evidencia local conserva el recibo de publicación, la verificación de descarga, el inicio del ensayo y el resultado del auxiliar. El auxiliar es autocontenido para Windows x64; no se requiere instalar un runtime global de .NET.
 
 En el registro de migraciones remoto aparecían 0011 y 0013 pendientes aunque sus tablas ya existían. Para esta función se aplicó exclusivamente 0014 y se registró esa migración; no se volvieron a ejecutar las históricas ni se modificaron capítulos para corregir su registro. Se conservó un bookmark de D1 previo, sin exportar tablas de sesiones o credenciales.
 
 Referencias de implementación: [Workers](https://developers.cloudflare.com/workers/best-practices/workers-best-practices/), [Web Crypto](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/), [Inno Setup](https://jrsoftware.org/ishelp/topic_setupcmdline.htm). Se comprobaron también las definiciones publicadas de Workers 5.20261110.1 sin añadir dependencias al producto.
+
+La actualización estable 1.4.7 y sus comprobaciones están documentadas en [Cola de capítulos cerrados](COLA_DRIVE_1.4.7_0.2.10.md).

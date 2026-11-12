@@ -43,4 +43,21 @@ No se añadieron dependencias ni se modificó el esquema de guiones, D1, permiso
 
 El servidor de integración atiende únicamente loopback con identidades y credenciales ficticias y Google/Drive simulados. No se editaron capítulos de producción. Un primer ensayo tenía un fallo en la serialización de los argumentos MCP de prueba; otro omitía capturar la base de edición. Se corrigieron los verificadores y se repitieron. La prueba nativa posterior descubrió y verificó la corrección real de la huella de Work descrita arriba; los resultados fallidos no se cuentan como aprobados.
 
-Los resultados adicionales de paquetes, arranque y distribución se registran al finalizar la publicación; compilar una APK no prueba su ejecución en un teléfono físico.
+También pasaron las 126 comprobaciones existentes del núcleo. Total: **247 comprobaciones** entre núcleo, cliente, integración entre tres participantes y WPF.
+
+La APK Release se instaló como actualización y abrió una biblioteca utilizable en el emulador Android 10. El primer `am start -W` agotó su espera durante el arranque frío del emulador; se comprobó después el proceso vivo, la biblioteca por accesibilidad, la captura y la ausencia de errores en el búfer de caídas. Se verificaron ARM64/x86_64, mínimo API 29, objetivo 36, certificado original y alineación ZIP/ELF de 16 KiB. No es una medición de rendimiento en un teléfono físico.
+
+## Distribución comprobada
+
+Ambos paquetes están publicados en R2 privado y activos en el canal estable, con descarga autenticada completa comprobada:
+
+| Plataforma | Release | Tamaño | SHA-256 |
+| --- | --- | --- | --- |
+| Windows 1.4.7 | `7b0873cf-c43b-4f02-a072-83cc3db9f3f1` | 74.957.333 bytes | `5de11c199f3e439657d969156ca04ed45fffea6d333a795168642301174c7034` |
+| Android 0.2.10 (21) | `0be78231-f0ea-401f-bb5c-7e24a21e2420` | 65.033.650 bytes | `90046762fe3d23820724e892b892bcd47f1aaccdc6200cd14c0b8ef08affa3bd` |
+
+Windows verifica además el manifiesto firmado. La instalación del equipo del usuario se dejó abierta en 1.4.6; se ofrece la 1.4.7 mediante su botón de actualización sin cerrar trabajo del usuario. El ensayo anterior de actualización real 1.4.5 → 1.4.6 sigue documentado en `WINDOWS_OTA.md`.
+
+![Biblioteca de la APK Release en emulador](evidence-closed-queue/android-biblioteca.png)
+
+![Recibo Drive en la prueba nativa de Windows](evidence-closed-queue/windows-guardado.png)
