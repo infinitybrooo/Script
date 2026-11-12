@@ -11,7 +11,7 @@ public sealed class DocumentWorkspace
  public void Open(ScriptProject project){Flush();Document=ProjectCodec.Clone(project);undo.Clear();redo.Clear();Dirty=true;Flush();}
  public void Checkpoint(){if(Document==null)return;var json=ProjectCodec.Encode(Document);if(undo.Count==0||undo.Peek()!=json)undo.Push(json);redo.Clear();}
  public void Change(Action<ScriptProject> edit,bool checkpoint=true){if(Document==null)return;if(checkpoint)Checkpoint();edit(Document);Document.Revision++;Document.UpdatedAt=DateTimeOffset.UtcNow;Dirty=true;MarkPending();Status="Cambios en este dispositivo";}
- public void ReplaceRemote(ScriptProject project){Document=ProjectCodec.Clone(project);undo.Clear();redo.Clear();Dirty=true;Flush();}
+ public void ReplaceRemote(ScriptProject project){var previous=Document;var dirty=Dirty;Document=ProjectCodec.Clone(project);Dirty=true;try{Flush();}catch{Document=previous;Dirty=dirty;throw;}undo.Clear();redo.Clear();}
  void MarkPending(){if(Document?.Identity?.ProjectId!=null){var marker=PathFor(Document.Id)+".pending";if(!File.Exists(marker))File.WriteAllText(marker,"local");}}
  public string[] DocumentPaths()=>Directory.GetFiles(root,"*.cgs.json");
  public ScriptProject? Read(Guid id)=>File.Exists(PathFor(id))?ProjectStore.Read(PathFor(id)):null;
