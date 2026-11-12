@@ -21,6 +21,6 @@ public partial class WorkbenchPage
     var before=ProjectCodec.Clone(Doc);workspace.ReplaceRemote(resolved);source.Resolve(before,review,choices);File.WriteAllText(workspace.PathFor(documentId)+".pending","Resolución pendiente de confirmación");MarkDriveChanged();
     File.Delete(workspace.PathFor(documentId)+".conflict");File.Delete(PendingDriveQueue.StatePath(workspace.PathFor(documentId)));TrackPendingDrive();RefreshSaveIndicator();RenderEditor();await Navigation.PopAsync();
    }catch(Exception ex)when(ex is IOException or InvalidDataException){message.Text=ex.Message;}finally{receiveGate.Release();publishing.Release();}}
-  body.Add(Button("Respaldar y aplicar selección",Choose,true));body.Add(Button("Cancelar",async()=>await Navigation.PopAsync()));page.Body=Scroll(body);await Navigation.PushAsync(page);
+  var actions=Stack(progress,message,Button("Aplicar selección",Choose,true),Button("Cancelar",async()=>await Navigation.PopAsync()));actions.Padding=new Thickness(20,8);actions.Spacing=4;actions.BackgroundColor=Surface;page.Footer=actions;page.Body=Scroll(body);await Navigation.PushAsync(page);
  }
 }
