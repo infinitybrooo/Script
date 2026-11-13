@@ -1,0 +1,48 @@
+{
+  "name": "infinity-mcp-regression-local",
+  "main": "workerd-drive-fixture.ts",
+  "compatibility_date": "2026-11-03",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "DRIVE_WEB_CLIENT_ID": "fixture",
+    "DRIVE_CLIENT_SECRET": "fixture",
+    "DRIVE_ACCOUNT_EMAIL": "fixture@example.test",
+    "LOCAL_FIXTURE": "only-localhost",
+    "DRIVE_TOKEN_KEY": "eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHg="
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "SCRIPT_ROOMS",
+        "class_name": "ScriptRoom"
+      },
+      {
+        "name": "MCP_GATEWAYS",
+        "class_name": "McpGateway"
+      },
+      {
+        "name": "FIXTURE_DRIVE",
+        "class_name": "MockDrive"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "fixture-v1",
+      "new_sqlite_classes": [
+        "ScriptRoom",
+        "McpGateway",
+        "MockDrive"
+      ]
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fixture-only",
+      "database_id": "00000000-0000-0000-0000-000000000000"
+    }
+  ]
+}

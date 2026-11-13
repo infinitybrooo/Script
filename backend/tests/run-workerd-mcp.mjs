@@ -4,14 +4,23 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
 import WebSocket from 'ws';
 import {unzipSync,strFromU8} from 'fflate';
-const origin='http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+const origin=process.env.INFINITY_TEST_ORIGIN??'http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
 const projectId=doc.Identity.ProjectId,documentId=doc.Id,results=[],migrations=new URL('../migrations/',import.meta.url);
 const schema=readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync(new URL(f,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
 let response=await fetch(origin+'/__seed',{method:'POST',body:JSON.stringify({schema,project:projectId,document:documentId})});assert.equal(response.status,200,await response.text());
 response=await fetch(origin+'/__seed-work',{method:'POST',body:JSON.stringify(doc)});assert.equal(response.status,200,await response.text());
 const messages=[],socket=new WebSocket(origin.replace('http','ws')+`/v1/projects/${projectId}/documents/${documentId}/live`,{headers:{Authorization:'Bearer '+'a'.repeat(64)}});
 socket.on('message',b=>messages.push(JSON.parse(b)));await new Promise((resolve,reject)=>{socket.once('open',resolve);socket.once('error',reject);});
-async function call(name,args={},reader=false){const r=await fetch(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer mcp_'+(reader?'c':'b').repeat(64),'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args}})});assert.equal(r.status,200,await r.clone().text());const rpc=await r.json();return {error:rpc.result?.isError,value:JSON.parse(rpc.result.content[0].text)};}
+async function call(name,args={},reader=false,tokenOverride){const r=await fetch(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer '+(tokenOverride??'mcp_'+(reader?'c':'b').repeat(64)),'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args}})});assert.equal(r.status,200,await r.clone().text());assert.equal(r.headers.get('X-Fixture-Mcp-Execution'),'durable-object','MCP must execute in the DO, including script-sized requests');const rpc=await r.json();return {error:rpc.result?.isError,value:JSON.parse(rpc.result.content[0].text)};}
+const catalogResponse=await fetch(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});
+assert.equal(catalogResponse.headers.get('X-Fixture-Mcp-Execution'),'durable-object');
+const catalog=(await catalogResponse.json()).result.tools,headingTool=catalog.find(t=>t.name==='edit_scene_heading');
+assert.ok(headingTool);assert.deepEqual(headingTool.securitySchemes[0].scopes,['scripts:write']);
+for(const property of ['sceneId','base','expectedHash','expectedFingerprint','heading','requestId'])assert.ok(headingTool.inputSchema.required.includes(property));
+const invalidJson=await fetch(origin+'/mcp',{method:'POST',body:'not json'});assert.equal(invalidJson.status,400);assert.equal((await invalidJson.json()).error,'invalid_json');
+const invalidOrigin=await fetch(origin+'/mcp',{method:'POST',headers:{Origin:'https://invalid.example'},body:'{}'});assert.equal(invalidOrigin.status,403);
+const tooLarge=await fetch(origin+'/mcp',{method:'POST',body:'x'.repeat(2*1024*1024+1)});assert.equal(tooLarge.status,413);
+results.push('PASS streaming MCP gateway exposes heading tool, enforces request/origin limits and runs in a Durable Object');
 const projects=await call('studio_projects');assert.equal(projects.value[0].projectId,projectId);results.push('PASS connector lists only assigned studio projects');
 let read=await call('read_script',{projectId,documentId});assert.ok(!read.error);const block=read.value.scenes[0].Blocks[0];const originalId=block.Id;
 const args={projectId,documentId,requestId:randomUUID(),changes:[{key:block.key,base:block.base,fields:{Text:'Cambio de Work verificado ñ 日本語',Parenthetical:'con calma'}}]};
@@ -26,7 +35,9 @@ const comment=await call('comment_script_change',{projectId,documentId,requestId
 const apiPath=`/v1/projects/${projectId}/documents/${documentId}`;
 const cgs=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});assert.equal(cgs.status,200);const raw=await cgs.text(),saved=JSON.parse(raw);assert.equal(saved.Id,documentId);assert.equal(createHash('sha256').update(raw).digest('hex'),edit.value.hash);assert.equal(saved.Scenes[0].Blocks[0].SourceLines,null);
 const word=await fetch(origin+apiPath+'/word',{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),bytes=new Uint8Array(await word.arrayBuffer());assert.equal(word.status,200);const zip=unzipSync(bytes);assert.match(strFromU8(zip['word/document.xml']),/Cambio de Work verificado ñ 日本語/);results.push('PASS API downloads complete native editable and Word with updated text and matching hash');
-await fetch(origin+'/__fail',{method:'POST',body:'{}'});const updated=read.value.scenes[0].Blocks[0],retryId=randomUUID();const partial=await call('edit_script_blocks',{projectId,documentId,requestId:retryId,changes:[{key:updated.key,base:updated.base,fields:{Text:'Cambio guardado tras reintento'}}]});assert.equal(partial.value.changeRegistered,true);assert.equal(partial.value.guardadoDrive,false);results.push('PASS failed Drive upload reports shared change recorded and Drive pending');
+await fetch(origin+'/__fail',{method:'POST',body:'{}'});const updated=read.value.scenes[0].Blocks[0],retryId=randomUUID();const partial=await call('edit_script_blocks',{projectId,documentId,requestId:retryId,changes:[{key:updated.key,base:updated.base,fields:{Text:'Cambio guardado tras reintento'}}]});assert.equal(partial.value.changeRegistered,true);assert.equal(partial.value.guardadoDrive,false);const pendingRead=await call('read_script',{projectId,documentId});assert.equal(pendingRead.value.guardadoDrive,false);
+const pendingManifest=(await call('studio_episodes',{projectId})).value.find(d=>d.documentId===documentId);assert.equal(pendingManifest.guardadoDrive,null);assert.equal(pendingManifest.revisionDriveDisponible,true);
+results.push('PASS failed Drive upload reports shared change recorded; read shows pending and manifest does not falsely confirm synchronization');
 const retry=await call('save_script',{projectId,documentId});assert.equal(retry.value.guardadoDrive,true,JSON.stringify(retry));results.push('PASS save_script retries incomplete pair without repeating the edit');
 const latestNative=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});const replacement=await latestNative.json();
 replacement.SourceFileName='Work-approved.docx';replacement.SourceSha256='d'.repeat(64);replacement.SourceParagraphs=100;replacement.ImportWarnings=[];
@@ -38,6 +49,57 @@ const bad=await call('import_script_revision',{...importArgs,requestId:randomUUI
 const imported=await call('import_script_revision',importArgs);assert.equal(imported.value.guardadoDrive,true,JSON.stringify(imported));
 const afterImport=await call('read_script',{projectId,documentId});assert.equal(afterImport.value.totalScenes,replacement.Scenes.length);assert.equal(afterImport.value.scenes[0].Blocks[0].Text,replacement.Scenes[0].Blocks[0].Text);assert.ok(afterImport.value.history.some(h=>h.id===importId&&h.author==='work-editor'));results.push('PASS whole Word revision adds scenes atomically with native history and Drive receipt');
 const importAgain=await call('import_script_revision',importArgs);assert.equal(importAgain.value.guardadoDrive,true,JSON.stringify(importAgain));const confirmed=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});const importedNative=await confirmed.json();assert.equal(importedNative.SourceSha256,replacement.SourceSha256);assert.equal(importedNative.Scenes[1].Blocks[0].Id,originalId);results.push('PASS imported provenance and existing IDs persist; duplicate import is idempotent');
+
+await fetch(origin+'/__throttle',{method:'POST'});
+const throttled=await call('studio_projects');assert.equal(throttled.value.error,'too_many_login_attempts');assert.equal(throttled.value.status,429);assert.ok(throttled.value.correlationId);assert.equal(throttled.value.stage,'validate');assert.equal(throttled.value.changeRegistered,null);
+results.push('PASS rate limiting stays inside structured MCP error boundary with correlation and unknown mutation status');
+await fetch(origin+'/__reset-throttle',{method:'POST'});
+// Regression: a patch retry must survive subsequent edits of a different field.
+let current=await call('read_script',{projectId,documentId}),target=current.value.scenes[0].Blocks[0];
+const stableArgs={projectId,documentId,requestId:randomUUID(),changes:[{key:target.key,base:target.base,fields:{Text:'Idempotency fixture'}}]};
+assert.equal((await call('edit_script_blocks',stableArgs)).value.guardadoDrive,true);
+current=await call('read_script',{projectId,documentId});target=current.value.scenes[0].Blocks[0];
+assert.equal((await call('edit_script_blocks',{projectId,documentId,requestId:randomUUID(),changes:[{key:target.key,base:target.base,fields:{Parenthetical:'concurrent fixture'}}]})).value.guardadoDrive,true);
+assert.equal((await call('edit_script_blocks',stableArgs)).value.changeRegistered,true);
+current=await call('read_script',{projectId,documentId});assert.equal(current.value.scenes[0].Blocks[0].Parenthetical,'concurrent fixture');assert.equal(current.value.history.filter(h=>h.id===stableArgs.requestId).length,1);
+assert.equal((await call('edit_script_blocks',{...stableArgs,changes:[{...stableArgs.changes[0],fields:{Text:'different payload'}}]})).value.error,'operation_id_reused');
+results.push('PASS request identity survives intervening field edits and rejects payload reuse');
+const secondToken=(await (await fetch(origin+'/__second-token',{method:'POST'})).json()).token;
+const secondSessionRetry=await call('edit_script_blocks',stableArgs,false,secondToken);assert.equal(secondSessionRetry.value.changeRegistered,true);assert.equal(secondSessionRetry.value.guardadoDrive,true);
+assert.equal((await call('read_script',{projectId,documentId},false,secondToken)).value.history.filter(h=>h.id===stableArgs.requestId).length,1);
+results.push('PASS separate session processors share durable request receipts and cannot duplicate an edit');
+// Regression: query durable operation status with Drive unavailable and old history.
+await fetch(origin+'/__history',{method:'POST',body:JSON.stringify({projectId,documentId})});
+await fetch(origin+'/__fail-download',{method:'POST',body:'true'});
+const status=await call('script_request_status',{projectId,documentId,requestId:stableArgs.requestId});assert.equal(status.value.changeRegistered,true);assert.equal(status.value.guardadoDrive,null);
+assert.equal((await call('script_request_status',{projectId,documentId,requestId:randomUUID()})).value.registered,false);
+assert.equal((await call('script_request_status',{projectId,documentId,requestId:stableArgs.requestId},true)).value.registered,false);
+await fetch(origin+'/__fail-download',{method:'POST',body:'false'});
+results.push('PASS request status works without Drive beyond latest 100 history entries and is actor scoped');
+const oldImportRetry=await call('import_script_revision',importArgs);assert.equal(oldImportRetry.value.guardadoDrive,true,JSON.stringify(oldImportRetry));
+assert.equal((await call('read_script',{projectId,documentId})).value.scenes[0].Blocks[0].Parenthetical,'concurrent fixture');
+results.push('PASS import retry beyond 100 history entries uses durable receipt without reverting newer edits');
+// Regression: recover a committed immutable pair after losing its room checkpoint.
+const beforeRecovery=await call('read_script',{projectId,documentId}),metricsBefore=await (await fetch(origin+'/__metrics')).json();
+await fetch(origin+'/__forget-checkpoint',{method:'POST',body:JSON.stringify({projectId,documentId})});
+const receiptRecovery=await call('save_script',{projectId,documentId});assert.equal(receiptRecovery.value.guardadoDrive,true,JSON.stringify(receiptRecovery));assert.equal(receiptRecovery.value.hash,beforeRecovery.value.hash);assert.equal(receiptRecovery.value.alreadySaved,true);
+const metricsAfter=await (await fetch(origin+'/__metrics')).json();assert.equal(metricsAfter.uploads,metricsBefore.uploads);assert.equal(metricsAfter.downloads-metricsBefore.downloads,1);
+results.push('PASS lost checkpoint recovers same hash without another revision or upload; save downloads once');
+await fetch(origin+'/__reset-throttle',{method:'POST'});
+// Regression: structural heading edit checks scene base, full fingerprint and manifest hash.
+current=await call('read_script',{projectId,documentId});const scene=current.value.scenes[0],blocksBefore=scene.Blocks;
+const headingArgs={projectId,documentId,requestId:randomUUID(),sceneId:scene.Id,base:scene.base,heading:'INT. TECHNICAL FIXTURE — NEW DATE',expectedHash:current.value.hash,expectedFingerprint:current.value.fingerprint};
+assert.equal((await call('edit_scene_heading',headingArgs,true)).value.error,'editor_required');
+assert.equal((await call('edit_scene_heading',{...headingArgs,expectedFingerprint:'0'.repeat(64)})).value.error,'revision_conflict_read_again');
+assert.equal((await call('edit_scene_heading',{...headingArgs,expectedHash:'0'.repeat(64)})).value.error,'document_changed_read_again');
+const staleSceneBase=await call('edit_scene_heading',{...headingArgs,requestId:randomUUID(),base:headingArgs.base+10});assert.equal(staleSceneBase.value.error,'revision_conflict_read_again');
+const headingEdit=await call('edit_scene_heading',headingArgs);assert.equal(headingEdit.value.guardadoDrive,true,JSON.stringify(headingEdit));
+assert.equal((await call('edit_scene_heading',headingArgs)).value.hash,headingEdit.value.hash);
+const afterHeading=await call('read_script',{projectId,documentId});assert.equal(afterHeading.value.scenes[0].Id,scene.Id);assert.deepEqual(afterHeading.value.scenes[0].Blocks,blocksBefore);assert.equal(afterHeading.value.scenes[0].SourceHeading,null);
+assert.equal(afterHeading.value.history.filter(h=>h.id===headingArgs.requestId).length,1);
+const headingWord=await fetch(origin+apiPath+'/word',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});assert.match(strFromU8(unzipSync(new Uint8Array(await headingWord.arrayBuffer()))['word/document.xml']),/NEW DATE/);
+results.push('PASS scene heading changes preserve all block IDs/text, check concurrency, export Word and replay once');
+await fetch(origin+'/__reset-throttle',{method:'POST'});
 socket.terminate();// Creation is exercised on isolated fixture episodes, never production.
 const fresh=structuredClone(doc);delete fresh.Id;fresh.Episode='91';fresh.Identity.Episode='91';fresh.Title='Creación técnica';fresh.Scenes.forEach(s=>{delete s.Id;s.Blocks.forEach(b=>delete b.Id);});
 const createArgs={projectId,requestId:randomUUID(),scriptJson:JSON.stringify(fresh)};
@@ -55,4 +117,20 @@ const pendingSnapshot=await new Promise((resolve,reject)=>{const timeout=setTime
 assert.equal(JSON.parse(pendingSnapshot.values.metadata.value).Title,offline.Title);pendingSocket.close();results.push('PASS registered pending chapter opens native collaboration before Drive recovery');
 const recoveredCreate=await call('save_script',{projectId,documentId:pendingId});assert.equal(recoveredCreate.value.guardadoDrive,true,JSON.stringify(recoveredCreate));assert.equal((await call('create_script',pendingArgs)).value.documentId,pendingId);results.push('PASS failed initial Drive publication remains readable and save_script finishes same chapter');
 const race=structuredClone(fresh);race.Episode='93';race.Identity.Episode='93';const competing=await Promise.all([call('create_script',{projectId,requestId:randomUUID(),scriptJson:JSON.stringify(race)}),call('create_script',{projectId,requestId:randomUUID(),scriptJson:JSON.stringify(race)})]);assert.equal(competing.filter(r=>r.value.changeRegistered).length,1);assert.equal(competing.filter(r=>r.value.error==='script_identity_exists').length,1);results.push('PASS competing creations reserve one episode atomically');
+
+await fetch(origin+'/__reset-throttle',{method:'POST'});
+const provenanceOnly=await (await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}})).json();
+provenanceOnly.SourceSha256='e'.repeat(64);provenanceOnly.SourceFileName='approved-provenance-fixture.docx';
+const provenanceBase=await call('read_script',{projectId,documentId});
+const provenanceSaved=await call('import_script_revision',{projectId,documentId,requestId:randomUUID(),expectedHash:provenanceBase.value.hash,expectedFingerprint:provenanceBase.value.fingerprint,revisionJson:JSON.stringify(provenanceOnly)});
+assert.equal(provenanceSaved.value.guardadoDrive,true,JSON.stringify(provenanceSaved));assert.notEqual(provenanceSaved.value.hash,provenanceBase.value.hash);
+const provenanceRead=await (await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}})).json();assert.equal(provenanceRead.SourceSha256,'e'.repeat(64));assert.equal(provenanceRead.SourceFileName,provenanceOnly.SourceFileName);
+results.push('PASS receipt recovery does not skip publication of new import provenance with unchanged scene content');
+const large=structuredClone(fresh);large.Episode='94';large.Identity.Episode='94';large.Title='Prueba técnica de 40 escenas';
+const template=doc.Scenes[0].Blocks[0];
+large.Scenes=Array.from({length:40},()=>({Id:randomUUID(),Heading:'INT. PRUEBA TÉCNICA — DÍA',SourceHeading:null,Blocks:Array.from({length:54},()=>({...template,Id:randomUUID(),Text:'Datos ficticios de prueba técnica. '.repeat(3),SourceLines:null}))}));
+const largeCreated=await call('create_script',{projectId,requestId:randomUUID(),scriptJson:JSON.stringify(large)});assert.equal(largeCreated.value.guardadoDrive,true,JSON.stringify(largeCreated));
+for(const startScene of [0,5,20,39]){const page=await call('read_script',{projectId,documentId:largeCreated.value.documentId,startScene,sceneCount:1});assert.equal(page.value.totalScenes,40);assert.equal(page.value.scenes.length,1);assert.equal(page.value.scenes[0].Blocks.length,54);assert.equal(page.value.guardadoDrive,true);}
+const repeatedSave=await call('save_script',{projectId,documentId:largeCreated.value.documentId});assert.equal(repeatedSave.value.hash,largeCreated.value.hash);assert.equal(repeatedSave.value.alreadySaved,true);
+results.push('PASS 40 scenes / 2160 synthetic blocks create, paginated reads and repeated save retain verified hash');
 writeFileSync(process.argv[2]??'mcp-results.txt',results.join('\n')+'\nRESULT '+results.length+' checks passed (local workerd, mocked Google/Drive)\n');console.log(results.join('\n'));

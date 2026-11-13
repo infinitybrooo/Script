@@ -1,0 +1,105 @@
+{
+  "worker": "infinity-script-api-staging",
+  "versionId": "185b4495-0b55-4c0d-bd2c-134d0643b441",
+  "deploymentId": "c152ff4f-d20a-4186-9e0f-e2cbe1fe5e35",
+  "deployedAt": "2026-11-13T01:06:13.694089Z",
+  "trafficPercentage": 100,
+  "connectorVersion": "1.4.0",
+  "bundleSha256": "2d2360928a988ad338ae5cdef7f3a91f428f9e70df2c592a27122d23730f8051",
+  "sourceBase": "3d633dfb7afb69ca7691bcfb5dc50a88a94a26ad",
+  "migrationTag": "mcp-gateway-v1",
+  "postDeploymentCpu": {
+    "from": "2026-11-13T01:06:13Z",
+    "to": "2026-11-13T01:09:30.091Z",
+    "events": 50,
+    "groups": {
+      "stateless:/health": {
+        "count": 1,
+        "minCpu": 3,
+        "maxCpu": 3,
+        "outcomes": {
+          "ok": 1
+        }
+      },
+      "stateless:/mcp": {
+        "count": 22,
+        "minCpu": 0,
+        "maxCpu": 3,
+        "outcomes": {
+          "ok": 22
+        }
+      },
+      "durableObject:McpGateway": {
+        "count": 22,
+        "minCpu": 0,
+        "maxCpu": 65,
+        "outcomes": {
+          "ok": 22
+        }
+      },
+      "durableObject:ScriptRoom": {
+        "count": 4,
+        "minCpu": 12,
+        "maxCpu": 21,
+        "outcomes": {
+          "ok": 4
+        }
+      },
+      "stateless:/oauth/token": {
+        "count": 1,
+        "minCpu": 7,
+        "maxCpu": 7,
+        "outcomes": {
+          "ok": 1
+        }
+      }
+    }
+  },
+  "documents": [
+    {
+      "documents": [
+        {
+          "document_id": "7f812f1f-cfb9-5671-9390-127d5fea876e",
+          "hash": "7c8968c270f3a2b26bd220e9d995e9ce21b4807e2d9b5ff4edc3fe79fb8b7f9d"
+        },
+        {
+          "document_id": "81743ce0-13b9-564d-8a25-bdb8284562f8",
+          "hash": "8c24f09a0d0cb094601039a47d8c0ed458ab5c88f692fa9b9a478e7255a6e69f"
+        },
+        {
+          "document_id": "ddf8a77a-e8fc-53bf-afd3-e1f90d29f946",
+          "hash": "ccf10c7e97ef08924798157d8db3f1f08449f03c29bb23dc8ef3e65d6d14fb12"
+        }
+      ],
+      "rows_written": 0
+    }
+  ],
+  "repeatReadSummaries": [
+    {
+      "startScene": 0,
+      "hash": "7c8968c270f3a2b26bd220e9d995e9ce21b4807e2d9b5ff4edc3fe79fb8b7f9d",
+      "fingerprint": "16f3939647a435656cf87501a5003d67b6a98600988c1dfd8d090926c0f98b76",
+      "guardadoDrive": true,
+      "scenes": 1,
+      "sceneBase": 1
+    },
+    {
+      "startScene": 39,
+      "hash": "7c8968c270f3a2b26bd220e9d995e9ce21b4807e2d9b5ff4edc3fe79fb8b7f9d",
+      "fingerprint": "16f3939647a435656cf87501a5003d67b6a98600988c1dfd8d090926c0f98b76",
+      "guardadoDrive": true,
+      "scenes": 1,
+      "sceneBase": 1
+    },
+    {
+      "startScene": 0,
+      "hash": "7c8968c270f3a2b26bd220e9d995e9ce21b4807e2d9b5ff4edc3fe79fb8b7f9d",
+      "fingerprint": "16f3939647a435656cf87501a5003d67b6a98600988c1dfd8d090926c0f98b76",
+      "guardadoDrive": true,
+      "scenes": 1,
+      "sceneBase": 1
+    }
+  ],
+  "realDocumentWrites": false,
+  "subscriptionChanges": false
+}

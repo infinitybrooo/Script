@@ -11,6 +11,10 @@
       {
         "name": "SCRIPT_ROOMS",
         "class_name": "ScriptRoom"
+      },
+      {
+        "name": "MCP_GATEWAYS",
+        "class_name": "McpGateway"
       }
     ]
   },
@@ -26,6 +30,10 @@
       "new_sqlite_classes": [
         "ScriptRoom"
       ]
+    },
+    {
+      "tag": "mcp-gateway-v1",
+      "new_sqlite_classes": ["McpGateway"]
     }
   ],
   "compatibility_date": "2026-11-03",
@@ -36,7 +44,8 @@
   "preview_urls": false,
   "observability": {
     "enabled": true,
-    "redact_query_string": true
+    "redact_query_string": true,
+    "traces": { "enabled": true }
   },
   "vars": {
     "GOOGLE_CLIENT_ID": "942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com",

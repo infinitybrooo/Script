@@ -12,7 +12,7 @@ import {projectStorage} from "./project-storage";
 import {windowsReleases} from './windows-releases';
 import {androidReleases,R2ApkStore} from './android-releases';
 import {mcpOAuth,mcpGoogleCallback} from './mcp-oauth';
-import {mcp} from './mcp';
+import {forwardMcp} from './mcp-router';
 import {publicPages} from './public-pages';
 
 // Public Google keys may be cached; no user/session data is held in module globals.
@@ -37,7 +37,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
     try {
       const path = new URL(request.url).pathname;
       const information=publicPages(request);if(information)return information;
-      if(path==='/mcp')return await mcp(request,env,googleFetch);
+      if(path==='/mcp')return await forwardMcp(request,env);
       const connector=await mcpOAuth(request,env,path,verify,googleFetch);if(connector)return connector;
       if(request.method==='GET'&&path==='/v1/drive/oauth/callback'&&new URL(request.url).searchParams.get('state')?.startsWith('mcp.'))return await mcpGoogleCallback(request,env,verify,googleFetch);
       if(request.method==="GET"&&path==="/v1/drive/oauth/callback"){if(new URL(request.url).searchParams.get("state")?.startsWith("mobile."))return await mobileCallback(request,env,verify,googleFetch);return await driveCallback(request,env,verify,googleFetch);}

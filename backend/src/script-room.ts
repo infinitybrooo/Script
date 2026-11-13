@@ -1,6 +1,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
 import {applyElements,validateElements,type Elements} from './script-model';
+import {blockChanges,headingChanges,patchIdentity} from './mcp-documents';
 function preview(value:string){try{const v=JSON.parse(value);return String(v.Text??v.Heading??v.Title??'Estructura del guion actualizada').slice(0,1600);}catch{return 'Elemento actualizado';}}
 import {projectRole,canEdit,canComment,type Role} from './security';
 import {ApiError,hash} from './security';
@@ -42,15 +43,36 @@ export class ScriptRoom extends DurableObject<Env> {
   if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status,...this.snapshot()};
  }
  async connectorSnapshot(m:Member){if(!await this.role(m))throw new ApiError(403,'project_not_authorized');return this.snapshot();}
- async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>){
+ async connectorRequestStatus(m:Member,opId:string){
+  if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
+  const entry=this.ctx.storage.sql.exec<{kind:string;at:number}>('SELECT kind,at FROM history WHERE id=? AND sub=?',opId,m.sub).toArray()[0];
+  // History pagination must not make an older accepted request appear absent.
+  return {requestId:opId,changeRegistered:entry?.kind==='change',registered:!!entry,kind:entry?.kind??null,at:entry?.at??null};
+ }
+ async connectorPatch(m:Member,opId:string,kind:'blocks'|'scene-heading',patches:unknown,initial:Record<string,string>,expected?:string){
+  const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
+  if(!/^[a-f0-9-]{36}$/.test(opId))throw new ApiError(400,'invalid_changes');
+  const digest='patch-v1:'+await hash(patchIdentity(kind,patches)),receipt=m.sub+':work:'+opId;
+  const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
+  if(seen?.result.startsWith('patch-v1:'))return {status:seen.result===digest?'duplicate':'invalid',...this.snapshot()};
+  const snapshot=this.snapshot().values,current=Object.keys(snapshot).length?snapshot:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
+  const changes=kind==='blocks'?blockChanges(current,patches):headingChanges(current,patches);
+  // Legacy receipts are still compared using their original expanded representation.
+  return this.connectorEdit(m,opId,changes,initial,digest,expected);
+ }
+ async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>,requestDigest?:string,expected?:string){
   const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
   if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(initial))throw new ApiError(400,'invalid_changes');
-  const digest=await hash(JSON.stringify(changes)),receipt=m.sub+':work:'+opId;
+  const legacyDigest=await hash(JSON.stringify(changes)),digest=requestDigest??legacyDigest,receipt=m.sub+':work:'+opId;
+  const prior=this.snapshot().values,currentBasis=Object.keys(prior).length?prior:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
+  const basis=expected?JSON.stringify(activeElements(currentBasis)):null;
+  const matchesExpected=!expected||await fingerprintElements(currentBasis)===expected;
   let status='invalid';this.ctx.storage.transactionSync(()=>{
    const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
-   if(seen){status=seen.result===digest?'duplicate':'invalid';return;}
+   if(seen){status=seen.result===(seen.result.startsWith('patch-v1:')?digest:legacyDigest)?'duplicate':'invalid';return;}
    let current=this.snapshot().values;
    if(!Object.keys(current).length)current=Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
+   if(!matchesExpected||basis!==null&&JSON.stringify(activeElements(current))!==basis){status='conflict';return;}
    // A native collaborator may have removed this block after Work read it.
    const active=activeElements(current);if(changes.some(c=>!active[c.key])){status='conflict';return;}
    const result=applyElements(current,changes);status=result.status;if(status!=='accepted')return;
