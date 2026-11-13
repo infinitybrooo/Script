@@ -390,3 +390,11 @@ No generar datos de prueba en la producción real para demostrar integraciones c
 
 La instrucción concreta de la nueva sesión determina qué fase ejecutar; este prompt no autoriza por sí mismo despliegues, ampliaciones de acceso ni apagados.
 
+## 19. Avance posterior: primer recorrido visual
+
+Se inició la fase V1 en `design/ui-next-2026-11/`: ocho vistas navegables de inicio, biblioteca, escritura continua, personajes, producción, comparación, cuenta y sincronización; tamaños PC/teléfono/tablet; datos de muestra y sin acceso al estudio.
+
+La auditoría, comprobaciones y el mapa de integración se documentan en `design/ui-next-2026-11/REVISION_VISUAL.md`. La evidencia del prototipo se conserva en `evidence/`. Se revisaron también las capturas nativas anteriores, identificándolas como referencias históricas.
+
+Se preservó el logo original y se verificaron filtros, O.S., ficha breve, comparación, fusión/deshacer y el recorrido de solicitud/decisión de muestra. La simulación de teclado no es una prueba física de IME. No se cambiaron WPF/MAUI, Core/Client, backend, permisos ni guiones; no se publicó una versión remota ni paquetes. V1 tiene ahora una entrega visual revisable; V2 y P1–P6 no se consideran implementadas por este prototipo.
+

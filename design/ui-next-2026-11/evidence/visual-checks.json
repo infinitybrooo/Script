@@ -1,0 +1,127 @@
+{
+  "scope": "Prototipo en Chrome; no verifica aplicaciones nativas ni servidor",
+  "measurements": [
+    {
+      "case": "telefono-editor-390",
+      "manuscriptHeight": 324,
+      "mode": "OffScreen",
+      "noHorizontalOverflow": true,
+      "touchTargets": true,
+      "width": 390
+    },
+    {
+      "case": "telefono-teclado-390",
+      "keyboard": true,
+      "manuscriptHeight": 291,
+      "noHorizontalOverflow": true,
+      "toolsVisible": true
+    },
+    {
+      "case": "telefono-editor-360",
+      "manuscriptHeight": 220,
+      "noHorizontalOverflow": true,
+      "width": 360
+    },
+    {
+      "case": "telefono-filtro-produccion",
+      "columns": 1,
+      "noHorizontalOverflow": true,
+      "visibleCards": 1
+    },
+    {
+      "canApprove": false,
+      "case": "lector-preliminar-maqueta",
+      "text": "Simulación visual: las etapas, personas y decisiones de esta maqueta no modifican guiones ni permisos del estudio.\n\nLa llamada · Preliminar\n\nEditar: no disponible para este rol\nComentar: permitido en la muestra\nCambiar etapa: solo administración.\n\nLocal, colaboración y Drive se consultan por separado."
+    },
+    {
+      "case": "tablet-ficha-850",
+      "columns": "230px 416px",
+      "noHorizontalOverflow": true,
+      "profileVisible": true
+    },
+    {
+      "buttons": [
+        "Inicio",
+        "Producción",
+        "Escribir",
+        "Personajes",
+        "Cuenta",
+        "Sincronización"
+      ],
+      "case": "tablet-navegacion-accesible",
+      "noHorizontalOverflow": true
+    },
+    {
+      "case": "controles-con-nombre-pc",
+      "noHorizontalOverflow": true,
+      "unnamedButtons": 0
+    },
+    {
+      "blocks": 7,
+      "case": "fusion-escenas-maqueta",
+      "sceneButtons": 1
+    },
+    {
+      "blocks": 5,
+      "case": "deshacer-fusion",
+      "sceneButtons": 2
+    },
+    {
+      "case": "busqueda-conservada",
+      "results": 1,
+      "search": "Escena"
+    },
+    {
+      "case": "aplicar-comparacion",
+      "drive": "Local · muestra\nEstudio · sin conexión\nDrive · sin publicar\nPrototipo de escritura",
+      "text": "Este parlamento es una muestra para revisar una versión alternativa del texto."
+    },
+    {
+      "case": "pc-home",
+      "noHorizontalOverflow": true,
+      "unnamedButtons": 0
+    },
+    {
+      "case": "pc-characters",
+      "noHorizontalOverflow": true,
+      "unnamedButtons": 0
+    },
+    {
+      "case": "pc-production",
+      "noHorizontalOverflow": true,
+      "unnamedButtons": 0
+    },
+    {
+      "case": "pc-compare",
+      "noHorizontalOverflow": true,
+      "unnamedButtons": 0
+    },
+    {
+      "case": "tablet-characters",
+      "noHorizontalOverflow": true,
+      "unnamedButtons": 0,
+      "width": 850
+    },
+    {
+      "case": "tablet-editor",
+      "noHorizontalOverflow": true,
+      "unnamedButtons": 0,
+      "width": 850
+    },
+    {
+      "case": "telefono-teclado-final",
+      "manuscriptHeight": 275,
+      "noHorizontalOverflow": true,
+      "touchTargets": true,
+      "width": 390
+    }
+  ],
+  "walkthroughs": [
+    "Escritura y cambio a O.S.; ficha breve conserva texto",
+    "Editor solicita sin cambiar etapa; administración aprueba la muestra",
+    "Lector en Preliminar puede comentar y no editar",
+    "Fusionar: 1 escena y 7 bloques; deshacer: 2 escenas y 5 bloques en la primera",
+    "Buscar Escena, abrir y volver conserva filtro con un resultado",
+    "Comparación aplica texto alternativo y Drive sigue sin publicar"
+  ]
+}

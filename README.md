@@ -105,6 +105,8 @@ Indica versión, plataforma, modelo/Android si corresponde, tarea realizada y me
 
 **Para continuar en otro chat:** [contexto, estado verificado y plan de Infinity Script](CONTINUIDAD_INFINITY_SCRIPT.md). [Integración del backend publicado y comprobaciones](design/BACKEND_INTEGRACION_2026-11-12.md).
 
+Primera fase visual del plan: [prototipo navegable PC, teléfono y tablet](design/ui-next-2026-11/README.md) · [auditoría y alcance](design/ui-next-2026-11/REVISION_VISUAL.md). Es una maqueta con datos de muestra; la integración nativa y las etapas del servidor siguen pendientes.
+
 - `app/`: Windows WPF, núcleo de documentos, cliente compartido y Android .NET MAUI.
 - `backend/`: Worker, D1, Durable Objects, autenticación y almacenamiento privado R2; independiente de la web de CheatGuys!.
 - `skills/`: skill distribuible; `downloads/`: paquetes y comprobaciones publicados.
