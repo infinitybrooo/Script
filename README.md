@@ -85,11 +85,15 @@ El complemento **Infinity Script** respeta tu cuenta y tus proyectos autorizados
 | `read_script` | Leer escenas, bloques, revisiones e historial antes de editar. |
 | `create_script` | Registrar un capítulo nuevo completo, sin sobrescribir otro episodio y con reintentos idempotentes. |
 | `edit_script_blocks` | Cambiar bloques existentes con control de revisión. |
+| `edit_scene_heading` | Cambiar un encabezado conservando escena y bloques, con hash/fingerprint y revisión. |
+| `script_request_status` | Consultar una solicitud propia tras un timeout, antes de repetir una escritura. |
 | `import_script_revision` | Integrar una revisión completa aprobada de Word, conservando identidad y procedencia. |
 | `save_script` | Completar un guardado pendiente sin repetir la edición o creación. |
 | `comment_script_change` | Comentar o añadir una nota al historial nativo. |
 
 La [skill de producción](skills/infinity-script-production/SKILL.md) y su [ZIP descargable](downloads/infinity-script-production.skill.zip) explican el flujo y el esquema. El complemento proporciona también instrucciones de uso a sus clientes. Refresca el catálogo si tu cliente sigue mostrando herramientas antiguas; no hace falta revocar el acceso por una actualización del catálogo.
+
+El complemento MCP 1.4.0 ofrece 11 herramientas. En el inventario, `revisionDriveDisponible` indica que existe una pareja publicada; `guardadoDrive=null` no confirma todavía la sala actual. Usa `read_script` o `save_script` para comprobar los cambios más recientes.
 
 En Codex, instala la carpeta `infinity-script-production` en tu directorio de skills. En otros clientes importa el ZIP si admiten skills; si no, utiliza su contenido como guía junto con el complemento. La instalación de una skill no concede permisos ni conecta automáticamente una cuenta.
 
@@ -98,6 +102,8 @@ En Codex, instala la carpeta `infinity-script-production` en tu directorio de sk
 Indica versión, plataforma, modelo/Android si corresponde, tarea realizada y mensaje exacto. Si afecta a sincronización, incluye proyecto/documentId y el estado mostrado. Conserva los borradores. Evita publicar guiones completos, contraseñas, tokens o archivos de configuración protegidos en incidencias.
 
 ## Desarrollo y documentación
+
+**Para continuar en otro chat:** [contexto, estado verificado y plan de Infinity Script](CONTINUIDAD_INFINITY_SCRIPT.md). [Integración del backend publicado y comprobaciones](design/BACKEND_INTEGRACION_2026-11-12.md).
 
 - `app/`: Windows WPF, núcleo de documentos, cliente compartido y Android .NET MAUI.
 - `backend/`: Worker, D1, Durable Objects, autenticación y almacenamiento privado R2; independiente de la web de CheatGuys!.
@@ -113,6 +119,7 @@ dotnet run --project app/Client.Tests/InfinityScript.Client.Tests.csproj
 npm --prefix backend ci
 npm --prefix backend run check
 npm --prefix backend test
+npm --prefix backend run test:integration
 ```
 
 [Estabilidad y rendimiento 0.2.8](design/STABILITY_0.2.8.md) · [Recuperación de Drive 0.2.7](design/DRIVE_RECOVERY_0.2.7.md) · [Crear guiones mediante MCP](backend/CREATE_SCRIPT.md) · [Plan del programa](PLAN_DEL_PROGRAMA.md)

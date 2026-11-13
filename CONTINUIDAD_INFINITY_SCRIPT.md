@@ -1,0 +1,391 @@
+# Infinity Script — continuidad técnica y plan de próximas etapas
+
+Actualizado: **12 de noviembre de 2026**, America/Mexico_City.
+Este documento permite continuar en otro chat sin depender del historial de conversación. Distingue lo implementado, lo verificado y lo pendiente. No contiene credenciales ni concede nuevas autorizaciones.
+
+## 1. Leer primero y retomar con seguridad
+
+1. El repositorio del producto es **https://github.com/infinitybrooo/Script**, privado. La web pública de CheatGuys es otro proyecto y no debe mezclarse.
+2. Copia local de esta PC:
+   `C:\Users\Ramon\.codex\.chatgpt-projects\g-p-6a64038040c48191a3da63551ebe7fa4\work\cheatguys-script`.
+3. El directorio superior es un espejo del proyecto ChatGPT. **sources/ es solo lectura**: no editar, mover, renombrar ni eliminar sus archivos.
+4. Revisar `git status`, `git log -5 --oneline` y cambios remotos antes de editar. No pisar trabajo ajeno ni hacer reset/force push para conseguir un árbol limpio.
+5. El backend publicado había cambiado por API sin actualizar GitHub. **Se integró en el commit d5fea06**, partiendo de 3d633df. La documentación se guarda en un commit posterior: comprobar el HEAD real.
+6. Esta sesión **no desplegó una nueva versión remota ni publicó APK/instalador**: incorporó al repositorio el comportamiento que ya estaba activo y lo verificó. No confundir fuente actualizada con paquete nuevo instalado.
+7. Antes de un próximo despliegue, consultar el Worker activo y comparar código/configuración. Si cambia otra vez por fuera de Git, integrar primero esa diferencia.
+8. La orden actual pidió integración, revisión y documentación. El plan de interfaz/etapas **todavía no se implementó**. La siguiente sesión debe partir del alcance que solicite el usuario.
+9. No programar apagados por leer referencias a «hora de dormir» en este archivo. Solo ante una orden vigente del usuario y cumpliendo la skill de cierre.
+
+## 2. Producto y criterios del usuario
+
+Infinity Script es el editor de guiones de **Infinity Brothers Studios**, usado para CheatGuys y preparado para otras producciones. Windows es la plataforma principal; Android permite trabajar con el mismo modelo y backend.
+
+Prioridades expresas:
+- Interfaz contemporánea con una composición útil para escribir; evitar una acumulación de formularios, botones y menús grises.
+- Conservar herramientas existentes, especialmente el editor por bloques, escritura continua, vistas, personajes, modalidades y escenas.
+- Personajes: encontrar primero **voz, personalidad y cómo actúan en escena**. Catálogo agrupado por jerarquía, color RGB y referencia visual editable.
+- El logo es el del estudio: conservar el dibujo; generar variantes técnicas por tamaño/densidad, sin rediseñarlo.
+- No tocar Word originales al importar. Convertir al editable en el destino elegido, con identidad y registro propios.
+- Drive oficial **por API**. No usar Drive personal ni Google Drive para escritorio como almacenamiento de producción.
+- Confirmar con claridad guardado local, colaboración y Drive; son estados distintos.
+- Ante fallo, conservar texto y respaldos. No llamar «conflicto» a cualquier problema de sesión o Drive.
+- Trabajar con autonomía; pedir intervención solo cuando sea realmente necesaria, especialmente para contraseña/verificación personal.
+- Cambios locales, commits y respaldo en el repositorio; no atribuir a pruebas resultados que no se ejecutaron.
+
+## 3. Versiones y despliegue de referencia
+
+| Componente | Estado al cierre de esta integración |
+|---|---|
+| Windows descargable | 1.5.0, x64, instalador y OTA privado |
+| Android descargable | 0.3.0, versionCode 24, paquete studio.infinitybrothers.script |
+| Complemento MCP | 1.4.0, 11 herramientas |
+| Documento nativo | SchemaVersion 5, extensión .cgs.json |
+| Worker | infinity-script-api-staging |
+| URL | https://infinity-script-api-staging.ramonhern11.workers.dev |
+| /mcp | Misma URL + /mcp |
+| Versión remota observada | 185b4495-0b55-4c0d-bd2c-134d0643b441, número 45 |
+| Despliegue observado | c152ff4f-d20a-4186-9e0f-e2cbe1fe5e35 |
+| D1 | infinity-script-staging; b2c4a5d0-15d0-4aed-8252-dadfa9c7f7a1 |
+| Bucket R2 | infinity-script-updates-private, binding SCRIPT_UPDATES |
+
+La fecha Cloudflare de esa versión es 2026-11-13T01:06:13.694089Z, equivalente al 12 de noviembre 19:06 local. Son referencias de esta revisión: consultar estado vivo antes de publicar, no asumir que nunca cambian.
+
+El bundle remoto inspeccionado tuvo SHA-256 `2d2360928a988ad338ae5cdef7f3a91f428f9e70df2c592a27122d23730f8051`.
+Los instaladores existentes no se sustituyeron por los paquetes de prueba compilados en esta sesión. Los enlaces de descarga siguen en README y downloads/SHA256SUMS.txt.
+
+## 4. Arquitectura confirmada
+
+| Capa | Tecnología y responsabilidades |
+|---|---|
+| Windows | C# / .NET 10 / WPF; WPF-UI 4.3.0; WebView2 para componentes concretos, no Electron/Tauri |
+| Android | C# / .NET MAUI 10.0.120, net10.0-android; interfaz y ciclo de vida móviles |
+| Núcleo | app/Core: documentos, identidad, formato, numeración, importación/exportación y recuperación |
+| Cliente compartido | app/Client: API, colaboración, publicación y estado local; reutilizado por Android; Windows también integra servicios propios |
+| Backend | TypeScript, Cloudflare Worker, D1 y Durable Objects, Google OAuth/Drive API |
+| Colaboración | ScriptRoom: revisiones por elemento, conflictos optimistas e historial persistido en SQLite |
+| Conector | MCP/OAuth, pasarela McpGateway; usa las mismas salas y guardado oficial |
+| Actualizaciones | R2 privado y API autenticada; Windows añade manifiesto firmado/verificaciones propias |
+| Herramientas | Node/npm, TypeScript, Wrangler, tsx, esbuild/Miniflare incluidos por Wrangler; .NET SDK y herramientas Android/Inno Setup |
+
+No hay Yjs/Hocuspocus ni CRDT de caracteres implementado. No hay cursores remotos. La colaboración actual comparte bloques y estructura, rechaza una base obsoleta y permite resolver conservando versiones.
+
+### Mapa de archivos
+
+| Ruta | Función |
+|---|---|
+| app/Core/ScriptModel.cs | Modelo SchemaVersion 5 y recursos de guion |
+| app/Core/SharedScript.cs | Representación compartida y fingerprint; comprobar nombre/ruta al buscar adaptadores relacionados |
+| app/Core/SessionSafety.cs | Restricciones locales y vigencia de sesión |
+| app/Core/PendingDriveQueue.cs, DriveSaveState.cs | Cola/recibos de guardado |
+| app/Client/StudioClient.cs | Sesiones, proyectos, capítulos, descarga y publicación HTTP |
+| app/Client/LiveSession.cs | Socket /live, ack/snapshot/history/drive, bases y conflictos |
+| app/Client/DocumentWorkspace.cs | Estado y recuperación del documento |
+| app/Client/ClosedDrivePublisher.cs | Pendientes de documentos cerrados |
+| app/AutomaticDriveSave.cs, ClosedDriveQueue.cs | Integración Windows del guardado |
+| app/NativeCollaboration.cs, ProfilePanel.cs | Colaboración e identidad en Windows |
+| app/ConflictReviewWindow.cs | Comparación/resolución Windows |
+| app/CharacterBrowser.cs, CharacterLibrary.cs | Fichas y catálogo Windows |
+| app/Mobile/WorkbenchPage.cs | Editor Android |
+| app/Mobile/StudioPages.cs, StudioDrive.cs | Cuenta/biblioteca/Drive Android |
+| app/Mobile/DriveAutosave.cs, ClosedDriveQueue.cs, DriveQueuePage.cs | Guardado y pendientes Android |
+| app/Mobile/ConflictReviewPage.cs, CharactersAndFiles.cs, ScriptCharacters.cs | Revisión y personajes Android |
+| backend/src/worker.ts | Exports del Worker y Durable Objects |
+| backend/src/index.ts | Autenticación y rutas HTTP |
+| backend/src/security.ts, session.ts, mobile-auth.ts | Identidad, roles y sesiones |
+| backend/src/profiles.ts | Perfil y acceso nativo /live |
+| backend/src/script-room.ts | Estado colaborativo, revisiones, recibos e historial |
+| backend/src/document-sync.ts, drive.ts, drive-checkpoint.ts | Publicación API, conexión central e integridad |
+| backend/src/script-create.ts, script-import.ts | Creación/revisión con IDs e idempotencia |
+| backend/src/mcp.ts, mcp-oauth.ts | Catálogo, operaciones y autorización MCP |
+| backend/src/mcp-router.ts, mcp-gateway.ts | Pasarela MCP integrada |
+| backend/src/mcp-documents.ts | Proyección, parches y Word del servidor |
+| backend/src/project-storage.ts, project-covers.ts | Destinos oficiales e imágenes compartidas |
+| backend/src/windows-releases.ts, android-releases.ts | Distribución privada |
+| backend/wrangler.jsonc, migrations/ | Bindings e historial de migraciones; no son intercambiables con una descarga parcial del dashboard |
+| skills/infinity-script-production/ | Guía distribuible de creación/edición desde IA |
+| tools/ | Compilación, verificación y publicación; algunos operadores realizan escrituras reales, revisar antes de ejecutarlos |
+| design/ | Planes, decisiones y evidencia por versión |
+
+## 5. Documento y contrato de colaboración
+
+Cada guion tiene `Id`; cada escena y bloque tienen su propio `Id`. La identidad de producción incluye `ProjectId, Category, Season, Episode`. No inventar un campo DocumentId dentro del JSON como sustituto de Id.
+
+Categorías: Episode, Minisode, Special, Unnumbered, Film.
+Tipos de bloque: Action, Dialogue, Hud, Subjective, Screen, ObjectText, Sound, Note, Imported, Transition, SequenceStart, SequenceEnd, Camera.
+Modalidades: Spoken, VoiceOver, OffScreen, Phone, AudibleThought, Singing, Written.
+
+CharacterId referencia Characters. O.S., V.O. y teléfono son modalidad, no un prefijo obligatorio dentro del texto. SourceLines/SourceHeading conservan material importado para exportación: al editar deben limpiarse/actualizarse, o puede reaparecer texto antiguo al exportar. No eliminar metadatos desconocidos sin comprobar su función.
+
+La sala conserva:
+- metadata: título, autoría, temporada, episodio y desplazamiento de numeración.
+- layout: orden e IDs de escenas/bloques activos.
+- scene:UUID y block:UUID: valor serializado y revisión.
+- history: autor, cuenta, tipo y contenido del cambio.
+- receipts: identidad/digest de operaciones para idempotencia.
+- drive_checkpoint: hash, fingerprint y fecha del estado publicado.
+- import_metadata: procedencia y catálogo de revisiones completas.
+
+Snapshots nativos contienen values/history/drive; las ediciones envían opId y cambios con key/base/value. Se mantienen IDs y formato de mensajes. Un bloque eliminado puede seguir conservado como elemento inactivo para historial; layout decide lo activo.
+
+El hash identifica bytes del editable publicado. El fingerprint identifica la estructura/contenido compartido activo. Las bases son revisiones por elemento. No son controles intercambiables, ni deben relajarse para «resolver» un conflicto.
+
+## 6. Guardado y recuperación
+
+1. El borrador se conserva localmente.
+2. La colaboración confirma operaciones en ScriptRoom.
+3. La pareja editable/Word se publica en Drive por la API oficial.
+4. Solo la confirmación correspondiente permite mostrar Drive guardado.
+
+Hay guardado tras pausa/intervalo y al salir del guion, guardado manual y recuperación de pendientes de capítulos cerrados mientras la aplicación sigue activa/al reabrir. Android puede suspender el proceso: no prometer publicación indefinida en segundo plano.
+
+La cola conserva identidad, contenido y estado de reintento; un conflicto exige comparación. No borrar cachés o desinstalar para arreglar una sincronización sin conservar antes las copias.
+
+El guardado compartido verifica que el CGS coincide con los elementos confirmados. Drive conserva revisiones inmutables y solo cambia el registro después de completar la pareja. La publicación repetida debe reanudar un intento, no fabricar otra edición.
+
+### Destino oficial
+Cuenta central: **infinitybrooothers@gmail.com**.
+CheatGuys ProjectId: **c4ea7001-11f1-4111-8111-000000000001**; verificarlo con el servicio antes de una escritura.
+Estructura habitual:
+```text
+CHEATGUYS!/
+  Producción Script Editor/
+    Temporada NN/
+      Guiones editables/
+        DocumentId__hash16/
+          DocumentId.cgs.json
+          DocumentId.docx
+```
+El backend decide la carpeta configurada. No deducir un episodio por su nombre ni reutilizar hashes de una entrega antigua. Descubrir documentId/temporada/categoría con la biblioteca/API. Biblias/material de apoyo no se registran como guiones. Conservar los Word originales y respetar la organización archivada por el usuario.
+
+## 7. Autenticación y seguridad actuales
+
+- Sesión del colaborador y autorización de Drive central son independientes.
+- Inicio Google verificado, nonce/PKCE/retornos permitidos según flujo; la cuenta debe estar autorizada/activa.
+- Roles globales: administrator, editor, commenter, reader. El rol efectivo de proyecto limita el global; un administrador conserva acceso administrativo.
+- Sesiones nativas: hasta 8 horas. MCP: acceso corto con renovación revocable de hasta 30 días según implementación vigente. No imprimir ni extraer tokens para pruebas.
+- Secrets centrales se mantienen en backend y protegidos fuera del repo; no pegarlos en chats, Markdown o fixtures.
+- Cambiar permisos invalida sesiones y las salas vuelven a comprobar acceso. Mantener esa propiedad al añadir etapas.
+- `ENFORCE_ACCESS=false` es una variable histórica; no demuestra acceso anónimo: las rutas nativas siguen pasando por userFor y permisos efectivos.
+- El OAuth Google se pasó a producción durante el historial del proyecto para evitar la caducidad de pruebas. Esa configuración externa debe verificarse si hay incidentes; no es una garantía de que Google jamás revoque el acceso.
+- Android ya tiene Cuenta/Drive del estudio para administración. No pedir la cuenta central a cada editor.
+- No eludir Play Protect ni la confirmación del instalador Android. Mantener firma original, integridad y flujo permitido por el sistema.
+
+## 8. Complemento MCP 1.4.0
+
+| Herramienta | Uso |
+|---|---|
+| studio_status | Identidad y estado central; Drive detallado solo para administración |
+| studio_projects | Proyectos autorizados y rol efectivo |
+| studio_episodes | Inventario por proyecto con IDs |
+| read_script | Escenas paginadas, bases, hash, fingerprint e historial |
+| create_script | Capítulo nuevo completo SchemaVersion 5, requestId UUID |
+| edit_script_blocks | Hasta 50 parches de Text/Parenthetical/Cue en bloques existentes |
+| edit_scene_heading | Heading por sceneId/base/hash/fingerprint; limpia SourceHeading |
+| import_script_revision | Revisión completa aprobada, hash/fingerprint y procedencia reales |
+| script_request_status | Solicitud propia por UUID, incluso fuera de los 100 eventos recientes |
+| save_script | Completar la publicación del mismo documento |
+| comment_script_change | Comentario/nota sobre un cambio |
+
+Conservar requestId y argumentos por operación lógica. Tras timeout, consultar script_request_status antes de repetir. Si changeRegistered=true y Drive falta, usar save_script; no crear/importar otra vez ni cambiar UUID para eludir un conflicto.
+
+studio_episodes devuelve revisionDriveDisponible para la existencia de la pareja publicada y **guardadoDrive:null** porque el inventario no confirma la sala actual. read_script o save_script confirman el estado actual.
+script_request_status devuelve información propia y guardadoDrive:null; su hash es el publicado actual, no prueba de guardado de esa operación.
+Los errores incluyen correlationId/stage/nextAction. Una respuesta HTTP 200 MCP puede contener isError:true: revisar el resultado.
+
+El limitador conserva 30 intentos/minuto por cuenta/grupo. Tras 429, esperar y reintentar la misma solicitud cuando proceda; no debilitar la seguridad para una batería de pruebas.
+
+La pasarela usa MCP_GATEWAYS/McpGateway y distribuye por hash de la autorización; no reutiliza esa cadena como nombre legible. Las rutas /v1 nativas siguen usando su propio flujo.
+Una skill solo guía al agente: no autentica ni concede acceso. El ZIP actualizado está en downloads/infinity-script-production.skill.zip; importar/refrescar en clientes según corresponda. No se afirma haber reinstalado skills en todos los clientes externos.
+
+## 9. Cambios integrados en esta sesión
+
+- Fuente TypeScript recuperada del comportamiento remoto inspeccionado, conservando módulos existentes.
+- Nueva pasarela y binding; migración **mcp-gateway-v1** añadida después de collaboration-lab-v1 y script-rooms-v1.
+- Recibos patch-v1 comprueban el UUID/digest antes de reconstruir contra una versión más reciente: reintentar no pisa una edición nativa posterior.
+- Consulta durable de solicitudes propias.
+- Edición de encabezados con control completo de concurrencia.
+- Lectura por proyección y clonación reducida; reutilización del estado en publish.
+- Estado Drive con control de procedencia importada; errores correlacionables.
+- Tipos regenerados, fixtures/catálogo/versiones esperadas actualizados.
+- Nuevas pruebas de contrato y lanzador local reproducible; skill/ZIP y README actualizados.
+- No hay nuevas dependencias instaladas, cambios de canon, guiones reales, cuentas o permisos.
+- No se activaron etapas ni rediseño nuevo. No se publicó otra versión remota.
+
+Detalle: design/BACKEND_INTEGRACION_2026-11-12.md.
+
+## 10. Verificación ejecutada en esta sesión
+
+| Verificación | Resultado |
+|---|---|
+| npm run check | Correcto |
+| npm test | 101/101 |
+| Integración workerd/Miniflare | 7 Drive + 22 MCP = 29/29 |
+| Cliente compartido | 114/114 |
+| Núcleo de guion | 126/126 |
+| Windows Release | Compila, 0 errores/advertencias |
+| Android Debug | Compila, 0 errores/advertencias |
+| Wrangler deploy --dry-run | Compila y reconoce los tres Durable Objects, D1 y R2; no despliega |
+| Skill | Validador correcto, ZIP leído y comparado con sus fuentes |
+
+**370 comprobaciones** entre suites de backend, runtime, cliente y núcleo. No son 370 pruebas en dispositivos físicos.
+Las pruebas workerd usan runtime/SQLite/WebSockets/RPC reales **con Google y Drive simulados**.
+No se ejecutaron nuevos inicios Google reales, publicación en Drive real, pruebas visuales del plan, ensayo físico Android–Windows ni actualización OTA en esta sesión.
+
+Los errores iniciales correspondieron al ensayo: rutas SQLite largas en Windows, opciones Miniflare incompatibles con su versión instalada, expectativas anteriores del catálogo/hash y límite real de peticiones. Se corrigió la infraestructura/prueba y se repitió con éxito; no se silenció el limitador.
+
+Evidencia local en artifacts/backend-integration-*; artifacts está ignorado. Los casos reproducibles están versionados en backend/tests y el resumen en design. No asumir que los logs locales viajan con un clone nuevo.
+
+## 11. Cómo compilar y verificar
+
+Requisitos confirmados: SDK .NET 10 (esta PC usa .tools/dotnet, SDK 10.0.403), MAUI/Android, Android SDK/JDK, Node 22 y npm; Wrangler 4.157.0 fijado en el lock. Conservar el lock y revisar actualizaciones de dependencias como tarea separada, no en mitad de una recuperación.
+
+En un clone nuevo instalar dependencias mediante el lock cuando haga falta. Regenerar tipos de backend antes del chequeo: worker-configuration.d.ts está ignorado.
+
+```powershell
+# Desde la raíz, usando el dotnet disponible de la PC:
+.\.tools\dotnet\dotnet.exe run --project app/Client.Tests/InfinityScript.Client.Tests.csproj
+.\.tools\dotnet\dotnet.exe run --project app/Tests/CheatGuys.Script.Tests.csproj
+.\.tools\dotnet\dotnet.exe build app/CheatGuys.Script.csproj -c Release
+
+# Backend:
+npm --prefix backend run types
+npm --prefix backend run check
+npm --prefix backend test
+npm --prefix backend run test:integration
+```
+
+Android usa el SDK/JDK locales, habitualmente:
+- %LOCALAPPDATA%/Android/Sdk
+- %LOCALAPPDATA%/Android/jdk
+Comprobar tools/Check-AndroidEnvironment.ps1 y la configuración existente antes de invocar MAUI. Esta sesión compiló Debug con AndroidSdkDirectory/JavaSdkDirectory explícitos.
+
+tools/Build-AndroidPrivate.ps1 y Build-WindowsOta.ps1 producen paquetes de distribución y utilizan configuración/firma original. **No ejecutar operadores de publicación solo para verificar una compilación.**
+No regenerar keystore o firma de manifiestos; rompería las actualizaciones instaladas.
+
+Las pruebas de integración usan puertos loopback libres, un runtime temporal por suite y dispose al terminar. Pueden tardar más de un minuto por la espera de rate limit. No apuntar workerd-drive-fixture.ts a recursos remotos ni desplegarlo.
+
+## 12. Plan visual pendiente
+
+Referencia completa: design/plans/PLAN_VISUAL_Y_ETAPAS_2026-11-12.md y .html.
+Últimas variantes seleccionadas: **Windows · Producción** y **Android · Escena continua**. No convertir una captura de maqueta en prueba de implementación.
+
+### Pantallas
+- Inicio/biblioteca: tarjetas centrales de proyecto con carátula, título, temporada/episodio, acceso claro a continuar y distinción de recientes/local/estudio. Jerarquía y tamaños adaptables.
+- Producción Windows: tablero/lista por etapa, filtros útiles, responsables y solicitudes. Teléfono: chips/lista; tablet: paneles cuando haya espacio.
+- Editor: superficie de escritura dominante; herramientas contextuales, modalidades, acotación, escenas y personajes al alcance. Conservar bloques y escritura continua, scroll, cursor, selección, IME y deshacer.
+- Personajes: referencia visual equilibrada, voz/personalidad/actuación antes de datos administrativos; agrupación por tipo, RGB, búsqueda, favoritos y contexto de temporada. No inventar voz/canon para rellenar.
+- Comparación: acciones finales fijas; texto largo siempre accesible; vista lateral en PC/tablet y vertical en teléfono.
+- Cuenta y sincronización: perfil Google/rol/permisos y estado específico, sin cadena de confirmaciones redundantes. No ocultar errores reales.
+
+### Iconos y movimiento
+- Logo original con derivados adecuados: ICO 16/24/32/48/64/128/256, recursos UI por escala, launcher adaptativo Android y splash separado.
+- Fluent WPF y Lucide Android, semántica compartida, nombre accesible y texto para acciones ambiguas.
+- Animaciones breves 100–240 ms, carga real y movimiento reducido. No reconstruir/animar bloques mientras se escribe.
+- Contraste, foco, teclado, Narrador/TalkBack, fuentes grandes y estados que no dependan solo del color.
+- Ensayar Windows 100/150/200 %, teléfono pequeño, tablet, teclado/rotación/IME y conexiones intermitentes.
+Dispositivos del usuario: Poco X7, Motorola G75 y Galaxy Tab S6 Lite. Android sigue limitado a 64 bits; soporte técnico minSdk/API 29 preserva su tablet, no se limita por año comercial del teléfono.
+
+## 13. Herramienta de etapas — requisitos exactos, NO IMPLEMENTADOS
+
+| Etapa | Quién edita | Resto de miembros autorizados |
+|---|---|---|
+| Borrador | Administradores y usuarios con edición efectiva del proyecto | Permisos de lectura/comentario según rol |
+| Revisión | Mismos permisos que Borrador | Enfoque editorial de continuidad/detalle, sin límite artificial por tamaño de cambio |
+| Preliminar | Administración y editores asignados explícitamente al capítulo | Lectura y comentarios |
+| Final | Solo administración | Solo lectura |
+
+- **Administración decide toda transición**, hacia delante o hacia atrás.
+- Un editor solicita un cambio; no lo aprueba, no se autoasigna ni cambia directamente la etapa.
+- Solicitud con UUID, etapa actual/objetivo, motivo, revisión del workflow y revisión del guion. Estados pending/approved/rejected/canceled/superseded.
+- Decisión/solicitud trazable por cuenta y fecha. Solicitudes obsoletas deben pedir revisión, no aplicar una decisión sobre otra versión silenciosamente.
+- La etapa es distinta de ScriptCategory, temporada, estado de Drive y el texto libre ScriptProject.Status.
+- En Preliminar el requisito permite comentar a los demás miembros autorizados, incluso lectores. La política actual canComment(reader)=false debe adaptarse específicamente para esta etapa.
+- En Final, noadministradores no agregan nuevos comentarios; los históricos se conservan internamente.
+- Administración puede conservar notas internas, excluidas de la entrega.
+- Crear un guion comienza en Borrador; la migración de existentes debe pasar por decisión administrativa, sin inferir Final de palabras del Status actual.
+
+### Exportación Final
+Word/PDF/MD para producción sin leyendas de borrador ni comentarios técnicos del programa, manteniendo el contenido cinematográfico, HUD, subjetivos, transiciones y modalidades.
+No borrar frases del autor mediante regex de palabras como «borrador» o «inicio».
+Mantener CGS, IDs, procedencia e historial internos. La limpieza debe aplicarse tanto a Exportar como al Word automático publicado en Drive.
+
+**Punto crítico nuevo:** publish tiene atajos alreadySaved por hash/fingerprint. Si la etapa vive fuera del guion, cambiar a Final puede no alterar esos valores. Incorporar revisión de etapa y versión de perfil de exportación al recibo/clave de entrega, o regenerar explícitamente en la transición aprobada. No reutilizar un Word antiguo con marca de borrador.
+
+### Autoridad del servidor
+Aplicar la política a todas las entradas:
+- Rutas HTTP de guardado/descarga según autorización y etapa.
+- ScriptRoom: init/edit/comment y conexiones ya abiertas.
+- MCP: create_script, edit_script_blocks, edit_scene_heading, import_script_revision, save_script y comentarios.
+- Reintentos, cola de documentos cerrados y borradores sin conexión.
+- Lecturas/request status autorizados sin convertirlos en permisos de escritura.
+
+Comprobar permisos al ejecutar, no solo al abrir la pantalla. Si una etapa cambia durante una edición offline, conservar borrador y rechazar publicación no autorizada con explicación concreta; nunca descartar texto.
+D1 y Durable Objects no ofrecen una transacción conjunta automática: diseñar coordinación/idempotencia y pruebas de carrera. No afirmar atomicidad entre ambos por compartir Worker.
+
+## 14. Secuencia recomendada para la siguiente etapa
+
+| Fase | Entrega | Criterio de salida |
+|---|---|---|
+| 0 — realizada | Repositorio alineado con MCP activo y pruebas reproducibles | Este documento + integración d5fea06 |
+| 1 — diseño | Maquetas de inicio/editor/fichas y producción ajustadas a variantes elegidas | Comparación visual real, rutas completas PC/teléfono/tablet |
+| 2 — modelo/política | workflow versionado, asignados por documento, autorización central y migración explícita | Tests de roles/etapas, revocación y carreras; sin activar permisos por defecto sobre guiones existentes |
+| 3 — solicitudes | API/bandeja de solicitud y decisión administrativa con historial | Idempotencia, estados obsoletos, no autoaprobación y trazabilidad |
+| 4 — clientes | Tablero Windows, lista adaptable Android, permisos visibles y lectura/comentario correctos | Teclado/scroll/IME y offline preservados |
+| 5 — entrega Final | Perfil limpio y regeneración de pareja Drive/recibo | Comparación Word/PDF/MD e identidad interna conservada |
+| 6 — despliegue gradual | Backend compatible primero, luego clientes y skill/catálogo | Pruebas de versiones antiguas, dispositivos y OTA; rollback previsto |
+
+El plan visual puede avanzar en paralelo lógico al diseño del modelo, pero no simular como funcional una etapa que el servidor aún no controla. Priorizar preservar escritura y guardado.
+
+### Casos mínimos antes de activar etapas
+- Editor no asignado pierde edición en Preliminar; asignado la mantiene; en Final ambos quedan en lectura.
+- Administrador edita y cambia etapa; editor solo solicita.
+- Lector comenta en Preliminar y no en Final, de acuerdo con el requisito.
+- Cambio de etapa con socket abierto, subida en curso, solicitud concurrente y cola offline.
+- Reintento tras timeout no crea otra solicitud/cambio ni pierde una edición posterior.
+- Word limpio tras cambio a Final aunque el contenido/fingerprint no cambie.
+- Exportaciones conservan voces, transiciones, HUD, subjetivos y texto literal.
+- Migración de existentes no clasifica guiones sin decisión.
+- Dos cuentas/dispositivos reales después de los ensayos aislados.
+
+## 15. Pendientes y límites conocidos
+
+- No se implementó aún la nueva herramienta de etapas ni el rediseño visual completo.
+- El historial visible de la sala está limitado a los últimos 100 eventos, aunque script_request_status consulta toda la tabla para una solicitud propia. No confundir visibilidad con eliminación del historial.
+- /health contiene collaboration:false estático: no es un diagnóstico de las salas. Mejorar health/capabilities y vincular versión/commit en otra tarea.
+- No hay garantía de colaboración carácter a carácter; evitar describir el editor como Yjs.
+- Una cuenta autorizada al estudio no obtiene automáticamente acceso al repositorio GitHub privado.
+- No se puede instalar una APK en silencio en Android ordinario ni prometer ausencia permanente de avisos de Play Protect. Mantener firma, hash y permisos del sistema.
+- Firmas/secretos/SDK están fuera de Git; una máquina nueva requiere configuración autorizada, no extraerlos del chat.
+- Los logs, herramientas locales y tokens de esta PC no se transfieren con este Markdown.
+- Futuro NAS: separar repositorio de almacenamiento de la lógica del editor, conservando identidad, recibos, permisos y publicaciones. Es una posibilidad futura, no una integración terminada.
+- La fuente queda alineada con la versión observada; cambios remotos posteriores requieren otra comparación.
+
+## 16. Publicación y rollback para el próximo chat
+
+No desplegar la web de CheatGuys. Verificar nombre del Worker y cuenta antes de cualquier operación.
+Conservar las tres clases y sus namespaces: CollaborationLab, ScriptRoom y McpGateway. No cambiar ni borrar tags de migraciones anteriores; no copiar una configuración descargada del dashboard como si recuperara el historial completo.
+La versión remota citada sirve de referencia, no de rollback automático: comprobar compatibilidad de datos/migraciones antes de volver a una versión.
+
+Orden de comprobación: árbol de Git → tipos/tests → workerd local → builds → revisión de cambios → publicación autorizada → lectura posterior de versión/contratos. Un dry-run no modifica Cloudflare ni acredita que un despliegue haya ocurrido.
+
+No generar datos de prueba en la producción real para demostrar integraciones cuando bastan fixtures aislados. Si se necesita ensayo de cuentas/dispositivos, delimitar el documento técnico y conservar respaldos.
+
+## 17. Documentos de apoyo
+
+- README.md: instalación, descargas, capacidades y acceso de miembros.
+- design/BACKEND_INTEGRACION_2026-11-12.md: esta integración y resultados.
+- design/plans/PLAN_VISUAL_Y_ETAPAS_2026-11-12.md / .html: plan amplio y simulador de permisos.
+- design/INTERFAZ_ESCRITURA_1.5.0_0.3.0.md: lo visual realmente entregado antes de este plan.
+- design/ui-ux-2026-11/proposal-source/infinity-script-ui-proposal.html: propuesta Windows.
+- design/android/infinity-script-android.html: propuesta Android.
+- backend/CREATE_SCRIPT.md: creación de capítulos; sus cifras históricas describen su entrega original, no el catálogo vigente.
+- backend/tests/README-workerd-drive.md: pruebas locales.
+- skills/infinity-script-production/SKILL.md y references/conector.md: flujo de IA actual.
+- design/WINDOWS_OTA.md y herramientas de Android: distribución privada.
+
+## 18. Prompt breve para retomar
+
+> Lee CONTINUIDAD_INFINITY_SCRIPT.md y revisa Git/Worker antes de modificar. La integración MCP 1.4.0 ya está en fuente y tiene pruebas; no pierdas MCP_GATEWAYS ni sus migraciones. Trabajaremos la siguiente fase del plan visual y de producción Borrador/Revisión/Preliminar/Final, que todavía no está implementada. Conserva IDs, protocolos y borradores; administración decide las etapas. Prioriza una interfaz útil para escribir y la exportación Final limpia, invalidando los atajos de guardado cuando cambie el perfil. Informa qué ejecutaste realmente y qué queda pendiente.
+
+La instrucción concreta de la nueva sesión determina qué fase ejecutar; este prompt no autoriza por sí mismo despliegues, ampliaciones de acceso ni apagados.
+
