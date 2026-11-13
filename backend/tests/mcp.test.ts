@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {URL as NodeURL} from 'node:url';
-import {mcp} from '../src/mcp';
 import {createApi} from '../src/index';
+import {mcp} from '../src/mcp';
 import {allowedRedirect,MCP_ORIGIN,MCP_RESOURCE,pkce} from '../src/mcp-oauth';
 import {hash} from '../src/security';
 import {mergeImportMetadata,blockChanges,scriptElements,applyScript,scriptLines,wordSnapshot} from '../src/mcp-documents';
@@ -25,9 +25,9 @@ function fixture(){
  db.prepare('INSERT INTO users VALUES(?,?,?,?,1,1)').run('tester','tester@example.test','Verified tester','administrator');
  let nonce='',sub='tester';
  const env={DB:binding,DRIVE_WEB_CLIENT_ID:'fake-google-client',DRIVE_CLIENT_SECRET:'local-test-only',DRIVE_TOKEN_KEY:btoa('x'.repeat(32)),GOOGLE_CLIENT_ID:'fake-client'} as unknown as Env;
- const google:typeof fetch=async()=>Response.json({id_token:'local-test-only'});
- env.MCP_GATEWAYS={getByName:()=>({fetch:(request:Request)=>mcp(request,env,google)})} as unknown as Env['MCP_GATEWAYS'];
- const api=createApi(async()=>({sub,email:sub+'@example.test',email_verified:true,nonce,name:'Verified tester'}),async()=>Response.json({id_token:'local-test-only'}));
+ const upstream:typeof fetch=async()=>Response.json({id_token:'local-test-only'});
+ env.MCP_GATEWAYS={getByName:()=>({fetch:(request:Request)=>mcp(request,env,upstream)})} as unknown as Env['MCP_GATEWAYS'];
+ const api=createApi(async()=>({sub,email:sub+'@example.test',email_verified:true,nonce,name:'Verified tester'}),upstream);
  async function call(path:string,body?:any,token?:string){const headers:any={};if(body instanceof URLSearchParams)headers['Content-Type']='application/x-www-form-urlencoded';else if(body!==undefined)headers['Content-Type']='application/json';if(token)headers.Authorization='Bearer '+token;return api.fetch!(new Request(MCP_ORIGIN+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:body instanceof URLSearchParams?body:JSON.stringify(body)}) as Request<unknown,IncomingRequestCfProperties>,env,{} as ExecutionContext) as Promise<Response>;}
  async function authorize(scope='scripts:read scripts:write scripts:comment'){
   const registered=await call('/oauth/register',{redirect_uris:['https://chatgpt.com/connector_platform_oauth_redirect'],token_endpoint_auth_method:'none',client_name:'Work <unsafe>'});assert.equal(registered.status,201);const client=await registered.json() as any;

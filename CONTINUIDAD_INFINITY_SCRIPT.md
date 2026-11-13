@@ -10,7 +10,7 @@ Este documento permite continuar en otro chat sin depender del historial de conv
    `C:\Users\Ramon\.codex\.chatgpt-projects\g-p-6a64038040c48191a3da63551ebe7fa4\work\cheatguys-script`.
 3. El directorio superior es un espejo del proyecto ChatGPT. **sources/ es solo lectura**: no editar, mover, renombrar ni eliminar sus archivos.
 4. Revisar `git status`, `git log -5 --oneline` y cambios remotos antes de editar. No pisar trabajo ajeno ni hacer reset/force push para conseguir un árbol limpio.
-5. El backend publicado había cambiado por API sin actualizar GitHub. **Se integró en el commit d5fea06**, partiendo de 3d633df. La documentación se guarda en un commit posterior: comprobar el HEAD real.
+5. El backend publicado había cambiado por API sin integrar esos cambios en main. **Se integró primero en d5fea06 y después se fusionó la rama original fix/mcp-read-write-persistence (d7b51c3)**, partiendo de 3d633df. La documentación y fusión se guardan en commits posteriores: comprobar el HEAD real.
 6. Esta sesión **no desplegó una nueva versión remota ni publicó APK/instalador**: incorporó al repositorio el comportamiento que ya estaba activo y lo verificó. No confundir fuente actualizada con paquete nuevo instalado.
 7. Antes de un próximo despliegue, consultar el Worker activo y comparar código/configuración. Si cambia otra vez por fuera de Git, integrar primero esa diferencia.
 8. La orden actual pidió integración, revisión y documentación. El plan de interfaz/etapas **todavía no se implementó**. La siguiente sesión debe partir del alcance que solicite el usuario.
@@ -194,12 +194,12 @@ Los errores incluyen correlationId/stage/nextAction. Una respuesta HTTP 200 MCP 
 
 El limitador conserva 30 intentos/minuto por cuenta/grupo. Tras 429, esperar y reintentar la misma solicitud cuando proceda; no debilitar la seguridad para una batería de pruebas.
 
-La pasarela usa MCP_GATEWAYS/McpGateway y distribuye por hash de la autorización; no reutiliza esa cadena como nombre legible. Las rutas /v1 nativas siguen usando su propio flujo.
+La pasarela usa MCP_GATEWAYS/McpGateway y distribuye por hash de la autorización; no reutiliza esa cadena como nombre legible. Fue introducida para sacar parsing/serialización/fingerprints/Word del Worker HTTP de entrada y evitar sus fallos de CPU en el plan gratuito. Conservar el reenvío en streaming: no añadir request.text/json ni clonar y leer guiones en el router. La autoridad de edición permanece en ScriptRoom. Las métricas históricas están en design/diagnostics/infinity-mcp-2026-11-12; no son mediciones nuevas de esta sesión. Las rutas /v1 nativas siguen usando su propio flujo.
 Una skill solo guía al agente: no autentica ni concede acceso. El ZIP actualizado está en downloads/infinity-script-production.skill.zip; importar/refrescar en clientes según corresponda. No se afirma haber reinstalado skills en todos los clientes externos.
 
 ## 9. Cambios integrados en esta sesión
 
-- Fuente TypeScript recuperada del comportamiento remoto inspeccionado, conservando módulos existentes.
+- Fuentes TypeScript originales incorporadas desde fix/mcp-read-write-persistence, con su historial, diagnóstico y pruebas, tras cotejarlas con el comportamiento remoto inspeccionado.
 - Nueva pasarela y binding; migración **mcp-gateway-v1** añadida después de collaboration-lab-v1 y script-rooms-v1.
 - Recibos patch-v1 comprueban el UUID/digest antes de reconstruir contra una versión más reciente: reintentar no pisa una edición nativa posterior.
 - Consulta durable de solicitudes propias.
@@ -218,8 +218,8 @@ Detalle: design/BACKEND_INTEGRACION_2026-11-12.md.
 | Verificación | Resultado |
 |---|---|
 | npm run check | Correcto |
-| npm test | 101/101 |
-| Integración workerd/Miniflare | 7 Drive + 22 MCP = 29/29 |
+| npm test | 106/106 |
+| Integración workerd/Miniflare | 7 Drive + 29 MCP = 36/36 |
 | Cliente compartido | 114/114 |
 | Núcleo de guion | 126/126 |
 | Windows Release | Compila, 0 errores/advertencias |
@@ -227,11 +227,11 @@ Detalle: design/BACKEND_INTEGRACION_2026-11-12.md.
 | Wrangler deploy --dry-run | Compila y reconoce los tres Durable Objects, D1 y R2; no despliega |
 | Skill | Validador correcto, ZIP leído y comparado con sus fuentes |
 
-**370 comprobaciones** entre suites de backend, runtime, cliente y núcleo. No son 370 pruebas en dispositivos físicos.
+**382 comprobaciones** entre suites de backend, runtime, cliente y núcleo. No son 382 pruebas en dispositivos físicos.
 Las pruebas workerd usan runtime/SQLite/WebSockets/RPC reales **con Google y Drive simulados**.
 No se ejecutaron nuevos inicios Google reales, publicación en Drive real, pruebas visuales del plan, ensayo físico Android–Windows ni actualización OTA en esta sesión.
 
-Los errores iniciales correspondieron al ensayo: rutas SQLite largas en Windows, opciones Miniflare incompatibles con su versión instalada, expectativas anteriores del catálogo/hash y límite real de peticiones. Se corrigió la infraestructura/prueba y se repitió con éxito; no se silenció el limitador.
+Los errores iniciales correspondieron al ensayo: rutas SQLite largas en Windows, opciones Miniflare incompatibles con su versión instalada, expectativas anteriores del catálogo/hash y límite real de peticiones. Se corrigió la infraestructura/prueba y se repitió con éxito; no se silenció el limitador de producción. La batería original incorporada verifica explícitamente el error 429 y reinicia solo su tabla local de ensayo entre grupos.
 
 Evidencia local en artifacts/backend-integration-*; artifacts está ignorado. Los casos reproducibles están versionados en backend/tests y el resumen en design. No asumir que los logs locales viajan con un clone nuevo.
 
@@ -262,7 +262,7 @@ Comprobar tools/Check-AndroidEnvironment.ps1 y la configuración existente antes
 tools/Build-AndroidPrivate.ps1 y Build-WindowsOta.ps1 producen paquetes de distribución y utilizan configuración/firma original. **No ejecutar operadores de publicación solo para verificar una compilación.**
 No regenerar keystore o firma de manifiestos; rompería las actualizaciones instaladas.
 
-Las pruebas de integración usan puertos loopback libres, un runtime temporal por suite y dispose al terminar. Pueden tardar más de un minuto por la espera de rate limit. No apuntar workerd-drive-fixture.ts a recursos remotos ni desplegarlo.
+Las pruebas de integración usan puertos loopback libres, un runtime temporal por suite y dispose al terminar. La batería original verifica el 429 y reinicia exclusivamente su tabla local de rate limit entre grupos. No se modifica el limitador de producción. No apuntar workerd-drive-fixture.ts a recursos remotos ni desplegarlo.
 
 ## 12. Plan visual pendiente
 
@@ -326,7 +326,7 @@ D1 y Durable Objects no ofrecen una transacción conjunta automática: diseñar 
 
 | Fase | Entrega | Criterio de salida |
 |---|---|---|
-| 0 — realizada | Repositorio alineado con MCP activo y pruebas reproducibles | Este documento + integración d5fea06 |
+| 0 — realizada | Repositorio alineado con MCP activo, rama original integrada y pruebas reproducibles | Este documento + integración/fusión en main |
 | 1 — diseño | Maquetas de inicio/editor/fichas y producción ajustadas a variantes elegidas | Comparación visual real, rutas completas PC/teléfono/tablet |
 | 2 — modelo/política | workflow versionado, asignados por documento, autorización central y migración explícita | Tests de roles/etapas, revocación y carreras; sin activar permisos por defecto sobre guiones existentes |
 | 3 — solicitudes | API/bandeja de solicitud y decisión administrativa con historial | Idempotencia, estados obsoletos, no autoaprobación y trazabilidad |
@@ -374,6 +374,7 @@ No generar datos de prueba en la producción real para demostrar integraciones c
 
 - README.md: instalación, descargas, capacidades y acceso de miembros.
 - design/BACKEND_INTEGRACION_2026-11-12.md: esta integración y resultados.
+- design/diagnostics/infinity-mcp-2026-11-12/: diagnóstico de CPU, entrega y evidencia histórica de la rama original.
 - design/plans/PLAN_VISUAL_Y_ETAPAS_2026-11-12.md / .html: plan amplio y simulador de permisos.
 - design/INTERFAZ_ESCRITURA_1.5.0_0.3.0.md: lo visual realmente entregado antes de este plan.
 - design/ui-ux-2026-11/proposal-source/infinity-script-ui-proposal.html: propuesta Windows.

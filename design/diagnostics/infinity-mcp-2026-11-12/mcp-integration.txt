@@ -1,0 +1,30 @@
+PASS streaming MCP gateway exposes heading tool, enforces request/origin limits and runs in a Durable Object
+PASS connector lists only assigned studio projects
+PASS reader cannot edit even with write scope
+PASS real RPC edits native block, records history and commits both files
+PASS native WebSocket receives Work change with authenticated author
+PASS retry uses same operation ID without duplicate history
+PASS stale revision cannot overwrite another change
+PASS notes target native change history
+PASS API downloads complete native editable and Word with updated text and matching hash
+PASS failed Drive upload reports shared change recorded; read shows pending and manifest does not falsely confirm synchronization
+PASS save_script retries incomplete pair without repeating the edit
+PASS structural import rejects reader and stale full-document fingerprint
+PASS whole Word revision adds scenes atomically with native history and Drive receipt
+PASS imported provenance and existing IDs persist; duplicate import is idempotent
+PASS rate limiting stays inside structured MCP error boundary with correlation and unknown mutation status
+PASS request identity survives intervening field edits and rejects payload reuse
+PASS separate session processors share durable request receipts and cannot duplicate an edit
+PASS request status works without Drive beyond latest 100 history entries and is actor scoped
+PASS import retry beyond 100 history entries uses durable receipt without reverting newer edits
+PASS lost checkpoint recovers same hash without another revision or upload; save downloads once
+PASS scene heading changes preserve all block IDs/text, check concurrency, export Word and replay once
+PASS create_script preserves document/catalog/history and publishes both files
+PASS creation retry retains generated IDs and creates no duplicate history
+PASS duplicate chapter and reused request with different content are rejected
+PASS registered pending chapter opens native collaboration before Drive recovery
+PASS failed initial Drive publication remains readable and save_script finishes same chapter
+PASS competing creations reserve one episode atomically
+PASS receipt recovery does not skip publication of new import provenance with unchanged scene content
+PASS 40 scenes / 2160 synthetic blocks create, paginated reads and repeated save retain verified hash
+RESULT 29 checks passed (local workerd, mocked Google/Drive)

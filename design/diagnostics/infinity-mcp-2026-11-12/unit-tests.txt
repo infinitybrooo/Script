@@ -1,0 +1,141 @@
+
+> infinity-script-api@0.1.0 test
+> tsx --test tests/*.test.ts
+
+✔ OTA remains private and returns an explicit empty catalog (32.404792ms)
+✔ administrator publishes verified artifact and authenticated download streams exact bytes (24.296987ms)
+✔ reader can query updates but cannot publish or read beta (5.975254ms)
+✔ wrong certificate package hash size and folder never publish (13.120036ms)
+✔ versions are monotonic and revocation cannot silently serve older versions (12.101411ms)
+✔ mutation of published bytes blocks further downloads (5.281812ms)
+✔ unconfigured R2 does not silently publish against another store (3.631264ms)
+✔ R2 adapter checks immutable object version and streams without public URL (1.307062ms)
+✔ R2 content-addressed keys carry the published digest and ETag pins replacement (0.437138ms)
+✔ R2 absent artifact never returns a body (0.276885ms)
+✔ Drive secrets are authenticated, purpose-bound and never returned to the desktop (43.314162ms)
+✔ Drive callback rejects wrong accounts, state and administrators blocked after starting (7.732611ms)
+✔ Google verification, verified email, nonce and one-use challenge remain mandatory (9.673581ms)
+✔ operator recovery restores verified founders only and revokes their sessions (3.957951ms)
+✔ admin endpoints require live administrator session (3.576175ms)
+✔ authorized verified email binds to stable Google sub only at first login (7.790518ms)
+✔ expired and revoked authorizations cannot create users (6.597335ms)
+✔ project access intersects studio and project roles and revocation is immediate (9.21254ms)
+✔ account blocking invalidates sessions and cannot remove last admin (5.14539ms)
+sync_failure {
+  name: 'Error',
+  frames: [
+    '    at Statement.run (/workspace/Script/backend/tests/api.test.ts:17:49)',
+    '    at Object.batch (/workspace/Script/backend/tests/api.test.ts:23:90)',
+    '    at async administration (/workspace/Script/backend/src/administration.ts:31:5)',
+    '    at async Object.fetch (/workspace/Script/backend/src/index.ts:82:21)'
+  ]
+}
+✔ administrative writes roll back if audit persistence fails (4.636287ms)
+✔ different blocks converge; same block refuses a stale edit without overwriting (1.690993ms)
+✔ reconnect retries are idempotent, bound to user and immutable operation payload (0.231417ms)
+✔ invalid and oversized edits preserve room state (0.931023ms)
+✔ pending registered chapter opens native collaboration without Drive and retains creation author (34.145462ms)
+✔ Drive status verifies authorization and distinguishes revoked grant from service outage (1216.360623ms)
+✔ database refuses demotion, blocking and deletion of the last active admin (2.649983ms)
+✔ project discovery exposes only authorized projects to collaborators (37.715108ms)
+✔ a failed pair remains unpublished and resumes without duplicating the first file (19.599563ms)
+✔ retry refuses a remotely altered incomplete snapshot (10.187356ms)
+✔ API publishing checks identity and conflicts and reuses snapshots (19.251129ms)
+✔ document listing includes episode and category bound to its exact published hash (10.924973ms)
+✔ numeric enum metadata from native publishers preserves the episode category (7.98423ms)
+✔ C# and TypeScript shared fingerprints agree on a real portable CGS fixture (13.815783ms)
+✔ inactive deleted blocks do not block publication and changing active text invalidates proof (2.347483ms)
+✔ shared proof cannot be used to publish another identity or a tampered document (0.639475ms)
+✔ verified current shared snapshot can advance a stale Drive base and confirms only a complete pair (42.215715ms)
+✔ temporary Google failures retry without clearing Drive or user sessions (621.028958ms)
+✔ refresh rotation stays encrypted and a late old failure retries the newly authorized grant (7.763786ms)
+✔ revoked grant and invalid client are distinguished without retry storms or deleting credentials (5.525046ms)
+✔ mobile Drive authorization returns status only, validates official identity and rejects replay (17.201075ms)
+✔ another Google account and removed administrator cannot replace official Drive (8.131185ms)
+✔ Drive admin APIs reject anonymous and non-admin callers and unsafe mobile returns (5.395663ms)
+✔ administrator revoked during Google exchange cannot commit a new Drive grant (7.076271ms)
+✔ reading one scene in a 40-scene script parses only its blocks and preserves scene bases (15.193385ms)
+✔ patch identity is independent of field ordering and later collaborative fields (1.669673ms)
+✔ heading patch preserves document/scene/block identity and updates Word heading (7.630559ms)
+✔ MCP edge forwards the original large request and response streams without parsing (44.838876ms)
+✔ MCP processor routing is stable per token and groups unauthenticated discovery (6.098235ms)
+✔ OAuth only allows exact ChatGPT callbacks or local Codex loopback (1.415324ms)
+✔ MCP exposes discovery but requires authentication for tools (52.119862ms)
+mcp_phase {
+  correlationId: 'fe13516b-fe91-47a9-b18d-0390114379d8',
+  tool: 'edit_script_blocks',
+  requestId: undefined,
+  stage: 'validate'
+}
+mcp_failure {
+  correlationId: 'fe13516b-fe91-47a9-b18d-0390114379d8',
+  stage: 'validate',
+  code: 'insufficient_scope'
+}
+✔ OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, refresh and revocation (76.226698ms)
+✔ whole revision import rejects identity changes and duplicate IDs before recording (2.511177ms)
+✔ Google identity outside studio allowlist never receives a connector code (7.362069ms)
+✔ expired or disabled account cannot refresh (11.180938ms)
+✔ block patches preserve identities and forbid arbitrary metadata or paths (4.998742ms)
+✔ typed subjective export generates readable boundaries without authored labels (0.320155ms)
+✔ Work import metadata preserves characters subsequently created in native editor (0.500993ms)
+✔ mobile login uses server OAuth, identity scopes only, PKCE, nonce and proof-bound one-time delivery (73.120452ms)
+✔ mobile nonce failure never issues a session (7.395496ms)
+✔ mobile login refuses uninvited accounts and expires stale challenges (9.078281ms)
+✔ cancelled or malformed mobile login makes no Google exchange (5.806039ms)
+✔ native callback returns no session in URI and proof-bound delivery survives a lost response until acknowledgement (13.246432ms)
+✔ authentication throttling is atomic, scoped and expires without storing raw IP (65.393152ms)
+✔ project covers sync between sessions, reject stale overwrites and synchronize removal (79.536457ms)
+✔ covers require authentication, reject non-images and preserve the last confirmed image (30.800093ms)
+✔ character pictures synchronize independently of project covers and list only revision metadata (29.273981ms)
+✔ folder specifications reject traversal, excessive depth, invalid names and ambiguous case (20.056905ms)
+✔ CheatGuys links to its actual existing folder exactly once without creating folders (51.049734ms)
+✔ concurrent project roots, duplicate names, expired plans and leases are rejected before writes (61.265196ms)
+✔ preview writes no Drive files; commit creates nested folders with stable ids and is idempotent (17.182558ms)
+sync_failure {
+  name: 'Error',
+  frames: [
+    '    at http (/workspace/Script/backend/tests/project-storage.test.ts:19:272)',
+    '    at DriveFolders.call (/workspace/Script/backend/src/project-storage.ts:38:24)',
+    '    at DriveFolders.create (/workspace/Script/backend/src/project-storage.ts:48:84)',
+    '    at projectStorage (/workspace/Script/backend/src/project-storage.ts:135:169)'
+  ]
+}
+✔ lost create response can resume, even after preview expiry, without duplicate folders (17.255259ms)
+✔ existing folders are reused; unchecked folders are retained, and another project cannot share the root (51.351891ms)
+✔ authorization and preview changes are enforced by the server; denied writes leave a resumable project (32.954355ms)
+✔ public product and policy pages work without touching account or script storage (55.805443ms)
+✔ public pages do not echo OAuth data and do not accept form posts (1.657876ms)
+✔ public information does not match protected APIs or authorization callbacks (4.334521ms)
+✔ creation generates only absent IDs and keeps submitted IDs and input untouched (6.078028ms)
+✔ creation rejects foreign identity, duplicate IDs, unknown cast references and invalid voice modes (2.551318ms)
+✔ creation request canonicalization ignores object ordering and normalizes numeric episode slots (0.520383ms)
+✔ native publication cannot take a chapter reserved by create_script (103.575797ms)
+✔ concurrent identical reservations keep the first generated IDs (11.576838ms)
+✔ semantic block batches preserve metadata and reject stale mixed batches atomically (1.578549ms)
+✔ profile job title never elevates permissions and unsafe fields do not become roles (33.435391ms)
+✔ production-sized layouts are accepted without widening individual block limits (4.505713ms)
+✔ Google picture validation rejects lookalike hosts, credentials and insecure URLs (0.528252ms)
+✔ roles enforce editing and commenting boundaries (1.106132ms)
+✔ both distinct active verified founders are required (0.346026ms)
+✔ session secrets use random values and stored hashes (8.259931ms)
+✔ request body is bounded even without content-length (18.957195ms)
+✔ invalid JSON and non-object bodies are rejected (1.994011ms)
+✔ normal JSON parsed (1.082202ms)
+✔ connector status separates user identity from official Drive and never exports credentials (20.116119ms)
+✔ Windows catalog requires an authenticated account (18.941393ms)
+✔ signed Windows artifact publishes privately and retries are idempotent (20.49071ms)
+✔ reader cannot publish or select beta (5.012924ms)
+✔ forged signature or modified payload never registers (4.478182ms)
+✔ signed invalid package architecture path and size are rejected (4.509999ms)
+✔ retired Windows release never falls back or downloads (8.794871ms)
+✔ changed R2 object is rejected by pinned ETag (4.658864ms)
+✔ lower Windows versions cannot publish after higher version (6.272135ms)
+ℹ tests 100
+ℹ suites 0
+ℹ pass 100
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8080.831241

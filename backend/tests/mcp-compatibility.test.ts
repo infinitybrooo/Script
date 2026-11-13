@@ -56,6 +56,7 @@ test('MCP episode inventory distinguishes published pair from current shared con
   f.db.prepare('INSERT INTO api_documents VALUES(?,?,?,?,?,?,?,?)').run(project,id,'a'.repeat(64),'cgs-fixture','word-fixture','QA',1,1);
   const result=await callStudioTool('studio_episodes',{projectId:project},f.env,{sub:'admin',role:'administrator',display_name:'Admin',email:'admin@example.test',active:1},'scripts:read','a'.repeat(64),async()=>{throw Error('Inventory must not read Drive');}) as {guardadoDrive:null;revisionDriveDisponible:boolean}[];
   assert.equal(result[0]!.revisionDriveDisponible,true);assert.equal(result[0]!.guardadoDrive,null);
+  await assert.rejects(()=>callStudioTool('read_script',{projectId:project,documentId:id},f.env,{sub:'admin',role:'administrator',display_name:'Admin',email:'admin@example.test',active:1},'scripts:read','a'.repeat(64),async(input)=>String(input).includes('oauth2.googleapis.com')?Response.json({access_token:'fixture'}):new Response(null)),{code:'document_download_failed',status:502});
   await assert.rejects(()=>callStudioTool('edit_scene_heading',{},f.env,{sub:'admin',role:'administrator',display_name:'Admin',email:'admin@example.test',active:1},'scripts:read','a'.repeat(64),fetch),{code:'insufficient_scope'});
  }finally{f.db.close();}
 });

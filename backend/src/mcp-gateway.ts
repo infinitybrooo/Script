@@ -3,9 +3,11 @@ import {mcp} from './mcp';
 import {ApiError} from './security';
 import {response} from './administration';
 
-// Keep each connector token's MCP work in its own Durable Object execution context.
-export class McpGateway extends DurableObject<Env> {
- async handle(request:Request,http:typeof fetch=fetch):Promise<Response>{
+/** SQLite-backed DOs are available on Free. Existing script rooms keep authority
+ * over edits; this processor owns parsing, projection, hashing and CGS/Word I/O.
+ * It stores no sessions, snapshots or in-flight responses in instance fields. */
+export class McpGateway extends DurableObject<Env>{
+ protected async handle(request:Request,http:typeof fetch=fetch):Promise<Response>{
   if(new URL(request.url).pathname!=='/mcp')return response({error:'not_found'},404);
   try{return await mcp(request,this.env,http);}
   catch(error){

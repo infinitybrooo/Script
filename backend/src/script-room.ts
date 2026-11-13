@@ -1,7 +1,7 @@
-import {blockChanges,headingChanges,patchIdentity} from './mcp-documents';
 import {DurableObject} from 'cloudflare:workers';
 import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
 import {applyElements,validateElements,type Elements} from './script-model';
+import {blockChanges,headingChanges,patchIdentity} from './mcp-documents';
 function preview(value:string){try{const v=JSON.parse(value);return String(v.Text??v.Heading??v.Title??'Estructura del guion actualizada').slice(0,1600);}catch{return 'Elemento actualizado';}}
 import {projectRole,canEdit,canComment,type Role} from './security';
 import {ApiError,hash} from './security';
@@ -46,6 +46,7 @@ export class ScriptRoom extends DurableObject<Env> {
  async connectorRequestStatus(m:Member,opId:string){
   if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
   const entry=this.ctx.storage.sql.exec<{kind:string;at:number}>('SELECT kind,at FROM history WHERE id=? AND sub=?',opId,m.sub).toArray()[0];
+  // History pagination must not make an older accepted request appear absent.
   return {requestId:opId,changeRegistered:entry?.kind==='change',registered:!!entry,kind:entry?.kind??null,at:entry?.at??null};
  }
  async connectorPatch(m:Member,opId:string,kind:'blocks'|'scene-heading',patches:unknown,initial:Record<string,string>,expected?:string){
@@ -53,10 +54,10 @@ export class ScriptRoom extends DurableObject<Env> {
   if(!/^[a-f0-9-]{36}$/.test(opId))throw new ApiError(400,'invalid_changes');
   const digest='patch-v1:'+await hash(patchIdentity(kind,patches)),receipt=m.sub+':work:'+opId;
   const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
-  // Check the immutable request before rebuilding its patch against a newer snapshot.
   if(seen?.result.startsWith('patch-v1:'))return {status:seen.result===digest?'duplicate':'invalid',...this.snapshot()};
   const snapshot=this.snapshot().values,current=Object.keys(snapshot).length?snapshot:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
   const changes=kind==='blocks'?blockChanges(current,patches):headingChanges(current,patches);
+  // Legacy receipts are still compared using their original expanded representation.
   return this.connectorEdit(m,opId,changes,initial,digest,expected);
  }
  async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>,requestDigest?:string,expected?:string){
@@ -64,7 +65,8 @@ export class ScriptRoom extends DurableObject<Env> {
   if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(initial))throw new ApiError(400,'invalid_changes');
   const legacyDigest=await hash(JSON.stringify(changes)),digest=requestDigest??legacyDigest,receipt=m.sub+':work:'+opId;
   const prior=this.snapshot().values,currentBasis=Object.keys(prior).length?prior:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
-  const basis=expected?JSON.stringify(activeElements(currentBasis)):null,matchesExpected=!expected||await fingerprintElements(currentBasis)===expected;
+  const basis=expected?JSON.stringify(activeElements(currentBasis)):null;
+  const matchesExpected=!expected||await fingerprintElements(currentBasis)===expected;
   let status='invalid';this.ctx.storage.transactionSync(()=>{
    const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
    if(seen){status=seen.result===(seen.result.startsWith('patch-v1:')?digest:legacyDigest)?'duplicate':'invalid';return;}

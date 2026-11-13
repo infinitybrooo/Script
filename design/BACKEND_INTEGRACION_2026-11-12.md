@@ -1,13 +1,13 @@
 # Integración del backend publicado — 12 de noviembre de 2026
 
-Se recuperó en TypeScript el comportamiento del MCP 1.4.0 activo en Cloudflare, previamente ausente de GitHub. No se sustituyó la aplicación por el bundle compilado descargado.
+Se recuperó en TypeScript el comportamiento del MCP 1.4.0 activo en Cloudflare, previamente ausente de main. Al actualizar las referencias apareció fix/mcp-read-write-persistence (d7b51c3), cuya fuente original, diagnóstico y pruebas se fusionaron preservando su historial. No se sustituyó la aplicación por el bundle compilado descargado.
 
 ## Procedencia
 - Base anterior: 3d633dfb7afb69ca7691bcfb5dc50a88a94a26ad.
 - Worker: infinity-script-api-staging; versión activa inspeccionada 185b4495-0b55-4c0d-bd2c-134d0643b441 (número 45).
 - Despliegue: c152ff4f-d20a-4186-9e0f-e2cbe1fe5e35; Cloudflare registra 2026-11-13T01:06:13.694089Z (12 de noviembre 19:06 local).
 - SHA-256 del bundle remoto inspeccionado: 2d2360928a988ad338ae5cdef7f3a91f428f9e70df2c592a27122d23730f8051.
-- El bundle se inspeccionó en outputs, fuera del repositorio. La fuente reconstruida conserva los módulos y tipos del proyecto. Se añadieron validaciones de tipos de entrada y de cuerpo HTTP nulo, sin cambiar el contrato nativo.
+- El bundle se inspeccionó en outputs, fuera del repositorio. La integración inicial reconstruyó el comportamiento; la fusión final utiliza las fuentes TypeScript originales de la rama, conserva sus módulos y añade las comprobaciones de compatibilidad. Se añadieron validaciones de tipos de entrada y de cuerpo HTTP nulo, sin cambiar el contrato nativo.
 
 ## Integrado
 - McpGateway y forwardMcp; binding MCP_GATEWAYS y migración mcp-gateway-v1, preservando las migraciones anteriores, DB, ScriptRoom y R2.
@@ -20,8 +20,8 @@ Se recuperó en TypeScript el comportamiento del MCP 1.4.0 activo en Cloudflare,
 
 ## Compatibilidad y verificación de esta integración
 - TypeScript: comprobación correcta y tipos regenerados desde la configuración.
-- Backend: 101/101 pruebas.
-- workerd local: 7 comprobaciones nativas Drive y 22 MCP (29 en total), con D1/SQLite, WebSockets y RPC reales del runtime; Google/Drive simulados.
+- Backend: 106/106 pruebas.
+- workerd local: 7 comprobaciones nativas Drive y 29 MCP (36 en total), con D1/SQLite, WebSockets y RPC reales del runtime; Google/Drive simulados.
 - Cliente compartido: 114/114 comprobaciones.
 - Núcleo de guion: 126/126 comprobaciones.
 - Windows Release: compilación correcta, cero advertencias y errores.
@@ -32,7 +32,7 @@ Se recuperó en TypeScript el comportamiento del MCP 1.4.0 activo en Cloudflare,
 - No se repitieron inicios de sesión reales, escritura real de Drive ni edición entre dispositivos físicos. No se presenta una compilación como prueba visual.
 
 ## Errores del ensayo resueltos
-El primer ensayo SQLite encontró un error interno en una ruta de persistencia larga del espejo de Windows. Se repitió con almacenamiento temporal. El nuevo lanzador Miniflare utiliza un runtime limpio por batería y convierte las opciones con la API disponible de la versión instalada. El ensayo ampliado alcanzó el límite de 30 peticiones por minuto: ahora espera 61 segundos y reintenta solo el 429 anterior a una escritura. No se desactivó el limitador del backend.
+El primer ensayo SQLite encontró un error interno en una ruta de persistencia larga del espejo de Windows. Se repitió con almacenamiento temporal. El nuevo lanzador Miniflare utiliza un runtime limpio por batería y convierte las opciones con la API disponible de la versión instalada. El ensayo ampliado alcanzó el límite de 30 peticiones por minuto: el ensayo inicial respetó la espera de 61 segundos; la batería original fusionada comprueba el 429 estructurado y reinicia únicamente su tabla de rate limit local entre grupos. No se desactivó el limitador del backend de producción.
 
 Las pruebas anteriores esperaban versión MCP 1.3.0 y 9 herramientas y no tenían stub de MCP_GATEWAYS; se actualizaron esas expectativas y el fixture. El runner conserva y verifica el hash de la revisión más reciente tras el nuevo caso de edición nativa.
 
@@ -54,3 +54,5 @@ Los ensayos de integración son exclusivamente loopback y cierran sus runtimes. 
 - Conservar la migración mcp-gateway-v1 y el namespace existente; no recrear ni eliminar salas.
 - Si otro chat cambia Cloudflare, volver a comparar despliegue y fuente antes de publicar.
 
+
+La fusión añadió las pruebas originales de procesamiento MCP en Durable Objects, solicitudes anteriores a 100 eventos, recuperación de checkpoint sin subir otra pareja, procedencia importada con texto idéntico y lectura/publicación de 40 escenas con 2160 bloques ficticios. Las 36 comprobaciones de runtime se repitieron tras la fusión. Un export duplicado de McpGateway producido por la fusión fue detectado por TypeScript y corregido antes de verificar.

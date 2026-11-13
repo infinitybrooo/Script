@@ -1,0 +1,8 @@
+PASS real WebSocket initialises persisted SQLite room
+PASS incomplete Drive pair cannot confirm a save
+PASS real RPC validates stale base and broadcasts committed Drive receipt
+PASS downloaded editable matches confirmed SHA-256
+PASS both files are downloadable after confirmation
+PASS valid fingerprint cannot publish altered CGS
+PASS second confirmed revision advances stale client without overwriting unseen edits
+RESULT 7 integration checks passed (local workerd, mocked Google API)
