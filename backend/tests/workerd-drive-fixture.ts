@@ -1,6 +1,7 @@
 // Local-only integration fixture. Never imported by src/worker.ts or deployed.
 import {Buffer} from 'node:buffer';
 import {createHash} from 'node:crypto';
+import {McpGateway} from '../src/mcp-gateway';
 import {createApi} from '../src/index';
 import {hash} from '../src/security';
 import {seal} from '../src/drive';
@@ -22,6 +23,8 @@ const mock:typeof fetch=async(input,init)=>{
  const id=url.pathname.split('/').at(-1)!,bytes=contents.get(id);if(bytes&&url.searchParams.get('alt')==='media')return new Response(bytes as BodyInit);
  return folders.has(id)?Response.json({...folders.get(id),...(bytes?{size:String(bytes.length),md5Checksum:createHash('md5').update(bytes).digest('hex')}:{})}):new Response('',{status:404});
 };
+// Only the local gateway replaces Google; production still uses the native fetch.
+export class FixtureMcpGateway extends McpGateway {async fetch(request:Request){return this.handle(request,mock);}}
 const api=createApi(undefined,mock);
 export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:ExecutionContext){
  if(env.LOCAL_FIXTURE!=='only-localhost'||!['localhost','127.0.0.1'].includes(new URL(request.url).hostname))return new Response('Local fixture only',{status:403});

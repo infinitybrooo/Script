@@ -11,6 +11,10 @@
       {
         "name": "SCRIPT_ROOMS",
         "class_name": "ScriptRoom"
+      },
+      {
+        "name": "MCP_GATEWAYS",
+        "class_name": "McpGateway"
       }
     ]
   },
@@ -25,6 +29,12 @@
       "tag": "script-rooms-v1",
       "new_sqlite_classes": [
         "ScriptRoom"
+      ]
+    },
+    {
+      "tag": "mcp-gateway-v1",
+      "new_sqlite_classes": [
+        "McpGateway"
       ]
     }
   ],

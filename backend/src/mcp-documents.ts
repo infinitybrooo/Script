@@ -11,9 +11,31 @@ export function scriptElements(doc:Script):Record<string,string>{
 export function applyScript(source:Script,values:Record<string,{value:string;revision:number}>):Script{
  if(!Object.keys(values).length)return structuredClone(source);
  const active=activeElements(values),meta=JSON.parse(active.metadata!.value),layout=JSON.parse(active.layout!.value);
- const result={...structuredClone(source),...meta};if(result.Identity){result.Identity.Season=result.Identity.Season==null?null:result.Season;result.Identity.Episode=result.Episode;}
+ const result={...structuredClone({...source,Scenes:[]}),...meta};if(result.Identity){result.Identity.Season=result.Identity.Season==null?null:result.Season;result.Identity.Episode=result.Episode;}
  result.Scenes=layout.map((s:any)=>({Id:s.Id,...JSON.parse(active['scene:'+s.Id]!.value),Blocks:s.Blocks.map((id:string)=>JSON.parse(active['block:'+id]!.value))}));return result;
 }
+// Project only the requested scenes; do not clone an entire episode for each page.
+export function readScenes(values:Record<string,{value:string;revision:number}>,start:number,count:number){
+ const layout=JSON.parse(values.layout!.value) as {Id:string;Blocks:string[]}[];
+ return {totalScenes:layout.length,scenes:layout.slice(start,start+count).map(s=>({Id:s.Id,...JSON.parse(values['scene:'+s.Id]!.value),key:'scene:'+s.Id,base:values['scene:'+s.Id]!.revision,Blocks:s.Blocks.map(id=>{
+  const entry=values['block:'+id]!;return {...JSON.parse(entry.value),key:'block:'+id,base:entry.revision};
+ })}))};
+}
+export function patchIdentity(kind:string,patches:unknown){
+ function sorted(v:unknown):unknown{
+  if(Array.isArray(v))return v.map(sorted);
+  if(v&&typeof v==='object')return Object.fromEntries(Object.keys(v).sort().map(k=>[k,sorted((v as Record<string,unknown>)[k])]));
+  return v;
+ }
+ return JSON.stringify({kind,patches:sorted(patches)});
+}
+export function headingChanges(values:Record<string,{value:string;revision:number}>,patch:unknown){
+ const p=patch as {key?:unknown;base?:unknown;heading?:unknown}|null;
+ if(!p||typeof p.key!=='string'||!/^scene:[a-f0-9-]{36}$/.test(p.key)||!Number.isSafeInteger(p.base)||Number(p.base)<0||typeof p.heading!=='string'||!p.heading.trim()||p.heading.length>2000)throw new ApiError(400,'invalid_heading');
+ const old=activeElements(values)[p.key];if(!old)throw new ApiError(404,'scene_missing');
+ return [{key:p.key,base:p.base as number,value:JSON.stringify({...JSON.parse(old.value),Heading:p.heading,SourceHeading:null})}];
+}
+
 export const editFields=['Text','Parenthetical','Cue'] as const;
 export function blockChanges(values:Record<string,{value:string;revision:number}>,patches:unknown){
  if(!Array.isArray(patches)||patches.length<1||patches.length>50)throw new ApiError(400,'invalid_changes');

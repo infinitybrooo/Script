@@ -4,14 +4,23 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
 import WebSocket from 'ws';
 import {unzipSync,strFromU8} from 'fflate';
-const origin='http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+const origin=process.env.INFINITY_TEST_ORIGIN??'http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
 const projectId=doc.Identity.ProjectId,documentId=doc.Id,results=[],migrations=new URL('../migrations/',import.meta.url);
 const schema=readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync(new URL(f,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
 let response=await fetch(origin+'/__seed',{method:'POST',body:JSON.stringify({schema,project:projectId,document:documentId})});assert.equal(response.status,200,await response.text());
 response=await fetch(origin+'/__seed-work',{method:'POST',body:JSON.stringify(doc)});assert.equal(response.status,200,await response.text());
 const messages=[],socket=new WebSocket(origin.replace('http','ws')+`/v1/projects/${projectId}/documents/${documentId}/live`,{headers:{Authorization:'Bearer '+'a'.repeat(64)}});
 socket.on('message',b=>messages.push(JSON.parse(b)));await new Promise((resolve,reject)=>{socket.once('open',resolve);socket.once('error',reject);});
-async function call(name,args={},reader=false){const r=await fetch(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer mcp_'+(reader?'c':'b').repeat(64),'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args}})});assert.equal(r.status,200,await r.clone().text());const rpc=await r.json();return {error:rpc.result?.isError,value:JSON.parse(rpc.result.content[0].text)};}
+async function call(name,args={},reader=false){
+ for(let attempt=0;attempt<2;attempt++){
+  const r=await fetch(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer mcp_'+(reader?'c':'b').repeat(64),'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args}})});
+  assert.equal(r.status,200,await r.clone().text());const rpc=await r.json(),value=JSON.parse(rpc.result.content[0].text);
+  // Respect the real limiter. A validation-stage 429 has not performed a write.
+  if(attempt===0&&value.status===429&&value.stage==='validate'&&value.changeRegistered!==true){await new Promise(resolve=>setTimeout(resolve,61000));continue;}
+  return {error:rpc.result?.isError,value};
+ }
+}
+try {
 const projects=await call('studio_projects');assert.equal(projects.value[0].projectId,projectId);results.push('PASS connector lists only assigned studio projects');
 let read=await call('read_script',{projectId,documentId});assert.ok(!read.error);const block=read.value.scenes[0].Blocks[0];const originalId=block.Id;
 const args={projectId,documentId,requestId:randomUUID(),changes:[{key:block.key,base:block.base,fields:{Text:'Cambio de Work verificado ñ 日本語',Parenthetical:'con calma'}}]};
@@ -23,9 +32,28 @@ read=await call('read_script',{projectId,documentId});assert.equal(read.value.sc
 const duplicate=await call('edit_script_blocks',args);assert.equal(duplicate.value.guardadoDrive,true);read=await call('read_script',{projectId,documentId});assert.equal(read.value.history.filter(h=>h.id===args.requestId).length,1);results.push('PASS retry uses same operation ID without duplicate history');
 const stale=await call('edit_script_blocks',{...args,requestId:randomUUID(),changes:[{...args.changes[0],fields:{Text:'Do not overwrite'}}]});assert.equal(stale.value.error,'revision_conflict_read_again');results.push('PASS stale revision cannot overwrite another change');
 const comment=await call('comment_script_change',{projectId,documentId,requestId:randomUUID(),target:args.requestId,text:'Nota de revisión desde Work',kind:'note'});assert.equal(comment.value.status,'accepted');results.push('PASS notes target native change history');
+const requestStatus=await call('script_request_status',{projectId,documentId,requestId:args.requestId});
+assert.equal(requestStatus.value.changeRegistered,true);assert.equal(requestStatus.value.guardadoDrive,null);
+assert.equal((await call('script_request_status',{projectId,documentId,requestId:args.requestId},true)).value.changeRegistered,false);
+results.push('PASS request status checks own durable registration without claiming a Drive save');
+const scene=read.value.scenes[0],headingArgs={projectId,documentId,requestId:randomUUID(),sceneId:scene.Id,base:scene.base,heading:'INT. ESTUDIO QA — NOCHE',expectedHash:read.value.hash,expectedFingerprint:read.value.fingerprint};
+assert.equal((await call('edit_scene_heading',headingArgs,true)).value.error,'editor_required');
+assert.equal((await call('edit_scene_heading',{...headingArgs,requestId:randomUUID(),expectedFingerprint:'0'.repeat(64)})).value.error,'revision_conflict_read_again');
+const heading=await call('edit_scene_heading',headingArgs);assert.equal(heading.value.guardadoDrive,true,JSON.stringify(heading));
+assert.equal((await call('edit_scene_heading',headingArgs)).value.guardadoDrive,true);
+read=await call('read_script',{projectId,documentId});assert.equal(read.value.scenes[0].Heading,headingArgs.heading);assert.equal(read.value.scenes[0].SourceHeading,null);assert.equal(read.value.scenes[0].Blocks[0].Id,originalId);
+results.push('PASS heading edits publish native-compatible snapshots and reject readers/stale fingerprints');
+const nativeBlock=read.value.scenes[0].Blocks[0],nativeId=randomUUID(),nativeValue={...nativeBlock,Text:'Edición nativa posterior a Work',SourceLines:null};delete nativeValue.key;delete nativeValue.base;
+socket.send(JSON.stringify({type:'edit',opId:nativeId,changes:[{key:nativeBlock.key,base:nativeBlock.base,value:JSON.stringify(nativeValue)}]}));
+for(let n=0;n<100&&!messages.some(m=>m.type==='ack'&&m.opId===nativeId);n++)await new Promise(r=>setTimeout(r,50));
+assert.equal(messages.find(m=>m.type==='ack'&&m.opId===nativeId)?.status,'accepted');
+const retryOld=await call('edit_script_blocks',args);assert.equal(retryOld.value.guardadoDrive,true,JSON.stringify(retryOld));
+read=await call('read_script',{projectId,documentId});assert.equal(read.value.scenes[0].Blocks[0].Text,nativeValue.Text);assert.equal(read.value.history.filter(h=>h.id===args.requestId).length,1);
+const changedRequest=await call('edit_script_blocks',{...args,changes:[{...args.changes[0],fields:{Text:'UUID reused incorrectly'}}]});assert.equal(changedRequest.value.error,'operation_id_reused');
+results.push('PASS lost-response retry preserves a later native edit and refuses altered UUID content');
 const apiPath=`/v1/projects/${projectId}/documents/${documentId}`;
-const cgs=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});assert.equal(cgs.status,200);const raw=await cgs.text(),saved=JSON.parse(raw);assert.equal(saved.Id,documentId);assert.equal(createHash('sha256').update(raw).digest('hex'),edit.value.hash);assert.equal(saved.Scenes[0].Blocks[0].SourceLines,null);
-const word=await fetch(origin+apiPath+'/word',{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),bytes=new Uint8Array(await word.arrayBuffer());assert.equal(word.status,200);const zip=unzipSync(bytes);assert.match(strFromU8(zip['word/document.xml']),/Cambio de Work verificado ñ 日本語/);results.push('PASS API downloads complete native editable and Word with updated text and matching hash');
+const cgs=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});assert.equal(cgs.status,200);const raw=await cgs.text(),saved=JSON.parse(raw);assert.equal(saved.Id,documentId);assert.equal(createHash('sha256').update(raw).digest('hex'),retryOld.value.hash);assert.equal(saved.Scenes[0].Blocks[0].SourceLines,null);
+const word=await fetch(origin+apiPath+'/word',{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),bytes=new Uint8Array(await word.arrayBuffer());assert.equal(word.status,200);const zip=unzipSync(bytes);assert.match(strFromU8(zip['word/document.xml']),/Edición nativa posterior a Work/);results.push('PASS API downloads complete native editable and Word with updated text and matching hash');
 await fetch(origin+'/__fail',{method:'POST',body:'{}'});const updated=read.value.scenes[0].Blocks[0],retryId=randomUUID();const partial=await call('edit_script_blocks',{projectId,documentId,requestId:retryId,changes:[{key:updated.key,base:updated.base,fields:{Text:'Cambio guardado tras reintento'}}]});assert.equal(partial.value.changeRegistered,true);assert.equal(partial.value.guardadoDrive,false);results.push('PASS failed Drive upload reports shared change recorded and Drive pending');
 const retry=await call('save_script',{projectId,documentId});assert.equal(retry.value.guardadoDrive,true,JSON.stringify(retry));results.push('PASS save_script retries incomplete pair without repeating the edit');
 const latestNative=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});const replacement=await latestNative.json();
@@ -56,3 +84,5 @@ assert.equal(JSON.parse(pendingSnapshot.values.metadata.value).Title,offline.Tit
 const recoveredCreate=await call('save_script',{projectId,documentId:pendingId});assert.equal(recoveredCreate.value.guardadoDrive,true,JSON.stringify(recoveredCreate));assert.equal((await call('create_script',pendingArgs)).value.documentId,pendingId);results.push('PASS failed initial Drive publication remains readable and save_script finishes same chapter');
 const race=structuredClone(fresh);race.Episode='93';race.Identity.Episode='93';const competing=await Promise.all([call('create_script',{projectId,requestId:randomUUID(),scriptJson:JSON.stringify(race)}),call('create_script',{projectId,requestId:randomUUID(),scriptJson:JSON.stringify(race)})]);assert.equal(competing.filter(r=>r.value.changeRegistered).length,1);assert.equal(competing.filter(r=>r.value.error==='script_identity_exists').length,1);results.push('PASS competing creations reserve one episode atomically');
 writeFileSync(process.argv[2]??'mcp-results.txt',results.join('\n')+'\nRESULT '+results.length+' checks passed (local workerd, mocked Google/Drive)\n');console.log(results.join('\n'));
+
+} finally { socket.close(); }

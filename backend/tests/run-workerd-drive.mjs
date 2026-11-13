@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {createHash,randomUUID} from 'node:crypto';
 import WebSocket from 'ws';
-const origin='http://127.0.0.1:8795',fixture=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8'));
+const origin=process.env.INFINITY_TEST_ORIGIN??'http://127.0.0.1:8795',fixture=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8'));
 const doc=fixture.document,project=doc.Identity.ProjectId,id=doc.Id,headers={Authorization:'Bearer '+'a'.repeat(64)},results=[];
 async function call(path,body,auth=true){return fetch(origin+path,{method:body===undefined?'GET':'POST',headers:auth?headers:{},body:body instanceof FormData?body:body===undefined?undefined:JSON.stringify(body)});}
 const migrations=new URL('../migrations/',import.meta.url);const schema=readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync(new URL(f,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
