@@ -1,0 +1,58 @@
+name: Infinity Script CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend and MCP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run types
+      - run: npm run check
+      - run: npm test
+      - name: Test MCP with local workerd and simulated Drive
+        run: npm run test:integration -- "$RUNNER_TEMP/infinity-mcp-tests"
+      - name: Build Worker package
+        run: npm exec --no -- wrangler deploy --dry-run --minify --no-upload-source-maps --outdir "$RUNNER_TEMP/infinity-worker"
+
+  clients:
+    name: Client and import tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
+      - run: dotnet run --project app/Client.Tests/InfinityScript.Client.Tests.csproj -c Release
+      - name: Build Windows editor
+        run: dotnet build app/CheatGuys.Script.csproj -c Release -p:EnableWindowsTargeting=true

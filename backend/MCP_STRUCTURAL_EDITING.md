@@ -97,6 +97,8 @@ Cuando Drive confirma la pareja, la respuesta puede incluir `hash`, `fingerprint
 
 ## Puesta en servicio
 
+El workflow [Infinity Script CI](../.github/workflows/infinity-script-ci.yml) verifica los PR y los cambios en `main`. Ejecuta las pruebas del backend y de los clientes, usa workerd local con Drive simulado y compila el paquete del Worker en modo de prueba. Esta etapa funciona con los permisos de lectura del repositorio.
+
 Ejecuta `npm ci`, `npm run types`, `npm run check`, `npm test` y `npm run test:integration` desde `backend/`. La última usa workerd, SQLite y Drive simulado en loopback. Las tablas nuevas se crean al iniciar cada sala SQLite existente. Para verificar el importador, ejecuta `dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj` y las pruebas en `app/Client.Tests`.
 
 Integra el cambio con la fuente exacta del Worker desplegado y verifica un entorno aislado antes de publicar. Después, refresca y publica el catálogo de acciones de Infinity Script en el cliente MCP. Actualiza también Windows y Android para que entiendan los atributos nuevos y el catálogo colaborativo. Las sesiones anteriores conservan la lectura de los campos que ya conocen. El servidor rechaza escrituras antiguas que quitarían atributos estructurales, y una publicación de un documento con un parche estructural exige fingerprint colaborativo.
