@@ -1,31 +1,92 @@
+import {speakerChange} from './mcp-editorial';
+import {productionFiles} from './production-export';
 import {DurableObject} from 'cloudflare:workers';
 import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
 import {applyElements,validateElements,type Elements} from './script-model';
 import {blockChanges,headingChanges,patchIdentity} from './mcp-documents';
 function preview(value:string){try{const v=JSON.parse(value);return String(v.Text??v.Heading??v.Title??'Estructura del guion actualizada').slice(0,1600);}catch{return 'Elemento actualizado';}}
 import {projectRole,canEdit,canComment,type Role} from './security';
-import {ApiError,hash} from './security';
-type Member={sub:string;name:string;sessionHash:string;project:string;document:string};
+import {ApiError,hash,rpcError,asApiError} from './security';
+import {reserveCreation,pendingCreation} from './script-create';
+import {scriptElements} from './mcp-documents';
+import type {User} from './administration';
+import {WorkflowStore,type WorkflowCommand} from './workflow-store';
+import {capabilities,type WorkflowAction} from './workflow-policy';
+type Member={sub:string;name:string;sessionHash:string;project:string;document:string;workflowVersion?:number};
 export class ScriptRoom extends DurableObject<Env> {
+ private workflow:WorkflowStore;
+ async workflowView(m:Member){const role=await this.role(m);const view=this.workflow.view(role,m);try{await this.workflow.flush();return {...this.workflow.view(role,m),projectionPending:false};}catch(error){if(asApiError(error)?.code!=='workflow_projection_pending')throw error;return {...view,projectionPending:true};}}
+ async workflowList(m:Member){return this.workflow.list(await this.role(m),m);}
+ async workflowAudit(m:Member){return this.workflow.audit(await this.role(m));}
+ async workflowCommand(m:Member,kind:'enroll'|'transition'|'request'|'cancel'|'approve'|'reject',body:WorkflowCommand):Promise<string>{
+  if(Array.isArray(body.editors))for(const sub of body.editors){
+   if(typeof sub!=='string')throw rpcError(400,'invalid_assignee');
+   const row=await this.env.DB.prepare('SELECT u.role,pp.role assigned FROM users u JOIN project_permissions pp ON pp.user_sub=u.sub AND pp.project_id=? WHERE u.sub=? AND u.active=1').bind(m.project,sub).first<{role:Role;assigned:Role}>();
+   if(!row||projectRole(row.role,row.assigned)!=='editor')throw rpcError(400,'invalid_assignee');
+  }
+  const current=await this.env.DB.prepare('SELECT hash FROM api_documents WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{hash:string}>();
+  const pending=current?null:await this.env.DB.prepare('SELECT draft_hash hash FROM mcp_script_creations WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{hash:string}>();
+  if(!current&&!pending)throw rpcError(404,'document_missing');
+  let result:unknown;try{result=await this.workflow.command(m,await this.role(m),kind,body,(current??pending)!.hash);}catch(error){if(asApiError(error)?.code==='workflow_projection_pending')await this.sendAll({type:'workflow',workflow:this.workflow.state(),workflowRevision:this.workflow.revision(),projectionPending:true});const known=asApiError(error);if(known)throw rpcError(known.status,known.code);throw error;}
+  await this.sendAll({type:'workflow',workflow:this.workflow.state(),workflowRevision:this.workflow.revision()});return JSON.stringify(result);
+ }
+ async workflowAuthorize(m:Member,action:WorkflowAction){this.workflow.assert(await this.role(m),m,action,m.workflowVersion);return this.workflow.view(await this.role(m),m);}
+ async initializePublishedSnapshot(m:Member,raw:string){
+  const role=await this.role(m);this.workflow.assert(role,m,'publish',m.workflowVersion);
+  const published=await this.env.DB.prepare('SELECT hash FROM api_documents WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{hash:string}>();
+  if(!published||await hash(raw)!==published.hash)throw rpcError(409,'document_changed_read_again');
+  const doc=JSON.parse(raw);if(doc.Id!==m.document||doc.Identity?.ProjectId!==m.project)throw rpcError(400,'invalid_document');const values=scriptElements(doc);if(!validateElements(values))throw rpcError(400,'invalid_document');
+  this.ctx.storage.transactionSync(()=>{this.workflow.assert(role,m,'edit',m.workflowVersion);if(this.ctx.storage.sql.exec('SELECT key FROM elements LIMIT 1').toArray().length)return;for(const [key,value] of Object.entries(values))this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?)',key,value,0);});
+  await this.sendAll({type:'snapshot',...this.snapshot()});return this.snapshot();
+ }
+ async beginWorkflowPublish(m:Member,sha256:string,initialRaw?:string){
+  const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
+  const published=await this.env.DB.prepare('SELECT 1 FROM api_documents WHERE project_id=? AND document_id=?').bind(m.project,m.document).first();
+  let creation=published?null:await pendingCreation(this.env,m.project,m.document);
+  const rollout=!published&&!creation&&(await this.env.DB.prepare('SELECT new_documents FROM workflow_project_rollout WHERE project_id=?').bind(m.project).first<{new_documents:number}>())?.new_documents;
+  if(rollout){
+   if(m.workflowVersion!==1)throw rpcError(409,'workflow_protocol_required');
+   if(typeof initialRaw!=='string')throw rpcError(400,'invalid_document');
+   // Reserve a real, discoverable draft before any external upload. A failed upload can
+   // then be reopened over /live; it never leaves an unreachable controlled chapter.
+   const user=await this.env.DB.prepare('SELECT * FROM users WHERE sub=? AND active=1').bind(m.sub).first<User>();if(!user)throw rpcError(403,'project_not_authorized');
+   let identity:{Id?:string};try{identity=JSON.parse(initialRaw);}catch{throw rpcError(400,'invalid_document');}
+   if(identity.Id!==m.document)throw rpcError(400,'invalid_document');
+   try{creation=await reserveCreation(this.env,user,m.project,m.document,initialRaw);}catch(error){const known=asApiError(error);if(known)throw rpcError(known.status,known.code);throw error;}
+  }
+  let bootstrapFingerprint:string|undefined;
+  if(!published&&creation?.workflow_generation===1){
+   await this.connectorCreate(m,creation.request_id,scriptElements(JSON.parse(creation.draft)),creation.actor_name,creation.actor_sub,creation.created_at,true,'Windows/Android · creación de guion');
+   bootstrapFingerprint=await fingerprintElements(this.snapshot().values);
+  }
+  return {...await this.workflow.beginPublish(m,await this.role(m),m.workflowVersion,sha256),bootstrapFingerprint};
+ }
+ async renderProductionDelivery(m:Member,token:string,raw:string){this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);const permit=this.workflow.publication(token);if(permit.stage!=='final'||permit.profile!=='production-clean-v1'||await hash(raw)!==permit.sha256)throw rpcError(409,'delivery_basis_changed');let doc;try{doc=JSON.parse(raw);}catch{throw rpcError(400,'invalid_document');}const values=this.snapshot().values;if(!matchesSharedDocument(raw,values,m.project,m.document))throw rpcError(409,'shared_document_changed');let files;try{files=await productionFiles(doc,{workflowVersion:permit.version,revision:permit.revision,at:Math.max(Date.parse(doc.UpdatedAt)||Date.UTC(1980,0,1),this.workflow.stageAt())});}catch(error){const known=asApiError(error);if(known)throw rpcError(known.status,known.code);throw error;}this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);return {...files,fingerprint:await fingerprintElements(values)};}
+ async validateWorkflowPublish(m:Member,token:string){this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);}
+ async endWorkflowPublish(m:Member,token:string,saved:boolean){await this.workflow.endPublish(m,token,saved);if(saved)await this.sendAll({type:'workflow',workflow:this.workflow.state(),workflowRevision:this.workflow.revision()});}
+
  // Replays an immutable creation already authorized and reserved in D1, including on read/recovery.
- async connectorCreate(m:Member,opId:string,values:Record<string,string>,author:string,sub:string,at:number){
-  if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
-  if(!validateElements(values)||!/^[a-f0-9-]{36}$/.test(opId))throw new ApiError(400,'invalid_creation');
+ async connectorCreate(m:Member,opId:string,values:Record<string,string>,author:string,sub:string,at:number,managedNew=false,source='ChatGPT Work · creación de guion'){
+  const role=await this.role(m);if(!role)throw rpcError(403,'project_not_authorized');
+  if(!validateElements(values)||!/^[a-f0-9-]{36}$/.test(opId))throw rpcError(400,'invalid_creation');
   const digest=await hash(JSON.stringify(values)),receipt='create:'+opId;let status='accepted';
   this.ctx.storage.transactionSync(()=>{
    const old=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(old){status=old.result===digest?'duplicate':'invalid';return;}
+   // Immutable reservation recovery is also allowed on reads. It never replaces existing elements.
+   if(managedNew)this.workflow.initializeNew(m);
    if(!this.ctx.storage.sql.exec('SELECT key FROM elements LIMIT 1').toArray().length)for(const [key,value] of Object.entries(values))this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,1)',key,value);
-   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,at,author,sub,'change',null,JSON.stringify([{key:'metadata',before:'Guion inexistente',after:JSON.parse(values.metadata!).Title,source:'ChatGPT Work · creación de guion'}]));
-   this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
+   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,at,author,sub,'change',null,JSON.stringify([{key:'metadata',before:'Guion inexistente',after:JSON.parse(values.metadata!).Title,source}]));
+   this.workflow.changed();this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
   });if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status};
  }
  async connectorImport(m:Member,opId:string,expected:string,values:Record<string,string>,metadata:Record<string,unknown>,initial:Record<string,string>){
-  const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
-  if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(values)||!validateElements(initial)||!(/^[a-f0-9]{64}$/.test(expected)))throw new ApiError(400,'invalid_revision');
+  const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
+  if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(values)||!validateElements(initial)||!(/^[a-f0-9]{64}$/.test(expected)))throw rpcError(400,'invalid_revision');
   const digest=await hash(JSON.stringify({values,metadata})),receipt=m.sub+':work-import:'+opId;
   const before=this.snapshot().values,current=Object.keys(before).length?before:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
   const basis=JSON.stringify(activeElements(current)),fingerprint=await fingerprintElements(current);let status='invalid';
   this.ctx.storage.transactionSync(()=>{
+   this.workflow.assert(role,m,'edit',m.workflowVersion);
    const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
    if(seen){status=seen.result===digest?'duplicate':'invalid';return;}
    const latest=this.snapshot().values;if(Object.keys(latest).length&&JSON.stringify(activeElements(latest))!==basis){status='conflict';return;}
@@ -38,36 +99,37 @@ export class ScriptRoom extends DurableObject<Env> {
    }
    this.ctx.storage.sql.exec('INSERT INTO import_metadata VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET value=excluded.value',JSON.stringify(metadata));
    this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(changes));
-   this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);status='accepted';
+   this.workflow.changed();this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);status='accepted';
   });
   if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status,...this.snapshot()};
  }
- async connectorSnapshot(m:Member){if(!await this.role(m))throw new ApiError(403,'project_not_authorized');return this.snapshot();}
+ async connectorSnapshot(m:Member){if(!await this.role(m))throw rpcError(403,'project_not_authorized');return this.snapshot();}
  async connectorRequestStatus(m:Member,opId:string){
-  if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
+  if(!await this.role(m))throw rpcError(403,'project_not_authorized');
   const entry=this.ctx.storage.sql.exec<{kind:string;at:number}>('SELECT kind,at FROM history WHERE id=? AND sub=?',opId,m.sub).toArray()[0];
   // History pagination must not make an older accepted request appear absent.
   return {requestId:opId,changeRegistered:entry?.kind==='change',registered:!!entry,kind:entry?.kind??null,at:entry?.at??null};
  }
- async connectorPatch(m:Member,opId:string,kind:'blocks'|'scene-heading',patches:unknown,initial:Record<string,string>,expected?:string){
-  const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
-  if(!/^[a-f0-9-]{36}$/.test(opId))throw new ApiError(400,'invalid_changes');
+ async connectorPatch(m:Member,opId:string,kind:'blocks'|'scene-heading'|'speaker',patches:unknown,initial:Record<string,string>,expected?:string){
+  const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
+  if(!/^[a-f0-9-]{36}$/.test(opId))throw rpcError(400,'invalid_changes');
   const digest='patch-v1:'+await hash(patchIdentity(kind,patches)),receipt=m.sub+':work:'+opId;
   const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
-  if(seen?.result.startsWith('patch-v1:'))return {status:seen.result===digest?'duplicate':'invalid',...this.snapshot()};
+  if(seen?.result.startsWith('patch-v1:')){this.workflow.assert(role,m,'edit',m.workflowVersion);return {status:seen.result===digest?'duplicate':'invalid',...this.snapshot()};}
   const snapshot=this.snapshot().values,current=Object.keys(snapshot).length?snapshot:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
-  const changes=kind==='blocks'?blockChanges(current,patches):headingChanges(current,patches);
+  const changes=kind==='speaker'?speakerChange(current,patches):kind==='blocks'?blockChanges(current,patches):headingChanges(current,patches);
   // Legacy receipts are still compared using their original expanded representation.
   return this.connectorEdit(m,opId,changes,initial,digest,expected);
  }
  async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>,requestDigest?:string,expected?:string){
-  const role=await this.role(m);if(!role||!canEdit(role))throw new ApiError(403,'editor_required');
-  if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(initial))throw new ApiError(400,'invalid_changes');
+  const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
+  if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(initial))throw rpcError(400,'invalid_changes');
   const legacyDigest=await hash(JSON.stringify(changes)),digest=requestDigest??legacyDigest,receipt=m.sub+':work:'+opId;
   const prior=this.snapshot().values,currentBasis=Object.keys(prior).length?prior:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
   const basis=expected?JSON.stringify(activeElements(currentBasis)):null;
   const matchesExpected=!expected||await fingerprintElements(currentBasis)===expected;
   let status='invalid';this.ctx.storage.transactionSync(()=>{
+   this.workflow.assert(role,m,'edit',m.workflowVersion);
    const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
    if(seen){status=seen.result===(seen.result.startsWith('patch-v1:')?digest:legacyDigest)?'duplicate':'invalid';return;}
    let current=this.snapshot().values;
@@ -80,37 +142,41 @@ export class ScriptRoom extends DurableObject<Env> {
    for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
    for(const c of changes)this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',c.key,c.value,c.base+1);
    this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(changes.map(c=>({key:c.key,before:preview(current[c.key]?.value??''),after:preview(c.value),source:'ChatGPT Work'}))));
-   this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
+   this.workflow.changed();this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
   });
   if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});
   return {status,...this.snapshot()};
  }
  async connectorComment(m:Member,id:string,target:string,text:string,kind:string){
-  const role=await this.role(m);if(!role||!canComment(role))throw new ApiError(403,'commenter_required');
-  if(!/^[a-f0-9-]{36}$/.test(id)||!['comment','note'].includes(kind)||!text.trim()||text.length>3000)throw new ApiError(400,'invalid_comment');
-  if(!this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? AND kind=?',target,'change').toArray().length)throw new ApiError(404,'change_missing');
+  const role=await this.role(m);if(!role)throw rpcError(403,'project_not_authorized');
+  if(!/^[a-f0-9-]{36}$/.test(id)||!['comment','note'].includes(kind)||!text.trim()||text.length>3000)throw rpcError(400,'invalid_comment');
+  if(!this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? AND kind=?',target,'change').toArray().length)throw rpcError(404,'change_missing');
   const receipt=m.sub+':work-comment:'+id,digest=await hash(JSON.stringify({target,text,kind}));let status='accepted';
-  this.ctx.storage.transactionSync(()=>{const old=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(old){status=old.result===digest?'duplicate':'invalid';return;}
+  this.ctx.storage.transactionSync(()=>{this.workflow.assert(role,m,'comment',m.workflowVersion);const old=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(old){status=old.result===digest?'duplicate':'invalid';return;}
    this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',id,Date.now(),m.name,m.sub,kind,target,text.trim());this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
   });if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status};
  }
- constructor(ctx:DurableObjectState,env:Env){super(ctx,env);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS import_metadata(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
+ constructor(ctx:DurableObjectState,env:Env){super(ctx,env);this.workflow=new WorkflowStore(ctx,env);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS import_metadata(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
  async checkDriveSave(m:Member,fingerprint:string,raw:string){const access=await this.role(m);if(!access||!canEdit(access))return false;const values=this.snapshot().values;return raw.length<=5*1024*1024&&Object.keys(values).length>0&&matchesSharedDocument(raw,values,m.project,m.document)&&await fingerprintElements(values)===fingerprint;}
  async confirmDriveSave(m:Member,fingerprint:string,hash:string){const access=await this.role(m);if(!access||!canEdit(access)||!/^[a-f0-9]{64}$/.test(fingerprint))return;const row=await this.env.DB.prepare('SELECT hash,updated_at FROM api_documents WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{hash:string;updated_at:number}>();if(!row||row.hash!==hash)return;this.ctx.storage.sql.exec('INSERT INTO drive_checkpoint VALUES(1,?,?,?) ON CONFLICT(slot) DO UPDATE SET hash=excluded.hash,fingerprint=excluded.fingerprint,at=excluded.at',hash,fingerprint,row.updated_at);await this.sendAll({type:'drive',drive:{hash,fingerprint,at:row.updated_at}});}
  async role(m:Member){const u=await this.env.DB.prepare("SELECT u.role,pp.role assigned FROM users u JOIN sessions s ON s.user_sub=u.sub LEFT JOIN project_permissions pp ON pp.project_id=? AND pp.user_sub=u.sub WHERE u.sub=? AND u.active=1 AND s.token_hash=? AND s.expires_at>unixepoch()").bind(m.project,m.sub,m.sessionHash).first<{role:Role;assigned:Role|null}>();return u?projectRole(u.role,u.assigned):null;}
- snapshot(){const values:Elements={};for(const r of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[r.key]={value:r.value,revision:r.revision};return {values,importMetadata:this.ctx.storage.sql.exec<{value:string}>('SELECT value FROM import_metadata WHERE slot=1').toArray()[0]?.value??null,drive:this.ctx.storage.sql.exec<{hash:string;fingerprint:string;at:number}>('SELECT hash,fingerprint,at FROM drive_checkpoint WHERE slot=1').toArray()[0]??null,history:this.ctx.storage.sql.exec('SELECT * FROM history ORDER BY at DESC,rowid DESC LIMIT 100').toArray()};}
+ snapshot(){const values:Elements={};for(const r of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[r.key]={value:r.value,revision:r.revision};return {values,workflow:this.workflow.state(),workflowRevision:this.workflow.revision(),importMetadata:this.ctx.storage.sql.exec<{value:string}>('SELECT value FROM import_metadata WHERE slot=1').toArray()[0]?.value??null,drive:this.ctx.storage.sql.exec<{hash:string;fingerprint:string;at:number}>('SELECT hash,fingerprint,at FROM drive_checkpoint WHERE slot=1').toArray()[0]??null,history:this.ctx.storage.sql.exec('SELECT * FROM history ORDER BY at DESC,rowid DESC LIMIT 100').toArray()};}
  async sendAll(value:unknown){for(const s of this.ctx.getWebSockets())try{if(await this.role(s.deserializeAttachment() as Member))s.send(JSON.stringify(value));else s.close(1008,'Access revoked');}catch{}}
  async presence(){const members=[];for(const s of this.ctx.getWebSockets()){const m=s.deserializeAttachment() as Member;if(await this.role(m))members.push({sub:m.sub,name:m.name});}await this.sendAll({type:'presence',members});}
  async fetch(request:Request){if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});if(this.ctx.getWebSockets().length>=12)return new Response('Full',{status:429});const m:Member=JSON.parse(request.headers.get('x-script-member')!);if(!await this.role(m))return new Response('Denied',{status:403});const pair=new WebSocketPair();this.ctx.acceptWebSocket(pair[1]);pair[1].serializeAttachment(m);pair[1].send(JSON.stringify({type:'snapshot',...this.snapshot()}));await this.presence();return new Response(null,{status:101,webSocket:pair[0]});}
- async webSocketMessage(socket:WebSocket,raw:string|ArrayBuffer){if(typeof raw!=='string'||raw.length>5000000){socket.close(1009,'Too large');return;}const m=socket.deserializeAttachment() as Member,role=await this.role(m);if(!role){socket.close(1008,'Access revoked');return;}let op:any;try{op=JSON.parse(raw);}catch{return;}if(!op||typeof op!=='object'||Array.isArray(op))return;if(op.type==='refresh'){socket.send(JSON.stringify({type:'snapshot',...this.snapshot()}));return;}
+ async webSocketMessage(socket:WebSocket,raw:string|ArrayBuffer){try{await this.receive(socket,raw);}catch(error){error=asApiError(error)??error;if(error instanceof ApiError){let opId:unknown;try{opId=JSON.parse(String(raw)).opId;}catch{}socket.send(JSON.stringify({type:'ack',opId,status:'forbidden',error:error.code,...this.snapshot()}));return;}throw error;}}
+ async receive(socket:WebSocket,raw:string|ArrayBuffer){if(typeof raw!=='string'||raw.length>5000000){socket.close(1009,'Too large');return;}const m=socket.deserializeAttachment() as Member,role=await this.role(m);if(!role){socket.close(1008,'Access revoked');return;}let op:any;try{op=JSON.parse(raw);}catch{return;}if(!op||typeof op!=='object'||Array.isArray(op))return;if(op.type==='refresh'){socket.send(JSON.stringify({type:'snapshot',...this.snapshot()}));return;}
   if(typeof op.opId!=='string'||!/^[a-f0-9-]{36}$/.test(op.opId))return;
-  const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))).map(v=>v.toString(16).padStart(2,'0')).join('');const receipt=m.sub+':'+op.opId;const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(seen){socket.send(JSON.stringify({type:'ack',opId:op.opId,status:seen.result===fingerprint?'duplicate':'invalid',...this.snapshot()}));return;}
+  const actor={...m,workflowVersion:op.workflowVersion};
+  const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))).map(v=>v.toString(16).padStart(2,'0')).join('');const receipt=m.sub+':'+op.opId;const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(seen){if(['init','edit','comment'].includes(op.type))this.workflow.assert(role,actor,op.type==='comment'?'comment':'edit',op.workflowVersion);socket.send(JSON.stringify({type:'ack',opId:op.opId,status:seen.result===fingerprint?'duplicate':'invalid',...this.snapshot()}));return;}
   let status='invalid';this.ctx.storage.transactionSync(()=>{
    const current=this.snapshot().values;
+   if(['init','edit','comment'].includes(op.type))this.workflow.assert(role,actor,op.type==='comment'?'comment':'edit',op.workflowVersion);
    if(op.type==='init'&&!canEdit(role))status='forbidden';
    if(op.type==='init'&&canEdit(role)&&validateElements(op.values)){if(Object.keys(current).length===0){for(const [key,value] of Object.entries(op.values))this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,1)',key,value);status='accepted';}else status='exists';}
    if(op.type==='edit'&&canEdit(role)){const result=applyElements(current,op.changes);status=result.status;if(status==='accepted'){for(const c of op.changes)this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',c.key,c.value,c.base+1);this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',op.opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(op.changes.map((c:any)=>({key:c.key,before:preview(current[c.key]?.value??''),after:preview(c.value)}))));}}
-   if(op.type==='comment'&&canComment(role)&&typeof op.target==='string'&&typeof op.text==='string'&&op.text.trim().length>0&&op.text.length<=3000&&['comment','note'].includes(op.kind)&&this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? AND kind=?',op.target,'change').toArray().length){this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',op.opId,Date.now(),m.name,m.sub,op.kind,op.target,op.text.trim());status='accepted';}
+   if(op.type==='comment'&&capabilities(role,m.sub,this.workflow.state()).comment&&typeof op.target==='string'&&typeof op.text==='string'&&op.text.trim().length>0&&op.text.length<=3000&&['comment','note'].includes(op.kind)&&this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? AND kind=?',op.target,'change').toArray().length){this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',op.opId,Date.now(),m.name,m.sub,op.kind,op.target,op.text.trim());status='accepted';}
+   if(status==='accepted'&&['init','edit'].includes(op.type))this.workflow.changed();
    if(status==='accepted'||status==='exists')this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,fingerprint);
   });socket.send(JSON.stringify({type:'ack',opId:op.opId,status,...this.snapshot()}));if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});
  }

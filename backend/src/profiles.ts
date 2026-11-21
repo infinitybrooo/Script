@@ -12,7 +12,7 @@ export async function nativeScript(request:Request,env:Env,user:User,path:string
  const member={sub:user.sub,name:user.display_name,sessionHash:await hash(request.headers.get('Authorization')!.slice(7)),project:m[1],document:m[2]};
  const room=env.SCRIPT_ROOMS.getByName(m[1]+':'+m[2]);
  // Pending creations are registered chapters too. Replay the authorized reservation, never a client draft.
- if(creation)await room.connectorCreate(member,creation.request_id,scriptElements(JSON.parse(creation.draft)),creation.actor_name,creation.actor_sub,creation.created_at);
+ if(creation)await room.connectorCreate(member,creation.request_id,scriptElements(JSON.parse(creation.draft)),creation.actor_name,creation.actor_sub,creation.created_at,creation.workflow_generation===1);
  const headers=new Headers({Upgrade:request.headers.get('Upgrade')??'','x-script-member':JSON.stringify(member)});
  return await room.fetch(new Request('https://script/socket',{headers}));
 }

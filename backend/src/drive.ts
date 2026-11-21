@@ -31,12 +31,22 @@ export async function driveAccess(env:Env,googleFetch:typeof fetch):Promise<stri
       const refresh=await unseal(stored.refresh_encrypted,env.DRIVE_TOKEN_KEY,'drive-refresh');
       result=await googleFetch('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(10000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,grant_type:'refresh_token',refresh_token:refresh})});
     }catch{if(attempt<2){await new Promise(r=>setTimeout(r,200*(attempt+1)));continue;}throw new ApiError(503,'drive_temporarily_unavailable');}
-    if((result.status===429||result.status>=500)&&attempt<2){await result.body?.cancel();await new Promise(r=>setTimeout(r,200*(attempt+1)));continue;}
+    if(result.status===429||result.status>=500){
+      await result.body?.cancel();
+      const retryAfter=result.headers.get('Retry-After');
+      const seconds=retryAfter===null?NaN:Number(retryAfter);
+      const delay=Number.isFinite(seconds)?seconds*1000:Date.parse(retryAfter??'')-Date.now();
+      // Long provider cooldowns outlive this request. Let the caller retry later.
+      if(attempt===2||delay>2000)throw new ApiError(503,'drive_temporarily_unavailable');
+      const backoff=200*(attempt+1);
+      await new Promise(resolve=>setTimeout(resolve,Number.isFinite(delay)?Math.max(delay,backoff):backoff));
+      continue;
+    }
     if(Number(result.headers.get('Content-Length'))>16384){await result.body?.cancel();throw new ApiError(502,'drive_unavailable');}
     const reader=result.body?.getReader(),parts:Uint8Array[]=[];let size=0;
     if(reader)while(true){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>16384){await reader.cancel();throw new ApiError(502,'drive_unavailable');}parts.push(chunk.value);}
     const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}const raw=new TextDecoder().decode(bytes);
-    let body:{error?:string;access_token?:string;refresh_token?:string};try{body=JSON.parse(raw);}catch{throw new ApiError(502,'drive_unavailable');}
+    let body:{error?:string;access_token?:string;refresh_token?:string};try{body=JSON.parse(raw);if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{throw new ApiError(502,'drive_unavailable');}
     if(!result.ok){
       if(result.status===400&&body.error==='invalid_grant'){
         // A late refresh failure cannot invalidate a connection just renewed by another admin.
