@@ -1,0 +1,87 @@
+name: Package Infinity Script MCP
+
+on:
+  push:
+    tags:
+      - 'mcp-v*'
+  pull_request:
+    paths:
+      - .github/workflows/infinity-script-release.yml
+      - 'backend/scripts/package-mcp-release*'
+      - 'backend/src/mcp*.ts'
+      - backend/tests/run-workerd-mcp.mjs
+      - 'skills/infinity-script-production/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infinity-mcp-package-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Test and build MCP update ZIP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: node --test scripts/package-mcp-release.test.mjs
+      - run: npm run test:integration -- "$RUNNER_TEMP/infinity-package-tests"
+      - name: Build ZIP and compare catalogs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/package-mcp-release.mjs
+      - name: Upload update package
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: infinity-mcp-update
+          path: ${{ runner.temp }}/infinity-mcp-update/
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish GitHub release
+    needs: package
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: infinity-mcp-update
+          path: ${{ runner.temp }}/infinity-mcp-update
+      - name: Publish verified files
+        working-directory: ${{ runner.temp }}/infinity-mcp-update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS.txt
+
+          if existing=$(gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --json isDraft,assets,url 2>/dev/null); then
+            bundle="Infinity-Script-MCP-${GITHUB_REF_NAME#mcp-v}-actualizacion.zip"
+            if jq -e --arg bundle "$bundle" '.isDraft == false and ([.assets[].name] | contains([$bundle, "NOTAS.md", "mcp-discovery.json", "infinity-script-production.skill.zip", "SHA256SUMS.txt"]))' <<< "$existing" >/dev/null; then
+              jq -r '.url' <<< "$existing"
+              exit 0
+            fi
+            echo "::error::Ya existe una release incompleta para esta etiqueta. Revisa sus archivos antes de reintentar."
+            exit 1
+          fi
+
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "Infinity Script MCP ${GITHUB_REF_NAME#mcp-v}" --notes-file NOTAS.md \
+            Infinity-Script-MCP-*-actualizacion.zip infinity-script-production.skill.zip mcp-discovery.json NOTAS.md SHA256SUMS.txt

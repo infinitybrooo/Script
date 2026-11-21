@@ -117,7 +117,7 @@ export async function publishRelease({expected, cloud, discover, attempts = 12, 
   return {previousId, versionId: candidate.id, deploymentId: promotion.id, changes};
 }
 
-async function discoverProduction() {
+export async function discoverProduction() {
   async function rpc(method) {
     const response = await fetch(endpoint, {
       method: 'POST',

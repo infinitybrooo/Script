@@ -112,3 +112,11 @@ Para publicar, elige la rama `main` y activa la opción. En **Settings → Secre
 El workflow carga una versión con los bindings existentes, verifica la configuración antes de enviarle tráfico y comprueba `initialize` y `tools/list` contra el resultado de las pruebas aisladas. Si falla esa comprobación y el candidato sigue activo, restaura la versión anterior. La reversión abarca el código y la configuración del Worker. Los cambios de esquema de D1 y las migraciones de Durable Objects se gestionan por separado.
 
 El resumen de la ejecución indica si se agregaron, retiraron o actualizaron acciones. Cuando haya cambios de catálogo, un administrador revisa y publica las acciones en cada espacio de trabajo de ChatGPT. La publicación de este workflow no modifica directamente el catálogo guardado en ChatGPT.
+
+### Paquete de actualización para ChatGPT
+
+El workflow **Package Infinity Script MCP** prepara un GitHub Release cuando se sube una etiqueta `mcp-vX.Y.Z` desde un commit que ya está en `main`. La etiqueta debe coincidir con la versión anunciada por el MCP en las pruebas. En los PR genera el mismo paquete como artefacto de ensayo.
+
+El ZIP incluye la skill de producción, las notas, el catálogo verificado y sumas SHA-256. Las notas comparan el catálogo con el último GitHub Release MCP anterior. Si es el primero, se usa el catálogo activo como referencia. También se compara por separado con el Worker activo al empaquetar para saber si hace falta refrescar ChatGPT después de publicar el Worker.
+
+El paquete se descarga desde **Releases** del repositorio. Para publicar el Worker en Cloudflare, usa el flujo manual descrito arriba.
