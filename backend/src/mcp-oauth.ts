@@ -30,11 +30,18 @@ async function form(request:Request){
  try{while(true){const chunk=await reader.read();if(chunk.done)break;length+=chunk.value.length;if(length>12000){await reader.cancel();throw new ApiError(413,'body_too_large');}text+=decoder.decode(chunk.value,{stream:true});}}finally{reader.releaseLock();}
  return new URLSearchParams(text+decoder.decode());
 }
-async function tokens(env:Env,grant:Grant,oldRefresh?:string){
+async function tokens(env:Env,grant:Grant,source:{refreshHash:string}|{authorization:Authorization}){
  const access='mcp_'+randomToken(),refresh='mcr_'+randomToken(),accessHash=await hash(access),refreshHash=await hash(refresh),expiry=now()+3600;
- if(oldRefresh){const updated=await env.DB.prepare('UPDATE mcp_grants SET access_hash=?,refresh_hash=?,access_expires=? WHERE id=? AND refresh_hash=? AND revoked=0 RETURNING id').bind(accessHash,refreshHash,expiry,grant.id,oldRefresh).first();if(!updated)throw new ApiError(400,'invalid_grant');}
- else await env.DB.prepare('INSERT INTO mcp_grants VALUES(?,?,?,?,?,?,?,?,?,0)').bind(grant.id,grant.client_id,grant.user_sub,grant.resource,grant.scope,accessHash,refreshHash,expiry,grant.expires_at).run();
- await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(grant.access_hash??''),env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(accessHash,grant.user_sub,expiry)]);
+ const db=env.DB;
+ const issue='refreshHash' in source
+  ? db.prepare('UPDATE mcp_grants SET access_hash=?,refresh_hash=?,access_expires=? WHERE id=? AND refresh_hash=? AND revoked=0 AND expires_at>?').bind(accessHash,refreshHash,expiry,grant.id,source.refreshHash,now())
+  : db.prepare('INSERT INTO mcp_grants SELECT ?,?,?,?,?,?,?,?,?,0 WHERE EXISTS(SELECT 1 FROM mcp_authorizations WHERE id=? AND code_hash=? AND expires_at>?)').bind(grant.id,grant.client_id,grant.user_sub,grant.resource,grant.scope,accessHash,refreshHash,expiry,grant.expires_at,source.authorization.id,source.authorization.code_hash,now());
+ const issued='EXISTS(SELECT 1 FROM mcp_grants WHERE id=? AND access_hash=?)';
+ const consume='refreshHash' in source
+  ? db.prepare('DELETE FROM sessions WHERE token_hash=? AND '+issued).bind(grant.access_hash,grant.id,accessHash)
+  : db.prepare('DELETE FROM mcp_authorizations WHERE id=? AND '+issued).bind(source.authorization.id,grant.id,accessHash);
+ const results=await db.batch([issue,consume,db.prepare('INSERT INTO sessions SELECT ?,?,? WHERE '+issued).bind(accessHash,grant.user_sub,expiry,grant.id,accessHash)]);
+ if(!results[0].meta.changes)throw new ApiError(400,'invalid_grant');
  return response({access_token:access,token_type:'Bearer',expires_in:3600,refresh_token:refresh,scope:grant.scope,resource:grant.resource});
 }
 export async function mcpPrincipal(request:Request,env:Env):Promise<{user:User;scope:string;token:string}>{
@@ -78,13 +85,12 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
    const code=b.get('code')??'',verifier=b.get('code_verifier')??'';if(!hex.test(code)||!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier))throw new ApiError(400,'invalid_grant');
    const row=await env.DB.prepare('SELECT * FROM mcp_authorizations WHERE code_hash=? AND client_id=? AND redirect_uri=? AND resource=? AND expires_at>? AND user_sub IS NOT NULL').bind(await hash(code),client,b.get('redirect_uri')??'',MCP_RESOURCE,now()).first<Authorization>();
    if(!row||await pkce(verifier)!==row.challenge)throw new ApiError(400,'invalid_grant');
-   const taken=await env.DB.prepare('DELETE FROM mcp_authorizations WHERE id=? AND code_hash=? RETURNING id').bind(row.id,row.code_hash).first();if(!taken)throw new ApiError(400,'invalid_grant');
-   return tokens(env,{id:crypto.randomUUID(),client_id:client,user_sub:row.user_sub,resource:MCP_RESOURCE,scope:row.scope,expires_at:now()+30*86400} as Grant);
+   return tokens(env,{id:crypto.randomUUID(),client_id:client,user_sub:row.user_sub,resource:MCP_RESOURCE,scope:row.scope,expires_at:now()+30*86400} as Grant,{authorization:row});
   }
   if(b.get('grant_type')==='refresh_token'){
    const refresh=b.get('refresh_token')??'';if(!/^mcr_[a-f0-9]{64}$/.test(refresh))throw new ApiError(400,'invalid_grant');
    const row=await env.DB.prepare('SELECT g.* FROM mcp_grants g JOIN users u ON u.sub=g.user_sub WHERE refresh_hash=? AND client_id=? AND resource=? AND expires_at>? AND revoked=0 AND u.active=1').bind(await hash(refresh),client,MCP_RESOURCE,now()).first<Grant>();
-   if(!row)throw new ApiError(400,'invalid_grant');if(b.has('scope')&&b.get('scope')!==row.scope)throw new ApiError(400,'invalid_scope');return tokens(env,row,await hash(refresh));
+   if(!row)throw new ApiError(400,'invalid_grant');if(b.has('scope')&&b.get('scope')!==row.scope)throw new ApiError(400,'invalid_scope');return tokens(env,row,{refreshHash:await hash(refresh)});
   }
   throw new ApiError(400,'unsupported_grant_type');
  }

@@ -1,0 +1,6 @@
+ALTER TABLE mcp_script_creations ADD COLUMN workflow_generation INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE workflow_documents(project_id TEXT NOT NULL,document_id TEXT NOT NULL,stage TEXT NOT NULL CHECK(stage IN ('draft','review','preliminary','final')),workflow_version INTEGER NOT NULL,content_revision INTEGER NOT NULL,editors_json TEXT NOT NULL,event_sequence INTEGER NOT NULL,PRIMARY KEY(project_id,document_id));
+CREATE TABLE workflow_requests(project_id TEXT NOT NULL,document_id TEXT NOT NULL,id TEXT NOT NULL,actor_sub TEXT NOT NULL,status TEXT NOT NULL,payload TEXT NOT NULL,event_sequence INTEGER NOT NULL,PRIMARY KEY(project_id,document_id,id));
+CREATE TABLE workflow_events(project_id TEXT NOT NULL,document_id TEXT NOT NULL,sequence INTEGER NOT NULL,payload TEXT NOT NULL,PRIMARY KEY(project_id,document_id,sequence));
+CREATE TABLE workflow_publish_permits(project_id TEXT NOT NULL,document_id TEXT NOT NULL,token TEXT NOT NULL,workflow_version INTEGER NOT NULL,sha256 TEXT NOT NULL,expires_at INTEGER NOT NULL,actor_sub TEXT NOT NULL,session_hash TEXT NOT NULL, content_revision INTEGER NOT NULL DEFAULT 0, profile TEXT,PRIMARY KEY(project_id,document_id));
+CREATE TABLE workflow_project_rollout(project_id TEXT PRIMARY KEY REFERENCES projects(id),new_documents INTEGER NOT NULL CHECK(new_documents IN (0,1)),actor_sub TEXT NOT NULL,updated_at INTEGER NOT NULL);

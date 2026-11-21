@@ -8,7 +8,7 @@ test('pending registered chapter opens native collaboration without Drive and re
   await f.call('/v1/admin/projects/ensure-cheatguys',{});
   const project='c4ea7001-11f1-4111-8111-000000000001',document=crypto.randomUUID(),request=crypto.randomUUID();
   const draft=JSON.stringify({Id:document,Title:'Ensayo',Season:1,Episode:'01',Identity:{ProjectId:project,Episode:'01',Category:'Episode'},Characters:[],Scenes:[]});
-  f.db.prepare('INSERT INTO mcp_script_creations VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(project,request,document,'admin','Autor original','digest',draft,await hash(draft),1,'Episode','1',123);
+  f.db.prepare('INSERT INTO mcp_script_creations(project_id,request_id,document_id,actor_sub,actor_name,request_hash,draft,draft_hash,season,category,episode_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(project,request,document,'admin','Autor original','digest',draft,await hash(draft),1,'Episode','1',123);
   let replay=0,sockets=0;
   f.setRoom({connectorCreate:async(_m:unknown,id:string,_v:unknown,author:string,sub:string,at:number)=>{replay++;assert.equal(id,request);assert.equal(author,'Autor original');assert.equal(sub,'admin');assert.equal(at,123);},fetch:async()=>{sockets++;return Response.json({connected:true});}});
   f.oauthFailure(400);

@@ -10,6 +10,7 @@ static class ImportChecks
             var path=Path.Combine(folder,name+".docx");using var zip=ZipFile.Open(path,ZipArchiveMode.Create);using var writer=new StreamWriter(zip.CreateEntry("word/document.xml").Open());writer.Write("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>"+body+"</w:body></w:document>");return path;
         }
         string P(string text,string properties="")=>"<w:p>"+properties+"<w:r><w:t>"+text+"</w:t></w:r></w:p>";
+        string Style(string name)=>$"<w:pPr><w:pStyle w:val=\"{name}\"/></w:pPr>";
         var cast=new[]{new Character {Id="akane",Name="AKANE"}};
         var plain=Word("normal",P("Informe")+P("1.01 Presupuesto")+P("Texto común"));
         check(ImportReview.Analyze(plain,cast).Project==null,"un Word común no se convierte por una numeración casual");
@@ -50,11 +51,39 @@ static class ImportChecks
         var styled=Word("estilo-escena",P("01.01 INT. SALA — DÍA")+P("FIN DEL EPISODIO","<w:pPr><w:pStyle w:val=\"Scene\"/></w:pPr>"));
         var styledProject=ImportReview.Analyze(styled,cast).Project!;
         check(styledProject.Scenes.Count==1&&ScriptText.Lines(styledProject,cast).Last().Text=="FIN DEL EPISODIO","un cierre con estilo Scene conserva su texto sin contar otra escena ni desbordar la verificación Word");
-        var ages=Word("edad-repetida",P("INT. SALA — DÍA")+P("INVITADO JOVEN")+P("Primera frase.")+P("INVITADO JOVEN")+P("Segunda frase."));var agesProject=ImportReview.Analyze(ages,cast).Project!;
+        var ages=Word("edad-repetida",P("INT. SALA — DÍA")+P("INVITADO JOVEN")+P("Primera frase.",Style("Dialogue"))+P("INVITADO JOVEN")+P("Segunda frase.",Style("Dialogue")));var agesProject=ImportReview.Analyze(ages,cast).Project!;
         check(agesProject.Characters.Count==1&&agesProject.Scenes[0].Blocks.Count(b=>b.Kind==BlockKind.Dialogue)==2,"un personaje importado con sufijo de edad reutiliza su identidad sin duplicar IDs ni perder parlamentos");
         var extra=Word("minisodio",P("EX.01 INT. CASA — DÍA")+P("AKANE")+P("Hola.","<w:pPr><w:ind w:left=\"1440\" w:right=\"1440\"/></w:pPr>"));var extraAnalysis=ImportReview.Analyze(extra,cast);
         check(extraAnalysis.Project?.Scenes.Count==1&&extraAnalysis.Project.Scenes[0].Blocks[0].Kind==BlockKind.Dialogue&&extraAnalysis.Questions.Count==0,"minisodios EX y sangría heredada simétrica reconocen escena y diálogo conocido sin falsas dudas de formato");
         var repeated=Word("nombre-en-portada",P("AKANE")+P("Ficha de reparto")+P("INT. CASA — DÍA")+P("AKANE")+P("Hola.","<w:pPr><w:ind w:left=\"1440\" w:right=\"1440\"/></w:pPr>"));check(ImportReview.Analyze(repeated,cast).Questions.Count==0,"el nombre del personaje en portada no invalida el formato de sus parlamentos posteriores");
+        var visuals=Word("visuales",P("29.01 INT. ESTUDIO — DÍA")+
+            P("HUD DE AKANE — SOBREIMPRESIÓN SUBJETIVA")+P("TEXTO VISIBLE:")+P("PUNTOS",Style("VisibleText"))+
+            P("TEXTO VISIBLE:")+P("CONTINUAR",Style("VisibleText"))+P("FIN DEL HUD")+
+            P("AKANE",Style("Character"))+P("¿Seguimos?",Style("Dialogue"))+
+            P("INSERTO DE PANTALLA — MATERIAL DE ARCHIVO")+P("TEXTO VISIBLE:")+P("ARCHIVO 29",Style("VisibleText"))+P("FIN DEL INSERTO")+
+            P("RECURSO SUBJETIVO — ARCHIVO")+P("Una perspectiva distinta.",Style("Action"))+
+            P("TEXTO VISIBLE:")+P("SEÑAL",Style("VisibleText"))+P("REGRESO A LA ESCENA")+
+            P("HUD DE AKANE")+P("LECTURA INCOMPLETA",Style("VisibleText")));
+        var visual=ImportReview.Analyze(visuals,cast);
+        var blocks=visual.Project!.Scenes[0].Blocks;
+        check(blocks[0].Kind==BlockKind.Hud&&blocks[0].Text=="PUNTOS\nCONTINUAR"&&
+            blocks[0].SourceLines!.Count==6&&blocks[0].VisualHeader!.Contains("SUBJETIVA"),"HUD nativo conserva saltos, alcance y párrafos de origen");
+        check(blocks[1].Kind==BlockKind.Dialogue&&blocks[1].CharacterId=="akane"&&
+            blocks[2].Kind==BlockKind.Screen&&blocks[2].VisualHeader!.Contains("MATERIAL DE ARCHIVO"),"pantalla y HUD no absorben diálogo ni pierden material de archivo");
+        check(blocks[3].Kind==BlockKind.SequenceStart&&blocks[4].Kind==BlockKind.Action&&
+            blocks[5].Kind==BlockKind.Screen&&blocks[6].Kind==BlockKind.SequenceEnd,"subjetiva con varios bloques conserva límites y acción independiente");
+        check(visual.Questions.Any(q=>q.BlockId==blocks[^1].Id)&&visual.Project.SourceSha256?.Length==64,"caso ambiguo conserva evidencia y huella del Word");
+        var original=ProjectCodec.Clone(visual.Project);
+        visual.Project.Scenes[0].DisplayNumber="29.01A";
+        visual.Project.Characters.Add(cast[0]);
+        blocks[0].SourceLines=null;
+        blocks[0].Text+="\nLISTO";
+        var wire=SharedScript.Elements(visual.Project,true);
+        var reopened=SharedScript.Apply(original,wire);
+        check(reopened.Scenes[0].DisplayNumber=="29.01A"&&reopened.Characters.Single().Id=="akane"&&
+            ScriptText.Lines(reopened,reopened.Characters).Any(l=>l.Text=="PUNTOS\nCONTINUAR\nLISTO")&&
+            ScriptText.Lines(reopened,reopened.Characters).Any(l=>l.Text.Contains("SOBREIMPRESIÓN SUBJETIVA")),
+            "reapertura conserva numeración, catálogo y semántica del HUD después de editar");
         var search=new ScriptProject {Scenes=[new(){Blocks=[new(){Text="Uno uno UNO."}]}]};
         check(TextSearch.Find(search,"uno").Count==3&&TextSearch.Find(search,"uno",true).Count==1,"búsqueda controla mayúsculas y encuentra cada coincidencia");
         check(TextSearch.ReplaceAll(search,"uno","Dos")==3&&search.Scenes[0].Blocks[0].Text=="Dos Dos Dos.","reemplazo completo conserva puntuación");

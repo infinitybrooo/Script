@@ -15,6 +15,7 @@ const mockFor=(env:Env):typeof fetch=>(input,init)=>(env as Env&{FIXTURE_DRIVE:D
 export class McpGateway extends ProductionMcpGateway {
  override async fetch(request:Request){
   const result=await this.handle(request,mockFor(this.env));
+  if(request.headers.get('X-Fixture-Delay-Reply')==='true')await new Promise(resolve=>setTimeout(resolve,3000));
   const headers=new Headers(result.headers);headers.set('X-Fixture-Mcp-Execution','durable-object');
   return new Response(result.body,{status:result.status,headers});
  }

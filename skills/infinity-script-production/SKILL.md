@@ -19,6 +19,12 @@ Usa el complemento autenticado Infinity Script para que los cambios queden regis
 
 Las herramientas de creación, edición y revisión generan y guardan el editable y Word del mismo estado. No hace falta fabricar otro Word cuando el servidor ya entregó la pareja oficial. Una subida mediante un conector Drive ordinario no registra el episodio en Infinity Script.
 
+## Edición estructural
+
+Cuando el cliente exponga `get_script_schema`, consulta sus campos y tipos nativos y lee las bases vigentes con `read_script`. Usa `preview_script_patch` para reunir texto, propiedades, bloques, escenas y personajes en una intervención. Usa `preview_import_normalization` para fragmentos de HUD, pantalla y subjetiva. Recorre todas las páginas, coteja el texto y aplica la vista previa autorizada con `apply_script_patch` y un UUID de solicitud. Una corrección técnica no concede aprobación creativa.
+
+Si se pierde la respuesta, consulta `batch_operation_status` con el mismo UUID. Si ya se registró y Drive está pendiente, usa `save_script`. Relee ante conflicto. `get_script_history` y `restore_script_change` permiten recuperar contenido previo y preparar una reversión que respete los cambios posteriores.
+
 ## Identidad y contenido
 
 Conserva `Id` del documento, `Scene.Id`, `ScriptBlock.Id` y los IDs de personajes que existan. Genera UUID nuevos solo para elementos nuevos sin identificador. `SchemaVersion=5`; el campo nativo del documento es `Id`, no un campo inventado `DocumentId`.

@@ -29,11 +29,12 @@ public static class DocxImporter
             return new SourceParagraph(text.ToString(),properties?.Element(W+"pStyle")?.Attribute(W+"val")?.Value??"Normal",Number("left"),Number("right"));
         }).ToList();
     }
-    public static bool IsScene(string text)=>Regex.IsMatch(text,@"^(?:(?:\d+|EX)\.\d+\s+)?(?:INT\.|EXT\.|INT\./EXT\.|I/E\.)\s",RegexOptions.IgnoreCase);
+    static readonly Regex SceneLine=new(@"^(?:(?<number>[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*)(?:\s+·\s+|(?<=\d)\s+))?(?<heading>(?:INT\./EXT\.|INT\.|EXT\.|I/E\.)\s.+)$",RegexOptions.IgnoreCase|RegexOptions.Singleline);
+    public static bool IsScene(string text)=>SceneLine.IsMatch(text);
     static bool IsCue(SourceParagraph p)=>p.Style=="Character"||(p.Left==2880&&p.Right==0);
     static bool IsDialogue(SourceParagraph p)=>p.Style=="Dialogue"||(p.Left==1440&&p.Right is 1440 or 2160);
     static bool IsParenthetical(SourceParagraph p)=>p.Style=="Parenthetical"||(p.Left==2160&&p.Right>=2160);
-    static bool LooksLikeCue(string text)=>!new[]{"FIN DEL","HUD DE","RECURSO SUBJETIVO","INSERTO DE","SONIDO","TEXTO VISIBLE","RÓTULO","CORTE","FUNDIDO"}.Any(prefix=>text.StartsWith(prefix,StringComparison.Ordinal))&&Regex.IsMatch(text,@"^[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9 ]{1,48}(?:\s*\((?:V\.O\.|O\.S\.)\))?$");
+    static bool LooksLikeCue(string text)=>!new[]{"FIN ","HUD","RECURSO SUBJETIVO","SUBJETIVA","INSERTO","SONIDO","TEXTO VISIBLE","RÓTULO","CORTE","FUNDIDO","SOBREIMPRESIÓN","MATERIAL DE ARCHIVO"}.Any(prefix=>text.StartsWith(prefix,StringComparison.Ordinal))&&Regex.IsMatch(text,@"^[A-ZÁÉÍÓÚÜÑ][A-ZÁÉÍÓÚÜÑ0-9 ]{1,48}(?:\s*\((?:V\.O\.|O\.S\.)\))?$");
     public static ScriptProject Import(string path,IEnumerable<Character> baseCharacters)
     {
         var paragraphs=ReadParagraphs(path);var catalog=baseCharacters.ToList();
@@ -47,38 +48,68 @@ public static class DocxImporter
         for(var i=firstScene;i<paragraphs.Count;i++)
         {
             var paragraph=paragraphs[i];var text=paragraph.Text;
-            var heading=Regex.Match(text,@"^((?:\d+|EX)\.\d+)\s+(.+)$",RegexOptions.Singleline|RegexOptions.IgnoreCase);
-            if(IsScene(text))
-            {scene=new Scene {Heading=heading.Success?heading.Groups[2].Value:text,SourceHeading=text};project.Scenes.Add(scene);continue;}
+            var heading=SceneLine.Match(text);
+            if(heading.Success)
+            {
+                var number=heading.Groups["number"].Value;
+                scene=new Scene {Heading=heading.Groups["heading"].Value,SourceHeading=text,
+                    DisplayNumber=number.Length>0&&!Regex.IsMatch(number,@"^(?:(?:\d+|EX)\.)?\d+$",RegexOptions.IgnoreCase)?number:null};
+                project.Scenes.Add(scene);
+                continue;
+            }
             if(scene==null)throw new InvalidDataException("Contenido sin escena de origen.");
-            if(IsCue(paragraph)||LooksLikeCue(text)||catalog.Any(c=>c.Name.Equals(Regex.Replace(text,@"\s*\([^)]*\)\s*$", "").Trim(),StringComparison.OrdinalIgnoreCase)))
+            var visualStyle=VisualImport.Style(paragraph);
+            var afterCue=i+1;
+            if(afterCue<paragraphs.Count&&IsParenthetical(paragraphs[afterCue]))afterCue++;
+            string BareName(string cue)=>Regex.Replace(cue,@"\s*\([^)]*\)\s*$","").Trim();
+            var name= BareName(text);
+            var identity=Regex.Replace(name,@"\s+(NIÑA|NIÑO|JOVEN)$","",RegexOptions.IgnoreCase);
+            var known=catalog.Concat(project.Characters).FirstOrDefault(c=>c.Name.Equals(identity,StringComparison.OrdinalIgnoreCase));
+            var explicitCue=IsCue(paragraph);
+            var written=text.EndsWith("(MENSAJE ESCRITO)",StringComparison.OrdinalIgnoreCase);
+            var validBody=afterCue<paragraphs.Count&&!IsScene(paragraphs[afterCue].Text)&&
+                (IsDialogue(paragraphs[afterCue]) || explicitCue && written && VisualImport.Style(paragraphs[afterCue])=="VisibleText");
+            if(visualStyle==null && (explicitCue || (known!=null||LooksLikeCue(text))&&validBody))
             {
                 var source=new List<PrintLine>{new("Character",text)};var parens="";
                 if(i+1<paragraphs.Count&&IsParenthetical(paragraphs[i+1])){i++;parens=paragraphs[i].Text;source.Add(new("Parenthetical",parens));}
-                if(i+1<paragraphs.Count&&(IsDialogue(paragraphs[i+1])||(!IsCue(paragraph)&&!IsScene(paragraphs[i+1].Text)&&paragraphs[i+1].Left==0&&paragraphs[i+1].Text.Length>0)))
+                if(validBody)
                 {
-                    i++;var speech=paragraphs[i].Text;source.Add(new("Dialogue",speech));
-                    var name=Regex.Replace(text,@"\s*\([^)]*\)\s*$","").Trim();
-                    var identity=Regex.Replace(name,@"\s+(NIÑA|NIÑO|JOVEN)$","",RegexOptions.IgnoreCase);
+                    i++;var speech=paragraphs[i].Text;source.Add(new(written&&VisualImport.Style(paragraphs[i])=="VisibleText"?"VisibleText":"Dialogue",speech));
                     var importedId="imported:"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..12];
-                    var character=catalog.Concat(project.Characters).FirstOrDefault(c=>c.Name.Equals(identity,StringComparison.OrdinalIgnoreCase)||c.Id==importedId);
+                    var character=known??project.Characters.FirstOrDefault(c=>c.Id==importedId);
                     if(character==null)
                     {character=new Character {Id=importedId,Name=identity,FullName=name};project.Characters.Add(character);}
-                    var mode=text.Contains("(V.O.)")?VoiceMode.VoiceOver:text.Contains("(O.S.)")?VoiceMode.OffScreen:VoiceMode.Spoken;
+                    var mode=Enum.GetValues<VoiceMode>().Where(m=>m!=VoiceMode.Spoken)
+                      .FirstOrDefault(m=>text.EndsWith("("+ScriptText.ModeLabel(m)+")",StringComparison.OrdinalIgnoreCase));
                     scene.Blocks.Add(new ScriptBlock {Kind=BlockKind.Dialogue,CharacterId=character.Id,Mode=mode,Text=speech,Parenthetical=parens.Trim().Trim('(',')'),SpeakerCue=text,SourceLines=source});
                 }
                 else {scene.Blocks.Add(new ScriptBlock {Kind=BlockKind.Imported,Text=string.Join('\n',source.Select(l=>l.Text)),SourceLines=source});project.ImportWarnings.Add($"Encabezado sin parlamento en párrafo {i+1}: {text}");}
                 continue;
             }
-            string style=IsDialogue(paragraph)?"Dialogue":IsParenthetical(paragraph)?"Parenthetical":paragraph.Style;
+            // A label binds the next unstyled line only within an explicit visual opening.
+            if(visualStyle==null&&(paragraph.Style is "Normal" or "")&&scene.Blocks.LastOrDefault() is {ExportStyle:"VisibleLabel"}&&
+                !string.IsNullOrWhiteSpace(text)&&!IsDialogue(paragraph)&&!IsParenthetical(paragraph)&&
+                scene.Blocks.FindLast(b=>b.Kind==BlockKind.Imported&&(b.ExportStyle is "ScreenHeader" or "ScreenEnd")) is {ExportStyle:"ScreenHeader"})
+                visualStyle="VisibleText";
+            var style=visualStyle??(IsDialogue(paragraph)?"Dialogue":IsParenthetical(paragraph)?"Parenthetical":paragraph.Style);
             if(!ProjectCodec.AllowedStyles.Contains(style))
+                style=text.StartsWith("CORTE ",StringComparison.OrdinalIgnoreCase)||text.StartsWith("FUNDIDO ",StringComparison.OrdinalIgnoreCase)?"Transition":"Action";
+            var kind=style=="Transition"?BlockKind.Transition:style=="Action"?BlockKind.Action:BlockKind.Imported;
+            if(kind==BlockKind.Action&&LooksLikeCue(text)&&(paragraph.Style is "Normal" or "")&&i+1<paragraphs.Count&&
+               !IsScene(paragraphs[i+1].Text)&&!IsCue(paragraphs[i+1])&&!IsDialogue(paragraphs[i+1])&&
+               !IsParenthetical(paragraphs[i+1])&&!LooksLikeCue(paragraphs[i+1].Text)&&
+               VisualImport.Style(paragraphs[i+1])==null&&paragraphs[i+1].Text.Length>0)
             {
-                style=text.StartsWith("TEXTO VISIBLE")?"VisibleLabel":paragraph.Left==360&&paragraph.Right==360?"VisibleText":text.StartsWith("FIN DEL")?"ScreenEnd":text.StartsWith("HUD DE ")||text.StartsWith("INSERTO DE ")||text.StartsWith("RECURSO SUBJETIVO")||text.StartsWith("RÓTULO")?"ScreenHeader":text.StartsWith("CORTE ")||text.StartsWith("FUNDIDO ")?"Transition":"Action";
+                var second=paragraphs[++i].Text;
+                scene.Blocks.Add(new ScriptBlock {Kind=BlockKind.Imported,Text=text+"\n"+second,SourceLines=[new("Character",text),new("Action",second)]});
+                continue;
             }
-            scene.Blocks.Add(new ScriptBlock {Kind=style=="Action"?BlockKind.Action:BlockKind.Imported,Text=text,ExportStyle=style,SourceLines=[new(style,text)]});
+            scene.Blocks.Add(new ScriptBlock {Kind=kind,Text=text,ExportStyle=style,SourceLines=[new(style,text)]});
         }
         if(project.Scenes.Count==0)throw new InvalidDataException("El documento no contiene escenas utilizables.");
         project.Status="Importado de Word · Clasificación técnica pendiente de aprobación";
+        VisualImport.Normalize(project);
         var expected=paragraphs.Skip(firstScene).Select(p=>p.Text).ToArray();
         // A body paragraph can retain Word's Scene style without being a location heading.
         // Replace only each real scene's leading heading in the preservation check.

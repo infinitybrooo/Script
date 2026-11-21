@@ -40,6 +40,7 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "rules": [{"type":"Data","globs":["**/*.ttf"],"fallthrough":true}],
   "workers_dev": true,
   "preview_urls": false,
   "observability": {

@@ -21,6 +21,7 @@ public static class ImportReview
                 if(cueIndex>=0)sourceCursor=cueIndex+source.Count;
                 if(block.Kind==BlockKind.Dialogue&&project.Characters.Any(c=>c.Id==block.CharacterId))reason="El personaje del parlamento no figura en el catálogo incorporado.";
                 else if(block.Kind==BlockKind.Dialogue&&cueIndex>=0&&paragraphs[cueIndex].Style!="Character"&&paragraphs[cueIndex].Left!=2880&&!LegacyCue(cueIndex))reason="El encabezado parece un personaje, pero no utiliza el formato de diálogo esperado.";
+                else if(VisualImport.IsFragment(block))reason="Recurso visual ambiguo: revisa los delimitadores, las etiquetas y el alcance antes de clasificarlo.";
                 else if(block.Kind==BlockKind.Imported&&source.Any(l=>l.Style is "Character" or "Dialogue" or "Parenthetical"))reason="Texto con formato de parlamento o acotación sin una relación clara con su personaje.";
                 else if(block.Kind==BlockKind.Action&&Regex.IsMatch(block.Text,@"^\s*(?:[¿¡]|[—-]\s+|\([^)]*\)\s*$)"))reason="Este texto podría ser diálogo o una acotación; confirma su función.";
                 if(reason!=null)questions.Add(new(block.Id,reason,scene.Heading,string.Join('\n',source.Select(l=>l.Text))));
