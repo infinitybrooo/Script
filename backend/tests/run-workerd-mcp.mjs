@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
+import {dirname,join} from 'node:path';
 import WebSocket from 'ws';
 import {unzipSync,strFromU8} from 'fflate';
 import {structuralChecks} from './structural-mcp-fixture.mjs';
@@ -136,5 +137,10 @@ for(const startScene of [0,5,20,39]){const page=await call('read_script',{projec
 const repeatedSave=await call('save_script',{projectId,documentId:largeCreated.value.documentId});assert.equal(repeatedSave.value.hash,largeCreated.value.hash);assert.equal(repeatedSave.value.alreadySaved,true);
 results.push('PASS 40 scenes / 2160 synthetic blocks create, paginated reads and repeated save retain verified hash');
 await structuralChecks({call,origin,catalog,projectId,fresh,results,secondToken});
-writeFileSync(process.argv[2]??'mcp-results.txt',results.join('\n')+'\nRESULT '+results.length+' checks passed (local workerd, mocked Google/Drive)\n');console.log(results.join('\n'));
+const initialize=await fetch(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'initialize'})});
+assert.equal(initialize.status,200);
+const {serverInfo}= (await initialize.json()).result;
+const reportPath=process.argv[2]??'mcp-results.txt';
+writeFileSync(join(dirname(reportPath),'mcp-discovery.json'),JSON.stringify({version:serverInfo.version,tools:catalog},null,2)+'\n');
+writeFileSync(reportPath,results.join('\n')+'\nRESULT '+results.length+' checks passed (local workerd, mocked Google/Drive)\n');console.log(results.join('\n'));
 } finally { socket.close(); }
