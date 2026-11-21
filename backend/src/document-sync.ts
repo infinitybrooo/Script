@@ -47,6 +47,8 @@ export async function documentSync(request:Request,env:Env,user:User,path:string
   const details=()=>env.DB.prepare('INSERT INTO document_details VALUES(?,?,?,?,?) ON CONFLICT(project_id,document_id) DO UPDATE SET hash=excluded.hash,episode=excluded.episode,category=excluded.category').bind(project,id,digest,episode,category);
   const previous=await env.DB.prepare('SELECT * FROM api_documents WHERE project_id=? AND document_id=?').bind(project,id).first<any>();if(previous?.hash===digest&&!final){await details().run();await confirm();return response({...previous,episode,category});}
   if(!room&&(previous?.hash??(await pendingCreation(env,project,id))?.draft_hash??'')!==(base??''))throw new ApiError(409,'document_conflict');
+  if(!room&&previous&&env.SCRIPT_ROOMS&&await env.SCRIPT_ROOMS.getByName(project+':'+id).structuralFingerprintRequired(member))
+   throw new ApiError(409,'shared_fingerprint_required');
   const token=await driveAccess(env,http);const drive=new DriveFolders(token,http);
   const attempts=final?'production_delivery_attempts':'api_document_attempts',attemptKey=deliveryKey??digest,keyColumn=final?'delivery_key':'hash';
   let attempt=await env.DB.prepare(`SELECT * FROM ${attempts} WHERE project_id=? AND document_id=? AND ${keyColumn}=?`).bind(project,id,attemptKey).first<any>();

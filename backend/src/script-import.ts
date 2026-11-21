@@ -1,10 +1,10 @@
 import {ApiError} from './security';
 import {validateElements} from './script-model';
 import {scriptElements,type Script} from './mcp-documents';
-const uuid=/^(?!00000000-0000-0000-0000-000000000000$)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const kinds=['Action','Dialogue','Hud','Subjective','Screen','ObjectText','Sound','Note','Imported','Transition','SequenceStart','SequenceEnd','Camera'];
-const modes=['Spoken','VoiceOver','OffScreen','Phone','AudibleThought','Singing','Written'];
-const styles=['Scene','Action','Character','Parenthetical','Dialogue','ScreenHeader','VisibleLabel','VisibleText','ScreenEnd','Transition'];
+export const uuid=/^(?!00000000-0000-0000-0000-000000000000$)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+export const kinds=['Action','Dialogue','Hud','Subjective','Screen','ObjectText','Sound','Note','Imported','Transition','SequenceStart','SequenceEnd','Camera'];
+export const modes=['Spoken','VoiceOver','OffScreen','Phone','AudibleThought','Singing','Written'];
+export const styles=['Scene','Action','Character','Parenthetical','Dialogue','ScreenHeader','VisibleLabel','VisibleText','ScreenEnd','Transition'];
 function text(v:unknown,max=40000){return typeof v==='string'&&v.length<=max;}
 export function validateImportedRevision(raw:unknown,existing:Script,project:string,document:string,creation=false){
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>1800000)throw new ApiError(400,'invalid_revision');
@@ -17,8 +17,8 @@ export function validateImportedRevision(raw:unknown,existing:Script,project:str
   !(creation&&d.SourceFileName==null&&d.SourceSha256==null)&&(!text(d.SourceFileName,250)||!(/^[a-f0-9]{64}$/i.test(d.SourceSha256)))||!text(d.Status,10000)||!Array.isArray(d.ImportWarnings)||d.ImportWarnings.some((w:unknown)=>!text(w,10000)))throw new ApiError(400,'invalid_revision');
  const ids=new Set<string>([d.Id]),characters=new Set<string>();
  for(const c of d.Characters){if(!c||!text(c.Id,100)||!c.Id||characters.has(c.Id)||!text(c.Name,100)||!text(c.FullName,250)||!(/^#[a-fA-F0-9]{6}$/.test(c.AccentColor))||c.ReferenceImageBase64!=null&&!text(c.ReferenceImageBase64,2000000)||c.ProfileFields==null||typeof c.ProfileFields!=='object'||Array.isArray(c.ProfileFields)||Object.entries(c.ProfileFields).some(([k,v])=>!text(k,100)||!text(v,2000000)))throw new ApiError(400,'invalid_characters');characters.add(c.Id);}
- for(const s of d.Scenes){if(!s||!uuid.test(s.Id)||ids.has(s.Id)||!text(s.Heading,2000)||s.SourceHeading!=null&&!text(s.SourceHeading,2000)||!Array.isArray(s.Blocks))throw new ApiError(400,'invalid_scenes');ids.add(s.Id);
-  for(const b of s.Blocks){if(!b||!uuid.test(b.Id)||ids.has(b.Id)||!kinds.includes(b.Kind)||!modes.includes(b.Mode)||!styles.includes(b.ExportStyle)||!text(b.Text)||!text(b.Cue)||!text(b.Parenthetical)||b.SpeakerCue!=null&&!text(b.SpeakerCue,2000)||b.CharacterId!=null&&!characters.has(b.CharacterId)||b.SourceLines!=null&&(!Array.isArray(b.SourceLines)||b.SourceLines.some((l:any)=>!l||!styles.includes(l.Style)||!text(l.Text))))throw new ApiError(400,'invalid_blocks');ids.add(b.Id);}
+ for(const s of d.Scenes){if(!s||!uuid.test(s.Id)||ids.has(s.Id)||!text(s.Heading,2000)||s.SourceHeading!=null&&!text(s.SourceHeading,2000)||s.DisplayNumber!=null&&(!text(s.DisplayNumber,40)||!/^[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*$/u.test(s.DisplayNumber))||!Array.isArray(s.Blocks))throw new ApiError(400,'invalid_scenes');ids.add(s.Id);
+  for(const b of s.Blocks){if(!b||!uuid.test(b.Id)||ids.has(b.Id)||!kinds.includes(b.Kind)||!modes.includes(b.Mode)||!styles.includes(b.ExportStyle)||!text(b.Text)||!text(b.Cue)||!text(b.Parenthetical)||b.SpeakerCue!=null&&!text(b.SpeakerCue,2000)||['VisualHeader','VisualEnd','VisualLabel'].some(k=>b[k]!=null&&!text(b[k]))||b.CharacterId!=null&&!characters.has(b.CharacterId)||b.SourceLines!=null&&(!Array.isArray(b.SourceLines)||b.SourceLines.some((l:any)=>!l||!styles.includes(l.Style)||!text(l.Text))))throw new ApiError(400,'invalid_blocks');ids.add(b.Id);}
  }
  const values=scriptElements(d);if(!validateElements(values))throw new ApiError(400,'revision_too_large');
  // Imported content may add characters but cannot overwrite existing production profiles.

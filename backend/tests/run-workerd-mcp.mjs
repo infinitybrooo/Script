@@ -4,6 +4,7 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {randomUUID,createHash} from 'node:crypto';
 import WebSocket from 'ws';
 import {unzipSync,strFromU8} from 'fflate';
+import {structuralChecks} from './structural-mcp-fixture.mjs';
 const origin=process.env.INFINITY_TEST_ORIGIN??'http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
 const projectId=doc.Identity.ProjectId,documentId=doc.Id,results=[],migrations=new URL('../migrations/',import.meta.url);
 const schema=readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync(new URL(f,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
@@ -134,5 +135,6 @@ const largeCreated=await call('create_script',{projectId,requestId:randomUUID(),
 for(const startScene of [0,5,20,39]){const page=await call('read_script',{projectId,documentId:largeCreated.value.documentId,startScene,sceneCount:1});assert.equal(page.value.totalScenes,40);assert.equal(page.value.scenes.length,1);assert.equal(page.value.scenes[0].Blocks.length,54);assert.equal(page.value.guardadoDrive,true);}
 const repeatedSave=await call('save_script',{projectId,documentId:largeCreated.value.documentId});assert.equal(repeatedSave.value.hash,largeCreated.value.hash);assert.equal(repeatedSave.value.alreadySaved,true);
 results.push('PASS 40 scenes / 2160 synthetic blocks create, paginated reads and repeated save retain verified hash');
+await structuralChecks({call,origin,catalog,projectId,fresh,results,secondToken});
 writeFileSync(process.argv[2]??'mcp-results.txt',results.join('\n')+'\nRESULT '+results.length+' checks passed (local workerd, mocked Google/Drive)\n');console.log(results.join('\n'));
 } finally { socket.close(); }

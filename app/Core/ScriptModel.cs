@@ -33,6 +33,12 @@ public sealed class ScriptBlock
     public string Cue { get; set; } = "";
     public string? SpeakerCue { get; set; }
     public string ExportStyle { get; set; } = "Action";
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? VisualHeader { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? VisualEnd { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? VisualLabel { get; set; }
     public List<PrintLine>? SourceLines { get; set; }
 }
 public sealed class Scene
@@ -40,6 +46,8 @@ public sealed class Scene
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Heading { get; set; } = "INT. [LUGAR] — [MOMENTO]";
     public string? SourceHeading { get; set; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string? DisplayNumber { get; set; }
     public List<ScriptBlock> Blocks { get; set; } = [];
 }
 public sealed class ScriptProject
@@ -88,10 +96,10 @@ public static class ProjectCodec
             throw new InvalidDataException("El catálogo local no es válido.");
         foreach (var scene in p.Scenes)
         {
-            if (scene is null || scene.Id == Guid.Empty || !ids.Add(scene.Id) || scene.Heading is null || scene.Blocks is null || scene.Blocks.Count > 100000)
+            if (scene is null || scene.Id == Guid.Empty || !ids.Add(scene.Id) || scene.Heading is null || (scene.DisplayNumber is {} number && (number.Length>40||!Regex.IsMatch(number,@"^[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*$"))) || scene.Blocks is null || scene.Blocks.Count > 100000)
                 throw new InvalidDataException("Una escena no es válida o contiene IDs duplicados.");
             foreach (var block in scene.Blocks)
-                if (block is null || block.Id == Guid.Empty || !ids.Add(block.Id) || block.Text is null || block.Cue is null || block.Parenthetical is null || block.Text.Length > 2000000 || !Enum.IsDefined(block.Kind) || !Enum.IsDefined(block.Mode) || (block.SourceLines?.Any(l=>l is null||l.Text is null||!AllowedStyles.Contains(l.Style))??false)||!AllowedStyles.Contains(block.ExportStyle))
+                if (block is null || block.Id == Guid.Empty || !ids.Add(block.Id) || block.Text is null || block.Cue is null || block.Parenthetical is null || block.Text.Length > 2000000 || (block.VisualHeader?.Length>40000 || block.VisualEnd?.Length>40000 || block.VisualLabel?.Length>40000) || !Enum.IsDefined(block.Kind) || !Enum.IsDefined(block.Mode) || (block.SourceLines?.Any(l=>l is null||l.Text is null||!AllowedStyles.Contains(l.Style))??false)||!AllowedStyles.Contains(block.ExportStyle))
                     throw new InvalidDataException("Un bloque no es válido o contiene IDs duplicados.");
         }
         return p;
@@ -154,9 +162,9 @@ public static class ScriptText
         :$"Temporada {p.Season} · Episodio {p.Episode}";
     public static string Heading(ScriptProject project,int index)
     {
-        var scene=project.Scenes[index];var number=project.Identity is {Episode:""}?$"{index+1+project.SceneNumberOffset:00}":$"{project.Episode}.{index+1+project.SceneNumberOffset:00}";
-        return scene.SourceHeading is { } original&&Regex.IsMatch(original,@"^\d+\.\d+\s+")
-            ?Regex.Replace(original,@"^\d+\.\d+",number):$"{number} · {scene.Heading}";
+        var scene=project.Scenes[index];var number=scene.DisplayNumber??(project.Identity is {Episode:""}?$"{index+1+project.SceneNumberOffset:00}":$"{project.Episode}.{index+1+project.SceneNumberOffset:00}");
+        return scene.SourceHeading is { } original&&Regex.IsMatch(original,@"^(?:\d+|EX)\.\d+\s+")
+            ?Regex.Replace(original,@"^(?:\d+|EX)\.\d+",number):$"{number} · {scene.Heading}";
     }
     public static string ModeLabel(VoiceMode mode) => mode switch
     {
@@ -182,16 +190,20 @@ public static class ScriptText
                         if (!string.IsNullOrWhiteSpace(b.Parenthetical)) result.Add(new("Parenthetical", "(" + b.Parenthetical.Trim().Trim('(', ')') + ")"));
                         result.Add(new(b.Mode == VoiceMode.Written ? "VisibleText" : "Dialogue", b.Text)); break;
                     case BlockKind.Hud:
-                        result.Add(new("ScreenHeader", p.Season == 3 ? "HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA" : "HUD DE AKANE — SOBREIMPRESIÓN"));
+                        result.Add(new("ScreenHeader", b.VisualHeader ?? (p.Season == 3 ? "HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA" : "HUD DE AKANE — SOBREIMPRESIÓN")));
                         if (!string.IsNullOrWhiteSpace(b.Cue)) result.Add(new("Action", b.Cue));
-                        result.Add(new("VisibleLabel", "TEXTO VISIBLE:")); result.Add(new("VisibleText", b.Text)); result.Add(new("ScreenEnd", "FIN DEL HUD")); break;
+                        if(b.VisualLabel!="")result.Add(new("VisibleLabel", b.VisualLabel??"TEXTO VISIBLE:"));
+                        result.Add(new("VisibleText", b.Text)); result.Add(new("ScreenEnd", b.VisualEnd??"FIN DEL HUD")); break;
                     case BlockKind.Subjective:
-                        result.Add(new("ScreenHeader", "SUBJETIVA DE " + person));
-                        result.Add(new("Action", b.Text)); result.Add(new("ScreenEnd", "REGRESO A LA ESCENA")); break;
+                        result.Add(new("ScreenHeader", b.VisualHeader??"SUBJETIVA DE " + person));
+                        if(!string.IsNullOrWhiteSpace(b.Cue))result.Add(new("Action", b.Cue));
+                        if(b.VisualLabel is {Length:>0})result.Add(new("VisibleLabel", b.VisualLabel));
+                        result.Add(new(b.ExportStyle=="VisibleText"?"VisibleText":"Action", b.Text)); result.Add(new("ScreenEnd", b.VisualEnd??"REGRESO A LA ESCENA")); break;
                     case BlockKind.Screen:
                     case BlockKind.ObjectText:
-                        result.Add(new("ScreenHeader", (b.Kind == BlockKind.Screen ? "INSERTO DE PANTALLA — " : "INSERTO DE OBJETO — ") + (string.IsNullOrWhiteSpace(b.Cue) ? "[SOPORTE POR DEFINIR]" : b.Cue)));
-                        result.Add(new("VisibleLabel", "TEXTO VISIBLE:")); result.Add(new("VisibleText", b.Text)); result.Add(new("ScreenEnd", "FIN DEL INSERTO")); break;
+                        if(b.VisualHeader!="")result.Add(new("ScreenHeader", b.VisualHeader??(b.Kind == BlockKind.Screen ? "INSERTO DE PANTALLA — " : "INSERTO DE OBJETO — ") + (string.IsNullOrWhiteSpace(b.Cue) ? "[SOPORTE POR DEFINIR]" : b.Cue)));
+                        if(b.VisualLabel!="")result.Add(new("VisibleLabel", b.VisualLabel??"TEXTO VISIBLE:"));
+                        result.Add(new("VisibleText", b.Text)); if(b.VisualEnd!="")result.Add(new("ScreenEnd", b.VisualEnd??"FIN DEL INSERTO")); break;
                     case BlockKind.Transition: result.Add(new("Transition",b.Text));break;
                     case BlockKind.SequenceStart: result.Add(new("ScreenHeader",b.Text));break;
                     case BlockKind.SequenceEnd: result.Add(new("ScreenEnd",b.Text));break;

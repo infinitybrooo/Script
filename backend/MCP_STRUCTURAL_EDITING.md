@@ -1,0 +1,102 @@
+# Edición estructural de Infinity Script MCP 1.8.0
+
+El servidor presenta el catálogo nuevo en `initialize` y `tools/list`. La edición usa la sala colaborativa del documento y publica la pareja oficial `.cgs.json` y `.docx` con el mecanismo de Drive existente.
+
+## Flujo de trabajo
+
+1. Usa `studio_projects` y `studio_episodes` para obtener `projectId` y `documentId`. Lee el capítulo con `read_script`. Usa su `hash` y `fingerprint` como `expectedHash` y `expectedFingerprint`.
+2. Llama a `preview_script_patch` con todas las operaciones de la intervención, o utiliza la herramienta especializada correspondiente. Recorre todas las páginas de la vista previa. Coteja especialmente IDs, texto literal, líneas de origen que saldrán de la estructura activa y referencias de personajes. La vista previa puede incluir IDs generados que se conservarán al aplicar.
+3. Usa `apply_script_patch` con el `previewId` y un `requestId` UUID nuevo para la intervención. Si la solicitud del autor ya autoriza la corrección, esa autorización basta para ejecutar el parche dentro de su alcance. La actualización técnica no cambia el estado editorial.
+4. Tras un timeout, consulta `batch_operation_status` con el mismo `requestId` o reenvía exactamente los mismos argumentos de aplicación. Tras `changeRegistered: true` y `guardadoDrive: false`, reintenta `save_script` sobre el mismo documento. Ante un conflicto de base, relee y crea una nueva vista previa. Las versiones canónicas y los archivos de origen se conservan.
+
+El servidor comprueba el rol efectivo, el alcance OAuth `scripts:write` y la política de etapas de la sala. En capítulos incorporados, lee `workflow.workflow.version` desde `read_script` y envíalo como `expectedWorkflowVersion` al previsualizar. La aplicación vuelve a comprobar esa versión, los permisos y la base dentro de la transacción. Si cambia la etapa, prepara una nueva vista previa. En capítulos sin incorporar, omite ese campo o usa `null`. Un parche conserva la etapa de aprobación y avanza la revisión de contenido.
+
+## Herramientas y argumentos
+
+El prefijo común de las vistas previas es `projectId`, `documentId`, `expectedHash`, `expectedFingerprint` y, cuando corresponda, `expectedWorkflowVersion`. Los identificadores de escena y bloque son UUID. Los personajes conservan los identificadores de cadena del catálogo existente. Las posiciones son cero-indexadas dentro del documento o de la escena.
+
+| Herramienta | Argumentos adicionales y resultado |
+| --- | --- |
+| `get_script_schema` | Sin argumentos. Devuelve los tipos, modalidades, estilos, campos, operaciones, reglas y límites del esquema nativo 5. |
+| `edit_block_properties` | `operation: {"blockId":"UUID","fields":{"Kind":"Screen","ExportStyle":"VisibleText","Text":"CONTINUAR"},"clear":["SourceLines"]}`. `clear` es explícito al descartar líneas de origen, notas de voz o propiedades incompatibles. Se mantienen en la vista previa y el historial. Cambiar personaje o modalidad exige retirar o actualizar cualquier indicación de hablante explícita. |
+| `insert_script_blocks` | `operation: {"anchorId":"UUID","position":"after","blocks":[{"Kind":"Action","Text":"La puerta se abre."}]}`. También admite `sceneId` con `start` o `end`, incluida una escena nueva. Se conservan los `Id` suministrados y se generan los ausentes. |
+| `delete_script_blocks` | `operation: {"blockIds":["UUID"]}`. Identifica los bloques retirados con su contenido y posición originales. |
+| `merge_script_blocks` | `operation: {"blockIds":["UUID A","UUID B"],"primaryId":"UUID A","separator":"\n","fields":{"Kind":"Screen","ExportStyle":"VisibleText"},"clear":["SourceLines"]}`. Acepta `text` **o** `separator`. Los bloques deben ser contiguos y estar indicados en su orden actual. |
+| `split_script_block` | `operation: {"blockId":"UUID","offsets":[8,17]}` o `{"blockId":"UUID","parts":[{"fields":{"Text":"Primera."}},{"Id":"UUID nuevo","fields":{"Text":" Segunda."}}]}`. Los desplazamientos son índices UTF-16 estrictamente ascendentes. El primer fragmento conserva el ID original. Con fragmentos explícitos, declara `clear: ["SourceLines"]` en cada parte si el bloque tenía líneas de origen. |
+| `move_script_blocks` | `operation: {"blockIds":["UUID"],"anchorId":"UUID","position":"before"}`. También admite `sceneId` y `start` o `end`. El orden de IDs indica el orden final. |
+| `edit_script_scenes` | `operations` admite `createScene`, `editScene`, `moveScene`, `splitScene`, `mergeScenes` y `deleteScene`. `heading` cambia el encabezado. `displayNumber` controla la numeración visible y `null` restaura la numeración automática. `anchorSceneId` y `position` controlan el orden. La división usa `atBlockId` como primer bloque de la nueva escena. La fusión usa `sceneIds` contiguos y `primaryId`. Retirar una escena con bloques exige `deleteBlocks: true`. |
+| `manage_script_characters` | Con solo los IDs consulta el catálogo. Con `operations` previsualiza `createCharacter`, `updateCharacter`, `reassignCharacter` y `mergeCharacters`. Campos nativos incluyen `Name`, `WorkingProfile` y `ProfileFields`. `aliases` se guarda como arreglo JSON en `ProfileFields.aliases`. La reasignación usa `fromId`, `toId` y `blockIds`. La unificación usa `fromId` y `toId`, conserva el perfil del destino y guarda los dos perfiles anteriores y los bloques afectados en el historial. |
+| `preview_script_patch` | `operations` incluye uno o más objetos con `op` de las familias anteriores. En páginas posteriores envía solo los IDs del documento, `previewId` y `offset`. |
+| `apply_script_patch` | `projectId`, `documentId`, `previewId`, `requestId`. Aplica exactamente la vista previa de la misma cuenta. El mismo ID con otra vista previa se rechaza. |
+| `validate_script` | `projectId` y `documentId` o `season`. Sigue `nextCursor` dentro del mismo capítulo y luego entre capítulos. Cada hallazgo trae `severity: "error"` o `"review"`, código e IDs. Cuando se conoce la posición, se devuelve como `[escena, bloque]`. |
+| `preview_import_normalization` | Base común, `sceneId` opcional y `labels: "keep"\|"simplify"\|"remove"`. Agrupa solo secuencias reconocibles. Conserva todas las etiquetas, deja una por grupo o retira únicamente las etiquetas exactas «TEXTO VISIBLE:». |
+| `get_script_history` | IDs del documento y `offset` inicial 0. Opcionalmente, `changeId` para recibir el antes y después íntegros de un parche en páginas. Los eventos históricos anteriores conservan el detalle legado disponible y se marcan sin reversión automática. |
+| `restore_script_change` | Base común y `changeId` recuperable. Prepara una reversión nueva. Verifica las revisiones de los elementos tocados, las referencias y la numeración. Los cambios posteriores en elementos ajenos se conservan. |
+| `batch_operation_status` | `requests: [{"projectId":"UUID","documentId":"UUID","requestId":"UUID"}]`. Cada resultado incluye su índice, IDs y estado. No descarga archivos de Drive. |
+
+## Ejemplo completo
+
+Estos identificadores y huellas son de ejemplo. En una sesión real se toman de la lectura y del recibo anterior.
+
+```json
+{
+  "projectId": "acab6bdf-f0dd-4790-a586-5f6a9a06e8ca",
+  "documentId": "931a8f3c-4006-4cb9-adad-16790bea77b7",
+  "expectedHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "expectedFingerprint": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "operations": [
+    {
+      "op": "editScene",
+      "sceneId": "cf1c399d-08c2-4136-9f3e-3f37fac98ba0",
+      "heading": "INT. SALA DE ENSAYO — DÍA",
+      "displayNumber": "29.01A"
+    },
+    {
+      "op": "editBlock",
+      "blockId": "ff3f72d2-0053-4499-9b8a-e94ec34aee50",
+      "fields": {"Kind":"Hud","ExportStyle":"VisibleText","Text":"PUNTOS\nCONTINUAR","VisualLabel":""},
+      "clear": ["SourceLines"]
+    }
+  ]
+}
+```
+
+Una vista previa devuelve `previewId`, `expiresAt`, las huellas base, `workflowVersion`, conteos y `jsonFragment`. El JSON reconstruido contiene `operations`, `entries`, `warnings`, `provenance` y `generatedIds`. Cada entrada trae `key`, `before`, `after`, `beforeRevision` y `afterRevision`, con posiciones en los elementos del guion. `before` y `after` contienen el valor JSON del elemento o `null` cuando está ausente.
+
+```json
+{
+  "projectId": "acab6bdf-f0dd-4790-a586-5f6a9a06e8ca",
+  "documentId": "931a8f3c-4006-4cb9-adad-16790bea77b7",
+  "previewId": "9e00dba8-9e78-46b4-b3dd-5eb5dec81bba",
+  "requestId": "440db6c1-9868-4c0a-9d9a-8fbefa73fb8a"
+}
+```
+
+Ejemplo de respuesta cuando el parche quedó registrado y la publicación está pendiente:
+
+```json
+{
+  "documentId":"931a8f3c-4006-4cb9-adad-16790bea77b7",
+  "requestId":"440db6c1-9868-4c0a-9d9a-8fbefa73fb8a",
+  "changeRegistered":true,
+  "guardadoDrive":false,
+  "error":"drive_save_failed",
+  "nextAction":"save_script"
+}
+```
+
+Cuando Drive confirma la pareja, la respuesta puede incluir `hash`, `fingerprint`, `editable` y `word`. El estado durable puede ser `not_registered`, `registered`, `pending_save`, `saved_verified`, `conflict`, `retryable_error` o `error`. `superseded: true` indica que el parche sí se registró, pero se verificó una revisión posterior en Drive con otra huella. `saved_verified` se refiere a la huella exacta de esa operación.
+
+## Formatos y límites
+
+- El máximo es de 500 operaciones por parche, 5.000 elementos activos, 1.800.000 bytes de operaciones y 5 MiB para el editable. El lote de estado admite hasta 20 solicitudes. El documento puede requerir más de una intervención dentro de estos límites.
+- Las vistas previas duran 30 minutos, con hasta cuatro vigentes por cuenta y documento. El historial de los parches aplicados permanece en la sala. El historial de eventos pagina 20 entradas. Los fragmentos de detalle, catálogo y auditoría tienen hasta 16.000 unidades UTF-16. Concatena `jsonFragment` antes de interpretar el arreglo u objeto. Para una temporada, concatena por documento y empieza otro arreglo cuando cambie `documentIndex`.
+- Usa el `nextOffset` o `nextCursor` devuelto literalmente. Tras una limitación HTTP/MCP 429, espera a que se reinicie la cuota y reanuda con el mismo cursor. Si el hash o el fingerprint de un documento auditado cambia entre sus páginas, reinicia el recorrido de ese capítulo.
+- Word y CGS comparten los tipos nativos de HUD, subjetiva, pantalla, objeto e inicio/fin de secuencia. `VisualHeader`, `VisualEnd` y `VisualLabel` preservan la rotulación al editar; en etiquetas, una cadena vacía suprime la etiqueta. `SourceLines` conserva el formato de origen mientras siga vigente. Una subjetiva mixta mantiene aparte sus acciones y diálogos. Las secuencias ambiguas conservan texto, contexto y motivo de revisión.
+- La atomicidad se aplica a un documento. El historial conserva contenido anterior y posterior y la identidad autenticada que ejecutó la intervención a través de MCP. El registro identifica el canal y conserva la autoría editorial previa. Se puede revertir un parche cuando los elementos que cambió conservan su base posterior; para cambios posteriores en esos elementos se necesita un parche nuevo y selectivo.
+
+## Puesta en servicio
+
+Ejecuta `npm ci`, `npm run types`, `npm run check`, `npm test` y `npm run test:integration` desde `backend/`. La última usa workerd, SQLite y Drive simulado en loopback. Las tablas nuevas se crean al iniciar cada sala SQLite existente. Para verificar el importador, ejecuta `dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj` y las pruebas en `app/Client.Tests`.
+
+Integra el cambio con la fuente exacta del Worker desplegado y verifica un entorno aislado antes de publicar. Después, refresca y publica el catálogo de acciones de Infinity Script en el cliente MCP. Actualiza también Windows y Android para que entiendan los atributos nuevos y el catálogo colaborativo. Las sesiones anteriores conservan la lectura de los campos que ya conocen. El servidor rechaza escrituras antiguas que quitarían atributos estructurales, y una publicación de un documento con un parche estructural exige fingerprint colaborativo.

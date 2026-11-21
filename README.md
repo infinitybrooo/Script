@@ -76,6 +76,9 @@ Compatibilidad: Windows x64; Android 10 o posterior de **64 bits**, con validaci
 
 ## ChatGPT, Work y Codex
 
+La [guía de edición estructural MCP 1.8.0](backend/MCP_STRUCTURAL_EDITING.md) documenta las vistas previas, parches atómicos, auditoría, normalización de recursos visuales, reversión y verificación en Drive.
+
+
 El complemento **Infinity Script** respeta tu cuenta y tus proyectos autorizados. Servidor MCP: `https://infinity-script-api-staging.ramonhern11.workers.dev/mcp`.
 
 | Herramienta | Uso |
@@ -93,7 +96,7 @@ El complemento **Infinity Script** respeta tu cuenta y tus proyectos autorizados
 
 La [skill de producción](skills/infinity-script-production/SKILL.md) y su [ZIP descargable](downloads/infinity-script-production.skill.zip) explican el flujo y el esquema. El complemento proporciona también instrucciones de uso a sus clientes. Refresca el catálogo si tu cliente sigue mostrando herramientas antiguas; no hace falta revocar el acceso por una actualización del catálogo.
 
-El complemento MCP 1.4.0 ofrece 11 herramientas. En el inventario, `revisionDriveDisponible` indica que existe una pareja publicada; `guardadoDrive=null` no confirma todavía la sala actual. Usa `read_script` o `save_script` para comprobar los cambios más recientes.
+El catálogo MCP 1.8.0 de esta rama incluye las 11 herramientas previas y 16 herramientas de edición estructural. En el inventario, `revisionDriveDisponible` indica que existe una pareja publicada; `guardadoDrive=null` no confirma todavía la sala actual. Usa `read_script` o `save_script` para comprobar los cambios más recientes.
 
 En Codex, instala la carpeta `infinity-script-production` en tu directorio de skills. En otros clientes importa el ZIP si admiten skills; si no, utiliza su contenido como guía junto con el complemento. La instalación de una skill no concede permisos ni conecta automáticamente una cuenta.
 

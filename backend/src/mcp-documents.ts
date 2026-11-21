@@ -6,13 +6,14 @@ import {activeElements} from './drive-checkpoint';
 export type Script=Record<string,any>;
 export function scriptElements(doc:Script):Record<string,string>{
  const values:Record<string,string>={metadata:JSON.stringify({Title:doc.Title,Authors:doc.Authors,Season:doc.Season,Episode:doc.Episode,SceneNumberOffset:doc.SceneNumberOffset??0}),layout:JSON.stringify(doc.Scenes.map((s:any)=>({Id:s.Id,Blocks:s.Blocks.map((b:any)=>b.Id)})))};
- for(const s of doc.Scenes){values['scene:'+s.Id]=JSON.stringify({Heading:s.Heading,SourceHeading:s.SourceHeading??null});for(const b of s.Blocks)values['block:'+b.Id]=JSON.stringify(b);}return values;
+ for(const s of doc.Scenes){values['scene:'+s.Id]=JSON.stringify({Heading:s.Heading,SourceHeading:s.SourceHeading??null,...(s.DisplayNumber==null?{}:{DisplayNumber:s.DisplayNumber})});for(const b of s.Blocks)values['block:'+b.Id]=JSON.stringify(b);}return values;
 }
 export function applyScript(source:Script,values:Record<string,{value:string;revision:number}>):Script{
  if(!Object.keys(values).length)return structuredClone(source);
  const active=activeElements(values),meta=JSON.parse(active.metadata!.value),layout=JSON.parse(active.layout!.value);
  // Scenes are reconstructed below; cloning their old contents doubles the work.
  const result={...structuredClone({...source,Scenes:[]}),...meta};if(result.Identity){result.Identity.Season=result.Identity.Season==null?null:result.Season;result.Identity.Episode=result.Episode;}
+ if(active.characters)result.Characters=JSON.parse(active.characters.value);
  result.Scenes=layout.map((s:any)=>({Id:s.Id,...JSON.parse(active['scene:'+s.Id]!.value),Blocks:s.Blocks.map((id:string)=>JSON.parse(active['block:'+id]!.value))}));return result;
 }
 export const editFields=['Text','Parenthetical','Cue'] as const;
@@ -49,17 +50,17 @@ export function scriptLines(p:Script){
  const names=new Map((p.Characters??[]).map((c:any)=>[c.Id,c.Name]));
  const modes:Record<string,string>={VoiceOver:'V.O.',OffScreen:'O.S.',Phone:'TELÉFONO',AudibleThought:'PENSAMIENTO AUDIBLE',Singing:'CANTO',Written:'MENSAJE ESCRITO'};
  for(const [i,s] of p.Scenes.entries()){
-  const index=String(i+1+(p.SceneNumberOffset??0)).padStart(2,'0'),number=p.Identity?.Episode===''?index:`${p.Episode}.${index}`;
-  add('Scene',s.SourceHeading&&/^\d+\.\d+\s+/.test(s.SourceHeading)?s.SourceHeading.replace(/^\d+\.\d+/,number):`${number} · ${s.Heading}`);
+  const index=String(i+1+(p.SceneNumberOffset??0)).padStart(2,'0'),number=s.DisplayNumber??(p.Identity?.Episode===''?index:`${p.Episode}.${index}`);
+  add('Scene',s.SourceHeading&&/^(?:\d+|EX)\.\d+\s+/.test(s.SourceHeading)?s.SourceHeading.replace(/^(?:\d+|EX)\.\d+/,number):`${number} · ${s.Heading}`);
   for(const b of s.Blocks){
    if(b.Kind==='Note'||b.SourceLines==null&&!b.Text?.trim())continue;
    if(b.SourceLines!=null){for(const line of b.SourceLines)add(line.Style,line.Text);continue;}
    const person=names.get(b.CharacterId)??'[PERSONAJE SIN ASIGNAR]',mode=modes[b.Mode]??'';
    switch(b.Kind){
     case 'Dialogue':add('Character',b.SpeakerCue??person+(mode?` (${mode})`:''));if(b.Parenthetical?.trim())add('Parenthetical','('+b.Parenthetical.trim().replace(/^[()]+|[()]+$/g,'')+')');add(b.Mode==='Written'?'VisibleText':'Dialogue',b.Text);break;
-    case 'Hud':add('ScreenHeader',p.Season===3?'HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA':'HUD DE AKANE — SOBREIMPRESIÓN');if(b.Cue?.trim())add('Action',b.Cue);add('VisibleLabel','TEXTO VISIBLE:');add('VisibleText',b.Text);add('ScreenEnd','FIN DEL HUD');break;
-    case 'Subjective':add('ScreenHeader','SUBJETIVA DE '+person);add('Action',b.Text);add('ScreenEnd','REGRESO A LA ESCENA');break;
-    case 'Screen':case 'ObjectText':add('ScreenHeader',(b.Kind==='Screen'?'INSERTO DE PANTALLA — ':'INSERTO DE OBJETO — ')+(b.Cue?.trim()?b.Cue:'[SOPORTE POR DEFINIR]'));add('VisibleLabel','TEXTO VISIBLE:');add('VisibleText',b.Text);add('ScreenEnd','FIN DEL INSERTO');break;
+    case 'Hud':add('ScreenHeader',b.VisualHeader??(p.Season===3?'HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA':'HUD DE AKANE — SOBREIMPRESIÓN'));if(b.Cue?.trim())add('Action',b.Cue);if(b.VisualLabel!=='')add('VisibleLabel',b.VisualLabel??'TEXTO VISIBLE:');add('VisibleText',b.Text);add('ScreenEnd',b.VisualEnd??'FIN DEL HUD');break;
+    case 'Subjective':add('ScreenHeader',b.VisualHeader??'SUBJETIVA DE '+person);if(b.Cue?.trim())add('Action',b.Cue);if(b.VisualLabel)add('VisibleLabel',b.VisualLabel);add(b.ExportStyle==='VisibleText'?'VisibleText':'Action',b.Text);add('ScreenEnd',b.VisualEnd??'REGRESO A LA ESCENA');break;
+    case 'Screen':case 'ObjectText':if(b.VisualHeader!=='')add('ScreenHeader',b.VisualHeader??((b.Kind==='Screen'?'INSERTO DE PANTALLA — ':'INSERTO DE OBJETO — ')+(b.Cue?.trim()?b.Cue:'[SOPORTE POR DEFINIR]')));if(b.VisualLabel!=='')add('VisibleLabel',b.VisualLabel??'TEXTO VISIBLE:');add('VisibleText',b.Text);if(b.VisualEnd!=='')add('ScreenEnd',b.VisualEnd??'FIN DEL INSERTO');break;
     case 'Transition':add('Transition',b.Text);break;
     case 'SequenceStart':add('ScreenHeader',b.Text);break;
     case 'SequenceEnd':add('ScreenEnd',b.Text);break;
