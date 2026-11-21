@@ -102,3 +102,13 @@ El workflow [Infinity Script CI](../.github/workflows/infinity-script-ci.yml) ve
 Ejecuta `npm ci`, `npm run types`, `npm run check`, `npm test` y `npm run test:integration` desde `backend/`. La última usa workerd, SQLite y Drive simulado en loopback. Las tablas nuevas se crean al iniciar cada sala SQLite existente. Para verificar el importador, ejecuta `dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj` y las pruebas en `app/Client.Tests`.
 
 Integra el cambio con la fuente exacta del Worker desplegado y verifica un entorno aislado antes de publicar. Después, refresca y publica el catálogo de acciones de Infinity Script en el cliente MCP. Actualiza también Windows y Android para que entiendan los atributos nuevos y el catálogo colaborativo. Las sesiones anteriores conservan la lectura de los campos que ya conocen. El servidor rechaza escrituras antiguas que quitarían atributos estructurales, y una publicación de un documento con un parche estructural exige fingerprint colaborativo.
+
+### Despliegue desde GitHub Actions
+
+El workflow **Deploy Infinity Script MCP** se ejecuta desde **Actions → Run workflow**. La opción **Publish to the studio Worker** viene desactivada. En ese modo ejecuta las pruebas aisladas, compila el Worker y compara el catálogo candidato con el catálogo activo. También ensaya estos pasos en los PR que afectan al backend o al workflow.
+
+Para publicar, elige la rama `main` y activa la opción. En **Settings → Secrets and variables → Actions** del repositorio, configura `CLOUDFLARE_ACCOUNT_ID` como variable y `CLOUDFLARE_API_TOKEN` como secreto. El token debe poder leer, cargar y promover versiones del Worker del estudio en Cloudflare. Guarda el valor directamente en GitHub.
+
+El workflow carga una versión con los bindings existentes, verifica la configuración antes de enviarle tráfico y comprueba `initialize` y `tools/list` contra el resultado de las pruebas aisladas. Si falla esa comprobación y el candidato sigue activo, restaura la versión anterior. La reversión abarca el código y la configuración del Worker. Los cambios de esquema de D1 y las migraciones de Durable Objects se gestionan por separado.
+
+El resumen de la ejecución indica si se agregaron, retiraron o actualizaron acciones. Cuando haya cambios de catálogo, un administrador revisa y publica las acciones en cada espacio de trabajo de ChatGPT. La publicación de este workflow no modifica directamente el catálogo guardado en ChatGPT.
