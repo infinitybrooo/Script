@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Administración · Infinity Script</title>
+  <link rel="icon" href="/admin-ui/infinity-mark.png">
+  <link rel="stylesheet" href="/admin-ui/admin.css">
+  <script src="/admin-ui/admin.js" type="module"></script>
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><img src="/admin-ui/infinity-mark.png" alt="" width="27" height="27"><span>Infinity Script</span><span class="muted product">Administración</span></div>
+    <div id="account" class="account" hidden><span id="account-name"></span><button id="logout" type="button">Cerrar sesión</button></div>
+  </header>
+
+  <main id="login" class="login">
+    <section class="paper login-card" aria-labelledby="login-title">
+      <img src="/admin-ui/infinity-mark.png" alt="" width="54" height="54">
+      <h1 id="login-title">Administración del estudio</h1>
+      <p class="muted">Entra con tu cuenta de administrador de Infinity Script.</p>
+      <button id="google-login" type="button" class="primary" disabled>Continuar con Google</button>
+      <p id="login-message" role="status"></p>
+      <noscript>Activa JavaScript para abrir el panel.</noscript>
+    </section>
+  </main>
+
+  <div id="workspace" class="workspace" hidden>
+    <nav id="navigation" class="rail" aria-label="Administración">
+      <button type="button" data-section="overview"><span class="nav-icon" aria-hidden="true">⌂</span>Inicio</button>
+      <button type="button" data-section="users"><span class="nav-icon" aria-hidden="true">◎</span>Usuarios</button>
+      <button type="button" data-section="projects"><span class="nav-icon" aria-hidden="true">▤</span>Proyectos</button>
+      <button type="button" data-section="permissions"><span class="nav-icon" aria-hidden="true">◇</span>Permisos</button>
+      <button type="button" data-section="invitations"><span class="nav-icon" aria-hidden="true">✉</span>Invitaciones</button>
+      <button type="button" data-section="events"><span class="nav-icon" aria-hidden="true">◷</span>Actividad</button>
+    </nav>
+    <div class="toolstrip">
+      <span id="breadcrumb">Estudio / Inicio</span>
+      <button id="refresh" type="button">Actualizar</button>
+    </div>
+    <div id="work-area" class="work-area">
+      <aside id="registry" class="registry" hidden>
+        <div class="registry-tools">
+          <h2 id="registry-title"></h2>
+          <label class="sr-only" for="filter">Buscar en esta sección</label>
+          <input id="filter" type="search" placeholder="Buscar…">
+          <button id="create" type="button" class="primary" hidden></button>
+        </div>
+        <ul id="records" class="records"></ul>
+      </aside>
+      <main id="content" class="content" tabindex="-1" aria-labelledby="page-title"></main>
+    </div>
+    <footer class="statusbar"><span id="status" role="status" aria-live="polite"></span><span class="muted studio">Infinity Brothers Studios</span></footer>
+  </div>
+</body>
+</html>

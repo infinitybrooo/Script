@@ -16,7 +16,9 @@ export async function mobileAuth(request:Request,env:Env,path:string):Promise<Re
   await limitAuthentication(request,env,'mobile-start');
   if(typeof body.proofHash!=='string'||!hex.test(body.proofHash))throw new ApiError(400,'invalid_proof');
   const count=await env.DB.prepare('SELECT COUNT(*) n FROM mobile_logins WHERE expires_at>?').bind(now()).first<{n:number}>();if((count?.n??0)>=200)throw new ApiError(429,'try_later');
-  const id=crypto.randomUUID(),state=(body.returnToApp===true?'mobile.app.':'mobile.')+randomToken(),nonce=randomToken(),verifier=randomToken();
+  if(body.returnToAdmin===true&&body.returnToApp===true)throw new ApiError(400,'invalid_login_destination');
+  const destination=body.returnToAdmin===true?'admin.':body.returnToApp===true?'app.':'';
+  const id=crypto.randomUUID(),state='mobile.'+destination+randomToken(),nonce=randomToken(),verifier=randomToken();
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
   const challenge=btoa(String.fromCharCode(...digest)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   await env.DB.batch([env.DB.prepare('DELETE FROM mobile_logins WHERE expires_at<=?').bind(now()),env.DB.prepare('INSERT INTO mobile_logins(id,state_hash,proof_hash,verifier_encrypted,nonce_hash,expires_at) VALUES(?,?,?,?,?,?)').bind(id,await hash(state),body.proofHash,await seal(verifier,env.DRIVE_TOKEN_KEY,'mobile-pkce'),await hash(nonce),now()+300)]);
@@ -37,9 +39,11 @@ export async function mobileAuth(request:Request,env:Env,path:string):Promise<Re
 }
 export async function mobileCallback(request:Request,env:Env,verify:(token:string,client:string)=>Promise<JWTPayload>,http:typeof fetch){
  const url=new URL(request.url),state=url.searchParams.get('state')??'';
- if(!/^mobile\.(?:app\.)?[a-f0-9]{64}$/.test(state))throw new ApiError(400,'invalid_oauth_return');
+ if(!/^mobile\.(?:app\.|admin\.)?[a-f0-9]{64}$/.test(state))throw new ApiError(400,'invalid_oauth_return');
  const row=await env.DB.prepare('UPDATE mobile_logins SET claimed=1 WHERE state_hash=? AND expires_at>? AND claimed=0 RETURNING *').bind(await hash(state),now()).first<Login>();
- if(!row)return page(false);
+ const admin=state.startsWith('mobile.admin.');
+ if(!row)return admin?adminReturn():page(false);
+ const finish=(ok:boolean)=>admin?adminReturn():page(ok,state.startsWith('mobile.app.')?row.id:undefined);
  try{
   const code=url.searchParams.get('code');if(!code||code.length>4096||url.searchParams.has('error'))throw new ApiError(401,'login_cancelled');
   const token=await http('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,code,redirect_uri:callback,grant_type:'authorization_code',code_verifier:await unseal(row.verifier_encrypted,env.DRIVE_TOKEN_KEY,'mobile-pkce')})});
@@ -47,10 +51,15 @@ export async function mobileCallback(request:Request,env:Env,verify:(token:strin
   const data=await token.json() as {id_token?:string};if(!data.id_token)throw new ApiError(401,'invalid_google_identity');
   const identity=await verify(data.id_token,env.DRIVE_WEB_CLIENT_ID);
   if(!identity.sub||typeof identity.email!=='string'||identity.email_verified!==true||typeof identity.nonce!=='string'||await hash(identity.nonce)!==row.nonce_hash)throw new ApiError(401,'identity_not_verified');
+  if(admin&&!await env.DB.prepare("SELECT 1 FROM users WHERE sub=? AND role='administrator' AND active=1").bind(identity.sub).first())
+   throw new ApiError(403,'administrator_required');
   const session=await issueSession(identity,env);
   const sealed=await seal(JSON.stringify(await session.json()),env.DRIVE_TOKEN_KEY,'mobile-session:'+row.id);
-  await env.DB.prepare('UPDATE mobile_logins SET result_encrypted=? WHERE id=?').bind(sealed,row.id).run();return page(true,state.startsWith('mobile.app.')?row.id:undefined);
- }catch(error){await env.DB.prepare('UPDATE mobile_logins SET error=? WHERE id=?').bind(error instanceof ApiError?error.code:'google_login_failed',row.id).run();return page(false,state.startsWith('mobile.app.')?row.id:undefined);}
+  await env.DB.prepare('UPDATE mobile_logins SET result_encrypted=? WHERE id=?').bind(sealed,row.id).run();return finish(true);
+ }catch(error){await env.DB.prepare('UPDATE mobile_logins SET error=? WHERE id=?').bind(error instanceof ApiError?error.code:'google_login_failed',row.id).run();return finish(false);}
+}
+function adminReturn(){
+ return new Response(null,{status:302,headers:{Location:'/admin?login=return','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 }
 function page(ok:boolean,id?:string){
  const nonce=crypto.randomUUID();

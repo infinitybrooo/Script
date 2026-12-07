@@ -24,3 +24,33 @@ test('native callback returns no session in URI and proof-bound delivery survive
 });
 
 test('authentication throttling is atomic, scoped and expires without storing raw IP',async()=>{const f=await setup();try{for(let i=0;i<30;i++)assert.equal((await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)})).status,200);const denied=await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)});assert.equal(denied.status,429);assert.equal(denied.headers.get('Retry-After'),'60');assert.equal(String(f.db.prepare('SELECT bucket FROM auth_throttle').get()!.bucket).length,64);f.db.exec('UPDATE auth_throttle SET expires_at=0');assert.equal((await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)})).status,200);}finally{f.db.close();}});
+
+test('the web admin return requires an administrator and sends the session only to the proof-bound poll', async () => {
+ const f = await setup();
+ try {
+  const run = async () => {
+   const start = await f.call('/v1/mobile/start',{proofHash:await hash(f.proof),returnToAdmin:true});
+   assert.equal(start.status,200);
+   const {id,url} = await start.json() as {id:string;url:string};
+   const authorization = new NodeURL(url);
+   f.identity.nonce = authorization.searchParams.get('nonce')!;
+   const callback = '/v1/drive/oauth/callback?' + new URLSearchParams({state:authorization.searchParams.get('state')!,code:'fixture'});
+   const completed = await f.call(callback);
+   assert.equal(completed.status,302);
+   assert.equal(completed.headers.get('Location'),'/admin?login=return');
+   const poll = (proof:string) => f.call('/v1/mobile/poll',{id,proof,retainResult:true});
+   assert.equal((await poll('b'.repeat(64))).status,401);
+   return poll(f.proof);
+  };
+  const denied = await run();
+  assert.equal(denied.status,403);
+  assert.deepEqual(await denied.json(),{error:'administrator_required'});
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM sessions').get()?.n,0);
+  f.db.prepare("UPDATE users SET role='administrator' WHERE sub='member'").run();
+  const allowed = await run();
+  assert.equal(allowed.status,200);
+  const payload = await allowed.json() as {session:string;user:{role:string}};
+  assert.match(payload.session,/^[a-f0-9]{64}$/);
+  assert.equal(payload.user.role,'administrator');
+ } finally {f.db.close();}
+});
