@@ -54,8 +54,8 @@ const afterImport=await call('read_script',{projectId,documentId});assert.equal(
 const importAgain=await call('import_script_revision',importArgs);assert.equal(importAgain.value.guardadoDrive,true,JSON.stringify(importAgain));const confirmed=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});const importedNative=await confirmed.json();assert.equal(importedNative.SourceSha256,replacement.SourceSha256);assert.equal(importedNative.Scenes[1].Blocks[0].Id,originalId);results.push('PASS imported provenance and existing IDs persist; duplicate import is idempotent');
 
 await fetch(origin+'/__throttle',{method:'POST'});
-const throttled=await call('studio_projects');assert.equal(throttled.value.error,'too_many_login_attempts');assert.equal(throttled.value.status,429);assert.ok(throttled.value.correlationId);assert.equal(throttled.value.stage,'validate');assert.equal(throttled.value.changeRegistered,null);
-results.push('PASS rate limiting stays inside structured MCP error boundary with correlation and unknown mutation status');
+const limited=await call('studio_projects');assert.equal(limited.value.error,'tool_rate_limited');assert.equal(limited.value.retryAfter,60);
+results.push('PASS general tool limit remains distinct from login attempts');
 await fetch(origin+'/__reset-throttle',{method:'POST'});
 // Regression: a patch retry must survive subsequent edits of a different field.
 let current=await call('read_script',{projectId,documentId}),target=current.value.scenes[0].Blocks[0];

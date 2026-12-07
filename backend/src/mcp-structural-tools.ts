@@ -2,7 +2,7 @@ import {ApiError} from './security';
 import {blockFields,operationFields,patchLimits,profileText,requiredOperationFields} from './script-patch';
 import {kinds,modes,styles,uuid} from './script-import';
 
-export const STRUCTURAL_VERSION='1.8.0';
+export const STRUCTURAL_VERSION='1.8.1';
 const uuidSchema={type:'string',pattern:uuid.source};
 const digest={type:'string',pattern:'^[a-f0-9]{64}$'};
 const shared={projectId:uuidSchema,documentId:uuidSchema},ids=['projectId','documentId'];
@@ -61,10 +61,10 @@ export const structuralTools=[
  preview('edit_script_scenes','Previsualiza creación, encabezado, numeración visible, movimiento, división, fusión o retiro de escenas.',sceneOps),
  tool('manage_script_characters','Consulta el catálogo del capítulo o previsualiza operaciones explícitas de perfiles, alias y reasignación.',
   {...shared,...basis,operations:operationList(characterOps),offset},ids),
- tool('preview_script_patch','Previsualiza varias operaciones atómicas, o recupera otra página de una previa usando previewId y offset.',
-  {...shared,...basis,operations:ops,previewId:uuidSchema,offset},ids,true),
- tool('apply_script_patch','Aplica la vista previa exacta por documento y publica editable y Word. Reintenta con los mismos IDs tras timeout. Si ya se registró y falla Drive, usa save_script.',
-  {...shared,previewId:uuidSchema,requestId:uuidSchema},[...ids,'previewId','requestId'],true,true),
+ tool('preview_script_patch','Previsualiza varias operaciones atómicas, o recupera otra página de una previa. Con previewId y format=entries lee registros completos por sección desde el principio y sigue nextCursor hasta null. Ante 429 conserva el cursor y espera Retry-After antes de reintentar la misma página, hasta dos veces. Una previa caducada requiere un cotejo nuevo. offset mantiene el formato UTF-16 anterior.',
+  {...shared,...basis,operations:ops,previewId:uuidSchema,offset,format:{const:'entries',type:'string'},cursor:string},ids,true),
+ tool('apply_script_patch','Para format=entries envía el reviewReceipt de la última página cotejada. Aplica la vista previa exacta por documento y publica editable y Word. Reintenta con los mismos IDs tras timeout. Si ya se registró y falla Drive, usa save_script.',
+  {...shared,previewId:uuidSchema,reviewReceipt:uuidSchema,requestId:uuidSchema},[...ids,'previewId','requestId'],true,true),
  tool('validate_script','Audita un capítulo por documentId o una temporada por season. Continúa con el cursor devuelto.',
   {...shared,season:{type:'integer',minimum:1,maximum:99},cursor:{type:'object'}},['projectId']),
  tool('preview_import_normalization','Previsualiza secuencias visuales reconocibles. labels: keep, simplify o remove. Conserva las ambiguas para revisión.',
@@ -97,4 +97,12 @@ export function fragmentPage(data:unknown,offset:number){
  let end=Math.min(offset+patchLimits.pageCharacters,json.length);
  if(end<json.length&&/[\uDC00-\uDFFF]/.test(json[end]!))end--;
  return {offset,jsonFragment:json.slice(offset,end),nextOffset:end<json.length?end:null};
+}
+
+export function recordPageIndex(previewId:string,cursor:unknown){
+ if(cursor===undefined)return 0;
+ if(typeof cursor!=='string'||!cursor.startsWith(previewId+':'))throw new ApiError(400,'invalid_pagination');
+ const index=cursor.slice(previewId.length+1);
+ if(!/^[1-9][0-9]{0,7}$/.test(index))throw new ApiError(400,'invalid_pagination');
+ return Number(index);
 }

@@ -9,6 +9,9 @@ export function setupPatchStorage(sql:SqlStorage){
   id TEXT PRIMARY KEY, actor TEXT NOT NULL, expires INTEGER NOT NULL, hash TEXT NOT NULL,
   fingerprint TEXT NOT NULL, basis TEXT NOT NULL, workflow_version INTEGER, request TEXT UNIQUE,
   result_fingerprint TEXT, saved_hash TEXT, save_error TEXT)`);
+ sql.exec('CREATE TABLE IF NOT EXISTS patch_review_receipts(id TEXT PRIMARY KEY, receipt TEXT NOT NULL)');
+ sql.exec('CREATE TABLE IF NOT EXISTS patch_review(id TEXT PRIMARY KEY, fragment_next INTEGER NOT NULL DEFAULT 0, record_next INTEGER NOT NULL DEFAULT 0)');
+ sql.exec('CREATE TABLE IF NOT EXISTS patch_record_pages(id TEXT NOT NULL, page INTEGER NOT NULL, section TEXT NOT NULL, first_item INTEGER NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, PRIMARY KEY(id,page))');
  sql.exec('CREATE INDEX IF NOT EXISTS patch_expiration ON patch_plans(expires) WHERE request IS NULL');
  sql.exec('CREATE INDEX IF NOT EXISTS patch_result ON patch_plans(result_fingerprint) WHERE saved_hash IS NULL');
  sql.exec('CREATE TABLE IF NOT EXISTS patch_chunks(id TEXT NOT NULL, offset INTEGER NOT NULL, body TEXT NOT NULL, PRIMARY KEY(id,offset))');
@@ -23,6 +26,8 @@ export function savePlan(sql:SqlStorage,actor:string,id:string,plan:PatchPlan){
  const now=Date.now(),expires=now+patchLimits.previewMinutes*60000;
  const data=JSON.stringify({entries:plan.entries,operations:plan.operations,warnings:plan.warnings,provenance:plan.provenance,generatedIds:plan.generatedIds});
  if(new TextEncoder().encode(data).length>12*1024*1024)throw new ApiError(413,'preview_too_large');
+ for(const table of ['patch_review','patch_record_pages','patch_review_receipts'])
+  sql.exec('DELETE FROM '+table+' WHERE id IN (SELECT id FROM patch_plans WHERE request IS NULL AND expires<=?)',now);
  sql.exec('DELETE FROM patch_chunks WHERE id IN (SELECT id FROM patch_plans WHERE request IS NULL AND expires<=?)',now);
  sql.exec('DELETE FROM patch_plans WHERE request IS NULL AND expires<=?',now);
  const total=sql.exec<{count:number}>('SELECT COUNT(*) count FROM patch_plans WHERE request IS NULL AND actor=?',actor).one().count;
@@ -37,7 +42,7 @@ export function savePlan(sql:SqlStorage,actor:string,id:string,plan:PatchPlan){
   summary:{changedElements:plan.entries.filter(e=>e.before!==e.after).length,
     added:plan.entries.filter(e=>e.before===null&&e.after!==null).length,
     removed:plan.entries.filter(e=>e.before!==null&&e.after===null).length,
-    positionChanges:plan.entries.filter(e=>e.beforePosition&&e.afterPosition&&e.beforePosition.join()!==e.afterPosition.join()).length,generatedIds:plan.generatedIds,warningCount:plan.warnings.length},...planPage(sql,id,0)};
+    positionChanges:plan.entries.filter(e=>e.beforePosition&&e.afterPosition&&e.beforePosition.join()!==e.afterPosition.join()).length,generatedIds:plan.generatedIds,warningCount:plan.warnings.length},...reviewPage(sql,id,0,false)};
 }
 export function planPage(sql:SqlStorage,id:string,offset:number){
  if(!Number.isSafeInteger(offset)||offset<0)throw new ApiError(400,'invalid_pagination');
@@ -47,6 +52,49 @@ export function planPage(sql:SqlStorage,id:string,offset:number){
 }
 export function planData(sql:SqlStorage,id:string):Pick<PatchPlan,'entries'|'operations'|'warnings'|'generatedIds'|'provenance'>{
  return JSON.parse(sql.exec<{body:string}>('SELECT body FROM patch_chunks WHERE id=? ORDER BY offset',id).toArray().map(x=>x.body).join(''));
+}
+// The index is built once, on demand, from the immutable legacy payload. Empty
+// sections also have a page so clients can reconstruct the exact object.
+function indexRecordPages(sql:SqlStorage,id:string){
+ let page=0,offset=1; // Opening brace of the stored JSON object.
+ for(const [section,items] of Object.entries(planData(sql,id))){
+  offset+=JSON.stringify(section).length+2; // Property name, colon and opening bracket.
+  let start=offset,first=0;
+  const flush=(end:number)=>{
+   sql.exec('INSERT INTO patch_record_pages VALUES(?,?,?,?,?,?)',id,page++,section,first,start,end);
+  };
+  for(let i=0;i<items.length;i++){
+   const size=JSON.stringify(items[i]).length;
+   if(i>first&&offset-start+size>patchLimits.pageCharacters){
+    flush(offset-1);first=i;start=offset;
+   }
+   offset+=size+1; // Comma between items (or closing bracket on the last item).
+  }
+  flush(items.length?offset-1:offset);
+  offset+=items.length?1:2; // Separator before the next property.
+ }
+
+}
+export function reviewPage(sql:SqlStorage,id:string,page:number,records:boolean){
+ sql.exec('INSERT OR IGNORE INTO patch_review(id) VALUES(?)',id);
+ if(!records){
+  const result=planPage(sql,id,page);
+  sql.exec('UPDATE patch_review SET fragment_next=? WHERE id=? AND fragment_next=?',result.nextOffset??-1,id,page);
+  return result;
+ }
+ if(page===0)sql.exec('INSERT OR IGNORE INTO patch_review_receipts VALUES(?,?)',id,crypto.randomUUID());
+ if(!sql.exec('SELECT 1 FROM patch_record_pages WHERE id=? LIMIT 1',id).toArray().length)indexRecordPages(sql,id);
+ const row=sql.exec<{section:string;first_item:number;start:number;end:number}>('SELECT section,first_item,start,end FROM patch_record_pages WHERE id=? AND page=?',id,page).toArray()[0];
+ if(!row)throw new ApiError(400,'invalid_pagination');
+ const chunks=sql.exec<{offset:number;body:string}>(`SELECT offset,body FROM patch_chunks WHERE id=?
+  AND offset >= (SELECT MAX(offset) FROM patch_chunks WHERE id=? AND offset<=?)
+  AND offset<? ORDER BY offset`,id,id,row.start,row.end).toArray();
+ const items=JSON.parse('['+chunks.map(chunk=>chunk.body.slice(Math.max(0,row.start-chunk.offset),row.end-chunk.offset)).join('')+']');
+ const more=sql.exec('SELECT 1 FROM patch_record_pages WHERE id=? AND page=?',id,page+1).toArray().length>0;
+ sql.exec('UPDATE patch_review SET record_next=? WHERE id=? AND record_next=?',more?page+1:-1,id,page);
+ const reviewReceipt=more?undefined:sql.exec<{receipt:string}>(`SELECT receipt FROM patch_review_receipts
+  JOIN patch_review USING(id) WHERE id=? AND record_next=-1`,id).toArray()[0]?.receipt;
+ return {reviewReceipt,section:row.section,firstIndex:row.first_item,items,nextCursor:more?id+':'+(page+1):null};
 }
 export function revisionBasis(values:Elements){
  const active=activeElements(values);

@@ -6,7 +6,7 @@ import {applyElements,validateElements,type Elements} from './script-model';
 import {buildPatch,patchLimits,requirePatchBase} from './script-patch';
 import {fragmentPage} from './mcp-structural-tools';
 import {normalizeVisuals} from './script-visuals';
-import {nextValues,planData,planPage,planRow,restorationPlan,revisionBasis,savePlan,setupPatchStorage,type StoredPlan} from './patch-storage';
+import {nextValues,planData,planPage,planRow,restorationPlan,revisionBasis,reviewPage,savePlan,setupPatchStorage,type StoredPlan} from './patch-storage';
 import type {Script} from './mcp-documents';
 import {applyScript,blockChanges,headingChanges,patchIdentity} from './mcp-documents';
 function managedValue(key:string,raw:string|undefined){
@@ -171,7 +171,7 @@ export class ScriptRoom extends DurableObject<Env> {
  }
  private async patchResponse<T>(run:()=>Promise<T>){
   try{return {ok:true as const,value:await run()};}
-  catch(error){const known=asApiError(error);if(known)return {ok:false as const,error:{code:known.code,status:known.status}};throw error;}
+  catch(error){const known=asApiError(error);if(known)return {ok:false as const,error:{code:known.code,status:known.status,details:known.details}};throw error;}
  }
  private patchValues(initial:Record<string,string>){
   const current=this.snapshot().values;
@@ -203,12 +203,12 @@ export class ScriptRoom extends DurableObject<Env> {
    return savePlan(this.ctx.storage.sql,m.sub,crypto.randomUUID(),plan);
   });
  }
- async structuralPreviewPage(m:Member,id:string,offset:number){return this.patchResponse(()=>this.readStructuralPreviewPage(m,id,offset));}
- private async readStructuralPreviewPage(m:Member,id:string,offset:number){
+ async structuralPreviewPage(m:Member,id:string,offset:number,records=false){return this.patchResponse(()=>this.readStructuralPreviewPage(m,id,offset,records));}
+ private async readStructuralPreviewPage(m:Member,id:string,offset:number,records:boolean){
   await this.patchEditor(m);
   const row=planRow(this.ctx.storage.sql,id);
   if(!row||row.actor!==m.sub||row.expires<=Date.now())throw new ApiError(404,'preview_missing_or_expired');
-  return {previewId:id,...planPage(this.ctx.storage.sql,id,offset)};
+  return this.ctx.storage.transactionSync(()=>({previewId:id,documentId:m.document,hash:row.hash,fingerprint:row.fingerprint,workflowVersion:row.workflow_version,...reviewPage(this.ctx.storage.sql,id,offset,records)}));
  }
  async structuralHistory(m:Member,offset:number,changeId?:string){return this.patchResponse(()=>this.readStructuralHistory(m,offset,changeId));}
  private async readStructuralHistory(m:Member,offset:number,changeId?:string){
@@ -255,14 +255,16 @@ export class ScriptRoom extends DurableObject<Env> {
   if(!await this.role(m))return;
   this.ctx.storage.sql.exec('UPDATE patch_plans SET save_error=? WHERE request=? AND actor=? AND saved_hash IS NULL',code,request,m.sub);
  }
- async structuralApply(m:Member,requestId:string,previewId:string,source:Script,initial:Record<string,string>,hash:string){return this.patchResponse(()=>this.applyStructuralPreview(m,requestId,previewId,source,initial,hash));}
- private async applyStructuralPreview(m:Member,requestId:string,previewId:string,source:Script,initial:Record<string,string>,hash:string){
+ async structuralApply(m:Member,requestId:string,previewId:string,source:Script,initial:Record<string,string>,hash:string,reviewReceipt?:string){return this.patchResponse(()=>this.applyStructuralPreview(m,requestId,previewId,source,initial,hash,reviewReceipt));}
+ private async applyStructuralPreview(m:Member,requestId:string,previewId:string,source:Script,initial:Record<string,string>,hash:string,reviewReceipt?:string){
   const role=await this.patchEditor(m);
   const sql=this.ctx.storage.sql,seen=await this.readStructuralStatus(m,requestId,previewId);
   if(seen.state==='conflict')throw new ApiError(409,'patch_conflict_read_again');
   if(seen.registered)return {status:'duplicate',patchWorkflowVersion:null,...this.snapshot()};
   const row=planRow(sql,previewId);
   if(!row||row.actor!==m.sub||row.expires<=Date.now())throw new ApiError(404,'preview_missing_or_expired');
+  if(!sql.exec('SELECT 1 FROM patch_review WHERE id=? AND (fragment_next=-1 OR record_next=-1)',previewId).toArray().length)
+   throw new ApiError(409,'preview_review_incomplete');
   if(row.request)throw new ApiError(409,'preview_already_applied');
   this.workflow.assert(role,m,'edit',row.workflow_version??undefined);
   if((this.workflow.state()?.version??null)!==row.workflow_version)throw new ApiError(409,'workflow_changed');
@@ -295,6 +297,8 @@ export class ScriptRoom extends DurableObject<Env> {
    const available=planRow(sql,previewId);
    if(!available||available.expires<=Date.now())return 'expired';
    if(available.request)return 'consumed';
+   const ack=sql.exec<{receipt:string}>('SELECT receipt FROM patch_review_receipts WHERE id=?',previewId).toArray()[0];
+   if(ack&&ack.receipt!==reviewReceipt)throw new ApiError(409,'preview_review_receipt_required');
    this.workflow.assert(role,m,'edit',row.workflow_version??undefined);
    if((this.workflow.state()?.version??null)!==row.workflow_version)throw new ApiError(409,'workflow_changed');
    const latest=this.patchValues(initial);

@@ -9,7 +9,7 @@ import {fileURLToPath} from 'node:url';
 const here=dirname(fileURLToPath(import.meta.url)),output=resolve(process.argv[2]??resolve(here,'../../artifacts/local-integrations'));
 mkdirSync(output,{recursive:true});
 const bundled=await build({entryPoints:[resolve(here,'workerd-drive-fixture.ts')],bundle:true,write:false,loader:{'.ttf':'binary'},format:'esm',platform:'neutral',target:'es2022',conditions:['workerd','worker','browser'],mainFields:['browser','module','main'],external:['cloudflare:workers','node:*'],define:{'navigator.userAgent':'"Cloudflare-Workers"'}});
-for(const name of ['drive','mcp']){
+for(const name of ['drive','mcp','preview']){
  const mf=new Miniflare(convertV4MiniflareOptions({host:'127.0.0.1',port:0,workers:[{name:'local-integration',script:bundled.outputFiles[0].text,modules:true,compatibilityDate:'2026-11-03',compatibilityFlags:['nodejs_compat'],durableObjects:{SCRIPT_ROOMS:{className:'ScriptRoom',useSQLite:true},MCP_GATEWAYS:{className:'McpGateway',useSQLite:true},FIXTURE_DRIVE:{className:'MockDrive',useSQLite:true}},d1Databases:['DB'],bindings:{LOCAL_FIXTURE:'only-localhost',GOOGLE_CLIENT_ID:'fixture',DRIVE_WEB_CLIENT_ID:'fixture',DRIVE_CLIENT_SECRET:'fixture',DRIVE_TOKEN_KEY:btoa('x'.repeat(32)),DRIVE_ACCOUNT_EMAIL:'fixture@example.test'}}]}));
  try{
   const origin=(await mf.ready).origin;

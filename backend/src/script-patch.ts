@@ -63,7 +63,8 @@ function validateBlock(b:any,chars:Set<string>){
     b.CharacterId!=null&&(!text(b.CharacterId,100)||!b.CharacterId)||
     b.SourceLines!=null&&(!Array.isArray(b.SourceLines)||b.SourceLines.some((l:any)=>!object(l)||!styles.includes(l.Style)||!text(l.Text))))
   fail('invalid_block');
- const problems=semanticIssues(b,chars);
+ // Check dialogue references together against the final, document-local catalog.
+ const problems=semanticIssues(b,chars).filter(code=>b.Kind!=='Dialogue'||!['dialogue_missing_character','broken_character_reference'].includes(code));
  if(problems.length)fail(problems[0]!);
 }
 
@@ -392,6 +393,16 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
    }
   }
  }
+ const missing=new Map<string|null,string[]>();
+ for(const scene of doc.Scenes)for(const block of scene.Blocks){
+  if(block.Kind!=='Dialogue'||chars.has(block.CharacterId))continue;
+  const id=block.CharacterId??null;
+  if(!missing.has(id))missing.set(id,[]);
+  missing.get(id)!.push(block.Id);
+ }
+ if(missing.size)throw new ApiError(400,'dialogue_missing_character',{
+  speakers:Array.from(missing,([characterId,blockIds])=>({characterId,blockIds}))
+ });
  const numbers=sceneNumbers(doc);
  for(const [number,ids] of numbers)if(ids.length>1&&!same(ids,originalNumbers.get(number)))fail('duplicate_visible_scene_number');
  for(const [key,issue] of sequenceProblems(doc))if(!originalSequenceProblems.has(key))
