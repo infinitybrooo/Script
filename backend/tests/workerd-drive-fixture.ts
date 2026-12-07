@@ -7,6 +7,7 @@ import {ScriptRoom as ProductionScriptRoom} from '../src/script-room';
 import {McpGateway as ProductionMcpGateway} from '../src/mcp-gateway';
 export {MockDrive} from './mock-drive';
 export class ScriptRoom extends ProductionScriptRoom {
+ async fixtureExpire(id:string){this.ctx.storage.sql.exec('UPDATE patch_plans SET expires=0 WHERE id=?',id);}
  async fixtureForgetCheckpoint(){this.ctx.storage.sql.exec('DELETE FROM drive_checkpoint');}
  async fixtureHistory(sub:string){for(let i=0;i<110;i++)this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',crypto.randomUUID(),Date.now()+i,'Fixture',sub,'note',null,'Technical fixture');}
 }
@@ -23,6 +24,22 @@ export class McpGateway extends ProductionMcpGateway {
 export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:ExecutionContext){
  if(env.LOCAL_FIXTURE!=='only-localhost'||!['localhost','127.0.0.1'].includes(new URL(request.url).hostname))return new Response('Local fixture only',{status:403});
  const path=new URL(request.url).pathname,mock=mockFor(env),api=createApi(undefined,mock);
+ if(path==='/__auth-counts'){
+  const rows=await env.DB.prepare('SELECT kind,total FROM fixture_auth_counts').all();
+  return Response.json(Object.fromEntries(rows.results.map(row=>[row.kind,row.total])));
+ }
+ if(path==='/oauth/token'||path==='/oauth/authorize'||path==='/v1/drive/oauth/callback'){
+  const form=path==='/oauth/token'?new URLSearchParams(await request.clone().text()):null;
+  const kind=form?.get('grant_type')==='refresh_token'?'renewals':path==='/oauth/authorize'?'logins':'exchanges';
+  await env.DB.prepare('UPDATE fixture_auth_counts SET total=total+1 WHERE kind=?').bind(kind).run();
+ }
+ if(path==='/__expire-preview'){
+  const {projectId,documentId,previewId}=await request.json() as Record<string,string>;
+  await (env.SCRIPT_ROOMS.getByName(projectId+':'+documentId) as unknown as ScriptRoom).fixtureExpire(previewId!);
+  return Response.json({ok:true});
+ }
+ if(path==='/mcp'&&request.headers.get('X-Fixture-Interrupt')==='once')
+  return new Response(null,{status:429,headers:{'Retry-After':'1'}});
  if(path==='/__second-token'){
   const token='mcp_'+'d'.repeat(64),digest=await hash(token),expires=Math.floor(Date.now()/1000)+3600;
   await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(digest,'work-editor',expires).run();
@@ -43,6 +60,7 @@ export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:
   catch(error){return Response.json({name:(error as Error).name,message:(error as Error).message,stack:(error as Error).stack});}
  }
  if(path==='/__seed'){
+  await env.DB.exec("CREATE TABLE fixture_auth_counts(kind TEXT PRIMARY KEY,total INTEGER); INSERT INTO fixture_auth_counts VALUES('renewals',0),('logins',0),('exchanges',0)");
   const body=await request.json() as {schema:string[];project:string;document:string};for(const sql of body.schema)await env.DB.exec(sql);
   await env.DB.prepare("INSERT INTO users VALUES('fixture','fixture@example.test','Technical tester','administrator',1,1)").run();
   await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(await hash('a'.repeat(64)),'fixture',Math.floor(Date.now()/1000)+3600).run();

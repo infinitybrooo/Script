@@ -119,6 +119,7 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  const together=await call('preview_script_patch',{...current,operations:compound});
  const stale=await call('edit_block_properties',{...current,operation:{blockId:updated,fields:{Text:'Cambio stale'}}});
  assert.ok(!together.error,JSON.stringify(together));assert.ok(!stale.error,JSON.stringify(stale));
+ await pages(together.value,offset=>call('preview_script_patch',{...doc,previewId:together.value.previewId,offset}));
  const write={...doc,previewId:together.value.previewId,requestId:randomUUID()};
  const changed=await call('apply_script_patch',write);
  assert.equal(changed.value.guardadoDrive,true,JSON.stringify(changed));
@@ -139,11 +140,13 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
 
  await reset();
  const removable=await call('delete_script_blocks',{...await ctx(),operation:{blockIds:[updated]}});
+ await pages(removable.value,offset=>call('preview_script_patch',{...doc,previewId:removable.value.previewId,offset}));
  const removeId=randomUUID();
  assert.equal((await call('apply_script_patch',{...doc,previewId:removable.value.previewId,requestId:removeId})).value.guardadoDrive,true);
  const unrelated=await call('edit_block_properties',{...await ctx(),operation:{blockId:newBlockId,fields:{Text:'Otro elemento actualizado'}}});
  assert.equal((await call('apply_script_patch',{...doc,previewId:unrelated.value.previewId,requestId:randomUUID()})).value.guardadoDrive,true);
  const restore=await call('restore_script_change',{...await ctx(),changeId:removeId});
+ await pages(restore.value,offset=>call('preview_script_patch',{...doc,previewId:restore.value.previewId,offset}));
  assert.ok(!restore.error,JSON.stringify(restore));
  const restoredId=randomUUID();
  assert.equal((await call('apply_script_patch',{...doc,previewId:restore.value.previewId,requestId:restoredId})).value.guardadoDrive,true);
