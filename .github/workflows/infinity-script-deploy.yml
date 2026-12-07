@@ -76,6 +76,8 @@ jobs:
         with:
           name: infinity-mcp-release
           path: ${{ runner.temp }}
+      - run: npm ci
+        working-directory: backend
       - name: Publish and verify production
         working-directory: backend
         env:

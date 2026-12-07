@@ -1,4 +1,6 @@
-import {appendFile, readFile, readdir} from 'node:fs/promises';
+import {appendFile, mkdtemp, readFile, readdir, rm} from 'node:fs/promises';
+import {spawn} from 'node:child_process';
+import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {setTimeout as delay} from 'node:timers/promises';
@@ -74,7 +76,7 @@ async function verifyCatalog(target, discover, attempts, pause) {
   throw new Error('El endpoint público no devolvió la versión y el catálogo esperados.');
 }
 
-export async function publishRelease({expected, cloud, discover, attempts = 12, pause = () => delay(5000), report = console.log}) {
+export async function publishRelease({expected, cloud, discover, verifyAdmin = async () => {}, attempts = 12, pause = () => delay(5000), report = console.log}) {
   catalog(expected);
   const startingDeployment = await cloud.active();
   const previousId = activeVersion(startingDeployment);
@@ -99,6 +101,7 @@ export async function publishRelease({expected, cloud, discover, attempts = 12, 
       if (activeVersion(current) !== candidate.id || (promotion.id && current.id !== promotion.id)) {
         throw new Error('Cloudflare todavía no muestra el despliegue candidato al 100 %.');
       }
+      await verifyAdmin();
       return discover();
     }, attempts, pause);
   } catch (error) {
@@ -135,6 +138,59 @@ export async function discoverProduction() {
   return {version: init.serverInfo?.version, tools: list.tools};
 }
 
+export async function adminSmoke(directory, origin = endpoint.origin) {
+  const assets = [
+    ['/admin', 'admin.html'],
+    ...(await readdir(join(directory, 'admin-ui'))).map(name => ['/admin-ui/' + name, 'admin-ui/' + name])
+  ];
+  const expected = await Promise.all(assets.map(async ([url, file]) => [url, await readFile(join(directory, file))]));
+  return async () => {
+    await Promise.all(expected.map(async ([path, bytes]) => {
+      const response = await fetch(new URL(path, origin), {
+        redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(10000)
+      });
+      if (!response.ok || !bytes.equals(Buffer.from(await response.arrayBuffer()))) {
+        throw new Error('El archivo público del panel no coincide con el paquete · ' + path);
+      }
+      if (response.headers.get('x-content-type-options') !== 'nosniff' ||
+          (path === '/admin' && (!response.headers.has('content-security-policy') ||
+            response.headers.get('cache-control') !== 'no-store'))) {
+        throw new Error('Faltan cabeceras del panel · ' + path);
+      }
+    }));
+  };
+}
+
+async function uploadWithWrangler({account, artifact, commit, token}) {
+  // Use the verified JavaScript bundle. Wrangler uploads the assets with the same config as local dev.
+  for (const entry of await readdir(artifact, {withFileTypes: true})) {
+    if (!entry.isFile() || !/^(worker\.js|README\.md|[a-f0-9]{40}-[\w-]+\.ttf)$/.test(entry.name)) {
+      throw new Error('Archivo de compilación inesperado · ' + entry.name);
+    }
+  }
+  const directory = await mkdtemp(join(tmpdir(), 'infinity-upload-'));
+  const output = join(directory, 'upload.jsonl');
+  try {
+    await new Promise((done, reject) => {
+      const child = spawn('npm', ['exec', '--no', '--', 'wrangler', 'versions', 'upload',
+        join(artifact, 'worker.js'), '--config', resolve('wrangler.jsonc'), '--no-bundle', '--no-upload-source-maps', '--keep-vars', '--strict',
+        '--message', 'Infinity Script MCP · ' + commit], {
+        stdio: 'inherit',
+        env: {...process.env, CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token,
+          WRANGLER_OUTPUT_FILE_PATH: output}
+      });
+      child.once('error', reject);
+      child.once('exit', code => code === 0 ? done() : reject(new Error('Wrangler no pudo subir la versión candidata.')));
+    });
+    const events = (await readFile(output, 'utf8')).trim().split('\n').map(line => JSON.parse(line));
+    const uploaded = events.find(event => event.type === 'version-upload' && event.worker_name === worker);
+    if (!uploaded?.version_id) throw new Error('Wrangler no confirmó la versión candidata.');
+    return {id: uploaded.version_id};
+  } finally {
+    await rm(directory, {recursive: true, force: true});
+  }
+}
+
 function cloudflare({account, token, artifact, commit}) {
   if (!/^[0-9a-f]{32}$/.test(account ?? '') || !token?.trim()) {
     throw new Error('Configura CLOUDFLARE_ACCOUNT_ID y CLOUDFLARE_API_TOKEN en GitHub.');
@@ -161,38 +217,7 @@ function cloudflare({account, token, artifact, commit}) {
       strategy: 'percentage', versions: [{version_id: id, percentage: 100}],
       annotations: {'workers/message': 'Infinity Script MCP · ' + commit}
     }),
-    async upload(previous) {
-      const {items} = await api('/versions');
-      const latest = items?.[0]?.id;
-      if (!latest || (latest !== previous.id && !equivalentResources(previous, await api('/versions/' + encodeURIComponent(latest))))) {
-        throw new Error('La última versión cargada tiene una configuración distinta de la activa. Revisa qué bindings se deben heredar.');
-      }
-      const runtime = previous.resources.script_runtime;
-      const metadata = {
-        main_module: 'worker.js',
-        compatibility_date: runtime.compatibility_date,
-        compatibility_flags: runtime.compatibility_flags,
-        usage_model: runtime.usage_model,
-        bindings: previous.resources.bindings.map(({name}) => ({name, type: 'inherit'})),
-        annotations: {'workers/message': 'Infinity Script MCP · ' + commit}
-      };
-      for (const entry of await readdir(artifact, {withFileTypes: true})) {
-        if (!entry.isFile() || !/^(worker\.js|README\.md|[a-f0-9]{40}-[\w-]+\.ttf)$/.test(entry.name)) {
-          throw new Error('Archivo de compilación inesperado · ' + entry.name);
-        }
-      }
-      const files = (await readdir(artifact)).filter(name => name.endsWith('.ttf')).sort();
-      const form = new FormData();
-      form.append('metadata', new Blob([JSON.stringify(metadata)], {type: 'application/json'}));
-      form.append('worker.js', new Blob([await readFile(join(artifact, 'worker.js'))],
-        {type: 'application/javascript+module'}), 'worker.js');
-      for (const name of files) {
-        const filename = './' + name;
-        form.append(filename, new Blob([await readFile(join(artifact, name))],
-          {type: 'application/octet-stream'}), filename);
-      }
-      return api('/versions?bindings_inherit=strict', 'POST', form);
-    }
+    upload: () => uploadWithWrangler({account, token, artifact, commit})
   };
 }
 
@@ -228,7 +253,8 @@ async function main(mode) {
     throw new Error('La publicación requiere una ejecución manual desde main en GitHub Actions.');
   }
   const cloud = cloudflare({account, token, artifact: join(temp, 'infinity-worker'), commit});
-  const result = await publishRelease({expected, cloud, discover: discoverProduction});
+  const verifyAdmin = await adminSmoke(resolve('assets'));
+  const result = await publishRelease({expected, cloud, discover: discoverProduction, verifyAdmin});
   await summary(['## Infinity Script MCP ' + expected.version + ' publicado',
     'Despliegue · ' + result.deploymentId, 'Versión de Cloudflare · ' + result.versionId,
     'Versión anterior · ' + result.previousId, '', ...describeChanges(result.changes)]);

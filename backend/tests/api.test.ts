@@ -137,3 +137,30 @@ test("administrative writes roll back if audit persistence fails",async()=>{cons
   assert.equal((await f.call("/v1/admin/invitations","POST",{email:"new@example.test",role:"editor"})).status,500);
   assert.equal(f.db.prepare("SELECT COUNT(*) n FROM invitations").get()!.n,0);
 }finally{f.db.close();}});
+
+test('the administration panel renames existing users and projects with conflict checks and audit', async () => {
+  const f = await fixture();
+  try {
+    const id = "72bc4af1-00b8-4f92-a36a-c5ff0a5d8f15";
+    f.db.prepare("INSERT INTO projects(id,name) VALUES(?,?)").run(id, "Old project");
+    const mutations = [
+      {path:"/v1/admin/project", body:{id, name:" New project ", previousName:"Old project"},
+        action:"project.renamed", target:id, stale:"project_changed"},
+      {path:"/v1/admin/user-profile", body:{sub:"editor", displayName:" Editor visible ", previousName:"editor"},
+        action:"user.profile.updated", target:"editor", stale:"user_profile_changed"}
+    ];
+    for (const {path, body, action, target, stale} of mutations) {
+      assert.equal((await f.call(path, "PATCH", body, null)).status, 401);
+      assert.equal((await f.call(path, "PATCH", body, "editor")).status, 403);
+      assert.equal((await f.call(path, "PATCH", body)).status, 200);
+      const conflict = await f.call(path, "PATCH", body);
+      assert.equal(conflict.status, 409);
+      assert.deepEqual(await conflict.json(), {error:stale});
+      const events = f.db.prepare("SELECT actor_sub FROM admin_events WHERE action=? AND target_sub=?").all(action, target);
+      assert.equal(events.length, 1);
+      assert.equal(events[0]?.actor_sub, "admin");
+    }
+    assert.equal(f.db.prepare("SELECT name FROM projects WHERE id=?").get(id)?.name, "New project");
+    assert.equal((await (await f.call("/v1/me", "GET", undefined, "editor")).json() as {displayName:string}).displayName, "Editor visible");
+  } finally { f.db.close(); }
+});

@@ -68,3 +68,24 @@ test('leaves a newer concurrent deployment in place when smoke verification fail
   await assert.rejects(publishRelease(options), /no devolvió la versión y el catálogo/);
   assert.deepEqual(promotions, ['new']);
 });
+
+test('rejects a candidate that drops the static panel configuration before promotion', async () => {
+  const {options, promotions} = fixture();
+  const getVersion = options.cloud.version;
+  options.cloud.version = async id => {
+    const version = await getVersion(id);
+    if (id === 'new') return version;
+    return {...version, resources: {...version.resources, script_runtime: {
+      ...version.resources.script_runtime, assets: {serve_directly: true, raw_headers: '/admin'}
+    }}};
+  };
+  await assert.rejects(publishRelease(options), /difiere en bindings/);
+  assert.deepEqual(promotions, []);
+});
+
+test('restores the active version when the public panel fails verification', async () => {
+  const {options, promotions} = fixture();
+  options.verifyAdmin = async () => { throw new Error('panel missing'); };
+  await assert.rejects(publishRelease(options), /se verificó la restauración/);
+  assert.deepEqual(promotions, ['new', 'old']);
+});
