@@ -32,6 +32,6 @@ export async function reserveCreation(env:Env,user:User,project:string,request:u
  const draft=JSON.stringify(d),draftHash=await hash(draft),at=Date.now();
  const managed=(await env.DB.prepare('SELECT new_documents FROM workflow_project_rollout WHERE project_id=?').bind(project).first<{new_documents:number}>())?.new_documents??0;
  try{await env.DB.prepare('INSERT INTO mcp_script_creations(project_id,request_id,document_id,actor_sub,actor_name,request_hash,draft,draft_hash,season,category,episode_key,created_at,workflow_generation) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(project,request,d.Id,user.sub,user.display_name,digest,draft,draftHash,d.Season,d.Identity.Category,episodeKey(d.Episode),at,managed).run();}
- catch(error){const concurrent=await lookup();if(concurrent)return retry(concurrent);if(/UNIQUE constraint|script_identity_exists/.test(String(error)))throw new ApiError(409,'script_identity_exists');throw error;}
+ catch(error){const concurrent=await lookup();if(concurrent)return retry(concurrent);if(/episode_number_busy/.test(String(error)))throw new ApiError(409,'episode_number_busy');if(/UNIQUE constraint|script_identity_exists/.test(String(error)))throw new ApiError(409,'script_identity_exists');throw error;}
  return (await lookup())!;
 }

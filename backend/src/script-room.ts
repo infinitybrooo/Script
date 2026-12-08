@@ -1,3 +1,5 @@
+import {EpisodeRoom} from './episode-room';
+import type {NumberBasis} from './episode-number-model';
 import {speakerChange} from './mcp-editorial';
 import {productionFiles} from './production-export';
 import {DurableObject} from 'cloudflare:workers';
@@ -26,6 +28,13 @@ import {capabilities,type WorkflowAction} from './workflow-policy';
 type Member={sub:string;name:string;sessionHash:string;project:string;document:string;workflowVersion?:number};
 export class ScriptRoom extends DurableObject<Env> {
  private workflow:WorkflowStore;
+ private numbering:EpisodeRoom;
+ private async numberingAdmin(m:Member){if(await this.role(m)!=='administrator')throw rpcError(403,'administrator_required');}
+ async numberingProbe(m:Member,raw:string){await this.numberingAdmin(m);return this.numbering.probe(m,this.snapshot().values,raw);}
+ async numberingPrepare(m:Member,id:string,basis:NumberBasis,oldRaw:string,newRaw:string){await this.numberingAdmin(m);return this.numbering.prepare(m,id,basis,oldRaw,newRaw,()=>this.snapshot().values);}
+ async numberingComplete(m:Member,id:string,raw:string){await this.numberingAdmin(m);await this.numbering.complete(m,id,raw,()=>this.snapshot().values);await this.sendAll({type:'snapshot',...this.snapshot()});}
+ async numberingCancel(m:Member,id:string){await this.numberingAdmin(m);await this.numbering.cancel(m,id);}
+
  async workflowView(m:Member){const role=await this.role(m);const view=this.workflow.view(role,m);try{await this.workflow.flush();return {...this.workflow.view(role,m),projectionPending:false};}catch(error){if(asApiError(error)?.code!=='workflow_projection_pending')throw error;return {...view,projectionPending:true};}}
  async workflowList(m:Member){return this.workflow.list(await this.role(m),m);}
  async workflowAudit(m:Member){return this.workflow.audit(await this.role(m));}
@@ -83,6 +92,7 @@ export class ScriptRoom extends DurableObject<Env> {
   const digest=await hash(JSON.stringify(values)),receipt='create:'+opId;let status='accepted';
   this.ctx.storage.transactionSync(()=>{
    const old=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(old){status=old.result===digest?'duplicate':'invalid';return;}
+   this.workflow.ensureNoPublication();
    // Immutable reservation recovery is also allowed on reads. It never replaces existing elements.
    if(managedNew)this.workflow.initializeNew(m);
    if(!this.ctx.storage.sql.exec('SELECT key FROM elements LIMIT 1').toArray().length)for(const [key,value] of Object.entries(values))this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,1)',key,value);
@@ -103,6 +113,7 @@ export class ScriptRoom extends DurableObject<Env> {
    const latest=this.snapshot().values;if(Object.keys(latest).length&&JSON.stringify(activeElements(latest))!==basis){status='conflict';return;}
    if(this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? UNION SELECT id FROM patch_attempts WHERE id=?',opId,opId).toArray().length){status='invalid';return;}
    if(fingerprint!==expected){status='conflict';return;}
+   this.numbering.assertIdentity(values.metadata);
    // Preserve unreferenced elements for native clients and history, but replace layout atomically.
    for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
    const changes=[];for(const [key,value] of Object.entries(values))if(current[key]?.value!==value){
@@ -115,7 +126,7 @@ export class ScriptRoom extends DurableObject<Env> {
   });
   if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status,...this.snapshot()};
  }
- async connectorSnapshot(m:Member){if(!await this.role(m))throw rpcError(403,'project_not_authorized');return this.snapshot();}
+ async connectorSnapshot(m:Member){if(!await this.role(m))throw rpcError(403,'project_not_authorized');await this.numbering.requireReadable(m);return this.snapshot();}
  async connectorRequestStatus(m:Member,opId:string){
   if(!await this.role(m))throw rpcError(403,'project_not_authorized');
   const entry=this.ctx.storage.sql.exec<{kind:string;at:number}>('SELECT kind,at FROM history WHERE id=? AND sub=?',opId,m.sub).toArray()[0];
@@ -151,6 +162,7 @@ export class ScriptRoom extends DurableObject<Env> {
    // A native collaborator may have removed this block after Work read it.
    const active=activeElements(current);if(changes.some(c=>!active[c.key])){status='conflict';return;}
    const result=applyElements(current,changes);status=result.status;if(status!=='accepted')return;
+   this.numbering.assertIdentity(result.next.metadata?.value);
    // The initial snapshot and accepted edit commit together; failed edits initialize nothing.
    for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
    for(const c of changes)this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',c.key,c.value,c.base+1);
@@ -335,7 +347,7 @@ export class ScriptRoom extends DurableObject<Env> {
   if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});
   return {status,patchWorkflowVersion:row.workflow_version,...this.snapshot()};
  }
- constructor(ctx:DurableObjectState,env:Env){super(ctx,env);this.workflow=new WorkflowStore(ctx,env);setupPatchStorage(ctx.storage.sql);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS import_metadata(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
+ constructor(ctx:DurableObjectState,env:Env){super(ctx,env);this.workflow=new WorkflowStore(ctx,env);this.numbering=new EpisodeRoom(ctx,env,this.workflow);setupPatchStorage(ctx.storage.sql);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS import_metadata(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
  async structuralFingerprintRequired(m:Member){
   if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
   return !!this.ctx.storage.sql.exec('SELECT request FROM patch_plans WHERE request IS NOT NULL LIMIT 1').toArray().length;
@@ -346,9 +358,9 @@ export class ScriptRoom extends DurableObject<Env> {
  snapshot(){const values:Elements={};for(const r of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[r.key]={value:r.value,revision:r.revision};return {values,workflow:this.workflow.state(),workflowRevision:this.workflow.revision(),importMetadata:this.ctx.storage.sql.exec<{value:string}>('SELECT value FROM import_metadata WHERE slot=1').toArray()[0]?.value??null,drive:this.ctx.storage.sql.exec<{hash:string;fingerprint:string;at:number}>('SELECT hash,fingerprint,at FROM drive_checkpoint WHERE slot=1').toArray()[0]??null,history:this.ctx.storage.sql.exec('SELECT * FROM history ORDER BY at DESC,rowid DESC LIMIT 100').toArray()};}
  async sendAll(value:unknown){for(const s of this.ctx.getWebSockets())try{if(await this.role(s.deserializeAttachment() as Member))s.send(JSON.stringify(value));else s.close(1008,'Access revoked');}catch{}}
  async presence(){const members=[];for(const s of this.ctx.getWebSockets()){const m=s.deserializeAttachment() as Member;if(await this.role(m))members.push({sub:m.sub,name:m.name});}await this.sendAll({type:'presence',members});}
- async fetch(request:Request){if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});if(this.ctx.getWebSockets().length>=12)return new Response('Full',{status:429});const m:Member=JSON.parse(request.headers.get('x-script-member')!);if(!await this.role(m))return new Response('Denied',{status:403});const pair=new WebSocketPair();this.ctx.acceptWebSocket(pair[1]);pair[1].serializeAttachment(m);pair[1].send(JSON.stringify({type:'snapshot',...this.snapshot()}));await this.presence();return new Response(null,{status:101,webSocket:pair[0]});}
+ async fetch(request:Request){if(request.headers.get('Upgrade')?.toLowerCase()!=='websocket')return new Response('WebSocket required',{status:426});if(this.ctx.getWebSockets().length>=12)return new Response('Full',{status:429});const m:Member=JSON.parse(request.headers.get('x-script-member')!);if(!await this.role(m))return new Response('Denied',{status:403});try{await this.numbering.requireReadable(m);}catch{return new Response('Renumbering checkpoint pending',{status:409});}const pair=new WebSocketPair();this.ctx.acceptWebSocket(pair[1]);pair[1].serializeAttachment(m);pair[1].send(JSON.stringify({type:'snapshot',...this.snapshot()}));await this.presence();return new Response(null,{status:101,webSocket:pair[0]});}
  async webSocketMessage(socket:WebSocket,raw:string|ArrayBuffer){try{await this.receive(socket,raw);}catch(error){error=asApiError(error)??error;if(error instanceof ApiError){let opId:unknown;try{opId=JSON.parse(String(raw)).opId;}catch{}socket.send(JSON.stringify({type:'ack',opId,status:'forbidden',error:error.code,...this.snapshot()}));return;}throw error;}}
- async receive(socket:WebSocket,raw:string|ArrayBuffer){if(typeof raw!=='string'||raw.length>5000000){socket.close(1009,'Too large');return;}const m=socket.deserializeAttachment() as Member,role=await this.role(m);if(!role){socket.close(1008,'Access revoked');return;}let op:any;try{op=JSON.parse(raw);}catch{return;}if(!op||typeof op!=='object'||Array.isArray(op))return;if(op.type==='refresh'){socket.send(JSON.stringify({type:'snapshot',...this.snapshot()}));return;}
+ async receive(socket:WebSocket,raw:string|ArrayBuffer){if(typeof raw!=='string'||raw.length>5000000){socket.close(1009,'Too large');return;}const m=socket.deserializeAttachment() as Member,role=await this.role(m);if(!role){socket.close(1008,'Access revoked');return;}let op:any;try{op=JSON.parse(raw);}catch{return;}if(!op||typeof op!=='object'||Array.isArray(op))return;if(op.type==='refresh'){await this.numbering.requireReadable(m);socket.send(JSON.stringify({type:'snapshot',...this.snapshot()}));return;}
   if(typeof op.opId!=='string'||!/^[a-f0-9-]{36}$/.test(op.opId))return;
   const actor={...m,workflowVersion:op.workflowVersion};
   const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))).map(v=>v.toString(16).padStart(2,'0')).join('');const receipt=m.sub+':'+op.opId;const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];if(seen){if(['init','edit','comment'].includes(op.type))this.workflow.assert(role,actor,op.type==='comment'?'comment':'edit',op.workflowVersion);socket.send(JSON.stringify({type:'ack',opId:op.opId,status:seen.result===fingerprint?'duplicate':'invalid',...this.snapshot()}));return;}
@@ -359,7 +371,7 @@ export class ScriptRoom extends DurableObject<Env> {
    if(op.type==='init'&&canEdit(role)&&validateElements(op.values)){if(Object.keys(current).length===0){for(const [key,value] of Object.entries(op.values))this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,1)',key,value);status='accepted';}else status='exists';}
    if(op.type==='edit'&&canEdit(role)&&!this.ctx.storage.sql.exec('SELECT id FROM patch_attempts WHERE id=?',op.opId).toArray().length){const result=applyElements(current,op.changes);status=result.status;
     if(status==='accepted'&&op.structureVersion!==1&&op.changes.some((c:any)=>managedValue(c.key,current[c.key]?.value)||managedValue(c.key,c.value)))status='client_upgrade_required';
-    if(status==='accepted'){for(const c of op.changes)this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',c.key,c.value,c.base+1);this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',op.opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(op.changes.map((c:any)=>({key:c.key,before:preview(current[c.key]?.value??''),after:preview(c.value)}))));}}
+    if(status==='accepted'){this.numbering.assertIdentity(result.next.metadata?.value);for(const c of op.changes)this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',c.key,c.value,c.base+1);this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',op.opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(op.changes.map((c:any)=>({key:c.key,before:preview(current[c.key]?.value??''),after:preview(c.value)}))));}}
    if(op.type==='comment'&&capabilities(role,m.sub,this.workflow.state()).comment&&typeof op.target==='string'&&typeof op.text==='string'&&op.text.trim().length>0&&op.text.length<=3000&&['comment','note'].includes(op.kind)&&this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? AND kind=?',op.target,'change').toArray().length){this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',op.opId,Date.now(),m.name,m.sub,op.kind,op.target,op.text.trim());status='accepted';}
    if(status==='accepted'&&['init','edit'].includes(op.type))this.workflow.changed();
    if(status==='accepted'||status==='exists')this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,fingerprint);

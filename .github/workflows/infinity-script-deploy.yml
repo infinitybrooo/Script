@@ -78,6 +78,12 @@ jobs:
           path: ${{ runner.temp }}
       - run: npm ci
         working-directory: backend
+      - name: Apply Infinity Script schema
+        working-directory: backend
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: npm exec --no -- wrangler d1 migrations apply infinity-script-staging --remote
       - name: Publish and verify production
         working-directory: backend
         env:

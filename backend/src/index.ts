@@ -69,6 +69,13 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         return await issueSession(payload,env);
       }
       const user=await userFor(request,env);
+      const numbering=/^\/v1\/projects\/([a-f0-9-]{36})\/episode-numbering\/([a-z_]+)$/.exec(path);
+      if(numbering){
+        if(request.method!=='POST')throw new ApiError(405,'method_not_allowed');
+        const args=await jsonBody(request,220000),projectId=numbering[1]!;
+        const result=await env.MCP_GATEWAYS.getByName('numbering:'+projectId).episodeNumbering(await hash(request.headers.get('Authorization')!.slice(7)),numbering[2]!,{...args,projectId});
+        return response(JSON.parse(result));
+      }
       const windowsUpdate=await windowsReleases(request,env,user,path);if(windowsUpdate)return windowsUpdate;
       const update=await androidReleases(request,env,user,path,googleFetch,env.SCRIPT_UPDATES?new R2ApkStore(env.SCRIPT_UPDATES):undefined);if(update)return update;
       const lab=/^\/v1\/collaboration\/lab\/([a-f0-9-]{36})$/.exec(path);

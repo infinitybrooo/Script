@@ -1,3 +1,4 @@
+import {wordSnapshot} from '../src/mcp-documents';
 // Shared local-only network fixture: main Worker and MCP processor have separate
 // isolates, so fake Drive bytes/controls must live in one explicit test service.
 import {DurableObject} from 'cloudflare:workers';
@@ -10,6 +11,7 @@ export class MockDrive extends DurableObject<Env>{
  private sequence=0;
  private failUpload=0;
  private failDownload=false;
+ private rateLimit=false;
  private downloads=0;
  private uploads=0;
  async fetch(request:Request):Promise<Response>{
@@ -19,6 +21,13 @@ export class MockDrive extends DurableObject<Env>{
    if(url.pathname==='/metrics')return Response.json({downloads:this.downloads,uploads:this.uploads});
    if(url.pathname==='/fail'){this.failUpload=2;return Response.json({ok:true});}
    if(url.pathname==='/fail-download'){this.failDownload=await request.text()==='true';return Response.json({ok:true});}
+   if(url.pathname==='/rate-limit'){this.rateLimit=true;return Response.json({ok:true});}
+   if(url.pathname==='/seed-numbering'){
+    const doc=await request.json() as any;
+    this.contents.set('cgs-'+doc.Id,new TextEncoder().encode(JSON.stringify(doc)));
+    this.contents.set('word-'+doc.Id,wordSnapshot(doc));
+    return Response.json({ok:true});
+   }
    if(url.pathname==='/seed'){
     const doc=await request.json() as any;
     this.contents.set('old-cgs',new TextEncoder().encode(JSON.stringify(doc)));
@@ -30,6 +39,7 @@ export class MockDrive extends DurableObject<Env>{
   if(url.hostname==='oauth2.googleapis.com')return Response.json({access_token:'local-fixture'});
   if(url.pathname==='/upload/drive/v3/files'){
    this.uploads++;
+   if(this.rateLimit){this.rateLimit=false;return new Response(null,{status:429,headers:{"Retry-After":"1"}});}
    if(this.failUpload>0&&--this.failUpload===0)return new Response('',{status:502});
    const raw=Buffer.from(await request.arrayBuffer()),separator=raw.subarray(0,raw.indexOf('\r\n')).toString();
    const start=raw.indexOf('\r\n\r\n')+4,end=raw.indexOf('\r\n'+separator,start),meta=JSON.parse(raw.subarray(start,end).toString());

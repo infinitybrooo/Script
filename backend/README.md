@@ -46,3 +46,7 @@ No guardar tokens ni credenciales en este repositorio. Las configuraciones local
 La preparación privada del cliente de Drive utiliza `tools/prepare-drive-secrets.py` y produce `.wrangler/drive-secrets.local.json`, excluido de Git. No mostrar su contenido. Los nombres requeridos están declarados en Wrangler; los tipos se generan con `npm run types`. La clave AES debe conservarse: sustituirla sin migración impide descifrar la conexión guardada. `observability.redact_query_string=true` protege los códigos OAuth en URLs registradas.
 
 Google Drive API está habilitada únicamente en `infinity-brothers-script`. La cuenta oficial se añadió como tester, con autorización expresa. La app OAuth sigue en Prueba: sus tokens de renovación de Drive tienen la limitación de siete días descrita por Google. No anunciar acceso permanente de producción ni sincronización completa.
+
+## Numeración de temporadas
+
+El editor de Windows y el complemento comparten el servicio de [renumeración y recuperación](EPISODE_NUMBERING.md). El despliegue requiere la migración D1 0017 antes de habilitar el nuevo Worker.
