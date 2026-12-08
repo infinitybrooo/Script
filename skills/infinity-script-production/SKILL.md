@@ -25,6 +25,12 @@ Cuando el cliente exponga `get_script_schema`, consulta sus campos y tipos nativ
 
 Si se pierde la respuesta, consulta `batch_operation_status` con el mismo UUID. Si ya se registró y Drive está pendiente, usa `save_script`. Relee ante conflicto. `get_script_history` y `restore_script_change` permiten recuperar contenido previo y preparar una reversión que respete los cambios posteriores.
 
+## Renumeración de temporada
+
+Usa las herramientas de numeración con una cuenta administradora. Confirma proyecto, temporada y documentos con studio_episodes. Prepara el mapa con preview_episode_renumber y revisa cada página, incluidas las vinculaciones de extras y las escenas. Conserva previewId y reviewReceipt. La ejecución oficial requiere autorización explícita de renumeración.
+
+Envía apply_episode_renumber con un UUID nuevo y conserva ese requestId. Usa episode_renumber_status tras una interrupción y reanuda con resume_episode_renumber hasta complete. Respeta retryAt. Para deshacer, usa restore_episode_renumber y registra la nueva vista con otro UUID. Confirma Drive solo cuando guardadoDrive sea true.
+
 ## Identidad y contenido
 
 Conserva `Id` del documento, `Scene.Id`, `ScriptBlock.Id` y los IDs de personajes que existan. Genera UUID nuevos solo para elementos nuevos sin identificador. `SchemaVersion=5`; el campo nativo del documento es `Id`, no un campo inventado `DocumentId`.

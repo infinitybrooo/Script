@@ -51,7 +51,10 @@ export function scriptLines(p:Script){
  const modes:Record<string,string>={VoiceOver:'V.O.',OffScreen:'O.S.',Phone:'TELÉFONO',AudibleThought:'PENSAMIENTO AUDIBLE',Singing:'CANTO',Written:'MENSAJE ESCRITO'};
  for(const [i,s] of p.Scenes.entries()){
   const index=String(i+1+(p.SceneNumberOffset??0)).padStart(2,'0'),number=s.DisplayNumber??(p.Identity?.Episode===''?index:`${p.Episode}.${index}`);
-  add('Scene',s.SourceHeading&&/^(?:\d+|EX)\.\d+\s+/.test(s.SourceHeading)?s.SourceHeading.replace(/^(?:\d+|EX)\.\d+/,number):`${number} · ${s.Heading}`);
+  const prefix=/^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\.\d+[A-Za-z]*(?:[.-][A-Za-z0-9]+)*(?=\s|$)/;
+  const source=typeof s.SourceHeading==='string'&&prefix.test(s.SourceHeading)?s.SourceHeading:null;
+  const heading=typeof s.Heading==='string'?s.Heading.replace(prefix,'').trimStart():'';
+  add('Scene',source?source.replace(prefix,number):`${number} · ${heading}`);
   for(const b of s.Blocks){
    if(b.Kind==='Note'||b.SourceLines==null&&!b.Text?.trim())continue;
    if(b.SourceLines!=null){for(const line of b.SourceLines)add(line.Style,line.Text);continue;}

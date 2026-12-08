@@ -16,16 +16,18 @@ export class WorkflowStore {
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS workflow_requests(id TEXT PRIMARY KEY,value TEXT NOT NULL)');
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS workflow_commands(id TEXT PRIMARY KEY,actor TEXT NOT NULL,digest TEXT NOT NULL,result TEXT NOT NULL)');
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS workflow_events(sequence INTEGER PRIMARY KEY AUTOINCREMENT,value TEXT NOT NULL,mirrored INTEGER NOT NULL DEFAULT 0)');
+  ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS episode_number_lock(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');
   ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS workflow_publication(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');
  }
  state():WorkflowState|null{return this.json<WorkflowState>('workflow_state');}
  stageAt(){const row=this.ctx.storage.sql.exec<{at:number}>("SELECT json_extract(value,'$.at') at FROM workflow_events WHERE json_extract(value,'$.kind') IN ('enroll','transition','approve','created_draft') ORDER BY sequence DESC LIMIT 1").toArray()[0];return row?.at??Date.UTC(1980,0,1);}
  revision(){return this.ctx.storage.sql.exec<{revision:number}>('SELECT revision FROM workflow_clock WHERE slot=1').one().revision;}
  changed(){this.ctx.storage.sql.exec('UPDATE workflow_clock SET revision=revision+1 WHERE slot=1');}
+ numberingChanged(m:WorkflowMember,actor:string,name:string){this.changed();if(this.state())this.event({...m,sub:actor,name},'episode_renumbered');}
  initializeNew(m:WorkflowMember){if(!this.state()){this.ctx.storage.sql.exec('INSERT INTO workflow_state VALUES(1,?)',JSON.stringify({stage:'draft',version:1,editors:[]}));this.event(m,'created_draft');}}
  private json<T>(table:string):T|null{const row=this.ctx.storage.sql.exec<{value:string}>(`SELECT value FROM ${table} WHERE slot=1`).toArray()[0];return row?JSON.parse(row.value):null;}
  private lease(){return this.json<Lease>('workflow_publication');}
- assert(role:Role|null,m:WorkflowMember,action:WorkflowAction,expected:unknown){authorizeWorkflow(role,m.sub,this.state(),action,expected);if(action==='edit')this.noPublication();}
+ assert(role:Role|null,m:WorkflowMember,action:WorkflowAction,expected:unknown){authorizeWorkflow(role,m.sub,this.state(),action,expected);if(action==='edit'||action==='publish')this.ensureNoPublication(action==='publish');}
  view(role:Role|null,m:WorkflowMember){if(!role)throw rpcError(403,'project_not_authorized');return {managed:!!this.state(),workflow:this.state(),revision:this.revision(),capabilities:capabilities(role,m.sub,this.state()),minimumProtocol:this.state()?1:0,effectiveRole:role};}
  list(role:Role|null,m:WorkflowMember){
   if(!role)throw rpcError(403,'project_not_authorized');
@@ -42,7 +44,7 @@ export class WorkflowStore {
  private basis(b:WorkflowCommand,currentHash:string){
   if(b.expectedWorkflowVersion!==(this.state()?.version??0)||b.expectedRevision!==this.revision()||b.expectedHash!==currentHash)throw rpcError(409,'workflow_basis_changed');
  }
- private noPublication(){const lease=this.lease();if(lease&&lease.expires>Math.floor(Date.now()/1000))throw rpcError(409,'workflow_publication_busy');}
+ ensureNoPublication(allowLease=false){if(this.ctx.storage.sql.exec('SELECT 1 FROM episode_number_lock WHERE slot=1').toArray().length)throw rpcError(409,'episode_number_busy');if(allowLease)return;const lease=this.lease();if(lease&&lease.expires>Math.floor(Date.now()/1000))throw rpcError(409,'workflow_publication_busy');}
  async command(m:WorkflowMember,role:Role|null,kind:'enroll'|'transition'|'request'|'cancel'|'approve'|'reject',b:WorkflowCommand,currentHash:string){
   if(!role)throw rpcError(403,'project_not_authorized');
   if(typeof b.requestId!=='string'||!uuid.test(b.requestId))throw rpcError(400,'invalid_request_id');
@@ -52,9 +54,10 @@ export class WorkflowStore {
   this.ctx.storage.transactionSync(()=>{
    const previous=this.ctx.storage.sql.exec<{actor:string;digest:string;result:string}>('SELECT * FROM workflow_commands WHERE id=?',b.requestId as string).toArray()[0];
    if(previous){if(previous.actor!==m.sub||previous.digest!==digest)throw rpcError(409,'operation_id_reused');result=JSON.parse(previous.result);return;}
+   this.ensureNoPublication();
    const state=this.state();
    if(kind==='request'){
-    this.noPublication();if(!state)throw rpcError(409,'workflow_not_enrolled');this.basis(b,currentHash);
+    this.ensureNoPublication();if(!state)throw rpcError(409,'workflow_not_enrolled');this.basis(b,currentHash);
     if(!isStage(b.stage)||b.stage===state.stage||typeof b.reason!=='string'||!b.reason.trim()||b.reason.length>3000)throw rpcError(400,'invalid_workflow_request');
     if(b.note!==undefined&&(typeof b.note!=='string'||b.note.length>3000))throw rpcError(400,'invalid_workflow_request');
     if(this.ctx.storage.sql.exec("SELECT id FROM workflow_requests WHERE json_extract(value,'$.actor')=? AND json_extract(value,'$.target')=? AND json_extract(value,'$.status')='pending' LIMIT 1",m.sub,b.stage).toArray().length)throw rpcError(409,'workflow_request_pending');
@@ -68,7 +71,7 @@ export class WorkflowStore {
     if(kind==='reject'&&(typeof b.reason!=='string'||!b.reason.trim()||b.reason.length>3000))throw rpcError(400,'decision_reason_required');
     entry.status=kind==='cancel'?'canceled':'rejected';entry.decidedBy=m.sub;entry.decidedAt=Date.now();if(typeof b.reason==='string')entry.decision=b.reason.trim();this.saveRequest(m,entry,entry.status);result=entry;
    }else{
-    this.noPublication();this.basis(b,currentHash);
+    this.ensureNoPublication();this.basis(b,currentHash);
     if(kind==='enroll'?(state!==null||b.stage!=='draft'):state===null)throw rpcError(409,'invalid_workflow_enrollment');
     let request:ChangeRequest|undefined;
     if(kind==='approve'){
@@ -106,7 +109,7 @@ export class WorkflowStore {
  }
  async beginPublish(m:WorkflowMember,role:Role|null,expected:unknown,sha256:string){
   let lease:Lease;
-  this.ctx.storage.transactionSync(()=>{this.assert(role,m,'publish',expected);this.noPublication();lease={token:crypto.randomUUID(),sub:m.sub,version:this.state()?.version??0,sha256,expires:Math.floor(Date.now()/1000)+300,stage:this.state()?.stage,revision:this.revision(),profile:this.state()?.stage==='final'?DELIVERY_PROFILE:null};this.ctx.storage.sql.exec('INSERT INTO workflow_publication VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET value=excluded.value',JSON.stringify(lease));if(this.state())this.event(m,'publication_prepared');});
+  this.ctx.storage.transactionSync(()=>{this.assert(role,m,'publish',expected);this.ensureNoPublication();lease={token:crypto.randomUUID(),sub:m.sub,version:this.state()?.version??0,sha256,expires:Math.floor(Date.now()/1000)+300,stage:this.state()?.stage,revision:this.revision(),profile:this.state()?.stage==='final'?DELIVERY_PROFILE:null};this.ctx.storage.sql.exec('INSERT INTO workflow_publication VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET value=excluded.value',JSON.stringify(lease));if(this.state())this.event(m,'publication_prepared');});
   try{await this.flush();await this.env.DB.prepare('INSERT INTO workflow_publish_permits(project_id,document_id,token,workflow_version,sha256,expires_at,actor_sub,session_hash,content_revision,profile) VALUES(?,?,?,?,?,?,?,?,?,?) ON CONFLICT(project_id,document_id) DO UPDATE SET token=excluded.token,workflow_version=excluded.workflow_version,sha256=excluded.sha256,expires_at=excluded.expires_at,actor_sub=excluded.actor_sub,session_hash=excluded.session_hash,content_revision=excluded.content_revision,profile=excluded.profile WHERE workflow_publish_permits.expires_at<=unixepoch()').bind(m.project,m.document,lease!.token,lease!.version,sha256,lease!.expires,m.sub,m.sessionHash,lease!.revision,lease!.profile).run();
    const stored=await this.env.DB.prepare('SELECT token FROM workflow_publish_permits WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{token:string}>();if(stored?.token!==lease!.token)throw rpcError(409,'workflow_publication_busy');return lease!;}
   catch(error){this.endLease(lease!.token);throw error;}

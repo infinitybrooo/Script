@@ -1,3 +1,4 @@
+import {scriptElements} from '../src/mcp-documents';
 // Local-only integration fixture. Never imported by src/worker.ts or deployed.
 import {createHash} from 'node:crypto';
 import {createApi} from '../src/index';
@@ -14,6 +15,7 @@ export class ScriptRoom extends ProductionScriptRoom {
 
 const mockFor=(env:Env):typeof fetch=>(input,init)=>(env as Env&{FIXTURE_DRIVE:DurableObjectNamespace}).FIXTURE_DRIVE.getByName('shared').fetch(new Request(input,init));
 export class McpGateway extends ProductionMcpGateway {
+ protected override driveTransport():typeof fetch{return mockFor(this.env);}
  override async fetch(request:Request){
   const result=await this.handle(request,mockFor(this.env));
   if(request.headers.get('X-Fixture-Delay-Reply')==='true')await new Promise(resolve=>setTimeout(resolve,3000));
@@ -67,6 +69,36 @@ export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:
   await env.DB.prepare("INSERT INTO projects(id,name,provider,drive_folder_id) VALUES(?,'Technical fixture','GoogleDrive','fixture-root')").bind(body.project).run();
   await env.DB.prepare('INSERT INTO api_documents VALUES(?,?,?,?,?,?,?,?)').bind(body.project,body.document,'old-base','old-cgs','old-word','Technical fixture',1,1).run();
   await env.DB.prepare('INSERT INTO drive_connection VALUES(?,?,?,?,?,?)').bind('studio','fixture','fixture@example.test',await seal('fake-refresh',env.DRIVE_TOKEN_KEY,'drive-refresh'),'fixture',1).run();return Response.json({ok:true});
+ }
+ if(path==='/__numbering-limit')return mock('https://fixture.test/rate-limit',{method:'POST'});
+ if(path==='/__numbering-expire'){
+  const {previewId}=await request.json() as {previewId:string};
+  await env.DB.prepare('UPDATE episode_number_previews SET expires=0 WHERE id=?').bind(previewId).run();
+  return Response.json({ok:true});
+ }
+ if(path==='/__numbering-seed'){
+  const {docs,managed}=await request.json() as {docs:any[];managed?:string};
+  const token='mcp_'+'e'.repeat(64),digest=await hash(token),expires=Math.floor(Date.now()/1000)+3600;
+  await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(digest,'fixture',expires).run();
+  await env.DB.prepare("INSERT INTO mcp_clients VALUES('fixture','Fixture','[]',1)").run();
+  await env.DB.prepare('INSERT INTO mcp_grants VALUES(?,?,?,?,?,?,?,?,?,0)').bind(crypto.randomUUID(),'fixture','fixture','https://infinity-script-api-staging.ramonhern11.workers.dev/mcp','scripts:read scripts:write scripts:comment',digest,await hash('fixture-refresh'),expires,expires).run();
+  for(const doc of docs){
+   const raw=JSON.stringify(doc),project=doc.Identity.ProjectId,digest=await hash(raw);
+   const media=await mock('https://fixture.test/seed-numbering',{method:'POST',body:raw});if(!media.ok)throw Error('seed Drive');
+   await env.DB.batch([
+    env.DB.prepare('INSERT INTO mcp_script_creations VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(project,crypto.randomUUID(),doc.Id,'fixture','Technical tester',digest,raw,digest,doc.Season,doc.Identity.Category,/^\\d+$/.test(doc.Episode)?String(Number(doc.Episode)):doc.Episode.toLowerCase(),1,0),
+    env.DB.prepare('INSERT INTO api_documents VALUES(?,?,?,?,?,?,?,?)').bind(project,doc.Id,digest,'cgs-'+doc.Id,'word-'+doc.Id,doc.Title,doc.Season,1),
+    env.DB.prepare('INSERT INTO document_details VALUES(?,?,?,?,?)').bind(project,doc.Id,digest,doc.Episode,doc.Identity.Category)
+   ]);
+   if(managed===doc.Id){
+    const room=env.SCRIPT_ROOMS.getByName(project+':'+doc.Id),member={sub:'fixture',name:'Technical tester',project,document:doc.Id,sessionHash:await hash('a'.repeat(64)),workflowVersion:1};
+    const created=crypto.randomUUID();
+    await room.connectorCreate(member,created,scriptElements(doc),'Technical tester','fixture',1,true);
+    await room.connectorComment(member,crypto.randomUUID(),created,'Persistent note','note');
+    await room.workflowCommand(member,'transition',{requestId:crypto.randomUUID(),expectedWorkflowVersion:1,expectedRevision:1,expectedHash:digest,stage:'final',editors:[]});
+   }
+  }
+  return Response.json({token});
  }
  if(path==='/__fail')return mock('https://fixture.test/fail',{method:'POST'});
  if(path==='/__seed-work'){

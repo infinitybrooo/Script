@@ -163,8 +163,9 @@ public static class ScriptText
     public static string Heading(ScriptProject project,int index)
     {
         var scene=project.Scenes[index];var number=scene.DisplayNumber??(project.Identity is {Episode:""}?$"{index+1+project.SceneNumberOffset:00}":$"{project.Episode}.{index+1+project.SceneNumberOffset:00}");
-        return scene.SourceHeading is { } original&&Regex.IsMatch(original,@"^(?:\d+|EX)\.\d+\s+")
-            ?Regex.Replace(original,@"^(?:\d+|EX)\.\d+",number):$"{number} · {scene.Heading}";
+        const string prefix=@"^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*\.\d+[A-Za-z]*(?:[.-][A-Za-z0-9]+)*(?=\s|$)";
+        return scene.SourceHeading is { } original&&Regex.IsMatch(original,prefix)
+            ?Regex.Replace(original,prefix,_=>number):$"{number} · {Regex.Replace(scene.Heading,prefix,"").TrimStart()}";
     }
     public static string ModeLabel(VoiceMode mode) => mode switch
     {
