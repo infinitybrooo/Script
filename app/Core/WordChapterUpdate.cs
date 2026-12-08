@@ -14,7 +14,6 @@ public static class WordChapterUpdate
             if (prior == null) continue;
             usedScenes.Add(prior.Id);
             scene.Id = prior.Id;
-            scene.DisplayNumber ??= prior.DisplayNumber;
             var usedBlocks = new HashSet<Guid>();
             // Match unchanged paragraphs first so insertions do not shift their identities.
             foreach (var block in scene.Blocks)

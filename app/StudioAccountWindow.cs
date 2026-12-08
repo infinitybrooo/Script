@@ -116,6 +116,14 @@ internal sealed class StudioAccountWindow:Window
         var panel=Tab("Proyectos");panel.Children.Add(ExteriorUi.Button("Nuevo proyecto del estudio",Symbol.Add24,async()=>await Run(()=>ConfigureProject()),true));Text(panel,"Cada producción utiliza una carpeta principal independiente. Puedes reutilizar carpetas existentes o crear una estructura nueva.",14,true);
         foreach(var project in projects){
             ProjectCard(panel,project);
+            Action(panel,"Etapa de capítulos nuevos · "+project.Name,async()=>{
+                var current=await _account.NewChapterPolicy(project.Id,_closed.Token);
+                var action=current.NewDocuments?"Desactivar":"Activar";
+                var state=current.NewDocuments?"activada":"desactivada";
+                if(MessageBox.Show(this,$"{project.Name}\nLa incorporación automática a Borrador está {state}.\n¿{action} para los próximos capítulos?","Etapa de capítulos nuevos",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                var result=await _account.SetNewChapterPolicy(project.Id,!current.NewDocuments,_closed.Token);
+                _status.Text=project.Name+(result.NewDocuments?" · Nuevos capítulos en Borrador.":" · Incorporación manual de capítulos nuevos.");
+            });
             var members=new StackPanel();Text(members,"Los administradores tienen acceso a esta producción.",13,true);
             foreach(var user in users.Where(u=>u.Role!="administrator")){
                 var row=new WrapPanel {Margin=new Thickness(0,5,0,12)};members.Children.Add(row);row.Children.Add(new TextBlock {Text=user.Display_name,Width=200,Margin=new Thickness(0,8,12,0)});var assignment=permissions.FirstOrDefault(p=>p.Project_id==project.Id&&p.User_sub==user.Sub);var role=RolePicker(assignment?.Role??"",false,true);row.Children.Add(role);Action(row,"Guardar acceso",async()=>{await _account.SetPermission(project.Id,user.Sub,Role(role),_closed.Token);await Refresh();});

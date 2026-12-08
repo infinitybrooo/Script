@@ -41,6 +41,7 @@ public partial class MainWindow
     {
         RequireStudioProject(notify:false);
         ProfileButton.Visibility=Visibility.Collapsed;
+        CollaborationBadge.Visibility=Visibility.Collapsed;
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
@@ -58,6 +59,7 @@ public partial class MainWindow
     }
     private void HideHome()
     {
+        if(_sessions.Count==0){ShowStudioHome();return;}
         if(_project.Identity?.ProjectId is Guid id&&!RequireStudioProject(id))return;
         ProfileButton.Visibility=Visibility.Visible;
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();
@@ -66,6 +68,7 @@ public partial class MainWindow
     private void ShowRecentDocuments()
     {
         ProfileButton.Visibility=Visibility.Collapsed;
+        CollaborationBadge.Visibility=Visibility.Collapsed;
         HomeSurface.Content=new RecentDocumentsView(
             _sessions.Where(s=>s.Path.Length>0&&CanShowRecent(s.Path)).Select(s=>new RecentScript(s.Path,s.Project.Title,s.Project.Scenes.Count,DateTimeOffset.Now)).ToList(),
             _preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList(),_preferences.WorkFolder,path=>OpenProject(path),()=>New_Click(this,new()),

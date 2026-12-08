@@ -17,7 +17,7 @@ public partial class WorkbenchPage
  async Task StudioDocuments(StudioProject project)
  {
   var page=OutsidePage(project.Name);var host=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Star)}};var status=OutsideText("Cargando temporadas…",14,true);status.Margin=new Thickness(20,8);host.Add(status);page.Body=host;await Navigation.PushAsync(page);
-  async Task Load(){try{var rows=await api.Documents(project.Id);status.Text=$"{rows.Count} guiones · Drive del estudio";if(host.Children.Count>1)host.Children.RemoveAt(1);host.Add(OutsideLibrary(rows,OpenStudioDocument),0,1);}catch(Exception ex)when(ex is HttpRequestException or IOException){status.Text="No se pudo cargar la producción. Revisa tu conexión o vuelve a iniciar sesión.";if(host.Children.Count==1)host.Add(OutsideButton("Reintentar",Load,"redo"),0,1);}}
+  async Task Load(){try{var rows=await api.Documents(project.Id);Dictionary<string,string>? stages=null;try{stages=(await WorkflowService.Production()).Where(c=>c.ProjectId==project.Id).ToDictionary(c=>c.DocumentId,c=>WorkflowState.LabelFor(c.Stage));}catch(Exception ex)when(ex is IOException or HttpRequestException){}status.Text=$"{rows.Count} guiones · Drive del estudio";if(host.Children.Count>1)host.Children.RemoveAt(1);host.Add(OutsideLibrary(rows,OpenStudioDocument,stages:stages,cover:project.Cover_image_base64),0,1);}catch(Exception ex)when(ex is HttpRequestException or IOException){status.Text="No se pudo cargar la producción. Revisa tu conexión o vuelve a iniciar sesión.";if(host.Children.Count==1)host.Add(OutsideButton("Reintentar",Load,"redo"),0,1);}}
   await Load();
  }
 

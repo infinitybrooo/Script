@@ -71,7 +71,7 @@ public partial class MainWindow
         ScriptStatistics.Calculate(_project,_characters),character=>
         {
             if(Selected?.Kind is not (BlockKind.Dialogue or BlockKind.Subjective))return;
-            CharacterPicker.SelectedItem=_characters.FirstOrDefault(c=>c.Id==character.Id);
+            CharacterPicker.SelectedValue=character.Id;
         },()=>Selected?.Kind is BlockKind.Dialogue or BlockKind.Subjective,(CharacterPicker.SelectedItem as Character)?.Id,c=>SaveCharacter(c),_project,(scene,block)=>{_sceneIndex=scene;_selected=block;RenderAll();FocusContinuous(block);}){Owner=this};
     private void SizePaper()
     {

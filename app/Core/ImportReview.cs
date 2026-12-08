@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 namespace CheatGuys.Script.Core;
 public sealed class ComplexWordDocumentException():IOException("El documento contiene tablas o imágenes y se abrirá en el visor para conservar su composición.");
-public sealed record ImportQuestion(Guid BlockId,string Reason,string Scene,string OriginalText);
+public sealed record ImportQuestion(Guid BlockId,string Reason,string Scene,string OriginalText,string Before="",string After="");
 public sealed record ImportAnalysis(ScriptProject? Project,List<ImportQuestion> Questions);
-public enum ImportRole { Dialogue,Action,VisibleText,Parenthetical,Character,Note,Unclassified,Subjective,Hud,ObjectText }
+public enum ImportRole { Dialogue,Action,VisibleText,Parenthetical,Character,Note,Unclassified,Subjective,Hud,ObjectText,Transition,SecondaryHeading,Intercut,Montage,Flashback,ReturnToPresent,InsertShot,Sound }
 public static class ImportReview
 {
     public static ImportAnalysis Analyze(string path,IEnumerable<Character> characters)
@@ -21,7 +21,6 @@ public static class ImportReview
                 if(cueIndex>=0)sourceCursor=cueIndex+source.Count;
                 if(block.Kind==BlockKind.Dialogue&&project.Characters.Any(c=>c.Id==block.CharacterId))reason="El personaje del parlamento no figura en el catálogo incorporado.";
                 else if(block.Kind==BlockKind.Dialogue&&cueIndex>=0&&paragraphs[cueIndex].Style!="Character"&&paragraphs[cueIndex].Left!=2880&&!LegacyCue(cueIndex))reason="El encabezado parece un personaje, pero no utiliza el formato de diálogo esperado.";
-                else if(VisualImport.IsFragment(block))reason="Recurso visual ambiguo: revisa los delimitadores, las etiquetas y el alcance antes de clasificarlo.";
                 else if(block.Kind==BlockKind.Imported&&source.Any(l=>l.Style is "Character" or "Dialogue" or "Parenthetical"))reason="Texto con formato de parlamento o acotación sin una relación clara con su personaje.";
                 else if(block.Kind==BlockKind.Action&&Regex.IsMatch(block.Text,@"^\s*(?:[¿¡]|[—-]\s+|\([^)]*\)\s*$)"))reason="Este texto podría ser diálogo o una acotación; confirma su función.";
                 if(reason!=null)questions.Add(new(block.Id,reason,scene.Heading,string.Join('\n',source.Select(l=>l.Text))));
@@ -31,6 +30,27 @@ public static class ImportReview
     public static void Resolve(ScriptProject project,ImportQuestion question,ImportRole role,string? characterId=null,string? newCharacter=null)
     {
         var block=project.Scenes.SelectMany(s=>s.Blocks).Single(b=>b.Id==question.BlockId);
+        if(role==ImportRole.Unclassified)return;
+        var target=role switch
+        {
+            ImportRole.Transition=>BlockKind.Transition,
+            ImportRole.SecondaryHeading=>BlockKind.SecondaryHeading,
+            ImportRole.Intercut=>BlockKind.Intercut,
+            ImportRole.Montage=>BlockKind.Montage,
+            ImportRole.Flashback=>BlockKind.Flashback,
+            ImportRole.ReturnToPresent=>BlockKind.ReturnToPresent,
+            ImportRole.InsertShot=>BlockKind.InsertShot,
+            ImportRole.Sound=>BlockKind.Sound,
+            _=>(BlockKind?)null
+        };
+        if(target is BlockKind kind)
+        {
+            block.Kind=kind;
+            block.SourceLines=null;
+            block.CharacterId=null;
+            block.SpeakerCue=null;
+            return;
+        }
         if(role==ImportRole.Dialogue&&string.IsNullOrWhiteSpace(characterId)&&string.IsNullOrWhiteSpace(newCharacter))throw new InvalidOperationException("Elige un personaje o escribe el nombre de uno nuevo.");
         if(role==ImportRole.Dialogue&&!string.IsNullOrWhiteSpace(newCharacter))
         {

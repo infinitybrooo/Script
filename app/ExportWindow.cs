@@ -7,7 +7,7 @@ using Microsoft.Win32;
 namespace CheatGuys.Script;
 internal sealed class ExportWindow:Window
 {
-    private static readonly (string Name,string Extension)[] Formats=[("Word editable · DOCX","docx"),("Documento de entrega · PDF","pdf"),("Markdown para IA · MD","md"),("Conteo de diálogos · CSV","csv")];
+    private static readonly (string Name,string Extension)[] Formats=[("Word editable · DOCX","docx"),("PDF de trabajo","pdf"),("Markdown para IA · MD","md"),("Conteo de diálogos · CSV","csv")];
     internal ExportWindow(string title,Action<string,int,bool> export)
     {
         Title="Exportar · "+title;Width=520;SizeToContent=SizeToContent.Height;ResizeMode=ResizeMode.NoResize;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);

@@ -69,6 +69,7 @@ internal sealed partial class StudioAccount
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");throw new StudioSessionExpiredException();}
             string? reason=null;
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
+            if(CheatGuys.Script.Core.WorkflowMessages.IsWorkflow(reason))throw new WorkflowApiException((int)response.StatusCode,reason!);
             var detail=reason switch {
                 "drive_reauthorization_required"=>"Google requiere renovar el acceso a Drive. En Drive del estudio, elige Revisar autorización en Google.",
                 "drive_not_connected"=>"Vincula primero la cuenta oficial desde Drive del estudio.",

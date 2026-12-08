@@ -18,7 +18,7 @@ internal sealed class ImportReviewWindow:Window
         var root=new StackPanel {Margin=new Thickness(26)};Content=new ScrollViewer {Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
         root.Children.Add(_heading);root.Children.Add(_reason);root.Children.Add(_source);
         root.Children.Add(new TextBlock {Text="¿A qué corresponde este texto?",Margin=new Thickness(0,18,0,6)});
-        _role.ItemsSource=new[]{"Diálogo","Acción","Texto visible","Acotación","Encabezado de personaje","Nota editorial","Conservar sin clasificar","Subjetiva","HUD de Akane","Texto en objeto"};root.Children.Add(_role);
+        _role.ItemsSource=new[]{"Diálogo","Acción","Texto visible","Acotación","Encabezado de personaje","Nota editorial","Conservar sin clasificar","Subjetiva","HUD de Akane","Texto en objeto","Transición","Encabezado secundario","Intercut","Montaje","Flashback","Regreso al presente","Inserto / plano detalle","Sonido"};root.Children.Add(_role);
         root.Children.Add(new TextBlock {Text="Personaje (diálogo o subjetiva)",Margin=new Thickness(0,12,0,5)});root.Children.Add(_person);
         root.Children.Add(new TextBlock {Text="O escribe un personaje nuevo",Margin=new Thickness(0,12,0,5)});root.Children.Add(_new);root.Children.Add(_error);
         var buttons=new WrapPanel {HorizontalAlignment=HorizontalAlignment.Right};root.Children.Add(buttons);
@@ -27,7 +27,7 @@ internal sealed class ImportReviewWindow:Window
     }
     void ShowQuestion()
     {
-        var q=_analysis.Questions[_index];_heading.Text=$"Revisar texto {_index+1} de {_analysis.Questions.Count}";_reason.Text=q.Scene+"\n"+q.Reason;_source.Text=q.OriginalText;
+        var q=_analysis.Questions[_index];_heading.Text=$"Revisar texto {_index+1} de {_analysis.Questions.Count}";_reason.Text=q.Scene+"\n"+q.Reason;_source.Text=(q.Before.Length>0?"ANTES · "+q.Before+"\n\n":"")+q.OriginalText+(q.After.Length>0?"\n\nDESPUÉS · "+q.After:"");
         _role.SelectedIndex=-1;_person.ItemsSource=_catalog;_person.SelectedItem=null;_new.Text="";_error.Text="";
     }
     void Apply()

@@ -20,8 +20,9 @@ public sealed class ClosedDrivePublisher(StudioClient api)
   if(DriveCheckpointStore.Restore(path+".drive.json",doc,state)){Guard();File.Delete(path+".pending");return true;}
   var incoming=Channel.CreateBounded<JsonElement>(new BoundedChannelOptions(16){SingleReader=true,SingleWriter=true});
   using var link=new LiveSession(path+".live.json",api.ServiceEndpoint.IsLoopback?api.ServiceEndpoint:null);link.AuthenticationLost=()=>api.Invalidate(account);
-  link.Message=message=>{if(!incoming.Writer.TryWrite(message))incoming.Writer.TryComplete(new IOException("Demasiados mensajes; se reintentará"));};
+  link.Bootstrap=async()=>await api.Download((await api.Documents(job.ProjectId.ToString(),token)).Single(r=>r.Document_id==doc.Id.ToString()),token);link.Message=message=>{if(!incoming.Writer.TryWrite(message))incoming.Writer.TryComplete(new IOException("Demasiados mensajes; se reintentará"));};
   link.Disconnected=message=>incoming.Writer.TryComplete(new IOException(message));
+  var workflow=await api.Workflow(job.ProjectId.ToString(),doc.Id.ToString(),token);if(!workflow.Capabilities.Edit)throw new IOException(WorkflowMessages.Describe("workflow_edit_forbidden"));link.ConfigureWorkflow(workflow,access.Projects.FirstOrDefault(p=>p.Id==job.ProjectId.ToString())?.Effective_role??access.Profile.Role,account.User.Sub);
   await link.Connect(account,doc,token);
   while(true){
    JsonElement msg;try{msg=await incoming.Reader.ReadAsync(token);}catch(ChannelClosedException ex){throw new IOException("Colaboración desconectada; se reintentará",ex);}Guard();var updated=await link.Accept(msg,doc,File.Exists(path+".pending"));
@@ -36,7 +37,7 @@ public sealed class ClosedDrivePublisher(StudioClient api)
    var latest=(await api.Documents(job.ProjectId.ToString(),token)).SingleOrDefault(r=>r.Document_id==doc.Id.ToString());
    if(latest?.Hash==receipt.Hash&&ProjectEquivalence.SameContent(doc,await api.Download(latest,token)))row=latest;
   }
-  Guard();try{row??=await api.Publish(doc,previous.Hash,fingerprint,token);}catch(StudioApiException ex)when(ex.Status==409&&ex.Code=="document_conflict"){File.WriteAllText(path+".conflict","La revisión de Drive cambió; compara antes de publicar");throw;}Guard();
+  Guard();try{row??=await api.Publish(doc,previous.Hash,fingerprint,token,link.WorkflowVersion);}catch(StudioApiException ex)when(ex.Status==409&&ex.Code=="document_conflict"){File.WriteAllText(path+".conflict","La revisión de Drive cambió; compara antes de publicar");throw;}Guard();
   // Another process must not have replaced this local file during the upload.
   if(repository.Read(path).Revision!=diskHash)throw new IOException("La copia local cambió durante el envío; pendiente conservado");
   workspace.RememberRemote(doc.Id,row);DriveCheckpointStore.Confirm(path+".drive.json",doc,state,stamp,new(row.Hash,fingerprint,row.Updated_at));

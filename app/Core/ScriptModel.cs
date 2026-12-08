@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace CheatGuys.Script.Core;
 
-public enum BlockKind { Action, Dialogue, Hud, Subjective, Screen, ObjectText, Sound, Note, Imported, Transition, SequenceStart, SequenceEnd, Camera }
+public enum BlockKind { Action, Dialogue, Hud, Subjective, Screen, ObjectText, Sound, Note, Imported, Transition, SequenceStart, SequenceEnd, Camera, SecondaryHeading, Intercut, Montage, Flashback, ReturnToPresent, InsertShot }
 public enum VoiceMode { Spoken, VoiceOver, OffScreen, Phone, AudibleThought, Singing, Written }
 public sealed class Character
 {
@@ -79,7 +79,7 @@ public static class ProjectCodec
     {
         WriteIndented = true,
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
+        Converters = { new StructuralBlockConverter(), new JsonStringEnumConverter(allowIntegerValues: false) }
     };
     public static string Encode(ScriptProject p) => JsonSerializer.Serialize(p, Options);
     public static ScriptProject Decode(string json)
@@ -104,6 +104,13 @@ public static class ProjectCodec
         }
         return p;
     }
+    public static bool IsPristineDraft(ScriptProject project) =>
+        project.Revision == 0 && project.Title == "Nuevo guion" &&
+        project.Identity?.ProjectId == null && project.Season == 1 &&
+        project.Episode == "01" && project.Authors == "Ramón Hernández · Ángel Hernández" &&
+        project.SourceFileName == null && project.Characters.Count == 0 &&
+        project.Scenes is [{Heading: "INT. [LUGAR] — [MOMENTO]", SourceHeading: null, Blocks: [{Kind:BlockKind.Action, Text:"", Cue:"", Parenthetical:"", SourceLines:null}]}];
+
     public static ScriptProject Clone(ScriptProject p) => Decode(Encode(p));
     public static readonly HashSet<string> AllowedStyles=["Scene","Action","Character","Parenthetical","Dialogue","ScreenHeader","VisibleLabel","VisibleText","ScreenEnd","Transition"];
 }
@@ -172,16 +179,18 @@ public static class ScriptText
         VoiceMode.VoiceOver => "V.O.", VoiceMode.OffScreen => "O.S.", VoiceMode.Phone => "TELÉFONO",
         VoiceMode.AudibleThought => "PENSAMIENTO AUDIBLE", VoiceMode.Singing => "CANTO", VoiceMode.Written => "MENSAJE ESCRITO", _ => ""
     };
-    public static List<PrintLine> Lines(ScriptProject p, IEnumerable<Character> catalog)
+    public static List<PrintLine> Lines(ScriptProject p, IEnumerable<Character> catalog, Action<int, Guid?, PrintLine>? inspect = null)
     {
         var names = catalog.ToDictionary(c => c.Id, c => c.Name);
         var result = new List<PrintLine>();
         for (var i = 0; i < p.Scenes.Count; i++)
         {
             result.Add(new("Scene", Heading(p,i)));
+            inspect?.Invoke(i,null,result[^1]);
             foreach (var b in p.Scenes[i].Blocks.Where(b => (b.SourceLines is not null||!string.IsNullOrWhiteSpace(b.Text)) && b.Kind != BlockKind.Note))
             {
-                if(b.SourceLines is not null){result.AddRange(b.SourceLines);continue;}
+                if(b.SourceLines is not null){result.AddRange(b.SourceLines);if(inspect!=null)foreach(var line in b.SourceLines)inspect(i,b.Id,line);continue;}
+                int firstLine=result.Count;
                 var person = names.GetValueOrDefault(b.CharacterId ?? "", "[PERSONAJE SIN ASIGNAR]");
                 var mode = ModeLabel(b.Mode);
                 switch (b.Kind)
@@ -208,11 +217,19 @@ public static class ScriptText
                     case BlockKind.Transition: result.Add(new("Transition",b.Text));break;
                     case BlockKind.SequenceStart: result.Add(new("ScreenHeader",b.Text));break;
                     case BlockKind.SequenceEnd: result.Add(new("ScreenEnd",b.Text));break;
+                    case BlockKind.SecondaryHeading:
+                    case BlockKind.Intercut:
+                    case BlockKind.Montage:
+                    case BlockKind.Flashback:
+                    case BlockKind.ReturnToPresent:
+                    case BlockKind.InsertShot:
+                        result.Add(new("ScreenHeader",b.Text));break;
                     case BlockKind.Camera: result.Add(new("Action",b.Text));break;
                     case BlockKind.Sound: result.Add(new("Action", "SONIDO: " + b.Text)); break;
                     case BlockKind.Imported: result.Add(new(b.ExportStyle,b.Text));break;
                     default: result.Add(new("Action", b.Text)); break;
                 }
+                if(inspect!=null)for(int line=firstLine;line<result.Count;line++)inspect(i,b.Id,result[line]);
             }
         }
         return result;

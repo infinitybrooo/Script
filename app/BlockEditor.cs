@@ -37,7 +37,7 @@ public partial class MainWindow
             if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)
             {
                 var opening=b.Kind==BlockKind.Hud?"HUD DE AKANE · TEXTO VISIBLE":b.Kind==BlockKind.Subjective?"RECURSO SUBJETIVO · "+CharacterNameFor(b.CharacterId):b.Kind==BlockKind.Screen?"INSERTO DE PANTALLA":"INSERTO DE OBJETO";
-                stack.Children.Add(new TextBlock {Text=string.IsNullOrEmpty(b.VisualHeader)?opening:b.VisualHeader,Foreground=(Brush)FindResource("Muted"),FontSize=11,Margin=new Thickness(3,2,0,6)});
+                stack.Children.Add(new TextBlock {Text=opening,Foreground=(Brush)FindResource("Muted"),FontSize=11,Margin=new Thickness(3,2,0,6)});
                 var cue=BlockInput(b,"cue",b.Cue,v=>b.Cue=v);cue.ToolTip="Dispositivo, objeto o indicación del recurso";cue.MinHeight=32;cue.FontSize=13;stack.Children.Add(cue);
             }
             var body=BlockInput(b,"text",b.Text,v=>b.Text=v);body.MinHeight=58;
@@ -47,7 +47,7 @@ public partial class MainWindow
             if(b.Kind==BlockKind.Note){body.FontStyle=FontStyles.Italic;body.Foreground=(Brush)FindResource("Muted");}
             stack.Children.Add(body);
             if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)
-                stack.Children.Add(new TextBlock {Text=b.VisualEnd??(b.Kind==BlockKind.Hud?"FIN DEL HUD":b.Kind==BlockKind.Subjective?"FIN DEL RECURSO SUBJETIVO":"FIN DEL INSERTO"),FontSize=10,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(3,8,0,0)});
+                stack.Children.Add(new TextBlock {Text=b.Kind==BlockKind.Hud?"FIN DEL HUD":b.Kind==BlockKind.Subjective?"FIN DEL RECURSO SUBJETIVO":"FIN DEL INSERTO",FontSize=10,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(3,8,0,0)});
             if(b.Kind==BlockKind.Note)stack.Children.Add(new TextBlock {Text="Solo trabajo · no se exporta a Word/PDF",FontSize=10,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(3,8,0,0)});
         }
         ApplyBlockFont(new FontFamily(_preferences.Font));SyncBlockBorders();
@@ -56,9 +56,9 @@ public partial class MainWindow
     {
         var box=new TextBox {Text=text,Tag=new BlockField(block.Id,field),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalContentAlignment=VerticalAlignment.Top,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(3,6,3,6),FontSize=16,IsUndoEnabled=false,MinHeight=38,Margin=new Thickness(0)};
         System.Windows.Automation.AutomationProperties.SetName(box,Kinds.First(k=>k.Key==block.Kind).Value+" · "+(field=="text"?"Texto":field=="cue"?"Indicación":"Acotación"));
-        _blockInputs[(block.Id,field)]=box;
+        _blockInputs[(block.Id,field)]=box;box.IsReadOnly=!CanWriteDocument();
         box.GotKeyboardFocus+=(_,_)=>SelectBlock(block.Id);
-        box.TextChanged+=(_,_)=>{if(_rendering)return;SelectBlock(block.Id);Capture(block.Id+field);block.SourceLines=null;update(box.Text);Changed();};
+        box.TextChanged+=(_,_)=>{if(_rendering||!CanWriteDocument())return;SelectBlock(block.Id);Capture(block.Id+field);block.SourceLines=null;update(box.Text);Changed();};
         return box;
     }
     private void SyncBlockBorders()
