@@ -21,7 +21,12 @@ export function allowedRedirect(value:unknown):value is string {
  }catch{return false;}
 }
 function escape(value:string){return value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));}
-function page(title:string,body:string,status=200){return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title><style>body{background:#141519;color:#eeeaf6;font:16px system-ui;margin:0;padding:8vh 24px}main{max-width:560px;margin:auto;padding:32px;border:1px solid #39333f;border-radius:24px;background:#1c1d24}h1{font-size:26px}p,li{line-height:1.6;color:#cbc4d9}button{background:#ba9cf5;color:#20152f;border:0;border-radius:12px;padding:16px 24px;font:600 16px system-ui;width:100%;cursor:pointer}small{color:#aaa}</style><main><small>INFINITY BROTHERS STUDIOS</small><h1>${escape(title)}</h1>${body}</main></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});}
+function page(title:string,body:string,status=200,continueTo?:string){
+ const handoff=continueTo?`<meta http-equiv="refresh" content="0;url=${escape(continueTo)}">`:'';
+ return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${handoff}<style>body{background:#141519;color:#eeeaf6;font:16px system-ui;margin:0;padding:8vh 24px}main{max-width:560px;margin:auto;padding:32px;border:1px solid #39333f;border-radius:24px;background:#1c1d24}h1{font-size:26px}p,li{line-height:1.6;color:#cbc4d9}button{background:#ba9cf5;color:#20152f;border:0;border-radius:12px;padding:16px 24px;font:600 16px system-ui;width:100%;cursor:pointer}small{color:#aaa}</style><main><small>INFINITY BROTHERS STUDIOS</small><h1>${escape(title)}</h1>${body}</main></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});}
+function expiredConsent(){
+ return page('Inicia la conexión de nuevo','<p>Regresa a ChatGPT y selecciona Conectar en Infinity Script para iniciar una autorización nueva.</p>',400);
+}
 type Authorization={id:string;client_id:string;redirect_uri:string;resource:string;scope:string;state:string;challenge:string;google_verifier:string;nonce_hash:string;user_sub:string;code_hash:string};
 type Grant={id:string;client_id:string;user_sub:string;resource:string;scope:string;access_hash:string;refresh_hash:string;expires_at:number};
 async function form(request:Request){
@@ -70,13 +75,19 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
   await env.DB.batch([env.DB.prepare('DELETE FROM mcp_authorizations WHERE expires_at<=?').bind(now()),env.DB.prepare('INSERT INTO mcp_authorizations(id,client_id,redirect_uri,resource,scope,state,challenge,consent_hash,expires_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,client,redirect,MCP_RESOURCE,scope,state,challenge,await hash(consent),now()+600)]);
   return page('Conectar con tus guiones',`<p><strong>${escape(c.name)}</strong> solicita acceso a Infinity Script con tu identidad de Google.</p><ul>${scope.split(' ').map(s=>'<li>'+({'scripts:read':'Leer los guiones de tus proyectos autorizados.','scripts:write':'Editar texto y guardar el editable y su Word con tu nombre.','scripts:comment':'Añadir comentarios y notas al historial.'}[s])+ '</li>').join('')}</ul><p>Se aplican tus roles del estudio. No permite administrar Cloudflare, usuarios ni tu Drive personal. Puedes revocarlo después.</p><form method="post" action="/oauth/consent"><input type="hidden" name="id" value="${id}"><input type="hidden" name="consent" value="${consent}"><button>Autorizar e identificarme con Google</button></form><p><small>Retorno: ${escape(new URL(redirect).host)}</small></p>`);
  }
+ if(path==='/oauth/consent'&&request.method==='GET')return expiredConsent();
  if(path==='/oauth/consent'&&request.method==='POST'){
   const b=await form(request),id=b.get('id')??'',consent=b.get('consent')??'';if(!hex.test(consent))throw new ApiError(400,'invalid_consent');
   if(!env.DRIVE_WEB_CLIENT_ID||!env.DRIVE_CLIENT_SECRET||!env.DRIVE_TOKEN_KEY)throw new ApiError(503,'google_not_configured');
   const state='mcp.'+randomToken(),verifier=randomToken(),nonce=randomToken();
   const row=await env.DB.prepare('UPDATE mcp_authorizations SET google_state_hash=?,google_verifier=?,nonce_hash=?,consent_hash=? WHERE id=? AND consent_hash=? AND expires_at>? AND google_state_hash IS NULL RETURNING id').bind(await hash(state),await seal(verifier,env.DRIVE_TOKEN_KEY,'mcp-google-pkce'),await hash(nonce),'used',id,await hash(consent),now()).first();
-  if(!row)throw new ApiError(400,'authorization_expired');
-  return new Response(null,{status:302,headers:{Location:'https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,nonce,code_challenge:await pkce(verifier),code_challenge_method:'S256',prompt:'select_account'}),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
+  if(!row)return expiredConsent();
+  const google='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({
+   client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',
+   state,nonce,code_challenge:await pkce(verifier),code_challenge_method:'S256',prompt:'select_account'
+  });
+  // A new top-level GET leaves the form's same-origin CSP intact in Chromium.
+  return page('Continúa con Google',`<p>Si Google tarda en abrir, <a href="${escape(google)}">continúa con Google</a>.</p>`,200,google);
  }
  if(path==='/oauth/token'&&request.method==='POST'){
   const b=await form(request),client=b.get('client_id')??'';

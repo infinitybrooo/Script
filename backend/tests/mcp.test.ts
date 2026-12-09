@@ -34,7 +34,23 @@ function fixture(){
   const verifier='v'.repeat(64),params={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource:MCP_RESOURCE,response_type:'code',scope,state:'external-state',code_challenge:await pkce(verifier),code_challenge_method:'S256'};
   const consent=await call('/oauth/authorize?'+new URLSearchParams(params)),html=await consent.text();assert.match(html,/Work &lt;unsafe&gt;/);assert.doesNotMatch(html,/Work <unsafe>/);
   const id=/name="id" value="([^"]+)"/.exec(html)![1]!,secret=/name="consent" value="([^"]+)"/.exec(html)![1]!;
-  const accepted=await call('/oauth/consent',new URLSearchParams({id,consent:secret}));assert.equal(accepted.status,302);const google=new URL(accepted.headers.get('Location')!);nonce=google.searchParams.get('nonce')!;
+  const accepted=await call('/oauth/consent',new URLSearchParams({id,consent:secret}));
+  assert.equal(accepted.status,200);
+  assert.equal(accepted.headers.get('Location'),null);
+  assert.equal(accepted.headers.get('Cache-Control'),'no-store');
+  assert.equal(accepted.headers.get('Referrer-Policy'),'no-referrer');
+  assert.match(accepted.headers.get('Content-Security-Policy')!,/form-action 'self';/);
+  const handoff=await accepted.text();
+  const target=/<a href="([^"]+)">continúa con Google/.exec(handoff)![1]!;
+  assert.ok(handoff.includes(`<meta http-equiv="refresh" content="0;url=${target}">`));
+  const google=new URL(target.replaceAll('&amp;','&'));
+  assert.equal(google.origin,'https://accounts.google.com');
+  assert.equal(google.searchParams.get('code_challenge_method'),'S256');
+  nonce=google.searchParams.get('nonce')!;
+  for(const retry of [await call('/oauth/consent'),await call('/oauth/consent',new URLSearchParams({id,consent:secret}))]){
+   assert.equal(retry.status,400);
+   assert.match(await retry.text(),/Inicia la conexión de nuevo/);
+  }
   const callback=await call('/v1/drive/oauth/callback?'+new URLSearchParams({state:google.searchParams.get('state')!,code:'fake-google-code'}));assert.equal(callback.status,302);const url=new URL(callback.headers.get('Location')!);
   assert.equal(url.searchParams.get('iss'),MCP_ORIGIN);assert.equal(url.searchParams.get('state'),'external-state');
   return {client,verifier,url};
