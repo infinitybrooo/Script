@@ -1,5 +1,7 @@
 import {zipSync,strToU8} from 'fflate';
 import {ApiError} from './security';
+import {refreshSourceLines} from './source-lines';
+import {scriptCharacterResolver} from './script-characters';
 import {activeElements} from './drive-checkpoint';
 
 // Source of truth is the native SchemaVersion=5 document, with IDs left untouched.
@@ -39,15 +41,15 @@ export function blockChanges(values:Record<string,{value:string;revision:number}
  return patches.map((p:any)=>{
   if(!p||!/^block:[a-f0-9-]{36}$/.test(p.key)||keys.has(p.key)||!Number.isSafeInteger(p.base)||p.base<0||!p.fields||typeof p.fields!=='object'||Array.isArray(p.fields))throw new ApiError(400,'invalid_changes');
   keys.add(p.key);const old=active[p.key];if(!old)throw new ApiError(404,'block_missing');
-  const fields=Object.entries(p.fields);if(!fields.length||fields.some(([key,value])=>!editFields.includes(key as any)||typeof value!=='string'||value.length>40000))throw new ApiError(400,'invalid_fields');
-  const block={...JSON.parse(old.value),...p.fields,SourceLines:null};
+  const fields=Object.entries(p.fields);if(!fields.length||fields.some(([key,value])=>!editFields.includes(key as any)||typeof value!=='string'||value.length>40000||/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF\uD800-\uDFFF]/u.test(value)))throw new ApiError(400,'invalid_fields');
+  const before=JSON.parse(old.value),block=refreshSourceLines(before,{...before,...p.fields});
   return {key:p.key,base:p.base,value:JSON.stringify(block)};
  });
 }
 const xml=(v:unknown)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
 export function scriptLines(p:Script){
  const out:{Style:string;Text:string}[]=[],add=(Style:string,Text:unknown)=>out.push({Style,Text:String(Text??'')});
- const names=new Map((p.Characters??[]).map((c:any)=>[c.Id,c.Name]));
+ const characters=scriptCharacterResolver(p);
  const modes:Record<string,string>={VoiceOver:'V.O.',OffScreen:'O.S.',Phone:'TELÉFONO',AudibleThought:'PENSAMIENTO AUDIBLE',Singing:'CANTO',Written:'MENSAJE ESCRITO'};
  for(const [i,s] of p.Scenes.entries()){
   const index=String(i+1+(p.SceneNumberOffset??0)).padStart(2,'0'),number=s.DisplayNumber??(p.Identity?.Episode===''?index:`${p.Episode}.${index}`);
@@ -58,7 +60,7 @@ export function scriptLines(p:Script){
   for(const b of s.Blocks){
    if(b.Kind==='Note'||b.SourceLines==null&&!b.Text?.trim())continue;
    if(b.SourceLines!=null){for(const line of b.SourceLines)add(line.Style,line.Text);continue;}
-   const person=names.get(b.CharacterId)??'[PERSONAJE SIN ASIGNAR]',mode=modes[b.Mode]??'';
+   const person=characters.resolve(b.CharacterId).character?.Name??'[PERSONAJE SIN ASIGNAR]',mode=modes[b.Mode]??'';
    switch(b.Kind){
     case 'Dialogue':add('Character',b.SpeakerCue??person+(mode?` (${mode})`:''));if(b.Parenthetical?.trim())add('Parenthetical','('+b.Parenthetical.trim().replace(/^[()]+|[()]+$/g,'')+')');add(b.Mode==='Written'?'VisibleText':'Dialogue',b.Text);break;
     case 'Hud':add('ScreenHeader',b.VisualHeader??(p.Season===3?'HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA':'HUD DE AKANE — SOBREIMPRESIÓN'));if(b.Cue?.trim())add('Action',b.Cue);if(b.VisualLabel!=='')add('VisibleLabel',b.VisualLabel??'TEXTO VISIBLE:');add('VisibleText',b.Text);add('ScreenEnd',b.VisualEnd??'FIN DEL HUD');break;

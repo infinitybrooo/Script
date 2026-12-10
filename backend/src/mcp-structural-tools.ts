@@ -2,7 +2,7 @@ import {ApiError} from './security';
 import {blockFields,operationFields,patchLimits,profileText,requiredOperationFields} from './script-patch';
 import {kinds,modes,styles,uuid} from './script-import';
 
-export const STRUCTURAL_VERSION='1.9.0';
+export const STRUCTURAL_VERSION='1.9.1';
 const uuidSchema={type:'string',pattern:uuid.source};
 const digest={type:'string',pattern:'^[a-f0-9]{64}$'};
 const shared={projectId:uuidSchema,documentId:uuidSchema},ids=['projectId','documentId'];
@@ -59,14 +59,14 @@ export const structuralTools=[
  preview('split_script_block','Previsualiza división con partes explícitas o posiciones UTF-16.','splitBlock'),
  preview('move_script_blocks','Previsualiza movimientos por ID dentro de una escena o entre escenas.','moveBlocks'),
  preview('edit_script_scenes','Previsualiza creación, encabezado, numeración visible, movimiento, división, fusión o retiro de escenas.',sceneOps),
- tool('manage_script_characters','Consulta el catálogo del capítulo o previsualiza operaciones explícitas de perfiles, alias y reasignación.',
+ tool('manage_script_characters','Consulta los catálogos local y de proyecto o previsualiza operaciones explícitas de perfiles, alias y reasignación.',
   {...shared,...basis,operations:operationList(characterOps),offset},ids),
- tool('preview_script_patch','Previsualiza varias operaciones atómicas, o recupera otra página de una previa. Con previewId y format=entries lee registros completos por sección desde el principio y sigue nextCursor hasta null. Ante 429 conserva el cursor y espera Retry-After antes de reintentar la misma página, hasta dos veces. Una previa caducada requiere un cotejo nuevo. offset mantiene el formato UTF-16 anterior.',
+ tool('preview_script_patch','Crea una previa atómica con operations y las bases esperadas. format=entries devuelve la primera página de registros completos. Para continuar usa previewId, format=entries y nextCursor como cursor hasta null. Ante 429 conserva el cursor y espera Retry-After antes de reintentar la misma página, hasta dos veces. Una previa caducada requiere un cotejo nuevo. offset mantiene el formato UTF-16 anterior.',
   {...shared,...basis,operations:ops,previewId:uuidSchema,offset,format:{const:'entries',type:'string'},cursor:string},ids,true),
  tool('apply_script_patch','Para format=entries envía el reviewReceipt de la última página cotejada. Aplica la vista previa exacta por documento y publica editable y Word. Reintenta con los mismos IDs tras timeout. Si ya se registró y falla Drive, usa save_script.',
   {...shared,previewId:uuidSchema,reviewReceipt:uuidSchema,requestId:uuidSchema},[...ids,'previewId','requestId'],true,true),
- tool('validate_script','Audita un capítulo por documentId o una temporada por season. Continúa con el cursor devuelto.',
-  {...shared,season:{type:'integer',minimum:1,maximum:99},cursor:{type:'object'}},['projectId']),
+ tool('validate_script','Audita un capítulo o temporada. Agrupa referencias por personaje, informa hallazgos de importación y distingue bloqueos. Con format=entries entrega hallazgos completos. Continúa con nextCursor.',
+  {...shared,season:{type:'integer',minimum:1,maximum:99},format:{const:'entries',type:'string'},cursor:{type:'object'}},['projectId']),
  tool('preview_import_normalization','Previsualiza secuencias visuales reconocibles. labels: keep, simplify o remove. Conserva las ambiguas para revisión.',
   {...shared,...basis,sceneId:uuidSchema,labels:{type:'string',enum:['keep','simplify','remove']}},[...ids,...baseRequired],true),
  tool('get_script_history','Pagina el historial durable o recupera el detalle íntegro de un cambio estructural por changeId.',
@@ -105,4 +105,15 @@ export function recordPageIndex(previewId:string,cursor:unknown){
  const index=cursor.slice(previewId.length+1);
  if(!/^[1-9][0-9]{0,7}$/.test(index))throw new ApiError(400,'invalid_pagination');
  return Number(index);
+}
+
+export function findingsPage(findings:unknown[],offset:number){
+ if(offset>findings.length||offset!==0&&offset===findings.length)throw new ApiError(400,'invalid_pagination');
+ let end=offset,length=2;
+ while(end<findings.length&&end-offset<100){
+  const size=JSON.stringify(findings[end]).length+1;
+  if(end>offset&&length+size>patchLimits.pageCharacters)break;
+  length+=size;end++;
+ }
+ return {offset,findings:findings.slice(offset,end),nextOffset:end<findings.length?end:null};
 }

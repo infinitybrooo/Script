@@ -1,0 +1,68 @@
+import {createHash} from 'node:crypto';
+import roster from '../../app/Characters.json';
+import type {Script} from './mcp-documents';
+
+export type Character = {Id:string;Name:string;FullName?:string;ProfileFields?:Record<string,string>};
+export type CharacterSource = 'local'|'global'|'bible'|'legacy'|'missing';
+const cheatguys='c4ea7001-11f1-4111-8111-000000000001';
+const studioRoster:Character[]=roster.map(({Id,Name,FullName})=>({Id,Name,FullName}));
+const imported=/^imported:([a-f0-9]{12})$/i;
+const portable=/^(?:imported|bible):[a-f0-9]{12}$/i;
+const compatibleId=(id:string)=>portable.test(id)?id.toLowerCase():id;
+const aliasKey=(id:string)=>id.trim().normalize('NFC').toLowerCase();
+
+function aliases(character:Character):string[]{
+ try{
+  const items:unknown=JSON.parse(character.ProfileFields?.aliases??'[]');
+  return Array.isArray(items)?items.filter((value):value is string=>typeof value==='string'&&!!value.trim()):[];
+ }catch{return [];}
+}
+
+export function projectCharacters(project:unknown):readonly Character[]{
+ return project===cheatguys?studioRoster:[];
+}
+
+// Word's native importer hashes the bare cue, with age and delivery modifiers removed.
+export function inheritedCharacters(doc:Script){
+ const result=new Map<string,Character>(),checked=new Set<string>(),labels=new Map<string,string>();
+ for(const scene of doc.Scenes)for(const block of scene.Blocks){
+  if(typeof block.CharacterId!=='string'||!imported.test(block.CharacterId))continue;
+  const cue=block.SpeakerCue??(Array.isArray(block.SourceLines)?block.SourceLines.find((line:any)=>line?.Style==='Character')?.Text:undefined);
+  if(typeof cue!=='string'||cue.length>2000)continue;
+  const name=cue.replace(/\s*\([^)]*\)\s*$/,'').trim().replace(/\s+(NIÑA|NIÑO|JOVEN)$/i,'');
+  const key=compatibleId(block.CharacterId),verification=key+'\0'+name;
+  if(!name||checked.has(verification))continue;
+  checked.add(verification);
+  if(!labels.has(name))labels.set(name,'imported:'+createHash('sha256').update(name,'utf8').digest('hex').slice(0,12));
+  if(labels.get(name)===key)result.set(key,{Id:block.CharacterId,Name:name});
+ }
+ return result;
+}
+
+export function characterResolver(local:readonly Character[],project:unknown,legacy:ReadonlyMap<string,Character>=new Map()){
+ const exact=new Map<string,{character:Character;source:CharacterSource}>(),compatible=new Map<string,Character>(),byAlias=new Map<string,Map<string,Character>>();
+ for(const character of projectCharacters(project))exact.set(character.Id,{character,source:character.Id.startsWith('bible:')?'bible':'global'});
+ for(const character of local)exact.set(character.Id,{character,source:'local'});
+ for(const {character} of exact.values()){
+  if(portable.test(character.Id))compatible.set(compatibleId(character.Id),character);
+  for(const alias of aliases(character)){
+   const key=aliasKey(alias);
+   if(!byAlias.has(key))byAlias.set(key,new Map());
+   byAlias.get(key)!.set(character.Id,character);
+  }
+ }
+ const resolve=(id:unknown):{source:CharacterSource;character?:Character}=>{
+  if(typeof id!=='string'||!id)return {source:'missing'};
+  const entry=exact.get(id);
+  if(entry)return entry;
+  const matched=byAlias.get(aliasKey(id));
+  if(matched&&matched.size>1)return {source:'missing'};
+  const inherited=compatible.get(compatibleId(id))??matched?.values().next().value??legacy.get(compatibleId(id));
+  return inherited?{source:'legacy',character:inherited}:{source:'missing'};
+ };
+ return {resolve,has:(id:unknown)=>resolve(id).source!=='missing',catalog:()=>[...exact.values()]};
+}
+
+export function scriptCharacterResolver(doc:Script){
+ return characterResolver(doc.Characters??[],doc.Identity?.ProjectId,inheritedCharacters(doc));
+}

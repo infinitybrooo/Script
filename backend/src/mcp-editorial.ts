@@ -1,3 +1,5 @@
+import {scriptCharacterResolver} from './script-characters';
+import {refreshSourceLines} from './source-lines';
 import {ApiError} from './security';
 import {activeElements} from './drive-checkpoint';
 import type {Script} from './mcp-documents';
@@ -38,7 +40,7 @@ function possibleDialogue(b:any){
  return b.Kind==='Action'&&/^\s*(?:[¿¡]|[—-]\s+|\([^)]*\)\s*$)/u.test(b.Text??'');
 }
 export function scan(doc:Script,mode:string,query:string,person:string,skip:number){
- const known=new Map(doc.Characters.map((c:any)=>[c.Id,c.Name]));
+ const known=scriptCharacterResolver(doc);
  const hits=[];let count=0;
  for(const [index,scene] of doc.Scenes.entries()){
   for(const [i,b] of scene.Blocks.entries()){
@@ -49,7 +51,7 @@ export function scan(doc:Script,mode:string,query:string,person:string,skip:numb
    if(hits.length===20)return {hits,more:true};
    const at=mode==='search_season'?Math.max(0,fold(text).indexOf(fold(query))-80):0;
    hits.push({sceneId:scene.Id,startScene:index,heading:scene.Heading,key:'block:'+b.Id,kind:b.Kind,characterId:b.CharacterId,text:excerpt(text.slice(at)),
-    ...(mode==='review_ambiguities'?{before:context(scene.Blocks[i-1]),after:context(scene.Blocks[i+1]),sceneCharacters:[...new Set(scene.Blocks.map((v:any)=>v.CharacterId).filter((id:any)=>known.has(id)))].slice(0,30).map(id=>({id,name:known.get(id)}))}:{})});
+    ...(mode==='review_ambiguities'?{before:context(scene.Blocks[i-1]),after:context(scene.Blocks[i+1]),sceneCharacters:[...new Set(scene.Blocks.map((v:any)=>v.CharacterId).filter((id:any)=>known.has(id)))].slice(0,30).map(id=>({id,name:known.resolve(id).character?.Name}))}:{})});
   }
  }
  return {hits,more:false};
@@ -62,7 +64,10 @@ export function speakerChange(values:Elements,patch:any){
  if(!['Dialogue','Imported'].includes(b.Kind)&&!possibleDialogue(b))throw new ApiError(400,'not_a_dialogue_candidate');
  const text=b.Text?.trim()?b.Text:(b.SourceLines??[]).map((line:any)=>line.Text).join('\n');
  if(!text.trim())throw new ApiError(400,'empty_dialogue');
- return [{key:patch.key,base:patch.base,value:JSON.stringify({...b,Text:text,Kind:'Dialogue',CharacterId:patch.characterId,SpeakerCue:b.CharacterId===patch.characterId?b.SpeakerCue:null,SourceLines:null})}];
+ const changed=b.Kind!=='Dialogue'||b.CharacterId!==patch.characterId;
+ const result={...b,Text:b.Text?.trim()?b.Text:text,Kind:'Dialogue',CharacterId:patch.characterId,
+  ExportStyle:b.Kind==='Dialogue'?b.ExportStyle:'Dialogue',SpeakerCue:changed?null:b.SpeakerCue};
+ return [{key:patch.key,base:patch.base,value:JSON.stringify(refreshSourceLines(b,result))}];
 }
 export function compareRevision(before:Script,after:Script,start:number){
  function entries(doc:Script){
