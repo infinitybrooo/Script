@@ -142,6 +142,7 @@ test('an incidental dialogue needs an explicit valid label and never creates a c
  assert.throws(()=>buildPatch(doc,current,[insert({...props,SpeakerCue:'(O.S.)'})]),/invalid_incidental_speaker/);
  assert.throws(()=>buildPatch(doc,current,[insert({...props,Kind:'Action'})]),/invalid_incidental_speaker/);
  assert.throws(()=>buildPatch(doc,current,[insert({...props,CharacterId:'incidental:GUARDIA'})]),/invalid_incidental_speaker/);
+ assert.throws(()=>buildPatch(doc,current,[insert({...props,CharacterId:'incidental:guardia\n'})]),/invalid_incidental_speaker/);
  assert.throws(()=>buildPatch(doc,current,[{op:'createCharacter',characterId:props.CharacterId,fields:{Name:'Guardia'}}]),/invalid_identifier/);
  const change=buildPatch(after,next,[{op:'editBlock',blockId:incidental.Id,fields:{Mode:'OffScreen'}}]);
  const edited=applyScript(after,nextValues(next,change.entries)).Scenes[0].Blocks[0];

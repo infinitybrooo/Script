@@ -9,7 +9,7 @@ export function incidentalReference(id:unknown):id is string{
 
 export function incidentalCue(block:{Kind?:unknown;CharacterId?:unknown;SpeakerCue?:unknown}){
  const {Kind,CharacterId,SpeakerCue}=block;
- if(Kind!=='Dialogue'||typeof CharacterId!=='string'||CharacterId.length>100||!idPattern.test(CharacterId)||
+ if(Kind!=='Dialogue'||typeof CharacterId!=='string'||CharacterId.length>100||controls.test(CharacterId)||!idPattern.test(CharacterId)||
     typeof SpeakerCue!=='string'||SpeakerCue.length>100||!SpeakerCue.replace(modeSuffix,'').trim()||controls.test(SpeakerCue))return null;
  return SpeakerCue.trim();
 }
