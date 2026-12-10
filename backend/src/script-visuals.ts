@@ -1,8 +1,9 @@
-import {semanticIssues,sequenceProblems} from './script-patch';
+import {scriptCharacterResolver,type CharacterSource} from './script-characters';
+import {blockIssues,sequenceProblems} from './script-patch';
 import type {Script} from './mcp-documents';
 
 const visualStyles=new Set(['ScreenHeader','VisibleLabel','VisibleText','ScreenEnd']);
-const key=(s:string)=>s.normalize('NFD').replace(/\p{M}/gu,'').trim().toUpperCase();
+const key=(s:unknown)=>(typeof s==='string'?s:'').normalize('NFD').replace(/\p{M}/gu,'').trim().toUpperCase();
 const redundant=(s:string)=>/^TEXTO VISIBLE\s*:\s*$/.test(key(s));
 const headerKind=(s:string)=>{
  const text=key(s);
@@ -94,9 +95,16 @@ export function normalizeVisuals(doc:Script,labels:Labels='keep',sceneId?:string
 export function auditScript(doc:Script){
  const locations=new Map<string,{position:number[];block:any}>();
  const structure=new Map([...sequenceProblems(doc).values()].map(v=>[v.blockId,v.code]));
- const findings:any[]=[],ids=new Set([doc.Id]),chars=new Set<string>(),numbered=new Set<string>();
+ const findings:any[]=[],ids=new Set([doc.Id]),chars=new Set<string>(),numbered=new Set<string>(),resolver=scriptCharacterResolver(doc);
+ const references={local:0,global:0,bible:0,legacy:0,missing:0};
+ const grouped=new Map<string,{source:CharacterSource;characterId:string|null;resolvedId?:string;name?:string;count:number;examples:{sceneId:string;blockId:string;position:number[]}[]}>();
+ const excerpt=(value:unknown)=>typeof value==='string'?value.slice(0,240):null;
  const report=(severity:string,code:string,sceneId:string|null,blockId:string|null,evidence:unknown,position?:number[])=>{
-  findings.push({severity,code,sceneId,blockId,position,evidence});
+  const blocksStructuralEdits=['duplicate_scene_id','duplicate_block_id'].includes(code);
+  findings.push({severity,code,sceneId,blockId,position,evidence,
+   ...(severity==='error'?{blocksStructuralEdits,existing:true}:{}),
+   ...(code==='source_lines_disagree_with_text'?{repair:'Revisar las líneas de origen y conservar el texto y estilo aprobados.'}:
+     code==='possible_parenthetical_as_dialogue'?{repair:'Separar la acotación solo tras cotejar el Word de origen.'}:{})});
  };
  for(const c of doc.Characters){
   if(chars.has(c.Id))report('error','duplicate_character_id',null,null,c.Id);
@@ -107,7 +115,7 @@ export function auditScript(doc:Script){
   const number=scene.DisplayNumber??(doc.Identity?.Episode===''?no:`${doc.Episode}.${no}`);
   if(numbered.has(number))report('error','duplicate_visible_scene_number',scene.Id,null,number,[si]);
   numbered.add(number);
-  if(!scene.Heading?.trim())report('error','empty_scene_heading',scene.Id,null,scene.Heading,[si]);
+  if(typeof scene.Heading!=='string'||!scene.Heading.trim())report('error','empty_scene_heading',scene.Id,null,scene.Heading,[si]);
   const importedNumber=typeof scene.SourceHeading==='string'?scene.SourceHeading.match(/^(?:\d+|EX)\.\d+(?=\s)/)?.[0]:null;
   if(importedNumber&&importedNumber!==number)report('review','source_number_differs_from_display',scene.Id,null,{importedNumber,number},[si]);
   if(ids.has(scene.Id))report('error','duplicate_scene_id',scene.Id,null,scene.Id,[si]);
@@ -117,19 +125,46 @@ export function auditScript(doc:Script){
    const add=(severity:string,code:string,evidence:unknown)=>report(severity,code,scene.Id,b.Id,evidence,[si,bi]);
    if(ids.has(b.Id))add('error','duplicate_block_id',b.Id);
    ids.add(b.Id);
-   for(const code of semanticIssues(b,chars))add('error',code,{Kind:b.Kind,Mode:b.Mode,CharacterId:b.CharacterId,ExportStyle:b.ExportStyle});
-   if(b.Kind==='Imported'){
-    add('review','imported_block',{ExportStyle:b.ExportStyle,Text:b.Text});
-    if(imported(b,'VisibleLabel')&&redundant(b.Text))add('review','redundant_visible_label',b.Text);
+   if(b.Kind==='Dialogue'||b.CharacterId!=null){
+    const {source,character}=resolver.resolve(b.CharacterId);
+    references[source]++;
+    const characterId=excerpt(b.CharacterId),key=JSON.stringify([source,characterId,character?.Id]);
+    if(!grouped.has(key))grouped.set(key,{source,characterId,resolvedId:character?.Id,name:character?.Name,count:0,examples:[]});
+    const group=grouped.get(key)!;
+    group.count++;
+    if(group.examples.length<5)group.examples.push({sceneId:scene.Id,blockId:b.Id,position:[si,bi]});
    }
-   if(b.Kind==='Dialogue'&&/^\s*\([\s\S]*\)\s*$/.test(b.Text))add('review','possible_parenthetical_as_dialogue',b.Text);
-   if(b.Kind==='Subjective'&&b.CharacterId==null)add('review','subjective_viewpoint_unassigned',b.Cue||b.Text);
+   for(const {code} of blockIssues(b,resolver)){
+    if(code==='dialogue_missing_character'||code==='broken_character_reference')continue;
+    add('error',code,{Kind:b.Kind,Mode:b.Mode,CharacterId:excerpt(b.CharacterId),ExportStyle:b.ExportStyle});
+   }
+   if(Array.isArray(b.SourceLines)&&b.SourceLines.length){
+    const body=b.Kind==='Dialogue'?b.SourceLines.filter((line:any)=>line?.Style===(b.Mode==='Written'?'VisibleText':'Dialogue')):
+     b.SourceLines.length===1?b.SourceLines:[];
+    if(body.length&&body.map((line:any)=>line?.Text).join('\n')!==b.Text)
+     add('review','source_lines_disagree_with_text',{sourceLines:body.length});
+   }
+   if(b.Kind==='Imported'){
+    add('review','imported_block',{ExportStyle:b.ExportStyle,Text:excerpt(b.Text)});
+    if(imported(b,'VisibleLabel')&&redundant(b.Text))add('review','redundant_visible_label',excerpt(b.Text));
+   }
+   if(b.Kind==='Dialogue'&&/^\s*\([\s\S]*\)\s*$/.test(b.Text))add('review','possible_parenthetical_as_dialogue',excerpt(b.Text));
+   if(b.Kind==='Subjective'&&b.CharacterId==null)add('review','subjective_viewpoint_unassigned',excerpt(b.Cue||b.Text));
    const sequenceIssue=structure.get(b.Id);
-   if(sequenceIssue)add('error',sequenceIssue,b.Text);
+   if(sequenceIssue)add('review',sequenceIssue,excerpt(b.Text));
   }
  }
  const normalized=normalizeVisuals(doc);
- for(const op of normalized.operations)report('review','fragmented_visual_resource',op.sceneId,op.blockIds[0],{blockIds:op.blockIds,resultKinds:op.blocks.map((b:any)=>b.Kind)},locations.get(op.blockIds[0])?.position);
- for(const w of normalized.warnings)report('review',w.reason,w.sceneId,w.blockId,{...w,Text:locations.get(w.blockId)?.block.Text},locations.get(w.blockId)?.position);
- return findings;
+ for(const op of normalized.operations)report('review','fragmented_visual_resource',op.sceneId,op.blockIds[0],{blockCount:op.blockIds.length,blockIds:op.blockIds.slice(0,20),resultKinds:[...new Set(op.blocks.map((b:any)=>b.Kind))]},locations.get(op.blockIds[0])?.position);
+ for(const w of normalized.warnings)report('review',w.reason,w.sceneId,w.blockId,{...w,Text:excerpt(locations.get(w.blockId)?.block.Text)},locations.get(w.blockId)?.position);
+ for(const group of grouped.values()){
+  const missing=group.source==='missing';
+  findings.push({severity:missing?'error':'info',code:'character_reference_'+group.source,
+   existing:missing,blocksStructuralEdits:false,evidence:group,
+   ...(missing?{repair:'Comprobar el ID y el catálogo autorizado antes de asignar o reparar el hablante.'}:{})});
+ }
+ if(Array.isArray(doc.ImportWarnings))for(const [index,warning] of doc.ImportWarnings.entries())
+  report('review','import_warning',null,null,{index,message:excerpt(warning)});
+ return {findings,summary:{references,blockingFindings:findings.filter(f=>f.blocksStructuralEdits).length}};
+
 }

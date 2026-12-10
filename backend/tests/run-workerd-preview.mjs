@@ -48,7 +48,7 @@ const legacy=async()=>{
 // All read metrics below start with one valid, pre-seeded session.
 const bad=doc.Scenes[0].Blocks.slice(0,2);
 await assert.rejects(call('preview_script_patch',{...base,operations:bad.map(b=>({op:'editBlock',blockId:b.Id,fields:{CharacterId:'missing'}}))}),
- e=>e.error==='dialogue_missing_character'&&JSON.stringify(e.details.speakers)==JSON.stringify([{characterId:'missing',blockIds:bad.map(b=>b.Id)}]));
+ e=>e.error==='dialogue_missing_character'&&JSON.stringify(e.details.speakers)==JSON.stringify([{characterId:'missing',blockIds:bad.map(b=>b.Id),count:2}]));
 const expired=await preview(),stale=await preview();
 const expiringPage=await call('preview_script_patch',{...ids,previewId:expired.previewId,format:'entries'});
 assert.ok(expiringPage.nextCursor);

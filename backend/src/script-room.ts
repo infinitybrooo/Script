@@ -5,10 +5,10 @@ import {productionFiles} from './production-export';
 import {DurableObject} from 'cloudflare:workers';
 import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
 import {applyElements,validateElements,type Elements} from './script-model';
-import {buildPatch,patchLimits,requirePatchBase} from './script-patch';
+import {buildPatch,patchLimits,requirePatchBase,validatePatchBlocks} from './script-patch';
 import {fragmentPage} from './mcp-structural-tools';
 import {normalizeVisuals} from './script-visuals';
-import {nextValues,planData,planPage,planRow,restorationPlan,revisionBasis,reviewPage,savePlan,setupPatchStorage,type StoredPlan} from './patch-storage';
+import {connectorChangePage,nextValues,planData,planPage,planRow,restorationPlan,revisionBasis,reviewPage,saveConnectorChange,savePlan,setupPatchStorage,type StoredPlan} from './patch-storage';
 import type {Script} from './mcp-documents';
 import {applyScript,blockChanges,headingChanges,patchIdentity} from './mcp-documents';
 function managedValue(key:string,raw:string|undefined){
@@ -133,7 +133,7 @@ export class ScriptRoom extends DurableObject<Env> {
   // History pagination must not make an older accepted request appear absent.
   return {requestId:opId,changeRegistered:entry?.kind==='change',registered:!!entry,kind:entry?.kind??null,at:entry?.at??null};
  }
- async connectorPatch(m:Member,opId:string,kind:'blocks'|'scene-heading'|'speaker',patches:unknown,initial:Record<string,string>,expected?:string){
+ async connectorPatch(m:Member,opId:string,kind:'blocks'|'scene-heading'|'speaker',patches:unknown,initial:Record<string,string>,expected?:string,initialCharacters?:Script['Characters']){
   const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
   if(!/^[a-f0-9-]{36}$/.test(opId))throw rpcError(400,'invalid_changes');
   const digest='patch-v1:'+await hash(patchIdentity(kind,patches)),receipt=m.sub+':work:'+opId;
@@ -142,9 +142,9 @@ export class ScriptRoom extends DurableObject<Env> {
   const snapshot=this.snapshot().values,current=Object.keys(snapshot).length?snapshot:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
   const changes=kind==='speaker'?speakerChange(current,patches):kind==='blocks'?blockChanges(current,patches):headingChanges(current,patches);
   // Legacy receipts are still compared using their original expanded representation.
-  return this.connectorEdit(m,opId,changes,initial,digest,expected);
+  return this.connectorEdit(m,opId,changes,initial,digest,expected,kind==='speaker'?initialCharacters:undefined);
  }
- async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>,requestDigest?:string,expected?:string){
+ async connectorEdit(m:Member,opId:string,changes:{key:string;base:number;value:string}[],initial:Record<string,string>,requestDigest?:string,expected?:string,initialCharacters?:Script['Characters']){
   const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
   if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(initial))throw rpcError(400,'invalid_changes');
   const legacyDigest=await hash(JSON.stringify(changes)),digest=requestDigest??legacyDigest,receipt=m.sub+':work:'+opId;
@@ -162,11 +162,19 @@ export class ScriptRoom extends DurableObject<Env> {
    // A native collaborator may have removed this block after Work read it.
    const active=activeElements(current);if(changes.some(c=>!active[c.key])){status='conflict';return;}
    const result=applyElements(current,changes);status=result.status;if(status!=='accepted')return;
+   if(initialCharacters){
+    const source={Characters:initialCharacters,Identity:{ProjectId:m.project}};
+    try{validatePatchBlocks(applyScript(source,current),applyScript(source,result.next));}
+    catch(error){if(error instanceof ApiError)throw rpcError(error.status,error.code);throw error;}
+   }
    this.numbering.assertIdentity(result.next.metadata?.value);
    // The initial snapshot and accepted edit commit together; failed edits initialize nothing.
    for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
    for(const c of changes)this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',c.key,c.value,c.base+1);
-   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(changes.map(c=>({key:c.key,before:preview(current[c.key]?.value??''),after:preview(c.value),source:'ChatGPT Work'}))));
+   const at=Date.now();
+   this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,at,m.name,m.sub,'change',null,JSON.stringify(changes.map(c=>({key:c.key,before:preview(current[c.key]?.value??''),after:preview(c.value),source:'ChatGPT Work'}))));
+   saveConnectorChange(this.ctx.storage.sql,opId,{id:opId,at,author:m.name,kind:'change',
+    entries:changes.map(c=>({key:c.key,before:current[c.key]?.value??null,after:c.value,beforeRevision:c.base,afterRevision:c.base+1}))});
    this.workflow.changed();this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
   });
   if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});
@@ -212,7 +220,7 @@ export class ScriptRoom extends DurableObject<Env> {
    this.workflow.assert(role,m,'edit',args.expectedWorkflowVersion);
    if((this.workflow.state()?.version??null)!==workflowVersion)throw new ApiError(409,'workflow_changed');
    if(revisionBasis(this.patchValues(initial))!==basis)throw new ApiError(409,'patch_conflict_read_again');
-   return savePlan(this.ctx.storage.sql,m.sub,crypto.randomUUID(),plan);
+   return savePlan(this.ctx.storage.sql,m.sub,crypto.randomUUID(),plan,args.format==='entries');
   });
  }
  async structuralPreviewPage(m:Member,id:string,offset:number,records=false){return this.patchResponse(()=>this.readStructuralPreviewPage(m,id,offset,records));}
@@ -227,6 +235,8 @@ export class ScriptRoom extends DurableObject<Env> {
   if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
   const sql=this.ctx.storage.sql;
   if(changeId){
+   const text=connectorChangePage(sql,changeId,offset);
+   if(text)return {changeId,recoverable:false,fullDetails:true,...text};
    const row=sql.exec<StoredPlan>('SELECT * FROM patch_plans WHERE request=?',changeId).toArray()[0];
    if(!row){
     const legacy=sql.exec('SELECT id,at,author,kind,target,text FROM history WHERE id=?',changeId).toArray()[0];

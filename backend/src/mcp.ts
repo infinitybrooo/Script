@@ -1,3 +1,4 @@
+import {scriptCharacterResolver} from './script-characters';
 import {episodeNumberActions,episodeNumberTools,mutatesNumbering} from './episode-numbering';
 import {limitToolInvocation} from './auth-throttle';
 import {editorialTools,eligible,scan,compareRevision,offset,validLabel} from './mcp-editorial';
@@ -13,7 +14,7 @@ import {validateImportedRevision} from './script-import';
 import {driveAdministration} from './drive';
 import {auditScript} from './script-visuals';
 import {patchLimits,schemaDescription} from './script-patch';
-import {blockToolOperations,fragmentPage,pageOffset,recordPageIndex,structuralId,structuralTools,STRUCTURAL_VERSION,validateToolArguments} from './mcp-structural-tools';
+import {blockToolOperations,findingsPage,fragmentPage,pageOffset,recordPageIndex,structuralId,structuralTools,STRUCTURAL_VERSION,validateToolArguments} from './mcp-structural-tools';
 
 const legacyWriteTools=['create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
 const scopeFor=(name:string)=>mutatesNumbering(name)?'scripts:write':structuralTools.find(t=>t.name===name)?.scope??(legacyWriteTools.includes(name)?'scripts:write':name==='comment_script_change'?'scripts:comment':'scripts:read');
@@ -93,7 +94,7 @@ export async function deliveryReviewSource(env:Env,user:User,token:string,projec
  // Send only fields used by the printable projection. Keep cast pictures and dossiers out of the review.
  const {Title,Authors,Season,Episode,SceneNumberOffset,Scenes}=current;
  const identity=current.Identity;
- const Identity=identity?{Category:identity.Category,Season:identity.Season,Episode:identity.Episode}:null;
+ const Identity=identity?{ProjectId:identity.ProjectId,Category:identity.Category,Season:identity.Season,Episode:identity.Episode}:null;
  const Characters=current.Characters.map((c:{Id:string;Name:string})=>({Id:c.Id,Name:c.Name}));
  return {version:state.snapshot.workflow?.version??0,revision:state.snapshot.workflowRevision,hash:state.row.hash,
   script:{Title,Authors,Season,Episode,SceneNumberOffset,Identity,Characters,Scenes}};
@@ -223,8 +224,7 @@ export async function callStudioTool(name:string,args:Record<string,unknown>,env
    if(state.row.hash!==args.expectedHash&&!(await state.room.connectorRequestStatus(state.member,operation)).changeRegistered)throw new ApiError(409,'document_changed_read_again');
   }
   const speaker=name==='assign_speaker';
-  if(speaker&&!state.source.Characters.some((c:any)=>c.Id===validLabel(args.characterId)))throw new ApiError(400,'unknown_character');
-  trace?.('edit_register');const result=await state.room.connectorPatch(state.member,operation,speaker?'speaker':heading?'scene-heading':'blocks',speaker?{key:args.key,base:args.base,characterId:args.characterId}:heading?{key:'scene:'+id(args.sceneId),base:args.base,heading:args.heading,expectedHash:args.expectedHash,expectedFingerprint:args.expectedFingerprint}:args.changes,scriptElements(state.source),heading?args.expectedFingerprint as string:undefined);
+  trace?.('edit_register');const result=await state.room.connectorPatch(state.member,operation,speaker?'speaker':heading?'scene-heading':'blocks',speaker?{key:args.key,base:args.base,characterId:validLabel(args.characterId)}:heading?{key:'scene:'+id(args.sceneId),base:args.base,heading:args.heading,expectedHash:args.expectedHash,expectedFingerprint:args.expectedFingerprint}:args.changes,scriptElements(state.source),heading?args.expectedFingerprint as string:undefined,speaker?state.source.Characters:undefined);
   if(!['accepted','duplicate'].includes(result.status))throw new ApiError(409,result.status==='conflict'?'revision_conflict_read_again':'operation_id_reused');
   trace?.('edit_registered');try{return {changeRegistered:true,requestId:operation,...await publish(env,user,token,project,document,http,{...state,values:result.values,snapshot:result},trace) as object};}
   catch(error){error=asApiError(error)??error;return {changeRegistered:true,requestId:operation,documentId:document,stage:'drive_save',guardadoDrive:false,error:asApiError(error)?.code??'drive_temporarily_unavailable',nextAction:'Los cambios ya están registrados y visibles para el editor. Reintenta save_script; no repitas la edición con otro requestId.'};}
@@ -262,12 +262,13 @@ async function structuralTool(name:string,args:Record<string,unknown>,env:Env,us
  if(name==='validate_script'){
   if((args.documentId===undefined)===(args.season===undefined))throw new ApiError(400,'choose_document_or_season');
   if(args.season!==undefined&&(!Number.isInteger(args.season)||Number(args.season)<1||Number(args.season)>99))throw new ApiError(400,'invalid_season');
+  if(args.format!==undefined&&args.format!=='entries')throw new ApiError(400,'invalid_pagination');
   const cursor=args.cursor as {documentIndex?:unknown;offset?:unknown;hash?:unknown;fingerprint?:unknown;manifest?:unknown}|undefined;
   if(args.cursor!==undefined&&(!cursor||typeof cursor!=='object'||Array.isArray(cursor)))throw new ApiError(400,'invalid_pagination');
   const offset=pageOffset(cursor?.offset),index=pageOffset(cursor?.documentIndex);
   const records=args.documentId!==undefined?[{document_id:structuralId(args.documentId)}]:
    (await api('/v1/projects/'+project+'/documents')).filter((d:any)=>d.season===args.season).sort((a:any,b:any)=>a.document_id.localeCompare(b.document_id));
-  const manifest=await hash(JSON.stringify(records.map((d:any)=>d.document_id)));
+  const manifest=await hash(JSON.stringify([2,args.format??null,records.map((d:any)=>d.document_id)]));
   if(cursor&&cursor.manifest!==manifest)throw new ApiError(409,'audit_catalog_changed');
   if(!records.length)return {projectId:project,season:args.season,totalDocuments:0,findings:[],nextCursor:null};
   const selected=records[index];if(!selected)throw new ApiError(400,'invalid_pagination');
@@ -275,10 +276,11 @@ async function structuralTool(name:string,args:Record<string,unknown>,env:Env,us
   const fingerprint=await fingerprintElements(state.values);
   if(offset&&(!cursor||cursor.hash!==state.row.hash||cursor.fingerprint!==fingerprint))
    throw new ApiError(409,'audit_document_changed');
-  const findings=auditScript(applyScript(state.source,state.values)),page=fragmentPage(findings,offset);
+  const {findings,summary}=auditScript(applyScript(state.source,state.values));
+  const page=args.format==='entries'?findingsPage(findings,offset):fragmentPage(findings,offset);
   const nextCursor=page.nextOffset!==null?{documentIndex:index,offset:page.nextOffset,hash:state.row.hash,fingerprint,manifest}:
    index+1<records.length?{documentIndex:index+1,offset:0,manifest}:null;
-  return {projectId:project,documentId:document,documentIndex:index,totalDocuments:records.length,totalFindings:findings.length,
+  return {projectId:project,documentId:document,documentIndex:index,totalDocuments:records.length,totalFindings:findings.length,summary,
    hash:state.row.hash,fingerprint,...page,nextCursor};
  }
  const document=structuralId(args.documentId),room=roomFor(project,document),m=member(project,document);
@@ -321,13 +323,14 @@ async function structuralTool(name:string,args:Record<string,unknown>,env:Env,us
    return {changeRegistered:true,requestId,documentId:document,guardadoDrive:false,error:code,nextAction:'save_script'};
   }
  }
- if(args.cursor!==undefined||args.format!==undefined)throw new ApiError(400,'preview_id_required');
+ if(args.cursor!==undefined||name==='preview_script_patch'&&(args.format!==undefined&&args.format!=='entries'||args.offset!==undefined))throw new ApiError(400,'invalid_pagination');
  const state=await getDocument(env,user,token,project,document,http);
  if(name==='manage_script_characters'&&args.operations===undefined){
   const fingerprint=await fingerprintElements(state.values),off=pageOffset(args.offset);
   if(off&&args.expectedFingerprint!==fingerprint)throw new ApiError(409,'catalog_changed_read_again');
   const doc=applyScript(state.source,state.values);
-  return {documentId:document,hash:state.row.hash,fingerprint,totalCharacters:doc.Characters.length,...fragmentPage(doc.Characters,off)};
+  const catalog=scriptCharacterResolver(doc).catalog().map(({character,source})=>({...character,catalogSource:source}));
+  return {documentId:document,hash:state.row.hash,fingerprint,totalCharacters:catalog.length,...fragmentPage(catalog,off)};
  }
  enforceScope(scope,'apply_script_patch');
  if(!canEdit(state.role))throw new ApiError(403,'editor_required');

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {URL as NodeURL} from 'node:url';
@@ -53,8 +54,7 @@ test('explicit removal of incompatible properties and sources is required',()=>{
  doc.Scenes[0].Blocks=[b];
  const current=entries(doc);
  const edit={op:'editBlock',blockId:b.Id,fields:{Kind:'Hud',ExportStyle:'VisibleText',Text:'CONTINUAR'}};
- assert.throws(()=>buildPatch(doc,current,[edit]),/explicit_source_lines_clear_required/);
- const plan=buildPatch(doc,current,[{...edit,clear:['SourceLines']}]);
+ const plan=buildPatch(doc,current,[edit]);
  assert.ok(plan.warnings[0]?.includes(b.Id));
  assert.equal(applyScript(doc,nextValues(current,plan.entries)).Scenes[0].Blocks[0].Kind,'Hud');
  assert.throws(()=>buildPatch(doc,current,[{...edit,clear:['SourceLines'],fields:{...edit.fields,CharacterId:'unverified'}}]),/broken_character_reference/);
@@ -71,4 +71,58 @@ test('keep and simplify preserve every visible paragraph and leave uncertain res
  assert.equal(keep.operations[0].blocks[0].SourceLines.filter((l:any)=>l.Style==='VisibleLabel').length,2);
  assert.equal(short.operations[0].blocks[0].SourceLines.filter((l:any)=>l.Style==='VisibleLabel').length,1);
  assert.equal(short.warnings[0].blockId,doc.Scenes[0].Blocks.at(-1).Id);
+});
+
+test('external and inherited speakers are project-scoped and remain unchanged after a patch',()=>{
+ const doc=structuredClone(fixture);
+ doc.Identity.ProjectId='c4ea7001-11f1-4111-8111-000000000001';
+ doc.Characters=[{Id:'person-local',Name:'Persona local',ProfileFields:{aliases:'["test-alias"]'}}];
+ const blocks=doc.Scenes[0].Blocks=[
+  block('Original',{Kind:'Dialogue',CharacterId:'akane'}),
+  block('Alias',{Kind:'Dialogue',CharacterId:'test-alias'}),
+  block('Biblia',{Kind:'Dialogue',CharacterId:'bible:c5be8c011f67'}),
+  block('Error heredado',{Kind:'Dialogue',CharacterId:'unknown-from-import'})
+ ];
+ const current=entries(doc);
+ const edit={op:'editBlock',blockId:blocks[0].Id,fields:{Text:'Revisado'}};
+ const patched=buildPatch(doc,current,[edit]);
+ const after=applyScript(doc,nextValues(current,patched.entries));
+ assert.deepEqual(after.Characters,doc.Characters);
+ assert.deepEqual(after.Scenes[0].Blocks.map((b:any)=>b.CharacterId),blocks.map((b:any)=>b.CharacterId));
+ assert.equal(after.Scenes[0].Blocks[0].Text,'Revisado');
+ assert.ok(patched.warnings.some(w=>w.includes('"kind":"legacy"')&&w.includes('unknown-from-import')));
+ assert.throws(()=>buildPatch(doc,current,[{...edit,fields:{CharacterId:'bible:000000000000'}}]),/dialogue_missing_character/);
+ assert.throws(()=>buildPatch({...doc,Identity:{...doc.Identity,ProjectId:crypto.randomUUID()}},current,
+  [{...edit,fields:{CharacterId:'rika'}}]),/dialogue_missing_character/);
+ assert.throws(()=>buildPatch(doc,current,[{...edit,blockId:blocks[3].Id,fields:{CharacterId:'another-missing-id'}}]),/dialogue_missing_character/);
+});
+
+test('new dialogue issues cannot be multiplied by splitting unresolved legacy dialogue',()=>{
+ const doc=structuredClone(fixture),line=block('Sin ficha. Otra línea.',{Kind:'Dialogue',CharacterId:'missing'});
+ doc.Scenes[0].Blocks=[line];
+ assert.throws(()=>buildPatch(doc,entries(doc),[{op:'splitBlock',blockId:line.Id,offsets:[10]}]),/dialogue_missing_character/);
+});
+
+test('removing the last source cue cannot silently orphan a surviving legacy speaker',()=>{
+ const doc=structuredClone(fixture),name='PERSONA HEREDADA';
+ const id='imported:'+createHash('sha256').update(name).digest('hex').slice(0,12).toUpperCase();
+ const evidence=block('Diálogo de origen',{Kind:'Dialogue',CharacterId:id,SpeakerCue:name});
+ const survivor=block('Diálogo del mismo personaje',{Kind:'Dialogue',CharacterId:id});
+ doc.Scenes[0].Blocks=[evidence,survivor];
+ assert.throws(()=>buildPatch(doc,entries(doc),[{op:'deleteBlocks',blockIds:[evidence.Id]}]),/dialogue_missing_character/);
+ assert.doesNotThrow(()=>buildPatch(doc,entries(doc),[{op:'deleteBlocks',blockIds:[survivor.Id]}]));
+});
+
+test('automatic dialogue merging preserves speaker and delivery',()=>{
+ const doc=structuredClone(fixture);
+ doc.Characters=[{Id:'one',Name:'Persona 1'},{Id:'two',Name:'Persona 2'}];
+ const first=block('A',{Kind:'Dialogue',CharacterId:'one'});
+ const second=block('B',{Kind:'Dialogue',CharacterId:'two'});
+ doc.Scenes[0].Blocks=[first,second];
+ const merge={op:'mergeBlocks',blockIds:[first.Id,second.Id],primaryId:first.Id,separator:' '};
+ assert.throws(()=>buildPatch(doc,entries(doc),[merge]),/merge_requires_explicit_attribution/);
+ second.CharacterId=first.CharacterId;
+ const current=entries(doc);
+ const plan=buildPatch(doc,current,[merge]);
+ assert.equal(applyScript(doc,nextValues(current,plan.entries)).Scenes[0].Blocks[0].Text,'A B');
 });

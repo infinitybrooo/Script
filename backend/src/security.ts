@@ -23,7 +23,11 @@ export async function hash(value: string): Promise<string> {
   return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 export function randomToken(): string { return Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, "0")).join(""); }
-export class ApiError extends Error { constructor(public status: number, public code: string, public details?: {speakers:{characterId:string|null;blockIds:string[]}[]}) { super(code); } }
+export class ApiError extends Error { constructor(public status: number, public code: string, public details?: {
+  speakers?:{characterId:string|null;blockIds:string[];count?:number}[];
+  errors?:{code:string;count:number}[];errorCount?:number;
+  legacy?:{code:string;count:number}[];legacyCount?:number;
+ }) { super(code); } }
 // RPC preserves Error.message but not custom subclass fields. Only decode our tagged
 // server-side failures; never derive an HTTP status from arbitrary request text.
 export function rpcError(status:number,code:string){const error=new ApiError(status,code);error.message=`infinity-api:${status}:${code}`;return error;}

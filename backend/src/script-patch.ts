@@ -1,4 +1,6 @@
 import {ApiError} from './security';
+import {characterResolver,inheritedCharacters} from './script-characters';
+import {refreshSourceLines} from './source-lines';
 import {activeElements} from './drive-checkpoint';
 import {applyScript,patchIdentity,scriptElements,type Script} from './mcp-documents';
 import {kinds,modes,styles,uuid} from './script-import';
@@ -44,7 +46,7 @@ const defaultStyles:Record<string,string>={
  Dialogue:'Dialogue', Hud:'VisibleText', Subjective:'Action', Screen:'VisibleText', ObjectText:'VisibleText',
  Transition:'Transition', SequenceStart:'ScreenHeader', SequenceEnd:'ScreenEnd'
 };
-export function semanticIssues(b:any,chars:Set<string>){
+export function semanticIssues(b:any,chars:{has(id:unknown):boolean}){
  const issues:string[]=[];
  if(!kinds.includes(b.Kind)||!modes.includes(b.Mode)||!styles.includes(b.ExportStyle))issues.push('unsupported_block_property');
  if(b.Kind==='Dialogue'&&!chars.has(b.CharacterId))issues.push('dialogue_missing_character');
@@ -57,18 +59,76 @@ export function semanticIssues(b:any,chars:Set<string>){
  if(!['Hud','Subjective','Screen','ObjectText'].includes(b.Kind)&&['VisualHeader','VisualEnd','VisualLabel'].some(k=>b[k]!=null))issues.push('incompatible_visual_properties');
  return issues;
 }
-function validateBlock(b:any,chars:Set<string>){
- if(!text(b.Text)||!text(b.Cue)||!text(b.Parenthetical)||b.SpeakerCue!=null&&!text(b.SpeakerCue,2000)||
-    ['VisualHeader','VisualEnd','VisualLabel'].some(k=>b[k]!=null&&!text(b[k]))||
-    b.CharacterId!=null&&(!text(b.CharacterId,100)||!b.CharacterId)||
-    b.SourceLines!=null&&(!Array.isArray(b.SourceLines)||b.SourceLines.some((l:any)=>!object(l)||!styles.includes(l.Style)||!text(l.Text))))
-  fail('invalid_block');
- // Check dialogue references together against the final, document-local catalog.
- const problems=semanticIssues(b,chars).filter(code=>b.Kind!=='Dialogue'||!['dialogue_missing_character','broken_character_reference'].includes(code));
- if(problems.length)fail(problems[0]!);
+const issueFields:Record<string,string[]>={
+ unsupported_block_property:['Kind','Mode','ExportStyle'],
+ dialogue_missing_character:['Kind','CharacterId'],
+ broken_character_reference:['CharacterId'],
+ incompatible_block_properties:['Kind','Mode','CharacterId','Parenthetical','SpeakerCue'],
+ incompatible_export_style:['Kind','ExportStyle'],
+ incompatible_visual_properties:['Kind','VisualHeader','VisualEnd','VisualLabel']
+};
+export function blockIssues(b:any,chars:{has(id:unknown):boolean}){
+ const issues=semanticIssues(b,chars).map(code=>({code,values:issueFields[code]!.map(key=>b[key])}));
+ for(const key of ['Text','Cue','Parenthetical','SpeakerCue','VisualHeader','VisualEnd','VisualLabel','CharacterId']){
+  if(!['Text','Cue','Parenthetical'].includes(key)&&b[key]==null)continue;
+  if(!text(b[key],key==='CharacterId'?100:key==='SpeakerCue'?2000:40000)||key==='CharacterId'&&!b[key])
+   issues.push({code:'invalid_block',values:[key,b[key]]});
+ }
+ if(b.SourceLines!=null&&(!Array.isArray(b.SourceLines)||b.SourceLines.some((l:any)=>!object(l)||!styles.includes(l.Style)||!text(l.Text))))
+  issues.push({code:'invalid_block',values:['SourceLines',b.SourceLines]});
+ return issues;
 }
 
-function editedBlock(old:any,changes:unknown,clear:unknown,chars:Set<string>,creating=false){
+function groupedIssues(issues:{code:string;characterId:string|null;sceneId:string;blockId:string}[]){
+ const groups=new Map<string,{code:string;characterId:string|null;count:number;examples:{sceneId:string;blockId:string}[]}>();
+ for(const {code,characterId,sceneId,blockId} of issues){
+  const key=JSON.stringify([code,characterId]);
+  if(!groups.has(key))groups.set(key,{code,characterId,count:0,examples:[]});
+  const group=groups.get(key)!;
+  group.count++;
+  if(group.examples.length<5)group.examples.push({sceneId,blockId});
+ }
+ return [...groups.values()];
+}
+
+export function validatePatchBlocks(before:Script,after:Script){
+ const inherited=inheritedCharacters(before);
+ const old=characterResolver(before.Characters,before.Identity?.ProjectId,inherited);
+ // A recognized legacy ID may survive edits, but it keeps authoritative or
+ // importer evidence. The patch cannot introduce a new hash-only identity.
+ const stillProven=new Map([...inheritedCharacters(after)].filter(([id])=>inherited.has(id)));
+ const next=characterResolver(after.Characters,after.Identity?.ProjectId,stillProven);
+ const prior=new Map<string,{issues:Set<string>;characterId:unknown;resolvedId:string|undefined}>();
+ for(const scene of before.Scenes)for(const block of scene.Blocks)
+  prior.set(block.Id,{issues:new Set(blockIssues(block,old).map(issue=>JSON.stringify(issue))),
+   characterId:block.CharacterId,resolvedId:old.resolve(block.CharacterId).character?.Id});
+ const introduced:Parameters<typeof groupedIssues>[0]=[],legacy:typeof introduced=[];
+ for(const scene of after.Scenes)for(const block of scene.Blocks){
+  // A missing dialogue speaker also satisfies broken_character_reference. Report it once.
+  const previous=prior.get(block.Id),resolved=next.resolve(block.CharacterId).character?.Id;
+  if(previous?.characterId===block.CharacterId&&previous?.resolvedId&&resolved&&previous.resolvedId!==resolved)
+   introduced.push({code:'character_resolution_changed',characterId:block.CharacterId,sceneId:scene.Id,blockId:block.Id});
+  const issues=blockIssues(block,next);
+  for(const issue of issues){
+   if(issue.code==='broken_character_reference'&&issues.some(i=>i.code==='dialogue_missing_character'))continue;
+   const target=previous?.issues.has(JSON.stringify(issue))?legacy:introduced;
+   const reference=issue.code==='dialogue_missing_character'||issue.code==='broken_character_reference';
+   const characterId=reference&&typeof block.CharacterId==='string'?block.CharacterId.slice(0,240):null;
+   target.push({code:issue.code,characterId,sceneId:scene.Id,blockId:block.Id});
+  }
+ }
+ if(introduced.length){
+  const errors=groupedIssues(introduced),referenceErrors=errors.filter(e=>['dialogue_missing_character','broken_character_reference'].includes(e.code));
+  throw new ApiError(400,errors[0]!.code,{
+   errors:errors.slice(0,30),errorCount:introduced.length,
+   legacy:groupedIssues(legacy).slice(0,30),legacyCount:legacy.length,
+   speakers:referenceErrors.slice(0,30).map(e=>({characterId:e.characterId,blockIds:e.examples.map(b=>b.blockId),count:e.count}))
+  });
+ }
+ return groupedIssues(legacy);
+}
+
+function editedBlock(old:any,changes:unknown,clear:unknown,creating=false){
  const input=fields(changes,blockFields);
  const empty:Record<string,unknown>={CharacterId:null,Mode:'Spoken',Cue:'',Parenthetical:'',SpeakerCue:null,ExportStyle:'Action',SourceLines:null,VisualHeader:undefined,VisualEnd:undefined,VisualLabel:undefined};
  const clears=clear===undefined?[]:list(clear,10);
@@ -79,18 +139,16 @@ function editedBlock(old:any,changes:unknown,clear:unknown,chars:Set<string>,cre
   if(!Object.hasOwn(input,'Kind')||!Object.hasOwn(input,'Text'))fail('new_block_requires_kind_and_text');
   b.ExportStyle=input.ExportStyle??defaultStyles[b.Kind]??'Action';
  }
- if(!creating&&old.SourceLines!=null&&!same(old,b)&&!clears.includes('SourceLines')&&
-    blockFields.some(k=>!same(old[k],b[k])))
-  fail('explicit_source_lines_clear_required');
+ if(!creating&&b.Kind!==old.Kind&&!Object.hasOwn(input,'ExportStyle')&&!clears.includes('ExportStyle'))
+  b.ExportStyle=defaultStyles[b.Kind]??'Action';
  if(!creating&&old.SpeakerCue!=null&&b.SpeakerCue===old.SpeakerCue&&
     (b.CharacterId!==old.CharacterId||b.Mode!==old.Mode)&&!Object.hasOwn(input,'SpeakerCue'))
-  fail('explicit_speaker_cue_clear_required');
- validateBlock(b,chars);
- return b;
+  b.SpeakerCue=null;
+ return refreshSourceLines(old,b);
 }
-function newBlock(id:string,input:unknown,chars:Set<string>){
+function newBlock(id:string,input:unknown){
  return editedBlock({Id:id,Kind:'Action',Text:'',Mode:'Spoken',CharacterId:null,Cue:'',Parenthetical:'',
-  SpeakerCue:null,ExportStyle:'Action',SourceLines:null},input,undefined,chars,true);
+  SpeakerCue:null,ExportStyle:'Action',SourceLines:null},input,undefined,true);
 }
 
 export type PatchEntry={key:string;before:string|null;after:string|null;beforeRevision:number;afterRevision:number;
@@ -200,13 +258,16 @@ export function sequenceProblems(doc:Script){
 }
 export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer=false){
  const operations=list(raw),doc=applyScript(source,current);
+ const before={...doc,Characters:[...doc.Characters],Scenes:doc.Scenes.map((scene:any)=>({...scene,Blocks:scene.Blocks.map((block:any)=>({...block}))}))};
  if(bytes(JSON.stringify(operations))>patchLimits.patchBytes)fail('patch_too_large',413);
  const reserved=new Set<string>();
  const activeIds=[doc.Id,...doc.Scenes.flatMap((s:any)=>[s.Id,...s.Blocks.map((b:any)=>b.Id)])];
  if(new Set(activeIds).size!==activeIds.length)fail('duplicate_document_identifiers',409);
  const originalSequenceProblems=sequenceProblems(doc);
  const originalNumbers=sceneNumbers(doc),generatedIds:string[]=[],warnings:string[]=[],provenance:unknown[]=[];
- const chars=new Set<string>(doc.Characters.map((c:any)=>c.Id));
+ const inherited=inheritedCharacters(before);
+ const resolveCatalog=()=>characterResolver(doc.Characters,doc.Identity?.ProjectId,inherited);
+ const localIds=new Set<string>(doc.Characters.map((c:any)=>c.Id));
  const scene=(id:unknown)=>exact(doc.Scenes.find((s:any)=>s.Id===id),'scene_missing');
  const locate=(id:unknown)=>{
   for(const s of doc.Scenes){const index=s.Blocks.findIndex((b:any)=>b.Id===id);
@@ -226,7 +287,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
   if(id===undefined){const value=crypto.randomUUID();generatedIds.push(value);reserved.add(namespace+':'+value);return value;}
   if(!(namespace==='character'?text(id,100)&&id.trim():validId(id)))return fail('invalid_identifier');
   const value=id as string;
-  if(reserved.has(namespace+':'+value)||(namespace==='character'?chars.has(value):value===doc.Id||current['scene:'+value]||current['block:'+value]||
+  if(reserved.has(namespace+':'+value)||(namespace==='character'?resolveCatalog().has(value):value===doc.Id||current['scene:'+value]||current['block:'+value]||
      doc.Scenes.some((s:any)=>s.Id===value||s.Blocks.some((b:any)=>b.Id===value))))fail('identifier_already_used',409);
   reserved.add(namespace+':'+value);return value;
  };
@@ -251,10 +312,10 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
   switch(op.op){
    case 'editBlock': {
     const target=locate(op.blockId);
-    const updated=editedBlock(target.block,op.fields??{},op.clear,chars);
+    const updated=editedBlock(target.block,op.fields??{},op.clear);
     if(target.block.SourceLines!=null&&updated.SourceLines==null)
      warnings.push(`El bloque ${target.block.Id} se exportará desde sus propiedades editadas. Sus líneas de origen quedan en el historial.`);
-    if(target.block.Kind!=='Note'&&(updated.Kind==='Note'||target.block.Text?.trim()&&!updated.Text?.trim()&&updated.SourceLines==null))
+    if(target.block.Kind!=='Note'&&(updated.Kind==='Note'||typeof target.block.Text==='string'&&target.block.Text.trim()&&typeof updated.Text==='string'&&!updated.Text.trim()&&updated.SourceLines==null))
      warnings.push(`El bloque ${target.block.Id} puede dejar de aparecer en Word.`);
     target.scene.Blocks[target.index]=updated;
     break;
@@ -263,7 +324,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
     const target=destination(op),ids=new Set();
     const blocks=list(op.blocks).map(rawBlock=>{
      const b=fields(rawBlock,['Id',...blockFields]),{Id,...props}=b,id=newId(Id,'block');
-     if(ids.has(id))fail('duplicate_block_id');ids.add(id);return newBlock(id,props,chars);
+     if(ids.has(id))fail('duplicate_block_id');ids.add(id);return newBlock(id,props);
     });
     target.scene.Blocks.splice(target.index,0,...blocks);break;
    }
@@ -278,9 +339,12 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
     if(targets.length<2||!targets.some(x=>x.block.Id===op.primaryId)||
       (op.text===undefined)===(op.separator===undefined))fail('invalid_merge');
     const primary=locate(op.primaryId).block;
-    const mergedText=op.text===undefined?targets.map(x=>x.block.Text).join(needText(op.separator,2000)):needText(op.text);
+    if(op.text===undefined&&targets.some(x=>x.block.Kind==='Dialogue')&&
+       targets.some(x=>x.block.Kind!==primary.Kind||x.block.CharacterId!==primary.CharacterId||x.block.Mode!==primary.Mode))
+     fail('merge_requires_explicit_attribution');
+    const mergedText=op.text===undefined?targets.map(x=>needText(x.block.Text)).join(needText(op.separator,2000)):needText(op.text);
     if(targets.some(x=>x.block.SourceLines!=null))warnings.push('La fusión reemplaza líneas de origen. Se conservan en el historial.');
-    const merged=editedBlock(primary,{...fields(op.fields??{},blockFields.filter(k=>k!=='Text')),Text:mergedText},op.clear,chars);
+    const merged=editedBlock(primary,{...fields(op.fields??{},blockFields.filter(k=>k!=='Text')),Text:mergedText},op.clear);
     first.scene.Blocks.splice(first.index,targets.length,merged);
     provenance.push({op:op.op,primaryId:op.primaryId,originalIds:op.blockIds});break;
    }
@@ -289,22 +353,22 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
     if((op.parts===undefined)===(op.offsets===undefined))fail('invalid_split');
     let parts:any[];
     if(op.offsets!==undefined){
+     if(typeof original.Text!=='string')fail('invalid_block');
      const offsets=list(op.offsets);let last=0;
      parts=offsets.map(offset=>{
       if(!Number.isSafeInteger(offset)||offset<=last||offset>=original.Text.length||
          /[\uDC00-\uDFFF]/.test(original.Text[offset]))fail('invalid_split_offset');
-      const Text=original.Text.slice(last,offset);last=offset;return {fields:{Text},clear:original.SourceLines==null?undefined:['SourceLines']};
+      const Text=original.Text.slice(last,offset);last=offset;return {fields:{Text}};
      });
-     parts.push({fields:{Text:original.Text.slice(last)},clear:original.SourceLines==null?undefined:['SourceLines']});
+     parts.push({fields:{Text:original.Text.slice(last)}});
     }else parts=list(op.parts);
     if(parts.length<2)fail('invalid_split');
     const ids=new Set<string>();
     const blocks=parts.map((part,i)=>{
      const p=fields(part,['Id','fields','clear']),id=i===0?original.Id:newId(p.Id,'block');
      if(i===0&&p.Id!==undefined&&p.Id!==id||ids.has(id))fail('invalid_split_id');ids.add(id);
-     if(original.SourceLines!=null&&(!Array.isArray(p.clear)||!p.clear.includes('SourceLines')))fail('explicit_source_lines_clear_required');
      if(!object(p.fields)||!Object.hasOwn(p.fields,'Text'))fail('split_requires_explicit_text');
-     return editedBlock({...original,Id:id},p.fields,p.clear,chars);
+     return editedBlock({...original,Id:id},p.fields,p.clear);
     });
     target.scene.Blocks.splice(target.index,1,...blocks);
     provenance.push({op:op.op,originalId:original.Id,resultIds:blocks.map(b=>b.Id)});break;
@@ -354,7 +418,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
     const id=newId(op.characterId,'character');
     doc.Characters.push(characterFields({Id:id,Name:'',FullName:'',VoiceT1:'',SourceUrl:'',BibleProfile:'',
      WorkingProfile:'',Notes:'',AccentColor:'#BCA9DC',ReferenceImageBase64:null,ProfileFields:{},Favorite:false},op.fields,op.aliases));
-    chars.add(id);characterChange=true;break;
+    localIds.add(id);characterChange=true;break;
    }
    case 'updateCharacter': {
     const index=doc.Characters.findIndex((c:any)=>c.Id===op.characterId);
@@ -372,39 +436,31 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
    case 'reassignCharacter':
    case 'mergeCharacters': {
     const {fromId,toId}=op;
-    if(fromId===toId||!chars.has(fromId)||!chars.has(toId))fail('invalid_character_reassignment');
+    const resolver=resolveCatalog();
+    if(fromId===toId||typeof fromId!=='string'||!fromId||!resolver.has(toId)||
+       op.op==='mergeCharacters'&&!localIds.has(fromId))fail('invalid_character_reassignment');
     const targets=op.op==='mergeCharacters'?doc.Scenes.flatMap((s:any)=>s.Blocks.filter((b:any)=>b.CharacterId===fromId)):
      gather(op.blockIds).map(x=>x.block);
     if(targets.some((b:any)=>b.CharacterId!==fromId))fail('character_reference_mismatch');
     for(const b of targets){
      b.CharacterId=toId;
      if(b.SpeakerCue!=null||b.SourceLines!=null)warnings.push(`Reasignación elimina indicación o líneas de origen: ${b.Id}`);
-     b.SpeakerCue=null;b.SourceLines=null;validateBlock(b,chars);
+     b.SpeakerCue=null;b.SourceLines=null;
     }
-    if(op.op==='mergeCharacters'){doc.Characters=doc.Characters.filter((c:any)=>c.Id!==fromId);chars.delete(fromId);characterChange=true;}
+    if(op.op==='mergeCharacters'){doc.Characters=doc.Characters.filter((c:any)=>c.Id!==fromId);localIds.delete(fromId);characterChange=true;}
     provenance.push({op:op.op,fromId,toId,blockIds:targets.map((b:any)=>b.Id)});break;
    }
    case 'normalizeVisual': {
     const targets=gather(op.blockIds),first=contiguous(targets);
     if(first.scene.Id!==op.sceneId)fail('scene_mismatch');
-    for(const b of op.blocks)validateBlock(b,chars);
     first.scene.Blocks.splice(first.index,targets.length,...op.blocks);
     provenance.push({op:op.op,originalIds:op.blockIds,resultIds:op.blocks.map((b:any)=>b.Id)});break;
    }
   }
  }
- const missing=new Map<string|null,string[]>();
- for(const scene of doc.Scenes)for(const block of scene.Blocks){
-  if(block.Kind!=='Dialogue'||chars.has(block.CharacterId))continue;
-  const id=block.CharacterId??null;
-  if(!missing.has(id))missing.set(id,[]);
-  missing.get(id)!.push(block.Id);
- }
- if(missing.size)throw new ApiError(400,'dialogue_missing_character',{
-  speakers:Array.from(missing,([characterId,blockIds])=>({characterId,blockIds}))
- });
+ for(const issue of validatePatchBlocks(before,doc))warnings.push(JSON.stringify({kind:'legacy',...issue}));
  const numbers=sceneNumbers(doc);
- for(const [number,ids] of numbers)if(ids.length>1&&!same(ids,originalNumbers.get(number)))fail('duplicate_visible_scene_number');
+ for(const [number,ids] of numbers)if(ids.length>1&&ids.some(id=>!originalNumbers.get(number)?.includes(id)))fail('duplicate_visible_scene_number');
  for(const [key,issue] of sequenceProblems(doc))if(!originalSequenceProblems.has(key))
   warnings.push(JSON.stringify(issue));
  const next=scriptElements(doc);
@@ -428,7 +484,7 @@ export function schemaDescription(){
    Hud:'Text visible; Cue indica la presentación; HUD nativo de Akane',Screen:'Text visible; Cue identifica el soporte',
    ObjectText:'Texto del objeto con soporte en Cue',Subjective:'CharacterId opcional hasta clasificar; Text de la percepción',
    Written:'Dialogue con Mode=Written y CharacterId explícito',Sequence:'SequenceStart y SequenceEnd conservan bloques internos independientes',
-   Transition:'Kind=Transition, Text explícito',Action:'Kind=Action',Imported:'ExportStyle y SourceLines preservan formato; clear explícito al editar',
+   Transition:'Kind=Transition, Text explícito',Action:'Kind=Action',Imported:'Las líneas de origen compatibles se actualizan junto al texto. Las líneas reemplazadas quedan en el historial.',
    style:'Action es el valor legado; los estilos especializados de cada tipo son '+JSON.stringify(defaultStyles),
    scenes:'Heading, DisplayNumber opcional y posición por ancla; SceneNumberOffset controla el número automático',
    aliases:'Campo nativo ProfileFields.aliases; arreglo JSON de cadenas; sin inferir coincidencias',
