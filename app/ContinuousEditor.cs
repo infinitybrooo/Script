@@ -47,7 +47,7 @@ public partial class MainWindow
             {
                 if(b.Kind==BlockKind.Dialogue)
                 {
-                    var mode=ScriptText.ModeLabel(b.Mode);doc.Blocks.Add(MakeParagraph(b.Id,"speaker",b.SpeakerCue??CharacterNameFor(b.CharacterId)+(mode.Length>0?" ("+mode+")":""),"Character"));
+                    doc.Blocks.Add(MakeParagraph(b.Id,"speaker",DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),"Character"));
                     if(b.Parenthetical.Length>0)doc.Blocks.Add(MakeParagraph(b.Id,"parenthetical","("+b.Parenthetical.Trim('(',')')+")","Parenthetical"));
                 }
                 if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)
@@ -80,7 +80,7 @@ public partial class MainWindow
             var b=old[tag.Id];
             if(!next.Contains(b))next.Add(b);
             string value=tag.Field=="parenthetical"?text.Trim().Trim('(',')'):text;
-            var current=tag.Field switch {"speaker"=>b.SpeakerCue??CharacterNameFor(b.CharacterId)+(ScriptText.ModeLabel(b.Mode) is {Length:>0} mode?" ("+mode+")":""),"parenthetical"=>b.Parenthetical,"cue"=>b.Cue,_=>b.Text};
+            var current=tag.Field switch {"speaker"=>DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),"parenthetical"=>b.Parenthetical,"cue"=>b.Cue,_=>b.Text};
             if(value==current)continue;
             updates.Add(()=>
             {
@@ -90,7 +90,7 @@ public partial class MainWindow
                     case "speaker":
                         b.SpeakerCue=value;
                         var name=System.Text.RegularExpressions.Regex.Replace(value,@"\s*\([^)]*\)\s*$","").Trim();
-                        b.CharacterId=_characters.FirstOrDefault(c=>c.Name.Equals(name,StringComparison.OrdinalIgnoreCase)||c.FullName.Equals(name,StringComparison.OrdinalIgnoreCase))?.Id;
+                        if(!DialoguePresentation.HasIncidentalId(b.CharacterId))b.CharacterId=_characters.FirstOrDefault(c=>c.Name.Equals(name,StringComparison.OrdinalIgnoreCase)||c.FullName.Equals(name,StringComparison.OrdinalIgnoreCase))?.Id;
                         break;
                     case "parenthetical":b.Parenthetical=value;break;
                     case "cue":b.Cue=value;break;

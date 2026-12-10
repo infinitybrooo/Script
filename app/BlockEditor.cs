@@ -29,8 +29,7 @@ public partial class MainWindow
             var context=new ContextMenu();foreach(var entry in new (string Label,Action Run)[]{("Subir bloque",()=>MoveBlock(b.Id,-1)),("Bajar bloque",()=>MoveBlock(b.Id,1)),("Eliminar bloque",()=>RemoveBlock(b.Id))}){var item=new MenuItem {Header=entry.Label};item.Click+=(_,_)=>{SelectBlock(b.Id);entry.Run();};context.Items.Add(item);}card.ContextMenu=context;
             if(b.Kind==BlockKind.Dialogue)
             {
-                var mode=ScriptText.ModeLabel(b.Mode);
-                stack.Children.Add(new TextBlock {Text=b.SpeakerCue??CharacterNameFor(b.CharacterId)+(mode.Length>0?" ("+mode+")":""),Foreground=DialogueAccent(b.CharacterId),FontWeight=FontWeights.SemiBold,Margin=new Thickness(56,4,0,4),FontSize=14});
+                stack.Children.Add(new TextBlock {Text=DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),Foreground=DialogueAccent(b.CharacterId),FontWeight=FontWeights.SemiBold,Margin=new Thickness(56,4,0,4),FontSize=14});
                 var parenthetical=BlockInput(b,"parenthetical",b.Parenthetical,v=>b.Parenthetical=v);
                 parenthetical.ToolTip="Acotación de interpretación · opcional";parenthetical.MinHeight=30;parenthetical.FontSize=14;parenthetical.Foreground=(Brush)FindResource("Muted");parenthetical.Margin=new Thickness(40,0,28,2);stack.Children.Add(parenthetical);
             }

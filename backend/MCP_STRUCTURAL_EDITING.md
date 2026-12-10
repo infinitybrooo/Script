@@ -120,3 +120,10 @@ El workflow **Package Infinity Script MCP** prepara un GitHub Release cuando se 
 El ZIP incluye la skill de producción, las notas, el catálogo verificado y sumas SHA-256. Las notas comparan el catálogo con el último GitHub Release MCP anterior. Si es el primero, se usa el catálogo activo como referencia. También se compara por separado con el Worker activo al empaquetar para saber si hace falta refrescar ChatGPT después de publicar el Worker.
 
 El paquete se descarga desde **Releases** del repositorio. Para publicar el Worker en Cloudflare, usa el flujo manual descrito arriba.
+
+
+## Diálogos incidentales
+
+Usa `CharacterId` con un identificador como `incidental:guardia-1` y `SpeakerCue` con el rótulo `GUARDIA 1`. Un incidental es un bloque `Dialogue` y se identifica por esos campos del bloque. La modalidad sigue en `Mode`. El catálogo de personajes conserva únicamente las fichas.
+
+Para añadirlo, envía ambos campos en `insert_script_blocks` o en una operación equivalente de `preview_script_patch`. Para asignarlo a un bloque existente con `assign_speaker`, usa `characterId` y `speakerCue`. El diagnosticador cuenta los incidentales válidos por separado. Reutiliza el identificador dentro del capítulo cuando corresponda al mismo papel.

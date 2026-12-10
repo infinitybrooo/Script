@@ -1,3 +1,4 @@
+import {incidentalCue,incidentalReference} from './incidental-speaker';
 import {ApiError} from './security';
 import {characterResolver,inheritedCharacters} from './script-characters';
 import {refreshSourceLines} from './source-lines';
@@ -49,8 +50,12 @@ const defaultStyles:Record<string,string>={
 export function semanticIssues(b:any,chars:{has(id:unknown):boolean}){
  const issues:string[]=[];
  if(!kinds.includes(b.Kind)||!modes.includes(b.Mode)||!styles.includes(b.ExportStyle))issues.push('unsupported_block_property');
- if(b.Kind==='Dialogue'&&!chars.has(b.CharacterId))issues.push('dialogue_missing_character');
- if(b.CharacterId!=null&&!chars.has(b.CharacterId))issues.push('broken_character_reference');
+ if(incidentalReference(b.CharacterId)){
+  if(!incidentalCue(b))issues.push('invalid_incidental_speaker');
+ }else{
+  if(b.Kind==='Dialogue'&&!chars.has(b.CharacterId))issues.push('dialogue_missing_character');
+  if(b.CharacterId!=null&&!chars.has(b.CharacterId))issues.push('broken_character_reference');
+ }
  if(b.Kind!=='Dialogue'&&(b.Mode!=='Spoken'||b.Parenthetical||b.SpeakerCue!=null)||
     b.CharacterId!=null&&!['Dialogue','Subjective','Hud'].includes(b.Kind))
   issues.push('incompatible_block_properties');
@@ -63,6 +68,7 @@ const issueFields:Record<string,string[]>={
  unsupported_block_property:['Kind','Mode','ExportStyle'],
  dialogue_missing_character:['Kind','CharacterId'],
  broken_character_reference:['CharacterId'],
+ invalid_incidental_speaker:['Kind','CharacterId','SpeakerCue'],
  incompatible_block_properties:['Kind','Mode','CharacterId','Parenthetical','SpeakerCue'],
  incompatible_export_style:['Kind','ExportStyle'],
  incompatible_visual_properties:['Kind','VisualHeader','VisualEnd','VisualLabel']
@@ -112,7 +118,7 @@ export function validatePatchBlocks(before:Script,after:Script){
   for(const issue of issues){
    if(issue.code==='broken_character_reference'&&issues.some(i=>i.code==='dialogue_missing_character'))continue;
    const target=previous?.issues.has(JSON.stringify(issue))?legacy:introduced;
-   const reference=issue.code==='dialogue_missing_character'||issue.code==='broken_character_reference';
+   const reference=issue.code==='dialogue_missing_character'||issue.code==='broken_character_reference'||issue.code==='invalid_incidental_speaker';
    const characterId=reference&&typeof block.CharacterId==='string'?block.CharacterId.slice(0,240):null;
    target.push({code:issue.code,characterId,sceneId:scene.Id,blockId:block.Id});
   }
@@ -142,7 +148,7 @@ function editedBlock(old:any,changes:unknown,clear:unknown,creating=false){
  if(!creating&&b.Kind!==old.Kind&&!Object.hasOwn(input,'ExportStyle')&&!clears.includes('ExportStyle'))
   b.ExportStyle=defaultStyles[b.Kind]??'Action';
  if(!creating&&old.SpeakerCue!=null&&b.SpeakerCue===old.SpeakerCue&&
-    (b.CharacterId!==old.CharacterId||b.Mode!==old.Mode)&&!Object.hasOwn(input,'SpeakerCue'))
+    (b.CharacterId!==old.CharacterId||b.Mode!==old.Mode&&!incidentalCue(b))&&!Object.hasOwn(input,'SpeakerCue'))
   b.SpeakerCue=null;
  return refreshSourceLines(old,b);
 }
@@ -285,7 +291,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
  };
  const newId=(id:unknown,namespace:'scene'|'block'|'character')=>{
   if(id===undefined){const value=crypto.randomUUID();generatedIds.push(value);reserved.add(namespace+':'+value);return value;}
-  if(!(namespace==='character'?text(id,100)&&id.trim():validId(id)))return fail('invalid_identifier');
+  if(!(namespace==='character'?text(id,100)&&id.trim()&&!incidentalReference(id):validId(id)))return fail('invalid_identifier');
   const value=id as string;
   if(reserved.has(namespace+':'+value)||(namespace==='character'?resolveCatalog().has(value):value===doc.Id||current['scene:'+value]||current['block:'+value]||
      doc.Scenes.some((s:any)=>s.Id===value||s.Blocks.some((b:any)=>b.Id===value))))fail('identifier_already_used',409);
@@ -340,7 +346,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
       (op.text===undefined)===(op.separator===undefined))fail('invalid_merge');
     const primary=locate(op.primaryId).block;
     if(op.text===undefined&&targets.some(x=>x.block.Kind==='Dialogue')&&
-       targets.some(x=>x.block.Kind!==primary.Kind||x.block.CharacterId!==primary.CharacterId||x.block.Mode!==primary.Mode))
+       targets.some(x=>x.block.Kind!==primary.Kind||x.block.CharacterId!==primary.CharacterId||x.block.Mode!==primary.Mode||incidentalReference(primary.CharacterId)&&x.block.SpeakerCue!==primary.SpeakerCue))
      fail('merge_requires_explicit_attribution');
     const mergedText=op.text===undefined?targets.map(x=>needText(x.block.Text)).join(needText(op.separator,2000)):needText(op.text);
     if(targets.some(x=>x.block.SourceLines!=null))warnings.push('La fusión reemplaza líneas de origen. Se conservan en el historial.');
@@ -480,10 +486,10 @@ export function schemaDescription(){
  return {schemaVersion:5,blockKinds:kinds,voiceModes:modes,exportStyles:styles,
   fields:blockFields,requiredOnInsert:['Kind','Text'],operationFields,requiredOperationFields,limits:patchLimits,
   pagination:{unit:'UTF-16',payload:'jsonFragment',nextOffset:'null al terminar; concatena antes de interpretar JSON'},
-  rules:{Dialogue:'CharacterId explícito del catálogo, Mode, Parenthetical y SpeakerCue',
+  rules:{Dialogue:'Usa un CharacterId del catálogo, o incidental:<identificador> con SpeakerCue para un papel genérico sin ficha. Mode indica la modalidad.',
    Hud:'Text visible; Cue indica la presentación; HUD nativo de Akane',Screen:'Text visible; Cue identifica el soporte',
    ObjectText:'Texto del objeto con soporte en Cue',Subjective:'CharacterId opcional hasta clasificar; Text de la percepción',
-   Written:'Dialogue con Mode=Written y CharacterId explícito',Sequence:'SequenceStart y SequenceEnd conservan bloques internos independientes',
+   Written:'Dialogue con Mode=Written y hablante explícito, de catálogo o incidental',Sequence:'SequenceStart y SequenceEnd conservan bloques internos independientes',
    Transition:'Kind=Transition, Text explícito',Action:'Kind=Action',Imported:'Las líneas de origen compatibles se actualizan junto al texto. Las líneas reemplazadas quedan en el historial.',
    style:'Action es el valor legado; los estilos especializados de cada tipo son '+JSON.stringify(defaultStyles),
    scenes:'Heading, DisplayNumber opcional y posición por ancla; SceneNumberOffset controla el número automático',

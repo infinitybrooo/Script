@@ -1,9 +1,10 @@
+import {incidentalCue,incidentalReference} from './incidental-speaker';
 import {createHash} from 'node:crypto';
 import roster from '../../app/Characters.json';
 import type {Script} from './mcp-documents';
 
 export type Character = {Id:string;Name:string;FullName?:string;ProfileFields?:Record<string,string>};
-export type CharacterSource = 'local'|'global'|'bible'|'legacy'|'missing';
+export type CharacterSource = 'local'|'global'|'bible'|'legacy'|'incidental'|'missing';
 const cheatguys='c4ea7001-11f1-4111-8111-000000000001';
 const studioRoster:Character[]=roster.map(({Id,Name,FullName})=>({Id,Name,FullName}));
 const imported=/^imported:([a-f0-9]{12})$/i;
@@ -52,7 +53,7 @@ export function characterResolver(local:readonly Character[],project:unknown,leg
   }
  }
  const resolve=(id:unknown):{source:CharacterSource;character?:Character}=>{
-  if(typeof id!=='string'||!id)return {source:'missing'};
+  if(typeof id!=='string'||!id||incidentalReference(id))return {source:'missing'};
   const entry=exact.get(id);
   if(entry)return entry;
   const matched=byAlias.get(aliasKey(id));
@@ -60,7 +61,11 @@ export function characterResolver(local:readonly Character[],project:unknown,leg
   const inherited=compatible.get(compatibleId(id))??matched?.values().next().value??legacy.get(compatibleId(id));
   return inherited?{source:'legacy',character:inherited}:{source:'missing'};
  };
- return {resolve,has:(id:unknown)=>resolve(id).source!=='missing',catalog:()=>[...exact.values()]};
+ const resolveSpeaker=(block:{Kind?:unknown;CharacterId?:unknown;SpeakerCue?:unknown}):{source:CharacterSource;character?:Character}=>{
+  const name=incidentalCue(block);
+  return name?{source:'incidental',character:{Id:block.CharacterId as string,Name:name}}:resolve(block.CharacterId);
+ };
+ return {resolve,resolveSpeaker,has:(id:unknown)=>resolve(id).source!=='missing',catalog:()=>[...exact.values()]};
 }
 
 export function scriptCharacterResolver(doc:Script){

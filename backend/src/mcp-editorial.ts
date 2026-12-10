@@ -1,3 +1,4 @@
+import {incidentalCue,incidentalReference} from './incidental-speaker';
 import {scriptCharacterResolver} from './script-characters';
 import {refreshSourceLines} from './source-lines';
 import {ApiError} from './security';
@@ -15,7 +16,7 @@ export const editorialTools=[
  tool('review_ambiguities','Localiza parlamentos sin personaje válido y bloques importados por revisar. Incluye contexto contiguo. Sigue next hasta null para cubrir la temporada.',page,['season']),
  tool('search_season','Busca texto literal en una temporada, opcionalmente por personaje. Sigue next hasta null, incluso si una página llega vacía.',{...page,query:label,characterId:label},['season','query']),
  tool('character_continuity','Localiza evidencia textual por ID de personaje hasta la temporada y episodio indicados inclusive. Incluye episodios numerados de temporadas anteriores. Sigue next hasta null.',{...page,throughEpisode:integer,characterId:label},['season','throughEpisode','characterId']),
- tool('assign_speaker','Asigna el personaje confirmado por el usuario a un diálogo o convierte un bloque importado en diálogo. Usa key y base actuales y un requestId estable. En capítulos incorporados envía expectedWorkflowVersion.',{documentId:uuid,key:{type:'string',pattern:'^block:[a-f0-9-]{36}$'},base:integer,characterId:label,requestId:uuid,expectedWorkflowVersion:integer},['documentId','key','base','characterId','requestId'],true),
+ tool('assign_speaker','Asigna un hablante confirmado a un diálogo o bloque importado. Para un papel sin ficha usa characterId incidental:<identificador> y speakerCue con el rótulo visible. Usa key y base actuales y un requestId estable. En capítulos incorporados envía expectedWorkflowVersion.',{documentId:uuid,key:{type:'string',pattern:'^block:[a-f0-9-]{36}$'},base:integer,characterId:label,speakerCue:{type:'string',minLength:1,maxLength:100},requestId:uuid,expectedWorkflowVersion:integer},['documentId','key','base','characterId','requestId'],true),
  tool('preview_script_revision','Compara una revisión CGS convertida de Word con la revisión compartida por IDs. Consulta todas las páginas antes de importar. Incluye hash y fingerprint de la base.',{documentId:uuid,revisionJson:{type:'string',maxLength:1800000},offset:integer},['documentId','revisionJson']),
  tool('batch_save_status','Comprueba hasta cinco capítulos por ID. saved confirma la pareja publicada; pending indica diferencias; conflict indica bases incompatibles; unknown requiere revisar la causa. Para pending usa save_script con la versión del flujo indicada.',{documentIds:{type:'array',minItems:1,maxItems:5,uniqueItems:true,items:uuid}},['documentIds'])
 ];
@@ -44,7 +45,7 @@ export function scan(doc:Script,mode:string,query:string,person:string,skip:numb
  const hits=[];let count=0;
  for(const [index,scene] of doc.Scenes.entries()){
   for(const [i,b] of scene.Blocks.entries()){
-   const unresolved=b.Kind==='Imported'||possibleDialogue(b)||b.Kind==='Dialogue'&&!known.has(b.CharacterId);
+   const unresolved=b.Kind==='Imported'||possibleDialogue(b)||b.Kind==='Dialogue'&&known.resolveSpeaker(b).source==='missing';
    const text=String(b.Text??'');
    const match=mode==='review_ambiguities'?unresolved:mode==='character_continuity'?b.CharacterId===person:(!person||b.CharacterId===person)&&fold(text).includes(fold(query));
    if(!match||count++<skip)continue;
@@ -66,7 +67,9 @@ export function speakerChange(values:Elements,patch:any){
  if(!text.trim())throw new ApiError(400,'empty_dialogue');
  const changed=b.Kind!=='Dialogue'||b.CharacterId!==patch.characterId;
  const result={...b,Text:b.Text?.trim()?b.Text:text,Kind:'Dialogue',CharacterId:patch.characterId,
-  ExportStyle:b.Kind==='Dialogue'?b.ExportStyle:'Dialogue',SpeakerCue:changed?null:b.SpeakerCue};
+  ExportStyle:b.Kind==='Dialogue'?b.ExportStyle:'Dialogue',SpeakerCue:patch.speakerCue??(changed?null:b.SpeakerCue)};
+ if(incidentalReference(result.CharacterId)?!incidentalCue(result):patch.speakerCue!==undefined)
+  throw new ApiError(400,'invalid_incidental_speaker');
  return [{key:patch.key,base:patch.base,value:JSON.stringify(refreshSourceLines(b,result))}];
 }
 export function compareRevision(before:Script,after:Script,start:number){
