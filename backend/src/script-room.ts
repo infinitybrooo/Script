@@ -140,7 +140,9 @@ export class ScriptRoom extends DurableObject<Env> {
   const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
   if(seen?.result.startsWith('patch-v1:')){this.workflow.assert(role,m,'edit',m.workflowVersion);return {status:seen.result===digest?'duplicate':'invalid',...this.snapshot()};}
   const snapshot=this.snapshot().values,current=Object.keys(snapshot).length?snapshot:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
-  const changes=kind==='speaker'?speakerChange(current,patches):kind==='blocks'?blockChanges(current,patches):headingChanges(current,patches);
+  let changes;
+  try{changes=kind==='speaker'?speakerChange(current,patches):kind==='blocks'?blockChanges(current,patches):headingChanges(current,patches);}
+  catch(error){if(error instanceof ApiError)throw rpcError(error.status,error.code);throw error;}
   // Legacy receipts are still compared using their original expanded representation.
   return this.connectorEdit(m,opId,changes,initial,digest,expected,kind==='speaker'?initialCharacters:undefined);
  }

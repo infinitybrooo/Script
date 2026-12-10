@@ -126,3 +126,25 @@ test('automatic dialogue merging preserves speaker and delivery',()=>{
  const plan=buildPatch(doc,current,[merge]);
  assert.equal(applyScript(doc,nextValues(current,plan.entries)).Scenes[0].Blocks[0].Text,'A B');
 });
+
+test('an incidental dialogue needs an explicit valid label and never creates a catalog profile',()=>{
+ const doc=structuredClone(fixture);
+ const scene=doc.Scenes[0];
+ scene.Blocks=[];
+ const current=entries(doc);
+ const props={Kind:'Dialogue',CharacterId:'incidental:guardia-1',SpeakerCue:'GUARDIA 1',Text:'Adelante.'};
+ const insert=(fields:Record<string,unknown>)=>({op:'insertBlocks',sceneId:scene.Id,position:'start',blocks:[fields]});
+ const plan=buildPatch(doc,current,[insert(props)]);
+ const next=nextValues(current,plan.entries),after=applyScript(doc,next);
+ const incidental=after.Scenes[0].Blocks[0];
+ assert.equal(incidental.CharacterId,props.CharacterId);
+ assert.deepEqual(after.Characters,doc.Characters);
+ assert.throws(()=>buildPatch(doc,current,[insert({...props,SpeakerCue:'(O.S.)'})]),/invalid_incidental_speaker/);
+ assert.throws(()=>buildPatch(doc,current,[insert({...props,Kind:'Action'})]),/invalid_incidental_speaker/);
+ assert.throws(()=>buildPatch(doc,current,[insert({...props,CharacterId:'incidental:GUARDIA'})]),/invalid_incidental_speaker/);
+ assert.throws(()=>buildPatch(doc,current,[insert({...props,CharacterId:'incidental:guardia\n'})]),/invalid_incidental_speaker/);
+ assert.throws(()=>buildPatch(doc,current,[{op:'createCharacter',characterId:props.CharacterId,fields:{Name:'Guardia'}}]),/invalid_identifier/);
+ const change=buildPatch(after,next,[{op:'editBlock',blockId:incidental.Id,fields:{Mode:'OffScreen'}}]);
+ const edited=applyScript(after,nextValues(next,change.entries)).Scenes[0].Blocks[0];
+ assert.equal(edited.SpeakerCue,props.SpeakerCue);
+});

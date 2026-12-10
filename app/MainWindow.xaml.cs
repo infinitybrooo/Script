@@ -282,7 +282,7 @@ public partial class MainWindow : Window
         var b=Selected;Mutate(()=>{b.CharacterId=c.Id;b.SpeakerCue=null;b.SourceLines=null;});
     }
     private void Mode_Changed(object sender,SelectionChangedEventArgs e)
-    {if(_rendering||Selected==null||ModePicker.SelectedValue is not VoiceMode mode)return;var b=Selected;Mutate(()=>{b.Mode=mode;b.SpeakerCue=null;b.SourceLines=null;});}
+    {if(_rendering||Selected==null||ModePicker.SelectedValue is not VoiceMode mode)return;var b=Selected;Mutate(()=>DialoguePresentation.SetMode(b,mode));}
     private void AddBlock_Click(object sender,RoutedEventArgs e)=>AddBlock();
     private void AddBlock()
     {

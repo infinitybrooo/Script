@@ -72,3 +72,18 @@ foreach(var voiceMode in Enum.GetValues<VoiceMode>()){DialoguePresentation.SetMo
 Console.WriteLine($"RESULT: {checks} checks passed including dialogue modes");
 
 var inheritedVoice=new ScriptBlock{Kind=BlockKind.Dialogue,Mode=VoiceMode.Spoken,SpeakerCue="AKANE (V.O)",Text="Ensayo"};DialoguePresentation.SetSpeaker(inheritedVoice,"momo");Check(inheritedVoice.Mode==VoiceMode.VoiceOver&&inheritedVoice.CharacterId=="momo"&&inheritedVoice.SpeakerCue==null,"Cambiar personaje conserva modalidad importada y evita nombre anterior");Console.WriteLine($"RESULT: {checks} checks passed with speaker reassignment");
+
+var incidentalProject=new ScriptProject();
+var guard=new ScriptBlock{Kind=BlockKind.Dialogue,CharacterId="incidental:guardia-1",SpeakerCue="GUARDIA 1 (O.S.)",
+    Mode=VoiceMode.OffScreen,Text="Adelante.",SourceLines=[new("Character","INDICACIÓN ANTERIOR"),new("Dialogue","Adelante.")]};
+incidentalProject.Scenes[0].Blocks=[guard];
+var restoredIncidental=ProjectCodec.Clone(incidentalProject);
+Check(restoredIncidental.Characters.Count==0&&restoredIncidental.Scenes[0].Blocks[0].CharacterId==guard.CharacterId,
+    "El incidental conserva su identidad en CGS sin ficha");
+Check(ScriptText.Lines(restoredIncidental,[]).Single(l=>l.Style=="Character").Text=="GUARDIA 1 (O.S.)",
+    "Word usa el rótulo del incidental e incluye una sola modalidad");
+Check(BlockPresentation.Pending(incidentalProject,[]).Questions.Count==0,"Un incidental identificado no queda pendiente de ficha");
+Check(ScriptStatistics.Calculate(incidentalProject,[]).Single().Name=="GUARDIA 1","Las estadísticas conservan el rótulo incidental");
+DialoguePresentation.SetMode(guard,VoiceMode.Phone);
+Check(guard.SpeakerCue=="GUARDIA 1"&&guard.SourceLines==null&&DialoguePresentation.DisplayCue(guard,"SIN ASIGNAR")=="GUARDIA 1 (TELÉFONO)",
+    "Cambiar de modalidad conserva el rótulo incidental");

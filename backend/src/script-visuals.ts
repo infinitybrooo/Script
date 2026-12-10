@@ -96,7 +96,7 @@ export function auditScript(doc:Script){
  const locations=new Map<string,{position:number[];block:any}>();
  const structure=new Map([...sequenceProblems(doc).values()].map(v=>[v.blockId,v.code]));
  const findings:any[]=[],ids=new Set([doc.Id]),chars=new Set<string>(),numbered=new Set<string>(),resolver=scriptCharacterResolver(doc);
- const references={local:0,global:0,bible:0,legacy:0,missing:0};
+ const references={local:0,global:0,bible:0,legacy:0,incidental:0,missing:0};
  const grouped=new Map<string,{source:CharacterSource;characterId:string|null;resolvedId?:string;name?:string;count:number;examples:{sceneId:string;blockId:string;position:number[]}[]}>();
  const excerpt=(value:unknown)=>typeof value==='string'?value.slice(0,240):null;
  const report=(severity:string,code:string,sceneId:string|null,blockId:string|null,evidence:unknown,position?:number[])=>{
@@ -126,7 +126,7 @@ export function auditScript(doc:Script){
    if(ids.has(b.Id))add('error','duplicate_block_id',b.Id);
    ids.add(b.Id);
    if(b.Kind==='Dialogue'||b.CharacterId!=null){
-    const {source,character}=resolver.resolve(b.CharacterId);
+    const {source,character}=resolver.resolveSpeaker(b);
     references[source]++;
     const characterId=excerpt(b.CharacterId),key=JSON.stringify([source,characterId,character?.Id]);
     if(!grouped.has(key))grouped.set(key,{source,characterId,resolvedId:character?.Id,name:character?.Name,count:0,examples:[]});

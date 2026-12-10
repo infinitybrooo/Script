@@ -62,7 +62,7 @@ const results=[];
 const initial=await read();
 const batch=(args={})=>call('batch_save_status',{documentId:undefined,documentIds:[documentId],...args});
 let audit=await call('validate_script',{format:'entries'}),findings=[];
-assert.deepEqual(Object.keys(audit.summary.references),['local','global','bible','legacy','missing']);
+assert.deepEqual(Object.keys(audit.summary.references),['local','global','bible','legacy','incidental','missing']);
 assert.equal(audit.summary.references.local,1);
 assert.ok(audit.summary.references.global>=100);
 assert.ok(audit.summary.references.bible>0);
@@ -172,4 +172,33 @@ assert.match(xml,/en voz baja/);assert.match(xml,/Primera línea aprobada/);asse
 assert.match(xml,/Parte A Parte B/);assert.doesNotMatch(xml,/Primera línea original|Acción duplicada/);
 assert.equal((await read()).history.filter(h=>h.id===requestId&&h.author==='work-editor').length,1);
 results.push('PASS 126 operations paginated with a receipt; failed Drive publication recovered once and verified CGS and Word');
+await post('/__reset-throttle',{});
+const incidentalId='incidental:guardia-1';
+const convert=(await read()).scenes[0].Blocks.find(b=>b.Text==='Respuesta.');
+const assign={key:convert.key,base:convert.base,characterId:incidentalId,speakerCue:'GUARDIA 1',requestId:randomUUID()};
+await assert.rejects(call('assign_speaker',{...assign,speakerCue:undefined}),/invalid_incidental_speaker/);
+await assert.rejects(call('assign_speaker',assign,reader),/editor_required/);
+assert.equal((await call('assign_speaker',assign)).guardadoDrive,true);
+assert.ok((await call('assign_speaker',assign)).alreadySaved);
+const incidentalPreview=await call('preview_script_patch',{...await basis(),format:'entries',
+ operations:[{op:'insertBlocks',anchorId:convert.Id,position:'after',blocks:[
+  {Kind:'Dialogue',CharacterId:incidentalId,SpeakerCue:'GUARDIA 1 (O.S.)',Mode:'OffScreen',Text:'Continúe, por favor.'}
+ ]}]});
+let incidentalPage=incidentalPreview;
+while(incidentalPage.nextCursor!==null)
+ incidentalPage=await call('preview_script_patch',{format:'entries',previewId:incidentalPreview.previewId,cursor:incidentalPage.nextCursor});
+assert.ok(incidentalPage.reviewReceipt);
+assert.equal((await call('apply_script_patch',{previewId:incidentalPreview.previewId,reviewReceipt:incidentalPage.reviewReceipt,requestId:randomUUID()})).guardadoDrive,true);
+const afterIncidental=await call('validate_script',{format:'entries'});
+assert.equal(afterIncidental.summary.references.incidental,2);
+assert.equal(afterIncidental.summary.references.missing,1);
+const cgsWithIncidental=await (await fetch(origin+endpoint+'/cgs',{headers:native})).json();
+assert.deepEqual(cgsWithIncidental.Characters.map(c=>c.Id),local.map(c=>c.Id));
+assert.equal(cgsWithIncidental.Scenes[0].Blocks.filter(b=>b.CharacterId===incidentalId).length,2);
+const wordWithIncidental=await fetch(origin+endpoint+'/word',{headers:native});
+const incidentalXml=strFromU8(unzipSync(new Uint8Array(await wordWithIncidental.arrayBuffer()))['word/document.xml']);
+assert.match(incidentalXml,/GUARDIA 1<\/w:t>/);
+assert.match(incidentalXml,/GUARDIA 1 \(O\.S\.\)<\/w:t>/);
+assert.equal((await read()).history.filter(h=>h.id===assign.requestId).length,1);
+results.push('PASS incidental assignment and structural insert publish CGS and Word without creating profiles');
 console.log(results.join('\n'));writeFileSync(process.argv[2],results.join('\n')+'\n');

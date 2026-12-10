@@ -146,7 +146,7 @@ public static class ScriptStatistics
         var names = characters.ToDictionary(c => c.Id, c => c.Name);
         var blocks = p.Scenes.SelectMany(s => s.Blocks.Where(b => b.Kind == BlockKind.Dialogue && !string.IsNullOrWhiteSpace(b.Text)).Select(b => (Scene: s.Id, Block: b)));
         return blocks.GroupBy(x => x.Block.CharacterId ?? "").Select(g =>
-            new CharacterStats(g.Key, names.GetValueOrDefault(g.Key, "SIN ASIGNAR"),
+            new CharacterStats(g.Key, names.GetValueOrDefault(g.Key, g.Select(x=>DialoguePresentation.IncidentalName(x.Block)).FirstOrDefault(name=>name!=null)??"SIN ASIGNAR"),
                 g.Count(x => Spoken(x.Block.Mode)), g.Where(x => Spoken(x.Block.Mode)).Sum(x => WordCount(x.Block.Text)),
                 g.Where(x => Spoken(x.Block.Mode)).Select(x => x.Scene).Distinct().Count(),
                 g.Count(x => x.Block.Mode == VoiceMode.AudibleThought), g.Count(x => x.Block.Mode == VoiceMode.Singing), g.Count(x => x.Block.Mode == VoiceMode.Written)))
@@ -181,13 +181,17 @@ public static class ScriptText
             result.Add(new("Scene", Heading(p,i)));
             foreach (var b in p.Scenes[i].Blocks.Where(b => (b.SourceLines is not null||!string.IsNullOrWhiteSpace(b.Text)) && b.Kind != BlockKind.Note))
             {
-                if(b.SourceLines is not null){result.AddRange(b.SourceLines);continue;}
+                var incidental=DialoguePresentation.IncidentalName(b);
+                if(b.SourceLines is not null&&(incidental==null||b.SourceLines.Count(l=>l.Style=="Character")==1))
+                {
+                    result.AddRange(incidental==null?b.SourceLines:b.SourceLines.Select(l=>l.Style=="Character"?new PrintLine("Character",DialoguePresentation.Label(b,incidental)):l));
+                    continue;
+                }
                 var person = names.GetValueOrDefault(b.CharacterId ?? "", "[PERSONAJE SIN ASIGNAR]");
-                var mode = ModeLabel(b.Mode);
                 switch (b.Kind)
                 {
                     case BlockKind.Dialogue:
-                        result.Add(new("Character", b.SpeakerCue ?? person + (mode.Length > 0 ? " (" + mode + ")" : "")));
+                        result.Add(new("Character", DialoguePresentation.DisplayCue(b,person)));
                         if (!string.IsNullOrWhiteSpace(b.Parenthetical)) result.Add(new("Parenthetical", "(" + b.Parenthetical.Trim().Trim('(', ')') + ")"));
                         result.Add(new(b.Mode == VoiceMode.Written ? "VisibleText" : "Dialogue", b.Text)); break;
                     case BlockKind.Hud:

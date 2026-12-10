@@ -1,3 +1,4 @@
+import {incidentalCue,incidentalLabel} from './incidental-speaker';
 import {zipSync,strToU8} from 'fflate';
 import {ApiError} from './security';
 import {refreshSourceLines} from './source-lines';
@@ -59,10 +60,15 @@ export function scriptLines(p:Script){
   add('Scene',source?source.replace(prefix,number):`${number} · ${heading}`);
   for(const b of s.Blocks){
    if(b.Kind==='Note'||b.SourceLines==null&&!b.Text?.trim())continue;
-   if(b.SourceLines!=null){for(const line of b.SourceLines)add(line.Style,line.Text);continue;}
-   const person=characters.resolve(b.CharacterId).character?.Name??'[PERSONAJE SIN ASIGNAR]',mode=modes[b.Mode]??'';
+   const cue=incidentalCue(b),mode=modes[b.Mode]??'';
+   const speaker=cue?incidentalLabel(cue,mode):null;
+   if(b.SourceLines!=null&&(!speaker||b.SourceLines.filter((line:any)=>line.Style==='Character').length===1)){
+    for(const line of b.SourceLines)add(line.Style,speaker&&line.Style==='Character'?speaker:line.Text);
+    continue;
+   }
+   const person=characters.resolve(b.CharacterId).character?.Name??'[PERSONAJE SIN ASIGNAR]';
    switch(b.Kind){
-    case 'Dialogue':add('Character',b.SpeakerCue??person+(mode?` (${mode})`:''));if(b.Parenthetical?.trim())add('Parenthetical','('+b.Parenthetical.trim().replace(/^[()]+|[()]+$/g,'')+')');add(b.Mode==='Written'?'VisibleText':'Dialogue',b.Text);break;
+    case 'Dialogue':add('Character',speaker??b.SpeakerCue??person+(mode?` (${mode})`:''));if(b.Parenthetical?.trim())add('Parenthetical','('+b.Parenthetical.trim().replace(/^[()]+|[()]+$/g,'')+')');add(b.Mode==='Written'?'VisibleText':'Dialogue',b.Text);break;
     case 'Hud':add('ScreenHeader',b.VisualHeader??(p.Season===3?'HUD DE AKANE - SOBREIMPRESIÓN SUBJETIVA':'HUD DE AKANE — SOBREIMPRESIÓN'));if(b.Cue?.trim())add('Action',b.Cue);if(b.VisualLabel!=='')add('VisibleLabel',b.VisualLabel??'TEXTO VISIBLE:');add('VisibleText',b.Text);add('ScreenEnd',b.VisualEnd??'FIN DEL HUD');break;
     case 'Subjective':add('ScreenHeader',b.VisualHeader??'SUBJETIVA DE '+person);if(b.Cue?.trim())add('Action',b.Cue);if(b.VisualLabel)add('VisibleLabel',b.VisualLabel);add(b.ExportStyle==='VisibleText'?'VisibleText':'Action',b.Text);add('ScreenEnd',b.VisualEnd??'REGRESO A LA ESCENA');break;
     case 'Screen':case 'ObjectText':if(b.VisualHeader!=='')add('ScreenHeader',b.VisualHeader??((b.Kind==='Screen'?'INSERTO DE PANTALLA — ':'INSERTO DE OBJETO — ')+(b.Cue?.trim()?b.Cue:'[SOPORTE POR DEFINIR]')));if(b.VisualLabel!=='')add('VisibleLabel',b.VisualLabel??'TEXTO VISIBLE:');add('VisibleText',b.Text);if(b.VisualEnd!=='')add('ScreenEnd',b.VisualEnd??'FIN DEL INSERTO');break;
