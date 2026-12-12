@@ -25,7 +25,20 @@ public sealed class StudioClient
  public Action? SessionInvalidated;
  public void Invalidate(StudioSession? expected=null){if(expected!=null&&!ReferenceEquals(expected,Session))return;var hadSession=Session!=null;Session=null;if(hadSession)SessionInvalidated?.Invoke();}
  internal Uri ServiceEndpoint=>http.BaseAddress!;
- public StudioClient(HttpMessageHandler? handler=null,Uri? localEndpoint=null){if(localEndpoint!=null&&(!localEndpoint.IsLoopback||localEndpoint.Scheme!="http"||localEndpoint.AbsolutePath!="/"||localEndpoint.UserInfo.Length>0||localEndpoint.Query.Length>0||localEndpoint.Fragment.Length>0))throw new ArgumentException("El destino de ensayo debe ser HTTP loopback.");http=handler==null?new(new HttpClientHandler{AllowAutoRedirect=false}):new(handler);http.BaseAddress=localEndpoint??Endpoint;http.Timeout=TimeSpan.FromSeconds(120);}
+ public StudioClient(HttpMessageHandler? handler = null, Uri? localEndpoint = null
+#if INFINITY_MAINTENANCE_QA
+  , Uri? qaEndpoint = null
+#endif
+ ){
+  if(localEndpoint!=null&&(!localEndpoint.IsLoopback||localEndpoint.Scheme!="http"||localEndpoint.AbsolutePath!="/"||localEndpoint.UserInfo.Length>0||localEndpoint.Query.Length>0||localEndpoint.Fragment.Length>0))
+   throw new ArgumentException("El destino de ensayo debe ser HTTP loopback.");
+  http=handler==null?new(new HttpClientHandler{AllowAutoRedirect=false}):new(handler);
+  http.BaseAddress=localEndpoint??Endpoint;
+#if INFINITY_MAINTENANCE_QA
+  if (qaEndpoint != null) http.BaseAddress=qaEndpoint;
+#endif
+  http.Timeout=TimeSpan.FromSeconds(120);
+ }
  public Task<ProjectPicture> CharacterImage(string project,string character)=>JsonRequest<ProjectPicture>(HttpMethod.Get,$"v1/projects/{project}/characters/{Uri.EscapeDataString(character)}/image");
  public Task<ProjectPicture> SaveCharacterImage(string project,string character,string? image,long version)=>JsonRequest<ProjectPicture>(HttpMethod.Put,$"v1/projects/{project}/characters/{Uri.EscapeDataString(character)}/image",new{image,version});
  public static string Proof()=>Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();

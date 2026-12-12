@@ -5,10 +5,11 @@ import {seal,unseal} from './drive';
 import {issueSession} from './session';
 import {limitAuthentication} from './auth-throttle';
 
-export const MCP_ORIGIN='https://infinity-script-api-staging.ramonhern11.workers.dev';
+import {STUDIO_ORIGIN, serviceOrigin, googleCallbackUrl} from './service-origin';
+export const MCP_ORIGIN=STUDIO_ORIGIN;
 export const MCP_RESOURCE=MCP_ORIGIN+'/mcp';
 export const MCP_SCOPES=['scripts:read','scripts:write','scripts:comment'];
-const callback=MCP_ORIGIN+'/v1/drive/oauth/callback';
+
 const hex=/^[a-f0-9]{64}$/;
 const base64=(bytes:Uint8Array)=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 export async function pkce(value:string){return base64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))));}
@@ -52,12 +53,13 @@ async function tokens(env:Env,grant:Grant,source:{refreshHash:string}|{authoriza
 export async function mcpPrincipal(request:Request,env:Env):Promise<{user:User;scope:string;token:string}>{
  const token=(request.headers.get('Authorization')??'').replace(/^Bearer /,'');
  if(!/^mcp_[a-f0-9]{64}$/.test(token))throw new ApiError(401,'mcp_authorization_required');
- const row=await env.DB.prepare('SELECT u.*,g.scope FROM mcp_grants g JOIN users u ON u.sub=g.user_sub JOIN sessions s ON s.token_hash=g.access_hash AND s.user_sub=u.sub WHERE g.access_hash=? AND g.resource=? AND g.access_expires>? AND g.expires_at>? AND g.revoked=0 AND u.active=1 AND s.expires_at>?').bind(await hash(token),MCP_RESOURCE,now(),now(),now()).first<User&{scope:string}>();
+ const row=await env.DB.prepare('SELECT u.*,g.scope FROM mcp_grants g JOIN users u ON u.sub=g.user_sub JOIN sessions s ON s.token_hash=g.access_hash AND s.user_sub=u.sub WHERE g.access_hash=? AND g.resource=? AND g.access_expires>? AND g.expires_at>? AND g.revoked=0 AND u.active=1 AND s.expires_at>?').bind(await hash(token),serviceOrigin(env)+'/mcp',now(),now(),now()).first<User&{scope:string}>();
  if(!row)throw new ApiError(401,'mcp_authorization_required');return {user:row,scope:row.scope,token};
 }
 export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token:string,client:string)=>Promise<JWTPayload>,http:typeof fetch):Promise<Response|null>{
- if(request.method==='GET'&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp'].includes(path))return response({resource:MCP_RESOURCE,authorization_servers:[MCP_ORIGIN],scopes_supported:MCP_SCOPES,bearer_methods_supported:['header'],resource_name:'Infinity Script · Guiones del estudio'});
- if(request.method==='GET'&&path==='/.well-known/oauth-authorization-server')return response({issuer:MCP_ORIGIN,authorization_endpoint:MCP_ORIGIN+'/oauth/authorize',token_endpoint:MCP_ORIGIN+'/oauth/token',registration_endpoint:MCP_ORIGIN+'/oauth/register',revocation_endpoint:MCP_ORIGIN+'/oauth/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none'],authorization_response_iss_parameter_supported:true,scopes_supported:MCP_SCOPES});
+ const origin=serviceOrigin(env),resource=origin+'/mcp';
+ if(request.method==='GET'&&['/.well-known/oauth-protected-resource','/.well-known/oauth-protected-resource/mcp'].includes(path))return response({resource:resource,authorization_servers:[origin],scopes_supported:MCP_SCOPES,bearer_methods_supported:['header'],resource_name:'Infinity Script · Guiones del estudio'});
+ if(request.method==='GET'&&path==='/.well-known/oauth-authorization-server')return response({issuer:origin,authorization_endpoint:origin+'/oauth/authorize',token_endpoint:origin+'/oauth/token',registration_endpoint:origin+'/oauth/register',revocation_endpoint:origin+'/oauth/revoke',response_types_supported:['code'],grant_types_supported:['authorization_code','refresh_token'],code_challenge_methods_supported:['S256'],token_endpoint_auth_methods_supported:['none'],authorization_response_iss_parameter_supported:true,scopes_supported:MCP_SCOPES});
  if(!path.startsWith('/oauth/'))return null;
  await limitAuthentication(request,env,'mcp-'+path);
  if(path==='/oauth/register'&&request.method==='POST'){
@@ -70,9 +72,9 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
   const q=new URL(request.url).searchParams,client=q.get('client_id')??'',redirect=q.get('redirect_uri')??'',scope=q.get('scope')||MCP_SCOPES.join(' '),challenge=q.get('code_challenge')??'',state=q.get('state')??'';
   const c=await env.DB.prepare('SELECT name,redirects FROM mcp_clients WHERE id=?').bind(client).first<{name:string;redirects:string}>();
   if(!c||!allowedRedirect(redirect)||!JSON.parse(c.redirects).includes(redirect))throw new ApiError(400,'invalid_redirect_uri');
-  if(q.get('response_type')!=='code'||q.get('resource')!==MCP_RESOURCE||q.get('code_challenge_method')!=='S256'||!/^[A-Za-z0-9_-]{43}$/.test(challenge)||state.length<1||state.length>2048||scope.split(' ').some(s=>!MCP_SCOPES.includes(s)))throw new ApiError(400,'invalid_authorization_request');
+  if(q.get('response_type')!=='code'||q.get('resource')!==resource||q.get('code_challenge_method')!=='S256'||!/^[A-Za-z0-9_-]{43}$/.test(challenge)||state.length<1||state.length>2048||scope.split(' ').some(s=>!MCP_SCOPES.includes(s)))throw new ApiError(400,'invalid_authorization_request');
   const id=crypto.randomUUID(),consent=randomToken();
-  await env.DB.batch([env.DB.prepare('DELETE FROM mcp_authorizations WHERE expires_at<=?').bind(now()),env.DB.prepare('INSERT INTO mcp_authorizations(id,client_id,redirect_uri,resource,scope,state,challenge,consent_hash,expires_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,client,redirect,MCP_RESOURCE,scope,state,challenge,await hash(consent),now()+600)]);
+  await env.DB.batch([env.DB.prepare('DELETE FROM mcp_authorizations WHERE expires_at<=?').bind(now()),env.DB.prepare('INSERT INTO mcp_authorizations(id,client_id,redirect_uri,resource,scope,state,challenge,consent_hash,expires_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,client,redirect,resource,scope,state,challenge,await hash(consent),now()+600)]);
   return page('Conectar con tus guiones',`<p><strong>${escape(c.name)}</strong> solicita acceso a Infinity Script con tu identidad de Google.</p><ul>${scope.split(' ').map(s=>'<li>'+({'scripts:read':'Leer los guiones de tus proyectos autorizados.','scripts:write':'Editar texto y guardar el editable y su Word con tu nombre.','scripts:comment':'Añadir comentarios y notas al historial.'}[s])+ '</li>').join('')}</ul><p>Se aplican tus roles del estudio. No permite administrar Cloudflare, usuarios ni tu Drive personal. Puedes revocarlo después.</p><form method="post" action="/oauth/consent"><input type="hidden" name="id" value="${id}"><input type="hidden" name="consent" value="${consent}"><button>Autorizar e identificarme con Google</button></form><p><small>Retorno: ${escape(new URL(redirect).host)}</small></p>`);
  }
  if(path==='/oauth/consent'&&request.method==='GET')return expiredConsent();
@@ -83,7 +85,7 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
   const row=await env.DB.prepare('UPDATE mcp_authorizations SET google_state_hash=?,google_verifier=?,nonce_hash=?,consent_hash=? WHERE id=? AND consent_hash=? AND expires_at>? AND google_state_hash IS NULL RETURNING id').bind(await hash(state),await seal(verifier,env.DRIVE_TOKEN_KEY,'mcp-google-pkce'),await hash(nonce),'used',id,await hash(consent),now()).first();
   if(!row)return expiredConsent();
   const google='https://accounts.google.com/o/oauth2/v2/auth?'+new URLSearchParams({
-   client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',
+   client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:googleCallbackUrl(env),response_type:'code',scope:'openid email profile',
    state,nonce,code_challenge:await pkce(verifier),code_challenge_method:'S256',prompt:'select_account'
   });
   // A new top-level GET leaves the form's same-origin CSP intact in Chromium.
@@ -91,16 +93,16 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
  }
  if(path==='/oauth/token'&&request.method==='POST'){
   const b=await form(request),client=b.get('client_id')??'';
-  if(b.get('resource')!==MCP_RESOURCE)throw new ApiError(400,'invalid_target');
+  if(b.get('resource')!==resource)throw new ApiError(400,'invalid_target');
   if(b.get('grant_type')==='authorization_code'){
    const code=b.get('code')??'',verifier=b.get('code_verifier')??'';if(!hex.test(code)||!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier))throw new ApiError(400,'invalid_grant');
-   const row=await env.DB.prepare('SELECT * FROM mcp_authorizations WHERE code_hash=? AND client_id=? AND redirect_uri=? AND resource=? AND expires_at>? AND user_sub IS NOT NULL').bind(await hash(code),client,b.get('redirect_uri')??'',MCP_RESOURCE,now()).first<Authorization>();
+   const row=await env.DB.prepare('SELECT * FROM mcp_authorizations WHERE code_hash=? AND client_id=? AND redirect_uri=? AND resource=? AND expires_at>? AND user_sub IS NOT NULL').bind(await hash(code),client,b.get('redirect_uri')??'',resource,now()).first<Authorization>();
    if(!row||await pkce(verifier)!==row.challenge)throw new ApiError(400,'invalid_grant');
-   return tokens(env,{id:crypto.randomUUID(),client_id:client,user_sub:row.user_sub,resource:MCP_RESOURCE,scope:row.scope,expires_at:now()+30*86400} as Grant,{authorization:row});
+   return tokens(env,{id:crypto.randomUUID(),client_id:client,user_sub:row.user_sub,resource:resource,scope:row.scope,expires_at:now()+30*86400} as Grant,{authorization:row});
   }
   if(b.get('grant_type')==='refresh_token'){
    const refresh=b.get('refresh_token')??'';if(!/^mcr_[a-f0-9]{64}$/.test(refresh))throw new ApiError(400,'invalid_grant');
-   const row=await env.DB.prepare('SELECT g.* FROM mcp_grants g JOIN users u ON u.sub=g.user_sub WHERE refresh_hash=? AND client_id=? AND resource=? AND expires_at>? AND revoked=0 AND u.active=1').bind(await hash(refresh),client,MCP_RESOURCE,now()).first<Grant>();
+   const row=await env.DB.prepare('SELECT g.* FROM mcp_grants g JOIN users u ON u.sub=g.user_sub WHERE refresh_hash=? AND client_id=? AND resource=? AND expires_at>? AND revoked=0 AND u.active=1').bind(await hash(refresh),client,resource,now()).first<Grant>();
    if(!row)throw new ApiError(400,'invalid_grant');if(b.has('scope')&&b.get('scope')!==row.scope)throw new ApiError(400,'invalid_scope');return tokens(env,row,{refreshHash:await hash(refresh)});
   }
   throw new ApiError(400,'unsupported_grant_type');
@@ -116,10 +118,10 @@ export async function mcpGoogleCallback(request:Request,env:Env,verify:(token:st
  const url=new URL(request.url),state=url.searchParams.get('state')??'';if(!/^mcp\.[a-f0-9]{64}$/.test(state))throw new ApiError(400,'invalid_oauth_return');
  const row=await env.DB.prepare('UPDATE mcp_authorizations SET google_state_hash=NULL WHERE google_state_hash=? AND expires_at>? RETURNING *').bind(await hash(state),now()).first<Authorization>();
  if(!row)return page('Acceso caducado','<p>Vuelve a conectar Infinity Script desde Work.</p>',400);
- const destination=new URL(row.redirect_uri);destination.searchParams.set('state',row.state);destination.searchParams.set('iss',MCP_ORIGIN);
+ const destination=new URL(row.redirect_uri);destination.searchParams.set('state',row.state);destination.searchParams.set('iss',serviceOrigin(env));
  try{
   const code=url.searchParams.get('code');if(!code||code.length>4096||url.searchParams.has('error'))throw new ApiError(401,'access_denied');
-  const r=await http('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,redirect_uri:callback,code,grant_type:'authorization_code',code_verifier:await unseal(row.google_verifier,env.DRIVE_TOKEN_KEY,'mcp-google-pkce')})});
+  const r=await http('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,redirect_uri:googleCallbackUrl(env),code,grant_type:'authorization_code',code_verifier:await unseal(row.google_verifier,env.DRIVE_TOKEN_KEY,'mcp-google-pkce')})});
   if(!r.ok)throw new ApiError(401,'access_denied');const data=await r.json() as {id_token?:string};if(!data.id_token)throw new ApiError(401,'access_denied');
   const payload=await verify(data.id_token,env.DRIVE_WEB_CLIENT_ID);if(!payload.sub||payload.email_verified!==true||typeof payload.nonce!=='string'||await hash(payload.nonce)!==row.nonce_hash)throw new ApiError(401,'access_denied');
   // Use exactly the desktop/mobile allowlist and invitation checks; discard the transient app session.

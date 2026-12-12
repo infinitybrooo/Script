@@ -4,7 +4,7 @@ import {ApiError,hash,jsonBody,randomToken} from './security';
 import {now,response} from './administration';
 import {seal,unseal} from './drive';
 import {issueSession} from './session';
-const callback='https://infinity-script-api-staging.ramonhern11.workers.dev/v1/drive/oauth/callback';
+import {googleCallbackUrl} from './service-origin';
 type Login={id:string;verifier_encrypted:string;nonce_hash:string;result_encrypted:string|null;error:string|null};
 const hex=/^[a-f0-9]{64}$/;
 export async function mobileAuth(request:Request,env:Env,path:string):Promise<Response|null>{
@@ -22,7 +22,7 @@ export async function mobileAuth(request:Request,env:Env,path:string):Promise<Re
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
   const challenge=btoa(String.fromCharCode(...digest)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
   await env.DB.batch([env.DB.prepare('DELETE FROM mobile_logins WHERE expires_at<=?').bind(now()),env.DB.prepare('INSERT INTO mobile_logins(id,state_hash,proof_hash,verifier_encrypted,nonce_hash,expires_at) VALUES(?,?,?,?,?,?)').bind(id,await hash(state),body.proofHash,await seal(verifier,env.DRIVE_TOKEN_KEY,'mobile-pkce'),await hash(nonce),now()+300)]);
-  const params=new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:callback,response_type:'code',scope:'openid email profile',state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'});
+  const params=new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:googleCallbackUrl(env),response_type:'code',scope:'openid email profile',state,nonce,code_challenge:challenge,code_challenge_method:'S256',prompt:'select_account'});
   return response({id,url:'https://accounts.google.com/o/oauth2/v2/auth?'+params,expiresIn:300});
  }
  if(typeof body.id!=='string'||body.id.length>40||typeof body.proof!=='string'||!hex.test(body.proof))throw new ApiError(400,'invalid_proof');
@@ -46,7 +46,7 @@ export async function mobileCallback(request:Request,env:Env,verify:(token:strin
  const finish=(ok:boolean)=>admin?adminReturn():page(ok,state.startsWith('mobile.app.')?row.id:undefined);
  try{
   const code=url.searchParams.get('code');if(!code||code.length>4096||url.searchParams.has('error'))throw new ApiError(401,'login_cancelled');
-  const token=await http('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,code,redirect_uri:callback,grant_type:'authorization_code',code_verifier:await unseal(row.verifier_encrypted,env.DRIVE_TOKEN_KEY,'mobile-pkce')})});
+  const token=await http('https://oauth2.googleapis.com/token',{method:'POST',signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,code,redirect_uri:googleCallbackUrl(env),grant_type:'authorization_code',code_verifier:await unseal(row.verifier_encrypted,env.DRIVE_TOKEN_KEY,'mobile-pkce')})});
   if(!token.ok)throw new ApiError(401,'google_exchange_failed');
   const data=await token.json() as {id_token?:string};if(!data.id_token)throw new ApiError(401,'invalid_google_identity');
   const identity=await verify(data.id_token,env.DRIVE_WEB_CLIENT_ID);

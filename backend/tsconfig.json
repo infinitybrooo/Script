@@ -4,5 +4,5 @@
     "lib": ["ES2022"], "types": ["./worker-configuration.d.ts", "node"],
     "resolveJsonModule": true, "strict": true, "noEmit": true, "skipLibCheck": true
   },
-  "include": ["src/**/*.ts", "tests/**/*.ts", "worker-configuration.d.ts"]
+  "include": ["src/**/*.ts", "qa/**/*.ts", "tests/**/*.ts", "worker-configuration.d.ts"]
 }

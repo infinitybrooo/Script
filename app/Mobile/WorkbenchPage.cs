@@ -24,7 +24,12 @@ public partial class WorkbenchPage : ContentPage
 
  readonly DocumentWorkspace workspace=new(System.IO.Path.Combine(FileSystem.AppDataDirectory,"Documents"));
 
- readonly StudioClient api=new();List<Character> catalog=[];StudioProfile? profile;int sceneIndex;Guid? selected;bool reading,initialized;double scriptSize=17;string scriptFont="monospace";string route="home";
+#if INFINITY_MAINTENANCE_QA
+ StudioClient api=new();
+#else
+ readonly StudioClient api=new();
+#endif
+ List<Character> catalog=[];StudioProfile? profile;int sceneIndex;Guid? selected;bool reading,initialized;double scriptSize=17;string scriptFont="monospace";string route="home";
 
  Label saveLabel=new(){TextColor=Muted,FontSize=12};readonly IDispatcherTimer saveTimer,cloudTimer;Editor? activeEditor;
 
@@ -38,6 +43,10 @@ public partial class WorkbenchPage : ContentPage
  public WorkbenchPage(){api.SessionInvalidated=()=>MainThread.BeginInvokeOnMainThread(SessionEnded);BackgroundColor=Bg;SafeAreaEdges=SafeAreaEdges.All;NavigationPage.SetHasNavigationBar(this,false);Content=shell;ShowLoadingScreen();saveTimer=Dispatcher.CreateTimer();saveTimer.Interval=TimeSpan.FromMilliseconds(450);saveTimer.IsRepeating=false;cloudTimer=Dispatcher.CreateTimer();cloudTimer.Interval=TimeSpan.FromSeconds(1);cloudTimer.IsRepeating=true;cloudTimer.Tick+=async(_,_)=>{if(cloudTickRunning)return;cloudTickRunning=true;try{await AutoPublish();await ProcessClosedDrive();if(api.HasSession&&DateTimeOffset.UtcNow>=nextCoverPreview){nextCoverPreview=DateTimeOffset.UtcNow.AddSeconds(30);if(route=="home"&&outsideProductionPreview!=null)await LoadOutsidePreview(outsideProductionPreview);else if(!IsFocusedEditor())await SyncCharacterImages();}}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}finally{cloudTickRunning=false;}};cloudTimer.Start();saveTimer.Tick+=async(_,_)=>{Flush();if(live?.Ready==true&&!live.Conflict&&workspace.Document?.Id==liveDocument)try{await live.Flush(Doc);}catch{saveLabel.Text="Sin conexión · copia local conservada";}};Loaded+=async(_,_)=>{if(initialized)return;initialized=true;await Initialize();};Connectivity.ConnectivityChanged+=(_,e)=>{if(e.NetworkAccess==NetworkAccess.Internet)Dispatcher.Dispatch(async()=>await ResumeSync());};SizeChanged+=(_,_)=>{if(route=="editor"&&!IsFocusedEditor())RenderEditor();else if(initialized&&route=="home"&&Width>0&&homeWide!=(Width>=600)&&Navigation.ModalStack.Count==0&&Navigation.NavigationStack.LastOrDefault()==this)Home();};}
 
  async Task Initialize(){try{await Task.Yield();using var stream=await FileSystem.OpenAppPackageFileAsync("characters.json");catalog=await JsonSerializer.DeserializeAsync<List<Character>>(stream,ProjectCodec.Options)??[];try{var stored=await SecureStorage.GetAsync("studio-session");if(stored!=null)api.Session=JsonSerializer.Deserialize<StudioSession>(stored);}catch(Exception ex)when(ex is JsonException or System.Security.Cryptography.CryptographicException or IOException){SecureStorage.Remove("studio-session");needsLogin=true;}
+#if INFINITY_MAINTENANCE_QA
+if (Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario") == "maintenance-qa")
+ await LoadMaintenanceSession();
+#endif
 #if DEBUG
 if(AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)&&DeviceInfo.DeviceType==DeviceType.Virtual&&Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario")=="expired-session"){
  var fixture=DocumentWorkspace.New("Ensayo sesión caducada",catalog);fixture.Scenes[0].Blocks[0].Text="LOCAL-QA-001";workspace.Open(fixture);api.Session=new StudioSession(new string('f',64),1,new StudioUser("qa","Cuenta de ensayo","editor"));

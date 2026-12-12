@@ -8,4 +8,11 @@
  <ItemGroup><Content Include="Notices/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
  <ItemGroup><Compile Remove="Core/**/*.cs;Tests/**/*.cs" /><EmbeddedResource Include="Characters.json" /><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" /><PackageReference Include="WPF-UI" Version="4.3.0" /><ProjectReference Include="Core/CheatGuys.Script.Core.csproj" /><PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" /><PackageReference Include="Google.Apis.Auth" Version="1.78.0" /></ItemGroup>
 <ItemGroup><Page Remove="Mobile/**/*.xaml" /><ApplicationDefinition Remove="Mobile/**/*.xaml" /><Compile Remove="Mobile/**/*.cs;Client/**/*.cs;Client.Tests/**/*.cs" /></ItemGroup>
+
+  <PropertyGroup Condition="'$(InfinityMaintenanceQa)' == 'true'">
+    <DefineConstants>$(DefineConstants);INFINITY_MAINTENANCE_QA</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(InfinityMaintenanceQa)' != 'true'">
+    <Compile Remove="MaintenanceQa/**/*.cs" />
+  </ItemGroup>
 </Project>

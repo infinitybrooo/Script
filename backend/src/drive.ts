@@ -2,8 +2,7 @@ import {limitAuthentication} from './auth-throttle';
 import type {JWTPayload} from "jose";
 import {ApiError,hash,jsonBody,randomToken} from "./security";
 import {now,response,type User} from "./administration";
-const origin="https://infinity-script-api-staging.ramonhern11.workers.dev";
-const callback=origin+"/v1/drive/oauth/callback";
+import {googleCallbackUrl} from './service-origin';
 const fileScope="https://www.googleapis.com/auth/drive.file";
 const readScope="https://www.googleapis.com/auth/drive.readonly";
 type Verify=(token:string,clientId:string)=>Promise<JWTPayload>;
@@ -81,7 +80,7 @@ export async function driveCallback(request:Request,env:Env,verify:Verify,google
   const actor=await env.DB.prepare("SELECT sub FROM users WHERE sub=? AND active=1 AND role='administrator'").bind(challenge.actor_sub).first();
   if(!actor||url.searchParams.has("error")||!code||code.length>4096)return completePage(false,mobile);
   const verifier=await unseal(challenge.verifier_encrypted,env.DRIVE_TOKEN_KEY,"oauth-pkce");
-  const tokens=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,code,redirect_uri:callback,grant_type:"authorization_code",code_verifier:verifier})});
+  const tokens=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,code,redirect_uri:googleCallbackUrl(env),grant_type:"authorization_code",code_verifier:verifier})});
   if(!tokens.ok)return completePage(false,mobile);
   const result=await tokens.json() as {id_token?:string;refresh_token?:string;scope?:string};
   if(!result.id_token||!result.scope?.split(" ").includes(fileScope))return completePage(false,mobile);
@@ -114,7 +113,7 @@ export async function driveAdministration(request:Request,env:Env,user:User,path
     const encrypted=await seal(verifier,env.DRIVE_TOKEN_KEY,"oauth-pkce");
     await env.DB.batch([env.DB.prepare("DELETE FROM drive_oauth_challenges WHERE expires_at<=? OR actor_sub=?").bind(now(),user.sub),env.DB.prepare("INSERT INTO drive_oauth_challenges VALUES(?,?,?,?,?)").bind(await hash(state),encrypted,await hash(nonce),user.sub,now()+300)]);
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
-    const values=new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:callback,response_type:"code",scope:"openid email "+fileScope+(body.legacyRead?" "+readScope:""),state,nonce,code_challenge:b64(new Uint8Array(digest)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),code_challenge_method:"S256",access_type:"offline",prompt:"consent select_account",login_hint:env.DRIVE_ACCOUNT_EMAIL});
+    const values=new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,redirect_uri:googleCallbackUrl(env),response_type:"code",scope:"openid email "+fileScope+(body.legacyRead?" "+readScope:""),state,nonce,code_challenge:b64(new Uint8Array(digest)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""),code_challenge_method:"S256",access_type:"offline",prompt:"consent select_account",login_hint:env.DRIVE_ACCOUNT_EMAIL});
     return response({url:"https://accounts.google.com/o/oauth2/v2/auth?"+values.toString()});
   }
   if(request.method==="GET"&&path==="/v1/admin/drive/files") {
