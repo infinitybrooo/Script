@@ -30,7 +30,7 @@ public partial class MainWindow
             var store=new ProtectedTokenStore(storage);await store.StoreAsync("session",new StudioSession(new string('a',64),DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),new("test","Ensayo","administrator"),false));
             handler.Body="{\"sub\":\"test\",\"displayName\":\"Ensayo\",\"role\":\"administrator\",\"foundersReady\":false}";
             Check(await account.Current(CancellationToken.None) is {Role:"administrator",FoundersReady:false}&&handler.Calls==1,"estado de identidad y fundadores procede del servidor");
-            handler.Status=HttpStatusCode.Unauthorized;var unauthorized=false;try{await account.Current(CancellationToken.None);}catch(IOException){unauthorized=true;}Check(unauthorized&&await store.GetAsync<StudioSession>("session")==null,"revocación del servidor elimina sesión local");
+            handler.Status=HttpStatusCode.Unauthorized;Check(await account.Current(CancellationToken.None)==null&&await store.GetAsync<StudioSession>("session")==null,"revocación del servidor elimina sesión local");
             handler.Calls=0;await store.StoreAsync("session",new StudioSession(new string('b',64),1,new("old","Caducada","reader"),false));var expired=new StudioAccount(storage,handler);Check(await expired.Current(CancellationToken.None)==null&&handler.Calls==0,"sesión caducada no se reutiliza");
             handler.Status=HttpStatusCode.OK;handler.Body="{\"updated\":true}";
             handler.Responses["/v1/me"]="{\"sub\":\"test\",\"displayName\":\"Administrador de ensayo\",\"role\":\"administrator\",\"foundersReady\":false}";

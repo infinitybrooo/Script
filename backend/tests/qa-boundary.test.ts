@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {URL, fileURLToPath} from 'node:url';
 import {readFile, readdir} from 'node:fs/promises';
 import {build} from 'esbuild';
+import {exportJWK, generateKeyPair, SignJWT} from 'jose';
 import {Miniflare, convertV4MiniflareOptions} from 'miniflare';
 
 test('isolated QA issuer, sessions, MCP scopes, replay and revocation', async () => {
@@ -17,12 +18,15 @@ test('isolated QA issuer, sessions, MCP scopes, replay and revocation', async ()
   const production = 'https://infinity-script-api-staging.ramonhern11.workers.dev';
   const workflow = 'infinitybrooo/Script/.github/workflows/infinity-script-qa.yml@refs/heads/main';
   const sub = 'repo:infinitybrooo/Script:environment:infinity-qa';
+  const pair = await generateKeyPair('RS256');
+  const jwks = JSON.stringify({keys: [await exportJWK(pair.publicKey)]});
+  const forged = await generateKeyPair('RS256');
   const runtime = new Miniflare(convertV4MiniflareOptions({workers: [{
     name: 'qa-boundary-fixture', modules: true, script: bundled.outputFiles[0]!.text,
     compatibilityDate: '2026-11-03', compatibilityFlags: ['nodejs_compat'],
     d1Databases: ['DB', 'PRODUCTION_DB'],
     durableObjects: {MCP_GATEWAYS: {className: 'McpGateway', useSQLite: true}},
-    bindings: {QA_ORIGIN: origin, QA_REPOSITORY_ID: '100', QA_OWNER_ID: '200', QA_WORKFLOW_REF: workflow, QA_SUBJECT: sub},
+    bindings: {QA_ORIGIN: origin, QA_REPOSITORY_ID: '100', QA_OWNER_ID: '200', QA_WORKFLOW_REF: workflow, QA_SUBJECT: sub, FIXTURE_JWKS: jwks},
   }]}));
   try {
     const db = await runtime.getD1Database('DB');
@@ -41,22 +45,30 @@ test('isolated QA issuer, sessions, MCP scopes, replay and revocation', async ()
     assert.equal((await runtime.dispatchFetch(production + '/health')).status, 421);
     assert.equal((await fixtureFetch('/health')).status, 200);
 
-    // The fixture verifier is a local-only stand-in for GitHub JWKS. Its assertions never leave workerd.
+    // The test substitutes only the JWKS. Both environments verify JWS and registered claims.
     const claims = {
       sub, workflow_ref: workflow, ref: 'refs/heads/main', repository_id: '100',
       repository_owner_id: '200', event_name: 'schedule', runner_environment: 'github-hosted',
       environment: 'infinity-qa', exp: Math.floor(Date.now() / 1000) + 60, aud: origin + '/__qa/session',
     };
-    const issue = (profile: string, overrides: Record<string, unknown> = {}) => fixtureFetch('/__qa/session', {
-      method: 'POST', headers: {Authorization: 'Bearer x.' + Buffer.from(JSON.stringify({...claims, jti: crypto.randomUUID(), ...overrides})).toString('base64url') + '.x', 'Content-Type': 'application/json'},
-      body: JSON.stringify({profile}),
-    });
+    async function issue(profile: string, overrides: Record<string, unknown> = {}, key = pair.privateKey) {
+      const jwt = await new SignJWT({iss: 'https://token.actions.githubusercontent.com',
+        iat: Math.floor(Date.now() / 1000), ...claims, jti: crypto.randomUUID(), ...overrides})
+        .setProtectedHeader({alg: 'RS256'}).sign(key);
+      return fixtureFetch('/__qa/session', {
+        method: 'POST', headers: {Authorization: 'Bearer ' + jwt, 'Content-Type': 'application/json'},
+        body: JSON.stringify({profile}),
+      });
+    }
     for (const invalid of [
       {repository_id: '999'}, {repository_owner_id: '999'}, {sub: 'wrong'}, {environment: 'elsewhere'},
       {ref: 'refs/heads/untrusted'}, {workflow_ref: 'wrong'}, {runner_environment: 'self-hosted'},
-      {event_name: 'pull_request'}, {exp: 1},
+      {event_name: 'pull_request'},
     ]) assert.equal((await issue('DEV_ADMIN', invalid)).status, 403);
     assert.equal((await issue('DEV_ADMIN', {aud: production})).status, 401);
+    assert.equal((await issue('DEV_ADMIN', {exp: 1})).status, 401);
+    assert.equal((await issue('DEV_ADMIN', {iss: production})).status, 401);
+    assert.equal((await issue('DEV_ADMIN', {}, forged.privateKey)).status, 401);
     assert.equal((await issue('invalid')).status, 400);
     const jti = crypto.randomUUID();
     const race = await Promise.all([issue('DEV_ADMIN', {jti}), issue('DEV_ADMIN', {jti})]);

@@ -20,12 +20,13 @@ def tree():
     return adb("exec-out", "cat", "/data/local/tmp/infinity-ui.xml")
 
 
-def element(label, timeout=35):
+def element(label, timeout=35, attribute=None):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
             for node in ET.fromstring(tree()).iter("node"):
-                if label in (node.get("text"), node.get("content-desc")):
+                values = (node.get(attribute),) if attribute else (node.get("text"), node.get("content-desc"))
+                if label in values:
                     return node
         except (ET.ParseError, subprocess.CalledProcessError):
             pass
@@ -88,11 +89,15 @@ def local(previous):
     element("Nuevo guion")
     capture("library")
     tap(element("Nuevo guion"))
-    title = next(node for node in ET.fromstring(tree()).iter("node") if node.get("class") == "android.widget.EditText")
+    title = element("android.widget.EditText", attribute="class")
     tap(title)
     adb("shell", "input", "text", "Mantenimiento%sQA")
     tap(element("Crear"))
     element("Añadir bloque")
+    tap(element("android.widget.EditText", attribute="class"))
+    adb("shell", "input", "text", "Bloque%sde%sQA")
+    element("Bloque de QA")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
     capture("editor")
     try:
         adb("shell", "input", "keyevent", "KEYCODE_HOME")
@@ -112,6 +117,8 @@ def local(previous):
     adb("shell", "am", "force-stop", PACKAGE)
     foreground()
     element("Mantenimiento QA")
+    tap(element("Continuar escribiendo"))
+    element("Bloque de QA")
 
 
 parser = argparse.ArgumentParser()

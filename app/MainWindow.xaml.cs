@@ -317,6 +317,7 @@ public partial class MainWindow : Window
     {
         var from=redo?_redo:_undo;var to=redo?_undo:_redo;if(from.Count==0)return;
         var revision=_project.Revision;to.Push(ProjectCodec.Encode(_project));_project=ProjectCodec.Decode(from.Pop());_project.Revision=revision;
+        _sceneIndex=Math.Clamp(_sceneIndex,0,_project.Scenes.Count-1);
         _lastEditKey=null;Changed(true);
     }
     private bool OpenProject(string path,bool quiet=false)

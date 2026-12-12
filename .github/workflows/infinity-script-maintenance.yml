@@ -3,7 +3,7 @@ name: Infinity Script Maintenance
 on:
   pull_request:
   push:
-    branches: [main, codex/infinity-maintenance]
+    branches: [main]
   workflow_dispatch:
   schedule:
     - cron: '20 10 * * 1'
@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: infinity-maintenance-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   server:

@@ -29,6 +29,10 @@ public partial class MainWindow
             try
             {
                 var account = new StudioAccount(storage, new HttpClientHandler {AllowAutoRedirect = false}, endpoint);
+                _nativeAccountOverride = account;
+                _apiAccountOverride = account;
+                _studioCatalog = new StudioCatalog(Path.Combine(folder, "catalog"));
+                _productionConfigOverride = Path.Combine(folder, "no-production.json");
                 var projects = await account.Projects(timeout.Token);
                 if (projects.Any(p => p.System_key == "cheatguys"))
                     throw new IOException("El catálogo de QA contiene un proyecto del estudio.");
@@ -86,7 +90,9 @@ public partial class MainWindow
         var word = Path.Combine(folder, "qa.docx");
         ProjectStore.Save(editable, document);
         ScriptExport.Docx(document, [], word);
-        OpenProject(editable);
+        if (!OpenProject(editable, quiet: true))
+            throw new IOException("El editor de Windows no abrió el guion de ensayo.");
+        HideHome();
         var published = await account.PublishDocument(project, document.Id, editable, word, null, token);
         if (published.Document_id != document.Id.ToString())
             throw new IOException("La publicaci�n no conserv� el identificador del guion.");
@@ -110,6 +116,8 @@ public partial class MainWindow
             throw new IOException("La reapertura no conserv� numeraci�n, contenido o identificadores.");
         var editable = Path.Combine(folder, "qa-verified.cgs.json");
         await File.WriteAllBytesAsync(editable, bytes, token);
-        OpenProject(editable);
+        if (!OpenProject(editable, quiet: true))
+            throw new IOException("El editor de Windows no abrió el guion de ensayo.");
+        HideHome();
     }
 }

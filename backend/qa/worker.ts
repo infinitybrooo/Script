@@ -1,4 +1,4 @@
-import {createRemoteJWKSet, jwtVerify, type JWTPayload} from 'jose';
+import {createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey} from 'jose';
 import api from '../src/index';
 import {now, response} from '../src/administration';
 import {ApiError, hash, jsonBody, randomToken} from '../src/security';
@@ -16,7 +16,7 @@ export type QaEnv = Env & {
 
 const issuer = 'https://token.actions.githubusercontent.com';
 const keys = createRemoteJWKSet(new URL(issuer + '/.well-known/jwks'), {timeoutDuration: 5000});
-const verify = async (token: string, audience: string) => (await jwtVerify(token, keys, {
+export const verifyGithubAssertion = (jwks: JWTVerifyGetKey) => async (token: string, audience: string) => (await jwtVerify(token, jwks, {
   issuer, audience, algorithms: ['RS256'], requiredClaims: ['sub', 'jti', 'iat', 'exp'],
   maxTokenAge: '5 minutes'
 })).payload;
@@ -39,7 +39,7 @@ export function authorizedAssertion(payload: JWTPayload, env: QaEnv): payload is
     && (payload.event_name === 'schedule' || payload.event_name === 'workflow_dispatch');
 }
 
-async function exchange(request: Request, env: QaEnv, verifyAssertion: typeof verify): Promise<Response> {
+async function exchange(request: Request, env: QaEnv, verifyAssertion: ReturnType<typeof verifyGithubAssertion>): Promise<Response> {
   const body = await jsonBody(request, 16_384);
   const kind = body.profile;
   if (kind !== 'DEV_ADMIN' && kind !== 'DEV_READER' && kind !== 'DEV_MCP')
@@ -94,7 +94,7 @@ async function exchange(request: Request, env: QaEnv, verifyAssertion: typeof ve
   return response({session: token, expiresAt, user, audience, scope: profile.scope, profile: kind});
 }
 
-export function createQa(apiHandler = api, verifyAssertion = verify): ExportedHandler<QaEnv> {
+export function createQa(apiHandler = api, verifyAssertion = verifyGithubAssertion(keys)): ExportedHandler<QaEnv> {
   return {
     async fetch(request, env, ctx) {
       try {
