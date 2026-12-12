@@ -123,6 +123,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Reserve disk for the SDK image
+        run: bash tools/maintenance/android-runner-space.sh
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
       - name: Build emulator APKs
         shell: bash

@@ -64,11 +64,11 @@ jobs:
       - name: Export candidate and incident
         if: always()
         run: |
-          if git diff --quiet && test -z "$(git ls-files --others --exclude-standard -- app backend/src backend/tests)"; then
+          if git diff HEAD --quiet && test -z "$(git ls-files --others --exclude-standard -- app backend/src backend/tests)"; then
             echo "::warning::No source repair proposed. Review incident and diagnosis artifacts."
           else
             git add -N -- app backend/src backend/tests
-            git diff --no-ext-diff --no-textconv --binary > repair-output/candidate.patch
+            git diff HEAD --no-ext-diff --no-textconv --binary > repair-output/candidate.patch
           fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
