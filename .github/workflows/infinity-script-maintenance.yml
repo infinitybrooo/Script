@@ -123,6 +123,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
       - name: Build emulator APKs
         shell: bash
         env:
@@ -130,9 +131,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/infinity-android"
           dotnet workload install maui-android
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          sdkmanager 'platforms;android-36' 'platforms;android-37' 'build-tools;36.0.0'
           dotnet publish app/Mobile/InfinityScript.Mobile.csproj -c Release -r android-x64 -o "$RUNNER_TEMP/android-public"
-          python tools/maintenance/check-public.py app/Mobile/bin/Release/net10.0-android/android-x64/InfinityScript.Mobile.dll
+          python tools/maintenance/check-public.py app/Mobile/bin/Release/net10.0-android/android-x64/InfinityScript.Mobile.dll app/Client/bin/Release/net10.0/InfinityScript.Client.dll
           if [ "$ANDROID_API" = '29' ]; then
             git worktree add --detach "$RUNNER_TEMP/infinity-previous" HEAD^
             dotnet publish "$RUNNER_TEMP/infinity-previous/app/Mobile/InfinityScript.Mobile.csproj" -c Debug -r android-x64 -p:ApplicationId=studio.infinitybrothers.script.qa -p:ApplicationVersion=23 -o "$RUNNER_TEMP/android-previous"

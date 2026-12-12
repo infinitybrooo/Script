@@ -19,7 +19,7 @@ public sealed class ClosedDrivePublisher(StudioClient api)
   var state=new DriveSaveState();state.Observe(DriveSaveState.Content(doc),DateTimeOffset.UtcNow);
   if(DriveCheckpointStore.Restore(path+".drive.json",doc,state)){Guard();File.Delete(path+".pending");return true;}
   var incoming=Channel.CreateBounded<JsonElement>(new BoundedChannelOptions(16){SingleReader=true,SingleWriter=true});
-  using var link=new LiveSession(path+".live.json",api.ServiceEndpoint.IsLoopback?api.ServiceEndpoint:null);link.AuthenticationLost=()=>api.Invalidate(account);
+  using var link=api.OpenLiveSession(path+".live.json");link.AuthenticationLost=()=>api.Invalidate(account);
   link.Message=message=>{if(!incoming.Writer.TryWrite(message))incoming.Writer.TryComplete(new IOException("Demasiados mensajes; se reintentará"));};
   link.Disconnected=message=>incoming.Writer.TryComplete(new IOException(message));
   await link.Connect(account,doc,token);

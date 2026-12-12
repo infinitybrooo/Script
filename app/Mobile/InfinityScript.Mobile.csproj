@@ -11,6 +11,7 @@
     <ApplicationTitle>Infinity Script QA</ApplicationTitle>
   </PropertyGroup>
   <ItemGroup Condition="'$(InfinityMaintenanceQa)' == 'true'">
+    <Compile Include="../MaintenanceQa/Journey.cs" Link="MaintenanceQa/Journey.cs" />
     <Compile Include="../MaintenanceQa/Input.cs" Link="MaintenanceQa/Input.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(InfinityMaintenanceQa)' != 'true'">

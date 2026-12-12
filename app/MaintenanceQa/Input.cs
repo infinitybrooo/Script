@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace InfinityScript.MaintenanceQa;
 
 internal sealed record QaUser(string Sub, string DisplayName, string Role);
-internal sealed record QaSession(string Session, long ExpiresAt, QaUser User, string Audience, string Scope, string Profile);
+internal sealed record QaSession(string Session, long ExpiresAt, QaUser User, string Audience, string Scope, string Profile, Journey? Journey);
 
 internal static class Input
 {

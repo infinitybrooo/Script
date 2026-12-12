@@ -25,6 +25,7 @@ public sealed class StudioClient
  public Action? SessionInvalidated;
  public void Invalidate(StudioSession? expected=null){if(expected!=null&&!ReferenceEquals(expected,Session))return;var hadSession=Session!=null;Session=null;if(hadSession)SessionInvalidated?.Invoke();}
  internal Uri ServiceEndpoint=>http.BaseAddress!;
+ public LiveSession OpenLiveSession(string statePath) => new(statePath, this);
  public StudioClient(HttpMessageHandler? handler = null, Uri? localEndpoint = null
 #if INFINITY_MAINTENANCE_QA
   , Uri? qaEndpoint = null
