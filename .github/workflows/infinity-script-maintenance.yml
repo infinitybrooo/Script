@@ -131,7 +131,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/infinity-android"
           dotnet workload install maui-android
-          sdkmanager 'platforms;android-36' 'platforms;android-37' 'build-tools;36.0.0'
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
           dotnet publish app/Mobile/InfinityScript.Mobile.csproj -c Release -r android-x64 -o "$RUNNER_TEMP/android-public"
           python tools/maintenance/check-public.py app/Mobile/bin/Release/net10.0-android/android-x64/InfinityScript.Mobile.dll app/Client/bin/Release/net10.0/InfinityScript.Client.dll
           if [ "$ANDROID_API" = '29' ]; then
