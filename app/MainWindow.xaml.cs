@@ -394,6 +394,16 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ReadingView.IsVisible)
+        {
+            if (e.Key == Key.Escape && !ReaderScenes.IsDropDownOpen)
+            {
+                Reading_Click(this, new());
+                e.Handled = true;
+            }
+            if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not
+                (Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0)) return;
+        }
         if(e.Key==Key.F11){e.Handled=true;Focus_Click(FocusButton,new());return;}
         if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.P){e.Handled=true;ShowPalette();return;}
         if(Keyboard.Modifiers==ModifierKeys.Alt&&e.Key==Key.Home){e.Handled=true;ShowHome();return;}

@@ -106,13 +106,35 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
 
  async Task NewDocument(){var title=await AskText("Nuevo guion","Título","Crear","Cancelar",maxLength:250);if(string.IsNullOrWhiteSpace(title))return;if(await Open(DocumentWorkspace.New(title,catalog)))Flush();}
 
- void RenderEditor(){if(workspace.Document==null){Home();return;}sceneIndex=Math.Clamp(sceneIndex,0,Doc.Scenes.Count-1);var viewport=CaptureViewport();blockViews.Clear();Clear("editor");saveLabel=new Label{TextColor=Muted,FontSize=12};var top=Header(Doc.Title);Add(top,0);var main=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Star)}};var controls=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto),new(GridLength.Auto)},Padding=new Thickness(14,0)};controls.Add(Button($"Escena {sceneIndex+1:00} / {Doc.Scenes.Count:00}",Scenes),0,0);controls.Add(Icon("users_round","Fichas de personajes",Characters),1,0);controls.Add(Icon("ellipsis","Herramientas del guion",Tools),2,0);main.Add(controls,0,0);
+ void RenderEditor()
+ {
+     if (workspace.Document == null) { Home(); return; }
+     sceneIndex = Math.Clamp(sceneIndex, 0, Doc.Scenes.Count - 1);
+     if (reading) { RenderReading(); return; }
+     var viewport = CaptureViewport();
+     blockViews.Clear();
+     Clear("editor");
+     saveLabel = new Label { TextColor = Muted, FontSize = 12 };
+     Add(Header(Doc.Title), 0);
+     var main = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
+     var controls = new Grid
+     {
+         ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto) },
+         Padding = new Thickness(8, 0)
+     };
+     var scenes = Button($"Escena {sceneIndex+1:00} / {Doc.Scenes.Count:00}", Scenes);
+     scenes.Padding = new Thickness(4, 0);
+     controls.Add(scenes, 0, 0);
+     controls.Add(Icon("eye", "Modo de lectura", ToggleReading), 1, 0);
+     controls.Add(Icon("users_round", "Fichas de personajes", Characters), 2, 0);
+     controls.Add(Icon("ellipsis", "Herramientas del guion", Tools), 3, 0);
+     main.Add(controls, 0, 0);
 
  var blocks=new VerticalStackLayout{Spacing=22,Padding=new Thickness(24,24)};var heading=Text(ScriptText.Heading(Doc,sceneIndex),16,bold:true);heading.FontFamily="monospace";var headingTap=new TapGestureRecognizer();headingTap.Tapped+=async(_,_)=>await Run(EditHeading);heading.GestureRecognizers.Add(headingTap);blocks.Add(heading);
 
  if(Scene.Blocks.Count==0)blocks.Add(Button("Añadir primer bloque",AddBlock,true));
 
- foreach(var block in Scene.Blocks){var active=block.Id==selected&&!reading&&CanEdit;var c=Doc.Characters.FirstOrDefault(c=>c.Id==block.CharacterId);var color=c==null?Accent:Color.FromArgb(c.AccentColor);var section=new VerticalStackLayout{Spacing=6};var label=block.Kind==BlockKind.Dialogue?DialoguePresentation.Label(block,c?.Name??"ELIGE PERSONAJE"):BlockPresentation.Resource(block.Kind)||block.Kind==BlockKind.Imported?BlockPresentation.Label(block,Doc.Characters):Names[block.Kind].ToUpperInvariant();var badge=Text(label,11,block.Kind==BlockKind.Imported&&BlockPresentation.ImportedLabel(block)==null?Color.FromArgb("#E4B878"):active||BlockPresentation.Resource(block.Kind)?color:Muted,true);var blockHead=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};blockHead.Add(badge,0);if(CanEdit&&!reading)blockHead.Add(Icon("ellipsis","Opciones de este bloque",async()=>{selected=block.Id;await BlockTools();}),1);section.Add(blockHead);if(block.Kind==BlockKind.Dialogue&&!string.IsNullOrWhiteSpace(block.Parenthetical))section.Add(Text("("+block.Parenthetical.Trim('(',')')+")",14,Muted));
+ foreach(var block in Scene.Blocks){var active=block.Id==selected&&CanEdit;var c=Doc.Characters.FirstOrDefault(c=>c.Id==block.CharacterId);var color=c==null?Accent:Color.FromArgb(c.AccentColor);var section=new VerticalStackLayout{Spacing=6};var label=block.Kind==BlockKind.Dialogue?DialoguePresentation.Label(block,c?.Name??"ELIGE PERSONAJE"):BlockPresentation.Resource(block.Kind)||block.Kind==BlockKind.Imported?BlockPresentation.Label(block,Doc.Characters):Names[block.Kind].ToUpperInvariant();var badge=Text(label,11,block.Kind==BlockKind.Imported&&BlockPresentation.ImportedLabel(block)==null?Color.FromArgb("#E4B878"):active||BlockPresentation.Resource(block.Kind)?color:Muted,true);var blockHead=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};blockHead.Add(badge,0);if(CanEdit)blockHead.Add(Icon("ellipsis","Opciones de este bloque",async()=>{selected=block.Id;await BlockTools();}),1);section.Add(blockHead);if(block.Kind==BlockKind.Dialogue&&!string.IsNullOrWhiteSpace(block.Parenthetical))section.Add(Text("("+block.Parenthetical.Trim('(',')')+")",14,Muted));
 
  if(active){var editor=new Editor{Text=block.Text,FontFamily=scriptFont,FontSize=scriptSize,TextColor=Ink,BackgroundColor=Colors.Transparent,AutoSize=EditorAutoSizeOption.TextChanges,MinimumHeightRequest=120,IsSpellCheckEnabled=true,IsTextPredictionEnabled=true,Placeholder="Escribe aquí…",PlaceholderColor=Muted};activeEditor=editor;editor.Focused+=(_,_)=>workspace.Checkpoint();editor.TextChanged+=(_,e)=>{var target=Scene.Blocks.FirstOrDefault(b=>b.Id==block.Id);if(target==null||e.NewTextValue==target.Text)return;if(!CanEdit){editor.IsReadOnly=true;editor.Text=target.Text;saveLabel.Text="Entra de nuevo para editar el guion del estudio.";if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);return;}try{Changed(_=>{target.Text=e.NewTextValue??"";target.SourceLines=null;},false,target);}catch(IOException){saveLabel.Text="Cambio sin confirmar · conserva esta ventana y exporta una copia.";}};editor.Unfocused+=(_,_)=>{if(deferredRender){deferredRender=false;Dispatcher.Dispatch(RenderEditor);}};section.Add(editor);}else{var text=Text(string.IsNullOrEmpty(block.Text)?"Toca para escribir…":block.Text,scriptSize,Ink);text.FontFamily=scriptFont;text.LineHeight=1.4;section.Add(text);var tap=new TapGestureRecognizer();tap.Tapped+=(_,_)=>{selected=block.Id;RenderEditor();};section.GestureRecognizers.Add(tap);}
 

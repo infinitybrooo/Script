@@ -67,5 +67,10 @@ public partial class WorkbenchPage
    Clear("home");ExteriorHome();
   }finally{leavingDocument=false;}
  }
- protected override bool OnBackButtonPressed(){if(route=="editor"){_ = Run(ReturnHome);return true;}return base.OnBackButtonPressed();}
+ protected override bool OnBackButtonPressed()
+ {
+  if (route != "editor") return base.OnBackButtonPressed();
+  _ = Run(reading ? ToggleReading : ReturnHome);
+  return true;
+ }
 }

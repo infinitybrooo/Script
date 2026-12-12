@@ -78,11 +78,41 @@ public partial class MainWindow
             Width=1440;Height=920;
             var path=production.Documents[0].Location;
             var document=ProjectStore.Read(path);document.Authors="Estudio · datos de ensayo";document.Characters=cast;document.Scenes=[new(){Heading="EXT. ESTACIÓN — AMANECER",Blocks=[new(){Kind=BlockKind.Action,Text="La primera luz atraviesa los cristales del andén. Elena despliega un mapa sobre el banco."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-a",Text="Si la señal vuelve a aparecer, estaremos listos."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-b",Text="Entonces será mejor no perder el próximo tren."},new(){Kind=BlockKind.Action,Text="A lo lejos, una luz se enciende sobre la torre del observatorio."}]}];
+            document.Scenes[0].Blocks.AddRange([
+                new() { Kind=BlockKind.Screen, Cue="Chat del andén", Text="ELENA: ¿Lo ves?\nBRUNO: Sí. Justo encima del reloj." },
+                new() { Kind=BlockKind.Hud, Cue="Barrido del andén", Text="Señal  72 %\nOrigen  ·  Torre norte" },
+                new() { Kind=BlockKind.Screen, Cue="Panel de salidas", Text="06:12   Observatorio   ·   Vía 3" }
+            ]);
+            document.Scenes.Add(new Scene { Heading="INT. TREN — AMANECER", Blocks=[
+                new() { Kind=BlockKind.Subjective, CharacterId="visual-a", Text="Las luces del andén se funden en una sola línea." },
+                new() { Kind=BlockKind.ObjectText, Cue="Billete", Text="Destino abierto" }
+            ] });
             ProjectStore.Save(path,document);
             var hash=LinkedProject.Fingerprint(path);
             Check(OpenProject(path),"Fixture script opens in the existing editor");HideHome();await Frame();Capture(this,"06-editor");
             Check(LinkedProject.Fingerprint(path)==hash,"Presentation does not rewrite the script");
-            File.WriteAllText(Path.Combine(folder,"editor-geometry.json"),JsonSerializer.Serialize(new{Width,Height,Navigation=Navigation.ActualWidth,Document=DocumentArea.ActualWidth,Tools=WritingTools.ActualHeight,PaperMax=Paper.MaxWidth,Rail=EditorSurface.ColumnDefinitions[0].ActualWidth},ProjectCodec.Options));
+            File.WriteAllText(Path.Combine(folder,"editor-geometry.json"),JsonSerializer.Serialize(new{Width,Height,Navigation=Navigation.ActualWidth,Document=DocumentArea.ActualWidth,Tools=WritingTools.ActualHeight,PaperMax=Paper.MaxWidth,Rail=EditorChrome.ColumnDefinitions[0].ActualWidth},ProjectCodec.Options));
+            var originalView=ViewPicker.SelectedIndex;
+            var originalScript=ProjectCodec.Encode(_project);
+            ReadingButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            Check(ReadingView.IsVisible&&!EditorChrome.IsVisible&&ReaderArticle.Children.Count>6,"Eye opens a dedicated reader");
+            Capture(this,"10-lectura");
+            ReaderScroll.ScrollToEnd();await Frame();Capture(this,"11-recursos");
+            Width=960;Height=600;await Frame();
+            NextScene.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();Capture(this,"12-lectura-compacta");
+            Check(_sceneIndex==1&&ReaderScroll.VerticalOffset==0,"Scene navigation resets the reader viewport");
+            PreviousScene.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            CloseReader.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            Check(EditorChrome.IsVisible&&ViewPicker.SelectedIndex==originalView&&_sceneIndex==0&&ProjectCodec.Encode(_project)==originalScript,"Reader returns to editor with script intact");
+            ViewPicker.SelectedIndex=3;
+            ReadingButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            SetZoom(140);await Frame();
+            Check(ReaderScroll.ScrollableWidth==0&&ReaderArticle.LayoutTransform is ScaleTransform { ScaleX:1.4 },"Reader zoom fits compact window");
+            SetZoom(100);
+            CloseReader.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            Check(BlockPaper.IsVisible&&ViewPicker.SelectedIndex==3&&ProjectCodec.Encode(_project)==originalScript,"Eye also returns to block editing");
+            ViewPicker.SelectedIndex=originalView;
+            Width=1440;Height=920;await Frame();
             ShowToolbox();await Frame();Check(ToolContent.Children.Count>0,"Existing editor toolbox still opens");Capture((FrameworkElement)ToolsPopup.Child,"07-herramientas");ToolsPopup.IsOpen=false;
             var account=new ExteriorAccountWindow(new StudioAccount(Path.Combine(folder,"empty-account")),()=>{}){Owner=this};
             account.Show();await Frame();Capture(account,"08-cuenta");Check(Children<Button>(account).Any(b=>AutomationProperties.GetName(b)=="Iniciar con Google"),"Account still exposes Google sign-in");account.Close();

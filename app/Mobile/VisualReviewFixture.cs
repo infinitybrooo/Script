@@ -10,7 +10,7 @@ public partial class WorkbenchPage
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("visual-home" or "visual-library" or "visual-editor" or "visual-characters" or "character-references" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
         if(scenario.StartsWith("workflow-",StringComparison.Ordinal)){
@@ -45,11 +45,24 @@ public partial class WorkbenchPage
             document.Id=Guid.Parse($"90222222-2222-4222-8222-{i+1:000000000000}");
             document.Season=1;document.Episode=(i+1).ToString("00");document.Authors="Estudio · datos de ensayo";
             document.Scenes=[new(){Heading="EXT. ESTACIÓN — AMANECER",Blocks=[new(){Kind=BlockKind.Action,Text="La primera luz atraviesa los cristales del andén. Elena despliega un mapa sobre el banco."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-a",Text="Si la señal vuelve a aparecer, estaremos listos."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-b",Text="Entonces será mejor no perder el próximo tren."}]}];
+            if (scenario == "visual-reader")
+            {
+                document.Scenes[0].Blocks.AddRange([
+                    new() { Kind=BlockKind.Dialogue, Mode=VoiceMode.Written, CharacterId="visual-a", Text="¿Ves esa luz?" },
+                    new() { Kind=BlockKind.Dialogue, Mode=VoiceMode.Written, CharacterId="visual-b", Text="Sí. Justo encima del reloj." },
+                    new() { Kind=BlockKind.Hud, Cue="Barrido del andén", Text="Señal  72 %\nOrigen  ·  Torre norte" },
+                    new() { Kind=BlockKind.Screen, Cue="Panel de salidas", Text="06:12   Observatorio   ·   Vía 3" }
+                ]);
+                document.Scenes.Add(new Scene { Heading="INT. TREN — AMANECER", Blocks=[
+                    new() { Kind=BlockKind.Subjective, CharacterId="visual-a", Text="Las luces del andén se funden en una sola línea." },
+                    new() { Kind=BlockKind.ObjectText, Cue="Billete", Text="Destino abierto" }
+                ] });
+            }
             workspace.Open(document);
         }
         Home();
         if(scenario=="visual-library")await LocalLibrary();
-        if(scenario=="visual-editor")await Open(Doc);
+        if(scenario is "visual-editor" or "visual-reader")await Open(Doc);
         if(scenario=="visual-characters")await ExteriorCharacters();
         return true;
 #else

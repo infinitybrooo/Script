@@ -27,6 +27,35 @@ var copy=ProjectCodec.Clone(p);
 Check(copy.Title==p.Title&&copy.Scenes[0].Blocks[0].Text==p.Scenes[0].Blocks[0].Text,"Unicode y saltos sobreviven JSON");
 Check(copy.Id==p.Id&&copy.Scenes[0].Blocks[0].Id==p.Scenes[0].Blocks[0].Id,"IDs estables al reabrir");
 var printed=ScriptText.Lines(p,cast);
+var readingSnapshot = ProjectCodec.Encode(p);
+var reading = ScriptReading.Compose(p.Scenes[0], cast);
+Check(reading.Count == 8 && reading[0] is { Kind:ReadingKind.Dialogue, Title:"AKANE", Detail:"(pausa)" }
+    && reading[0].Lines.Single().Text == "Uno.\nDos.\nTres.", "lectura conserva acotación y saltos, omite notas y vacíos");
+Check(reading[1].Kind == ReadingKind.Hud && reading[2].Kind == ReadingKind.Screen
+    && reading[5].Kind == ReadingKind.Chat && reading[6].Title == "AKANE (V.O.)"
+    && ProjectCodec.Encode(p) == readingSnapshot, "lectura distingue recursos y voces sin editar el guion");
+var readingScene = new Scene { Blocks = [
+    new() { Kind=BlockKind.Dialogue, CharacterId="akane", Mode=VoiceMode.Written, Text="Uno" },
+    new() { Kind=BlockKind.Dialogue, CharacterId="momo", Mode=VoiceMode.Written, Text="Dos" },
+    new() { Kind=BlockKind.Dialogue, CharacterId="akane", Mode=VoiceMode.Written, Text="Tres" },
+    new() { Kind=BlockKind.Dialogue, CharacterId="momo", Text="En voz alta" },
+    new() { Kind=BlockKind.Imported, SourceLines=[new("ScreenHeader","HUD DE AKANE"),new("Action","Escaneo")] },
+    new() { Kind=BlockKind.Imported, SourceLines=[new("VisibleLabel","TEXTO VISIBLE:"),new("VisibleText","Nivel 75 %"),new("ScreenEnd","FIN DEL HUD")] },
+    new() { Kind=BlockKind.Screen, Cue="Chat de grupo", Text="AKANE: Hola\nMOMO: ¿Qué tal?" },
+    new() { Kind=BlockKind.Action, Text="MOMO: Esto es acción." }
+] };
+var cards = ScriptReading.Compose(readingScene, cast);
+Check(cards.Count == 5 && cards[0].Lines is [{Speaker:"AKANE",Right:false},{Speaker:"MOMO",Right:true},{Right:false}]
+    && cards[1].Kind == ReadingKind.Dialogue, "los mensajes consecutivos forman un chat hasta el siguiente parlamento");
+Check(cards[2] is { Kind:ReadingKind.Hud, Detail:"Escaneo" } && cards[2].Lines.Single().Percent == 75
+    && cards[3].Lines.Last() is { Speaker:"MOMO", Text:"¿Qué tal?" } && cards[4].Kind == ReadingKind.Action,
+    "lectura reconstruye el HUD importado y distingue el chat de la acción");
+var screenConversation = new Scene { Blocks = [
+    new() { Kind=BlockKind.Screen, Text="Akane: ¿Me oyes?\nMOMO: Sí." },
+    new() { Kind=BlockKind.Screen, Text="Estado: activo\nSeñal: estable" }
+] };
+Check(ScriptReading.Compose(screenConversation, cast) is [{ Kind: ReadingKind.Chat }, { Kind: ReadingKind.Screen }],
+    "una pantalla sin indicación de chat exige dos remitentes del elenco");
 Check(!printed.Any(x=>x.Text.Contains("Nota privada")),"notas excluidas de entrega limpia");
 Check(printed.Any(x=>x.Text=="FIN DEL HUD")&&printed.Any(x=>x.Text=="FIN DEL INSERTO"),"recursos compuestos con cierres");
 copy.Season=3;
