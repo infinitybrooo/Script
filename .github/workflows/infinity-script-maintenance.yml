@@ -149,7 +149,9 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Reclaim build caches before booting the emulator
         run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
           dotnet nuget locals all --clear
+          sudo rm -rf -- /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/ndk-bundle
           df -h "$RUNNER_TEMP"
       - uses: ReactiveCircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b
         env:
