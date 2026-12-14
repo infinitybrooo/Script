@@ -214,6 +214,36 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  const finalState=await (await fetch(workflowUrl,{headers:adminHeaders})).json();
  assert.equal(finalState.workflow.stage,'preliminary');
  assert.equal(finalState.workflow.version,3);
+ await reset();
+ const beforeReorder=(await call('read_script',{...doc,sceneCount:5})).value;
+ const [firstScene,nextScene]=beforeReorder.scenes;
+ const editorialBasis=async()=>({...await ctx(),expectedWorkflowVersion:3});
+ async function applyEditorial(previewId,requestId=randomUUID()){
+  let page=(await call('preview_script_patch',{...doc,previewId,format:'entries'})).value;
+  while(page.nextCursor)page=(await call('preview_script_patch',{...doc,previewId,format:'entries',cursor:page.nextCursor})).value;
+  assert.ok(page.reviewReceipt,JSON.stringify(page));
+  const result=await call('apply_script_patch',{...doc,previewId,reviewReceipt:page.reviewReceipt,requestId});
+  assert.equal(result.value.guardadoDrive,true,JSON.stringify(result.value));
+  return {previewId,reviewReceipt:page.reviewReceipt,requestId};
+ }
+ const moved=await call('edit_script_scenes',{...await editorialBasis(),operations:[{op:'moveScene',sceneId:nextScene.Id,anchorSceneId:firstScene.Id,position:'before'}]});
+ assert.ok(!moved.error,JSON.stringify(moved.value));
+ await applyEditorial(moved.value.previewId);
+ const profileId=randomUUID(),character=await call('manage_script_characters',{...await editorialBasis(),operations:[{op:'createCharacter',characterId:profileId,fields:{Name:'TESTIGO',FullName:'Testigo de ensayo',WorkingProfile:'Ficha de ensayo'}}]});
+ assert.ok(!character.error,JSON.stringify(character.value));
+ await applyEditorial(character.value.previewId);
+ const characterId=randomUUID(),args={...await editorialBasis(),sceneId:nextScene.Id,characterId,name:'Recepcionista',dialogue:'El estudio ya está abierto.'};
+ assert.equal((await call('add_script_incidental',args,true)).value.error,'editor_required');
+ const incidental=await call('add_script_incidental',args);
+ assert.ok(!incidental.error,JSON.stringify(incidental.value));
+ const incidentalReceipt=await applyEditorial(incidental.value.previewId);
+ assert.equal((await call('apply_script_patch',{...doc,...incidentalReceipt})).value.guardadoDrive,true);
+ const revised=(await call('read_script',{...doc,sceneCount:5})).value;
+ assert.equal(revised.scenes[0].Id,nextScene.Id);
+ assert.equal(revised.scenes[0].Blocks.filter(b=>b.CharacterId===characterId).length,1);
+ assert.ok(revised.characters.some(c=>c.Id===profileId&&c.FullName==='Testigo de ensayo'));
+ assert.ok(revised.characters.some(c=>c.Id===characterId));
+ results.push('PASS MCP moves scenes, creates a character dossier and adds an incidental with dialogue and idempotent Drive publication');
  results.push('PASS enrolled documents honor authoritative stage assignments and invalidate stale previews on transition');
  results.push('PASS removal is recoverable with original ID and full content; restoration creates a new native history entry');
 }

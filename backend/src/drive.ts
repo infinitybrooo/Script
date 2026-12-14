@@ -67,7 +67,8 @@ export async function driveAccess(env:Env,googleFetch:typeof fetch):Promise<stri
   throw new ApiError(503,'drive_temporarily_unavailable');
 }
 
-function completePage(ok:boolean,mobile=false):Response {
+function completePage(ok:boolean,mobile=false,admin=false):Response {
+  if(admin)return new Response(null,{status:303,headers:{Location:'/admin?drive='+(ok?'connected':'failed'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   if(mobile)return new Response(null,{status:302,headers:{Location:'studio.infinitybrothers.script.auth://complete?drive_status='+(ok?'connected':'failed'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   return new Response("<!doctype html><meta charset='utf-8'><title>Drive del estudio · Infinity Brothers</title><h1>"+(ok?"Drive autorizado":"No se completó la conexión")+"</h1><p>Vuelve al editor y pulsa Actualizar para comprobar el estado. No se ha convertido ni modificado ningún documento.</p>",{status:ok?200:400,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff"}});
 }
@@ -76,26 +77,28 @@ export async function driveCallback(request:Request,env:Env,verify:Verify,google
   const url=new URL(request.url),state=url.searchParams.get("state"),code=url.searchParams.get("code");
   if(!state||state.length>256)throw new ApiError(400,"invalid_oauth_return");
   const mobile=/^drive\.app\.[a-f0-9]{64}$/.test(state);
+  const admin=/^drive\.admin\.[a-f0-9]{64}$/.test(state);
+  const complete=(ok:boolean)=>completePage(ok,mobile,admin);
   const challenge=await env.DB.prepare("DELETE FROM drive_oauth_challenges WHERE state_hash=? AND expires_at>? RETURNING *").bind(await hash(state),now()).first<{verifier_encrypted:string;nonce_hash:string;actor_sub:string}>();
-  if(!challenge)return completePage(false,mobile);
+  if(!challenge)return complete(false);
   const actor=await env.DB.prepare("SELECT sub FROM users WHERE sub=? AND active=1 AND role='administrator'").bind(challenge.actor_sub).first();
-  if(!actor||url.searchParams.has("error")||!code||code.length>4096)return completePage(false,mobile);
+  if(!actor||url.searchParams.has("error")||!code||code.length>4096)return complete(false);
   const verifier=await unseal(challenge.verifier_encrypted,env.DRIVE_TOKEN_KEY,"oauth-pkce");
   const tokens=await googleFetch("https://oauth2.googleapis.com/token",{method:"POST",signal:AbortSignal.timeout(15000),body:new URLSearchParams({client_id:env.DRIVE_WEB_CLIENT_ID,client_secret:env.DRIVE_CLIENT_SECRET,code,redirect_uri:callback,grant_type:"authorization_code",code_verifier:verifier})});
-  if(!tokens.ok)return completePage(false,mobile);
+  if(!tokens.ok)return complete(false);
   const result=await tokens.json() as {id_token?:string;refresh_token?:string;scope?:string};
-  if(!result.id_token||!result.scope?.split(" ").includes(fileScope))return completePage(false,mobile);
-  let identity:JWTPayload;try{identity=await verify(result.id_token,env.DRIVE_WEB_CLIENT_ID);}catch{return completePage(false,mobile);}
-  if(!identity.sub||identity.email_verified!==true||typeof identity.email!=="string"||identity.email.toLowerCase()!==env.DRIVE_ACCOUNT_EMAIL.toLowerCase()||typeof identity.nonce!=="string"||await hash(identity.nonce)!==challenge.nonce_hash)return completePage(false,mobile);
+  if(!result.id_token||!result.scope?.split(" ").includes(fileScope))return complete(false);
+  let identity:JWTPayload;try{identity=await verify(result.id_token,env.DRIVE_WEB_CLIENT_ID);}catch{return complete(false);}
+  if(!identity.sub||identity.email_verified!==true||typeof identity.email!=="string"||identity.email.toLowerCase()!==env.DRIVE_ACCOUNT_EMAIL.toLowerCase()||typeof identity.nonce!=="string"||await hash(identity.nonce)!==challenge.nonce_hash)return complete(false);
   const prior=await env.DB.prepare("SELECT account_sub,refresh_encrypted FROM drive_connection WHERE id='studio'").first<{account_sub:string;refresh_encrypted:string}>();
-  if(prior&&prior.account_sub!==identity.sub)return completePage(false,mobile);
-  if(!result.refresh_token&&!prior)return completePage(false,mobile);
+  if(prior&&prior.account_sub!==identity.sub)return complete(false);
+  if(!result.refresh_token&&!prior)return complete(false);
   const encrypted=result.refresh_token?await seal(result.refresh_token,env.DRIVE_TOKEN_KEY,"drive-refresh"):prior!.refresh_encrypted;
   const committed=await env.DB.batch([
     env.DB.prepare("INSERT INTO drive_connection SELECT 'studio',?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE sub=? AND active=1 AND role='administrator') ON CONFLICT(id) DO UPDATE SET refresh_encrypted=excluded.refresh_encrypted,scope=excluded.scope,connected_at=excluded.connected_at WHERE drive_connection.account_sub=excluded.account_sub").bind(identity.sub,identity.email.toLowerCase(),encrypted,result.scope,now(),challenge.actor_sub),
     env.DB.prepare("INSERT INTO admin_events SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE sub=? AND active=1 AND role='administrator') AND EXISTS(SELECT 1 FROM drive_connection WHERE id='studio' AND account_sub=? AND refresh_encrypted=?)").bind(crypto.randomUUID(),challenge.actor_sub,'drive.connected',null,now(),challenge.actor_sub,identity.sub,encrypted)
   ]);
-  return completePage(committed[0].meta.changes>0,mobile);
+  return complete(committed[0].meta.changes>0);
 }
 export async function driveAdministration(request:Request,env:Env,user:User,path:string,googleFetch:typeof fetch):Promise<Response|null> {
   if(!path.startsWith("/v1/admin/drive/"))return null;
@@ -110,7 +113,8 @@ export async function driveAdministration(request:Request,env:Env,user:User,path
     const body=await jsonBody(request);if(typeof body.legacyRead!=="boolean")throw new ApiError(400,"choose_drive_scope");
     await limitAuthentication(request,env,'studio-drive-authorize');
     if(body.returnToApp!=null&&typeof body.returnToApp!=='boolean')throw new ApiError(400,'invalid_return');
-    const state=(body.returnToApp===true?'drive.app.':'')+randomToken(),nonce=randomToken(),verifier=randomToken();
+    if(body.returnToAdmin!=null&&(typeof body.returnToAdmin!=='boolean'||(body.returnToAdmin&&body.returnToApp)))throw new ApiError(400,'invalid_return');
+    const state=(body.returnToAdmin===true?'drive.admin.':body.returnToApp===true?'drive.app.':'')+randomToken(),nonce=randomToken(),verifier=randomToken();
     const encrypted=await seal(verifier,env.DRIVE_TOKEN_KEY,"oauth-pkce");
     await env.DB.batch([env.DB.prepare("DELETE FROM drive_oauth_challenges WHERE expires_at<=? OR actor_sub=?").bind(now(),user.sub),env.DB.prepare("INSERT INTO drive_oauth_challenges VALUES(?,?,?,?,?)").bind(await hash(state),encrypted,await hash(nonce),user.sub,now()+300)]);
     const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier));
