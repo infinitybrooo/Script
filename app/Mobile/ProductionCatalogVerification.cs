@@ -12,7 +12,7 @@ public partial class WorkbenchPage
 {
     bool IsCatalogVerification=>AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)&&
         DeviceInfo.DeviceType==DeviceType.Virtual&&Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario")=="production-catalog";
-    StudioClient CreateStudioClient()=>IsCatalogVerification?new StudioClient(new CatalogFixture()):new StudioClient();
+    StudioClient CreateStudioClient()=>IsCatalogVerification?new StudioClient(new CatalogFixture(),new Uri("http://127.0.0.1:1/")):new StudioClient();
 
     sealed class CatalogFixture:HttpMessageHandler
     {

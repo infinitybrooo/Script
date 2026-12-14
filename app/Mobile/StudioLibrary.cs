@@ -60,6 +60,10 @@ public partial class WorkbenchPage
   async Task Load(){
    if(loading)return;loading=true;
    try{Render();await SyncProduction(project);Render();}
+   catch(StudioApiException ex)when(ex.Status is 401 or 403){
+    if(host.Children.Count>2)host.Children.RemoveAt(2);
+    rendered=null;status.Text="Revisa la sesión y el acceso a esta producción.";
+   }
    catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or InvalidDataException or JsonException){
     Render();status.Text+=" · sincronización pendiente";
    }finally{loading=false;}
@@ -76,7 +80,7 @@ public partial class WorkbenchPage
   var session=api.Session??throw new IOException("Inicia sesión para abrir la producción.");
   ScriptProject downloaded;
   try{var current=await api.DownloadCurrent(row);row=current.Row;downloaded=current.Document;}
-  catch(Exception ex)when(ex is HttpRequestException or StudioApiException {Status:>=500}){
+  catch(Exception ex)when(ex is HttpRequestException or OperationCanceledException or StudioApiException {Status:>=500}){
    downloaded=ProductionDocuments(session.User.Sub).ReadDocument(row)??throw new IOException("El guion todavía no está descargado.",ex);
   }
   if(!ReferenceEquals(api.Session,session))return false;

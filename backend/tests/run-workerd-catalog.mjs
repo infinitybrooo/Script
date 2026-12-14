@@ -12,7 +12,8 @@ const profile={Id:pid,Name:'TESTIGO',FullName:'Testigo de prueba',WorkingProfile
 const block=(Kind,CharacterId=null,SpeakerCue=null)=>({Id:randomUUID(),Kind,CharacterId,SpeakerCue,Text:'Texto sintético',Cue:'',Parenthetical:'',Mode:'Spoken',ExportStyle:'Action'});
 const doc=(episode,Characters=[],Blocks=[block('Action')],id=randomUUID())=>({Id:id,SchemaVersion:5,Title:'Prueba '+episode,Authors:'Fixture',Season:1,Episode:episode,
  Identity:{ProjectId:projectId,Category:'Episode',Season:1,Episode:episode},Characters,Scenes:[{Id:randomUUID(),Heading:'INT. ENSAYO',Blocks}]});
-const old=doc('01',[{...profile,Id:'legado'}],[block('Dialogue','legado')],documentId);
+const legacy=Array.from({length:40},(_,i)=>({...profile,Id:'legado-'+String(i+1).padStart(2,'0')}));
+const old=doc('01',legacy,[block('Dialogue',legacy[0].Id)],documentId);
 const json=(path,body,headers={})=>fetch(origin+path,{method:'POST',headers,body:JSON.stringify(body)});
 let r=await json('/__seed',{schema,project:projectId,document:documentId});assert.equal(r.status,200,await r.clone().text());
 r=await json('/__seed-work',old);assert.equal(r.status,200,await r.clone().text());
@@ -53,24 +54,29 @@ assert.equal(published.Characters.length,1);
 assert.equal(published.Scenes[0].Blocks[0].CharacterId,pid);
 assert.equal(published.Characters[0].Custom.tag,true);
 assert.equal((await mcp('create_script',create)).hash,publication.hash);
-const other=doc('03',[{Id:'nuevo',Name:'NUEVO'}],[block('Dialogue','nuevo')]);
+const incidentalId=randomUUID();
+const other=doc('03',[{Id:'nuevo',Name:'NUEVO'},{Id:incidentalId,Name:'CORO DE ENSAYO',ProfileFields:{hierarchy:'Incidental'}}],
+ [block('Dialogue','nuevo'),block('Dialogue',incidentalId)]);
 const seeded=await mcp('create_script',{requestId:randomUUID(),scriptJson:JSON.stringify(other)});
 assert.equal(seeded.guardadoDrive,true,JSON.stringify(seeded));
 assert.equal((await get(endpoint+'?id=nuevo')).revision,1);
 
 const expectedHash=createHash('sha256').update(JSON.stringify(old)).digest('hex');
-const recovery={documentId,expectedHash,characterIds:['legado']};
+const recovery={documentId,expectedHash,characterIds:legacy.map(c=>c.Id)};
 assert.equal((await mcp('recover_project_characters',recovery)).error,'administrator_required');
 assert.equal((await mcp('recover_project_characters',{...recovery,expectedHash:'f'.repeat(64)},admin.token)).error,'character_recovery_basis_changed');
 assert.equal((await mcp('recover_project_characters',recovery,admin.token)).items[0].state,'missing');
 const nativePreview=await json(endpoint+'/recovery',{...recovery,apply:false},native);
 assert.equal(nativePreview.status,200);
 assert.equal((await nativePreview.json()).items[0].state,'missing');
-assert.equal((await mcp('recover_project_characters',{...recovery,apply:true},admin.token)).items[0].state,'created');
-assert.equal((await mcp('recover_project_characters',{...recovery,apply:true},admin.token)).items[0].state,'present');
+assert.equal((await mcp('recover_project_characters',{...recovery,apply:true},admin.token)).items.filter(c=>c.state==='created').length,40);
+assert.equal((await mcp('recover_project_characters',{...recovery,apply:true},admin.token)).items.filter(c=>c.state==='present').length,40);
 assert.equal((await get('/v1/projects/'+projectId+'/documents')).find(d=>d.document_id===documentId).hash,expectedHash);
-assert.deepEqual((await get(endpoint)).items.map(x=>x.id),['legado','nuevo',pid]);
-assert.deepEqual((await get('/v1/projects/'+secondProject+'/catalog/characters')).items,[]);
+assert.deepEqual((await get(endpoint)).items.map(x=>x.id),[...legacy.map(c=>c.Id),'nuevo',pid]);
+const empty='/v1/projects/'+secondProject+'/catalog/characters';
+assert.deepEqual((await get(empty)).items,[]);
+assert.equal((await put({expectedRevision:0,profile},empty)).status,200);
+assert.equal((await get(empty)).items.length,1);
 const checks=[
  'PASS production cast independent of any episode and visible through the native API',
  'PASS access scopes, project isolation, optimistic updates and concurrent writer fencing',
