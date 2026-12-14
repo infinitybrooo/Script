@@ -2,6 +2,7 @@ import {ApiError,canEdit,jsonBody,projectRole,type Role} from './security';
 import {now,response,type User} from './administration';
 import {incidentalReference} from './incidental-speaker';
 import {projectCharacters} from './script-characters';
+import {editDossier} from './character-dossier';
 
 export const protectedCast='c4ea7001-11f1-4111-8111-000000000001';
 const studioTemplateIds=new Set(projectCharacters(protectedCast).map(c=>c.Id));
@@ -112,14 +113,16 @@ async function saveProfile(env:Env,user:User,project:string,revision:number,old:
  return {id:profile.Id,revision:result.revision,archived:archived===1,profile};
 }
 
-export async function putCatalogCharacter(env:Env,user:User,project:string,revision:unknown,value:unknown,patch=false){
+export async function putCatalogCharacter(env:Env,user:User,project:string,revision:unknown,value:unknown,patch=false,dossier?:unknown){
  await access(env,user,project,true);
  if(!validRevision(revision)||!object(value)||!eligibleId(value.Id))throw new ApiError(400,'invalid_character_revision');
  const old=await read(env,project,value.Id);
  if(old?.archived)throw new ApiError(409,'character_archived');
  const before=old&&entry(old).profile;
- const profile=normalize(patch&&before?{...before,...value,
-  ...(object(value.ProfileFields)?{ProfileFields:{...before.ProfileFields as Record<string,string>,...value.ProfileFields}}:{})}:value);
+ const profile=normalize(editDossier(
+  patch&&before?{...before,...value,
+   ...(object(value.ProfileFields)?{ProfileFields:{...before.ProfileFields as Record<string,string>,...value.ProfileFields}}:{})}:value,
+  dossier,value));
  return saveProfile(env,user,project,revision,old,profile,0);
 }
 
@@ -163,7 +166,7 @@ export async function serveCharacterCatalog(request:Request,env:Env,user:User,pa
  }
  if(request.method==='PUT'){
   const body=await jsonBody(request,maxProfile+4096);
-  return response(await putCatalogCharacter(env,user,match[1]!,body.expectedRevision,body.profile));
+  return response(await putCatalogCharacter(env,user,match[1]!,body.expectedRevision,body.profile,false,body.dossier));
  }
  throw new ApiError(405,'method_not_allowed');
 }

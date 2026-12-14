@@ -128,6 +128,30 @@ const effective=await get(empty+'?id='+pid);
 assert.equal(effective.revision,2);
 assert.equal(effective.archived,winner.archived);
 assert.deepEqual(effective.profile,winner.profile);
+const originalProjectProfile=(await get(endpoint+'?id='+pid)).profile;
+const projectDossier={voice:'Pausas breves, sin gritar.',personality:'Paciente.',motivation:'Encontrar la fuente.',
+ acting:'Camina lentamente.',vulnerability:'Se detiene al oír una campana.',humor:'Seco.',limits:'Conservar el tono.',
+ relationships:'Habla con su equipo.',physical:'Estatura media.',appearance:'Capa azul.',variants:'Sin capa.',
+ continuity:'Recibe la capa al comienzo.',objects:'Conserva un cuaderno.',animation:'Movimiento contenido.',notes:'Nota de catálogo.'};
+const editArgs={expectedRevision:6,profile:{Id:pid},dossier:projectDossier};
+assert.equal((await mcp('put_project_character',editArgs,'mcp_'+'c'.repeat(64))).error,'editor_required');
+assert.equal((await mcp('put_project_character',{...editArgs,expectedRevision:5},admin.token)).error,'character_revision_changed');
+assert.equal((await mcp('put_project_character',{...editArgs,dossier:{voz:'Campo incorrecto'}},admin.token)).error,'invalid_character_dossier_field');
+assert.equal((await mcp('put_project_character',{...editArgs,profile:{Id:pid,Notes:'Duplicadas'}},admin.token)).error,'duplicate_character_dossier_field');
+const edited=await mcp('put_project_character',editArgs,admin.token);
+assert.equal(edited.revision,7,JSON.stringify(edited));
+const {notes,...sections}=projectDossier;
+assert.deepEqual(edited.profile,{...originalProjectProfile,
+ ProfileFields:{...originalProjectProfile.ProfileFields,...sections},Notes:notes});
+assert.deepEqual(await get(endpoint+'?id='+pid),edited);
+assert.equal((await mcp('put_project_character',editArgs,admin.token)).revision,7);
+const cleared=await mcp('put_project_character',{expectedRevision:7,profile:{Id:pid},dossier:{voice:null,notes:null}},admin.token);
+assert.equal(cleared.revision,8);
+assert.equal(cleared.profile.ProfileFields.voice,undefined);
+assert.equal(cleared.profile.ProfileFields.personality,sections.personality);
+assert.equal(cleared.profile.Notes,'');
+assert.deepEqual(await get(empty+'?id='+pid),effective);
+assert.equal((await get('/v1/projects/'+projectId+'/documents')).find(d=>d.document_id===episode.Id).hash,publication.hash);
 const checks=[
  'PASS production cast independent of any episode and visible through the native API',
  'PASS access scopes, project isolation, optimistic updates and concurrent writer fencing',
@@ -135,7 +159,8 @@ const checks=[
  'PASS new publication seeds explicit profiles and excludes incidental and Imported speakers',
  'PASS pinned recovery preview, insertion and safe retry without changing the CGS hash',
  'PASS classification, filtered discovery, revision control, reversible deletion and preserved episode references',
- 'PASS publication and historic recovery cannot reintroduce an archived character'
+ 'PASS publication and historic recovery cannot reintroduce an archived character',
+ 'PASS every native dossier section can be edited in the project catalog without changing the published episode'
 ];
 console.log(checks.join('\n'));writeFileSync(process.argv[2],checks.join('\n')+'\n');
 

@@ -1,8 +1,9 @@
+import {dossierSchema} from './character-dossier';
 import {ApiError} from './security';
 import {blockFields,operationFields,patchLimits,profileText,requiredOperationFields} from './script-patch';
 import {kinds,modes,styles,uuid} from './script-import';
 
-export const STRUCTURAL_VERSION='1.12.0';
+export const STRUCTURAL_VERSION='1.13.0';
 const uuidSchema={type:'string',pattern:uuid.source};
 const digest={type:'string',pattern:'^[a-f0-9]{64}$'};
 const shared={projectId:uuidSchema,documentId:uuidSchema},ids=['projectId','documentId'];
@@ -26,7 +27,7 @@ const commonFields:Record<string,unknown>={
  characterId:string,fromId:string,toId:string,aliases:{type:'array',items:string,maxItems:50},
  blockIds:array(uuidSchema),sceneIds:array(uuidSchema),parts:array(shape({Id:uuidSchema,fields:shape(blockShape,['Text']),clear},['fields'])),
  blocks:array(shape({Id:uuidSchema,...blockShape},['Kind','Text'])),text:string,separator:string,clear,
- offsets:array({type:'integer',minimum:1}),deleteBlocks:{type:'boolean'}
+ offsets:array({type:'integer',minimum:1}),deleteBlocks:{type:'boolean'},dossier:dossierSchema
 };
 const sceneOps=['createScene','editScene','moveScene','splitScene','mergeScenes','deleteScene'];
 const characterOps=['createCharacter','updateCharacter','reassignCharacter','mergeCharacters'];
@@ -59,7 +60,7 @@ export const structuralTools=[
  preview('split_script_block','Previsualiza división con partes explícitas o posiciones UTF-16.','splitBlock'),
  preview('move_script_blocks','Previsualiza movimientos por ID dentro de una escena o entre escenas.','moveBlocks'),
  preview('edit_script_scenes','Previsualiza creación, encabezado, numeración visible, división, fusión o retiro de escenas. Para cambiar el orden usa moveScene con sceneId, anchorSceneId y position before o after; conserva los IDs y los bloques.',sceneOps),
- tool('manage_script_characters','Consulta los catálogos local y de proyecto o previsualiza fichas de personajes del guion con createCharacter, cambios de ficha, alias y reasignaciones. Aplica con apply_script_patch.',
+ tool('manage_script_characters','Consulta los catálogos local y de proyecto o previsualiza fichas de personajes del guion con createCharacter, updateCharacter.dossier para voz, personalidad, actuación, relaciones, apariencia, continuidad y notas del guion, además de alias y reasignaciones. Aplica con apply_script_patch.',
   {...shared,...basis,operations:operationList(characterOps),offset},ids),
  tool('add_script_incidental','Previsualiza una ficha de personaje incidental en el guion. Genera un characterId UUID y selecciona una escena por ID. Si se indica dialogue, añade ese parlamento al final de la escena y lo asigna al incidental en el mismo cambio. Aplica con apply_script_patch.',
   {...shared,...basis,sceneId:uuidSchema,characterId:uuidSchema,name:{type:'string',minLength:1,maxLength:160},fullName:{type:'string',minLength:1,maxLength:160},dialogue:{type:'string',minLength:1,maxLength:40000}},

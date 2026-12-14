@@ -28,12 +28,12 @@ Tipos nativos de bloque: Action, Dialogue, Hud, Subjective, Screen, ObjectText, 
 
 El servidor devuelve los enlaces de editable/Word. La generación Word del backend utiliza el formato de producción existente. Cuando se prepare un Word fuera del servidor, valida la maquetación con las herramientas de documentos y deja clara la diferencia entre entrega local y publicación registrada.
 
-## MCP 1.12 y catálogo de producción
+## MCP 1.13 y catálogo de producción
 
 | Operación | Contrato |
 | --- | --- |
 | `project_characters` | Requiere `scripts:read` y acceso a la producción. Lista resúmenes por ID y revisión. Continúa con `after=next` o pide una ficha completa con `characterId`. Filtra con `classification` y `status=active|archived|all` en los listados. |
-| `put_project_character` | Requiere `scripts:write` y permiso efectivo de edición del proyecto. `profile.Id` identifica la misma ficha en todas las operaciones. `expectedRevision=0` crea y una revisión positiva actualiza. El MCP conserva los campos omitidos y combina las claves de `ProfileFields`. |
+| `put_project_character` | Requiere `scripts:write` y permiso efectivo de edición del proyecto. `profile.Id` identifica la misma ficha en todas las operaciones. `expectedRevision=0` crea y una revisión positiva actualiza. El MCP conserva los campos omitidos y combina las claves de `ProfileFields`. `dossier` ofrece los campos de la ficha por nombre y conserva los valores omitidos. |
 | `manage_project_characters` | Requiere `scripts:write` y edición efectiva del proyecto. Recibe `projectId`, `characterId`, `expectedRevision` y `action`. La acción `classify` requiere además `classification`. `delete` archiva la ficha y `restore` vuelve a activarla. |
 | `recover_project_characters` | Requiere `scripts:write` y administración. Usa `projectId`, `documentId`, `expectedHash`, los `characterIds` aprobados y `apply=false` en la previsualización. Aplicar agrega los faltantes. `different_revision` conserva la ficha existente. |
 | `create_script` | Acepta `CharacterId` de una ficha del mismo proyecto. Si falta en el CGS, la copia a `Characters` con su mismo ID. Una reserva mantiene esa copia incluso cuando cambia el catálogo después. |
@@ -41,3 +41,25 @@ El servidor devuelve los enlaces de editable/Word. La generación Word del backe
 La ficha de producción y la copia histórica dentro de un CGS tienen ciclos de revisión propios. Las fichas del catálogo se pueden guardar sin publicar archivos de Drive. `character_revision_changed` requiere releer la ficha antes de editar de nuevo. `character_recovery_basis_changed` requiere verificar de nuevo el hash de la fuente. Los IDs incidentales no se pueden registrar como fichas.
 
 Una ficha archivada conserva el ID, la revisión, el perfil y el historial. Queda fuera del reparto activo y de la incorporación automática en guiones nuevos. Una publicación o recuperación histórica no la restaura. Las copias de los perfiles dentro de guiones ya existentes mantienen sus referencias y datos.
+
+### Editar las secciones de la ficha
+
+Lee la ficha con `project_characters(projectId, characterId)` y usa la revisión devuelta. Ejemplo de argumentos para `put_project_character`:
+
+```json
+{
+  "projectId": "11111111-1111-4111-8111-111111111111",
+  "expectedRevision": 3,
+  "profile": {"Id": "personaje-de-ensayo"},
+  "dossier": {
+    "voice": "Frases breves y pausadas.",
+    "personality": "Prefiere observar antes de actuar.",
+    "motivation": "Encontrar la salida.",
+    "continuity": "Conserva el cuaderno después del encuentro."
+  }
+}
+```
+
+`get_script_schema` enumera las claves. Un valor omitido conserva el campo. Una cadena vacía guarda un texto vacío. `null` elimina la versión editable y permite que el lector muestre su referencia, si existe. En `notes`, `null` vacía las notas. Edita un campo una sola vez por solicitud, mediante `dossier` o su campo equivalente en `profile`.
+
+Para editar sólo un capítulo usa `manage_script_characters` con una operación `{"op":"updateCharacter","characterId":"personaje-de-ensayo","dossier":{"notes":"Nota aprobada del capítulo."}}`, revisa la vista previa y aplica con `apply_script_patch`. En una ficha de producción el guardado no modifica episodios existentes.

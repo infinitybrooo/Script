@@ -127,7 +127,9 @@ await post('/__reset-throttle',{}); // Start a new rate-limit window for the ind
 
 const before=await basis();
 const operations=bulk.map((b,i)=>({op:'editBlock',blockId:b.Id,fields:{Text:'Revisión simulada '+i+' '.repeat(80)}}));
-operations.push({op:'updateCharacter',characterId:local[0].Id,fields:{Notes:'Notas sintéticas'}});
+operations.push({op:'updateCharacter',characterId:local[0].Id,dossier:{
+ voice:'Voz del capítulo.',humor:'Humor del capítulo.',relationships:'Relación local.',notes:'Notas sintéticas'
+}});
 let page=await call('preview_script_patch',{...before,operations,format:'entries'});
 const previewId=page.previewId,requestId=randomUUID();
 assert.equal(page.section,'entries');
@@ -159,6 +161,10 @@ const raw=await (await fetch(origin+endpoint+'/cgs',{headers:native})).text();
 assert.equal(createHash('sha256').update(raw).digest('hex'),saved.hash);
 const actual=JSON.parse(raw),savedBlocks=actual.Scenes.flatMap(scene=>scene.Blocks);
 assert.deepEqual(actual.Characters.map(c=>c.Id),local.map(c=>c.Id));
+const updatedProfile=actual.Characters.find(c=>c.Id===local[0].Id);
+assert.deepEqual(updatedProfile.ProfileFields,{...local[0].ProfileFields,voice:'Voz del capítulo.',
+ humor:'Humor del capítulo.',relationships:'Relación local.'});
+assert.equal(updatedProfile.Notes,'Notas sintéticas');
 assert.deepEqual(actual.Scenes.map(s=>s.Id),doc.Scenes.map(s=>s.Id));
 assert.ok(!savedBlocks.some(b=>b.Id===retired.Id||b.Id===mergeB.Id));
 assert.ok(savedBlocks.some(b=>b.Id===mergeA.Id&&b.Text==='Parte A Parte B'&&b.CharacterId==='rika'));

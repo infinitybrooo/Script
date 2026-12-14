@@ -1,3 +1,4 @@
+import {editDossier} from './character-dossier';
 import {incidentalCue,incidentalReference} from './incidental-speaker';
 import {ApiError} from './security';
 import {characterResolver,inheritedCharacters} from './script-characters';
@@ -193,7 +194,7 @@ export const operationFields:Record<string,string[]>={
  editScene:['sceneId','heading','displayNumber'],moveScene:['sceneId','anchorSceneId','position'],
  splitScene:['sceneId','atBlockId','newSceneId','heading','displayNumber'],
  mergeScenes:['sceneIds','primaryId','heading','displayNumber'],deleteScene:['sceneId','deleteBlocks'],
- createCharacter:['characterId','fields','aliases'],updateCharacter:['characterId','fields','aliases'],
+ createCharacter:['characterId','fields','aliases'],updateCharacter:['characterId','fields','aliases','dossier'],
  reassignCharacter:['fromId','toId','blockIds'],mergeCharacters:['fromId','toId'],
 };
 export const requiredOperationFields:Record<string,string[]>={
@@ -221,13 +222,13 @@ function anchorIndex(index:number,position:unknown){
  if(position!=='before'&&position!=='after')fail('invalid_position');
  return index+Number(position==='after');
 }
-function characterFields(old:any,input:unknown,aliases:unknown){
+function characterFields(old:any,input:unknown,aliases:unknown,dossier?:unknown){
  const props=fields(input??{},[...profileText,'ProfileFields','Favorite']);
  for(const k of profileText)if(Object.hasOwn(props,k)&&!(k==='ReferenceImageBase64'&&props[k]===null))
   needText(props[k],k==='ReferenceImageBase64'?800000:k==='Name'?100:k==='FullName'?250:40000);
  if(Object.hasOwn(props,'Favorite')&&typeof props.Favorite!=='boolean')fail('invalid_character_profile');
  if(Object.hasOwn(props,'AccentColor')&&!/^#[a-fA-F0-9]{6}$/.test(props.AccentColor))fail('invalid_character_color');
- const result={...old,...props};
+ const result=editDossier({...old,...props},dossier,props);
  if(!result.Name.trim())fail('missing_character_name');
  if(!object(result.ProfileFields)||Object.keys(result.ProfileFields).length>100||
     Object.entries(result.ProfileFields).some(([k,v])=>!text(k,100)||!k.trim()||
@@ -429,7 +430,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
    case 'updateCharacter': {
     const index=doc.Characters.findIndex((c:any)=>c.Id===op.characterId);
     if(index<0)fail('character_missing',404);
-    doc.Characters[index]=characterFields(doc.Characters[index],op.fields,op.aliases);
+    doc.Characters[index]=characterFields(doc.Characters[index],op.fields,op.aliases,op.dossier);
     const old=JSON.parse(current.characters?.value??JSON.stringify(source.Characters)).find((c:any)=>c.Id===op.characterId);
     if(old?.Name!==doc.Characters[index].Name){
      const affected=doc.Scenes.flatMap((s:any)=>s.Blocks.filter((b:any)=>b.CharacterId===op.characterId)
