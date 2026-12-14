@@ -25,6 +25,19 @@ internal static class StudioChecks
         catalog.AddMaterial(a.ProjectId,original);check(catalog.Project(a.ProjectId).Materials.Count==1&&catalog.Project(a.ProjectId).Documents.Count==1,"material de apoyo no se convierte en guion");
         check(File.Exists(Path.Combine(root,"studio-catalog.json.bak")),"catálogo conserva respaldo previo");
         var first=catalog.Project(b.ProjectId).Characters[0];first.Notes="Solo otra producción";catalog.SaveCharacter(b.ProjectId,first);check(catalog.Project(a.ProjectId).Characters.Count==0,"guardar ficha no contamina otro proyecto");
+        catalog.AcceptProjectCharacters(b.ProjectId,[new(first.Id,1,first)]);
+        catalog.StageProjectCharacter(b.ProjectId,new Character{Id=first.Id,Name="BORRADOR"},1);
+        catalog.AcceptProjectCharacters(b.ProjectId,[new(first.Id,2,first,Archived:true)]);
+        var archived=catalog.Project(b.ProjectId);
+        check(archived.Characters.Count==0&&archived.ArchivedCharacters[first.Id].Name=="ANA"&&
+            archived.CharacterDrafts[first.Id].Profile.Name=="BORRADOR","archivar oculta la ficha activa y conserva sus datos y el borrador");
+        catalog.AcceptProjectCharacters(b.ProjectId,[new(first.Id,1,first)]);
+        check(catalog.Project(b.ProjectId).Characters.Count==0&&catalog.RestoreCachedCharacters(b.ProjectId,[first])==0,
+            "una revisión antigua o una recuperación local no vuelve a activar una ficha archivada");
+        catalog.AcceptProjectCharacters(b.ProjectId,[new(first.Id,3,first)]);
+        var active=catalog.Project(b.ProjectId);
+        check(active.Characters.Single().Id==first.Id&&active.ArchivedCharacters.Count==0&&active.CharacterDrafts.Count==1,
+            "restaurar vuelve a mostrar la ficha con su ID e historial de revisión local");
         check(fails(()=>catalog.CreateDocument(a.ProjectId,"",ScriptCategory.Episode,0,"")),"metadatos inválidos rechazados");
         var hint=ClassificationHints.Analyze("Temporada 4/Minisodio Episodio 14/cheatsad.fountain",new ScriptProject {Identity=new()});check(hint is {Season:4,Episode:"14",Category:ScriptCategory.Minisode},"ruta sugiere clasificación sin deducir ProjectId");
         var ambiguous=ClassificationHints.Analyze("Temporada 3/Temporada 4/cap.fountain",new ScriptProject {Identity=new()});check(ambiguous.Season==null&&ambiguous.Evidence.Contains("contradictorios"),"indicios ambiguos no inventan temporada");

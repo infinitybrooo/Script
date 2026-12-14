@@ -68,8 +68,8 @@ public partial class WorkbenchPage
             if(!ReferenceEquals(api.Session,session)){list.ItemsSource=null;return;}
             var p=cache.Read().SingleOrDefault(p=>p.ProjectId==id);
             list.ItemsSource=(p?.Characters??[]).Concat(p?.CharacterDrafts.Values.Select(d=>d.Profile)??[])
-                .DistinctBy(c=>c.Id).OrderBy(c=>c.FullName).Select(c=>new OutsideRow(
-                c.FullName,c.Id+(p!.CharacterDrafts.ContainsKey(c.Id)?" · Borrador conservado":""),OutsideInitials(c.Name),
+                .DistinctBy(c=>c.Id).OrderBy(c=>CharacterHierarchy.Type(c).Order).ThenBy(c=>c.FullName).Select(c=>new OutsideRow(
+                c.FullName,CharacterHierarchy.Type(c).Name+(p!.CharacterDrafts.ContainsKey(c.Id)?" · Borrador conservado":""),OutsideInitials(c.Name),
                 ()=>EditProjectPerson(remote,c.Id,canWrite),ReferenceImage:c.ReferenceImageBase64)).ToList();
         }
         async Task Load(){try{await SyncProduction(remote);}finally{Render();}}
@@ -87,7 +87,9 @@ public partial class WorkbenchPage
         var id=Guid.Parse(remote.Id);
         var cache=ProductionCast(session.User.Sub);
         var project=cache.Project(id);
-        var current=project.Characters.FirstOrDefault(c=>c.Id==characterId);
+        var archived=characterId==null?null:project.ArchivedCharacters.GetValueOrDefault(characterId);
+        if(archived!=null)canWrite=false;
+        var current=project.Characters.FirstOrDefault(c=>c.Id==characterId)??archived;
         var draft=characterId==null?null:project.CharacterDrafts.GetValueOrDefault(characterId);
         var basis=current==null?0:project.CharacterRevisions.GetValueOrDefault(current.Id);
         var useDraft=false;
@@ -97,7 +99,7 @@ public partial class WorkbenchPage
             useDraft=chosen=="Abrir borrador";
         }
         var person=useDraft?draft!.Profile:current??new Character{Id=characterId??"local:"+Guid.NewGuid().ToString("N")};
-        if(useDraft&&draft!.ExpectedRevision!=basis){
+        if(useDraft&&canWrite&&draft!.ExpectedRevision!=basis){
             var choice=await AskChoice("La ficha del estudio cambió","Cancelar",null,"Revisar borrador sin guardar","Editar borrador sobre la revisión "+basis);
             if(choice=="Cancelar")return;
             canWrite&=choice.StartsWith("Editar borrador",StringComparison.Ordinal);
@@ -105,7 +107,7 @@ public partial class WorkbenchPage
         person=JsonSerializer.Deserialize<Character>(JsonSerializer.Serialize(person,ProjectCodec.Options),ProjectCodec.Options)!;
         var page=OutsidePage("Ficha de producción");
         var body=new VerticalStackLayout{Spacing=10,Padding=20};
-        body.Add(OutsideText(person.Id,12,true));
+        body.Add(OutsideText(archived==null?person.Id:$"{person.Id} · Ficha archivada",12,true));
         var name=new Entry{Text=person.Name,MaxLength=100,IsReadOnly=!canWrite};
         var full=new Entry{Text=person.FullName,MaxLength=250,IsReadOnly=!canWrite};
         Editor Field(string label,string initial){

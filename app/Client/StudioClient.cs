@@ -41,7 +41,7 @@ public sealed partial class StudioClient
  public Task<StudioDriveAuthorization> AuthorizeStudioDrive(bool legacyRead)=>JsonRequest<StudioDriveAuthorization>(HttpMethod.Post,"v1/admin/drive/authorize",new{legacyRead,returnToApp=true});
  public Task<List<StudioProject>> Projects(CancellationToken ct=default)=>JsonRequest<List<StudioProject>>(HttpMethod.Get,"v1/projects",ct:ct);
  public Task<ProjectCharacterPage> ListProjectCharacters(Guid project,string? after,CancellationToken ct=default)=>
-  JsonRequest<ProjectCharacterPage>(HttpMethod.Get,$"v1/projects/{project}/catalog/characters"+(after==null?"":"?after="+Uri.EscapeDataString(after)),ct:ct);
+  JsonRequest<ProjectCharacterPage>(HttpMethod.Get,$"v1/projects/{project}/catalog/characters?status=all"+(after==null?"":"&after="+Uri.EscapeDataString(after)),ct:ct);
  public Task<ProjectCharacter> ReadProjectCharacter(Guid project,string character,CancellationToken ct=default)=>
   JsonRequest<ProjectCharacter>(HttpMethod.Get,$"v1/projects/{project}/catalog/characters?id="+Uri.EscapeDataString(character),ct:ct);
  public Task<ProjectCharacter> WriteProjectCharacter(Guid project,ProjectCharacterDraft draft,CancellationToken ct=default)=>

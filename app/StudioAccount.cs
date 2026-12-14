@@ -71,6 +71,7 @@ internal sealed partial class StudioAccount
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
             if(CheatGuys.Script.Core.WorkflowMessages.IsWorkflow(reason))throw new WorkflowApiException((int)response.StatusCode,reason!);
             var detail=reason switch {
+                "character_archived"=>"La ficha está archivada en la producción. Tu borrador local está conservado.",
                 "character_revision_changed"=>"La ficha cambió en el estudio. El borrador local está conservado. Abre de nuevo la ficha y compara las versiones.",
                 "drive_reauthorization_required"=>"Google requiere renovar el acceso a Drive. En Drive del estudio, elige Revisar autorización en Google.",
                 "drive_not_connected"=>"Vincula primero la cuenta oficial desde Drive del estudio.",

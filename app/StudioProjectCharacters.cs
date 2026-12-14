@@ -7,8 +7,8 @@ namespace CheatGuys.Script;
 internal sealed partial class StudioAccount
 {
     string CharacterCatalogPath(Guid id)=>$"v1/projects/{id}/catalog/characters";
-    internal Task<ProjectCharacterPage> ListProjectCharacters(Guid id,string? cursor,CancellationToken token)=>
-        Request<ProjectCharacterPage>(HttpMethod.Get,CharacterCatalogPath(id)+(cursor==null?"":"?after="+Uri.EscapeDataString(cursor)),null,token);
+    internal Task<ProjectCharacterPage> ListProjectCharacters(Guid id,string? cursor,CancellationToken token,bool includeArchived=false)=>
+        Request<ProjectCharacterPage>(HttpMethod.Get,CharacterCatalogPath(id)+"?status="+(includeArchived?"all":"active")+(cursor==null?"":"&after="+Uri.EscapeDataString(cursor)),null,token);
     internal Task<ProjectCharacter> ReadProjectCharacter(Guid id,string character,CancellationToken token)=>
         Request<ProjectCharacter>(HttpMethod.Get,CharacterCatalogPath(id)+"?id="+Uri.EscapeDataString(character),null,token);
     internal Task<JsonElement> RecoverProjectCharacters(Guid project,Guid document,string hash,IReadOnlyList<string> ids,
@@ -65,7 +65,7 @@ public partial class MainWindow
                     results.Add(await account.RecoverProjectCharacters(project,call.Document,call.Hash,call.Ids,false,timeout.Token));
                 }
                 if(mode=="apply"){
-                    if(results.SelectMany(r=>r.GetProperty("items").EnumerateArray()).Any(r=>r.GetProperty("state").GetString()=="different_revision"))
+                    if(results.SelectMany(r=>r.GetProperty("items").EnumerateArray()).Any(r=>r.GetProperty("state").GetString() is "different_revision" or "archived"))
                         throw new IOException("Hay fichas compartidas distintas. Las revisiones vigentes se conservan.");
                     results.Clear();
                     foreach(var call in calls)
@@ -85,7 +85,7 @@ public partial class MainWindow
     async Task<bool> PullProjectCharacters(StudioAccount account,Guid project,CancellationToken token)
     {
         var owner=_profile?.Sub;
-        return await ProjectCastSync.Pull(Catalog,project,after=>account.ListProjectCharacters(project,after,token),
+        return await ProjectCastSync.Pull(Catalog,project,after=>account.ListProjectCharacters(project,after,token,includeArchived:true),
             id=>account.ReadProjectCharacter(project,id,token),()=>owner==_profile?.Sub);
     }
 

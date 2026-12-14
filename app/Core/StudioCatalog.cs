@@ -52,6 +52,7 @@ public sealed class StudioProject
     public bool RemoteDownloadsPending {get;set;}
     public bool RemoteCharactersLoaded {get;set;}
     public Dictionary<string,long> CharacterRevisions {get;set;}=[];
+    public Dictionary<string,Character> ArchivedCharacters {get;set;}=[];
     public Dictionary<string,ProjectCharacterDraft> CharacterDrafts {get;set;}=[];
     [System.Text.Json.Serialization.JsonIgnore] public string DocumentCountLabel=>DriveFolderId==null?$"{Documents.Count} guiones":RemoteDocumentCount is null
         ?"Catálogo por descargar":$"{Documents.Count} guiones"+(RemoteDownloadsPending?" · descarga pendiente":"");
@@ -59,8 +60,8 @@ public sealed class StudioProject
     public List<SupportMaterial> Materials {get;set;}=[];
 }
 public sealed record ProjectCharacterDraft(Character Profile,long ExpectedRevision);
-public sealed record ProjectCharacter(string Id,long Revision,Character Profile);
-public sealed record ProjectCharacterSummary(string Id,long Revision,string Name,string FullName);
+public sealed record ProjectCharacter(string Id,long Revision,Character Profile,bool Archived=false);
+public sealed record ProjectCharacterSummary(string Id,long Revision,string Name,string FullName,bool Archived=false);
 public sealed record ProjectCharacterPage(List<ProjectCharacterSummary> Items,string? Next);
 public sealed record StudioStorageFolder(string Key,string Path,string DriveId);
 public interface IDocumentRepository
@@ -139,7 +140,7 @@ public sealed class StudioCatalog(string root)
             throw new InvalidDataException("La recuperación contiene identificadores de ficha inválidos o repetidos.");
         using var gate=Gate();var list=Read();var project=list.Single(p=>p.ProjectId==id);
         var current=project.Characters.ToDictionary(c=>c.Id);
-        var missing=profiles.Where(c=>!current.ContainsKey(c.Id)&&!project.CharacterDrafts.ContainsKey(c.Id)).ToList();
+        var missing=profiles.Where(c=>!current.ContainsKey(c.Id)&&!project.ArchivedCharacters.ContainsKey(c.Id)&&!project.CharacterDrafts.ContainsKey(c.Id)).ToList();
         if(missing.Count==0)return 0;
         project.Characters.AddRange(missing);Write(list);
         return missing.Count;
@@ -164,7 +165,13 @@ public sealed class StudioCatalog(string root)
             if(previous==0&&local>=0&&saved==null&&!p.CharacterDrafts.ContainsKey(update.Id)&&
                 JsonSerializer.Serialize(p.Characters[local],ProjectCodec.Options)!=JsonSerializer.Serialize(update.Profile,ProjectCodec.Options))
                 p.CharacterDrafts.Add(update.Id,new(p.Characters[local],0));
-            if(local>=0)p.Characters[local]=update.Profile;else p.Characters.Add(update.Profile);
+            if(update.Archived){
+                if(local>=0)p.Characters.RemoveAt(local);
+                p.ArchivedCharacters[update.Id]=update.Profile;
+            }else{
+                p.ArchivedCharacters.Remove(update.Id);
+                if(local>=0)p.Characters[local]=update.Profile;else p.Characters.Add(update.Profile);
+            }
             p.CharacterRevisions[update.Id]=update.Revision;p.CharacterImagesPending.Remove(update.Id);changed=true;
         }
         if(changed){p.RemoteCharactersLoaded=true;Write(list);}return changed;

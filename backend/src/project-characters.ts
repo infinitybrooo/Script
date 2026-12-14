@@ -9,7 +9,15 @@ const maxProfile=2_050_000;
 const charactersPath=/^\/v1\/projects\/([a-f0-9-]{36})\/catalog\/characters(\/recovery)?$/;
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const text=(v:unknown,n:number)=>typeof v==='string'&&v.length<=n;
-type Row={character_id:string;revision:number;profile:string;actor_sub?:string};
+type Row={character_id:string;revision:number;profile:string;archived:0|1;actor_sub?:string};
+export const projectCharacterClassifications=['Protagonista','Principal','Secundario','Antagonista','Recurrente','Terciario','Incidental','Sin clasificar'] as const;
+const hierarchyStarts=['protagon','principal','secundari','antagon','recurrent','terciari','incidental'];
+const classificationSql='CASE '+hierarchyStarts.map((prefix,index)=>
+ "WHEN lower(ltrim(json_extract(profile,'$.ProfileFields.hierarchy'))) LIKE '"+prefix+"%' THEN '"+projectCharacterClassifications[index]+"'")
+ .join(' ')+" ELSE 'Sin clasificar' END";
+function validClassification(value:unknown):value is typeof projectCharacterClassifications[number]{
+ return projectCharacterClassifications.some(type=>type===value);
+}
 type Profile=Record<string,unknown>&{Id:string;Name:string};
 
 function eligibleId(value:unknown):value is string{
@@ -51,45 +59,85 @@ async function access(env:Env,user:User,project:string,write=false){
  if(!role)throw new ApiError(403,'project_not_authorized');
  if(write&&!canEdit(role))throw new ApiError(403,'editor_required');
 }
-const read=(env:Env,project:string,id:string)=>env.DB.prepare('SELECT character_id,revision,profile,actor_sub FROM project_characters WHERE project_id=? AND character_id=?').bind(project,id).first<Row>();
-const entry=(row:Row)=>({id:row.character_id,revision:row.revision,profile:JSON.parse(row.profile) as Profile});
+const archiveSql='COALESCE((SELECT s.archived FROM project_character_status s WHERE s.project_id=project_characters.project_id AND s.character_id=project_characters.character_id ORDER BY s.revision DESC LIMIT 1),0)';
+const read=(env:Env,project:string,id:string)=>env.DB.prepare(`SELECT character_id,revision,profile,actor_sub,${archiveSql} archived
+ FROM project_characters WHERE project_id=? AND character_id=?`).bind(project,id).first<Row>();
+const entry=(row:Row)=>({id:row.character_id,revision:row.revision,archived:row.archived===1,profile:JSON.parse(row.profile) as Profile});
 
-export async function catalogCharacters(env:Env,user:User,project:string,id?:unknown,cursor?:unknown){
+export async function catalogCharacters(env:Env,user:User,project:string,id?:unknown,cursor?:unknown,
+ status:unknown='active',classification?:unknown){
  await access(env,user,project);
  if(id!==undefined){
-  if(!eligibleId(id)||cursor!==undefined)throw new ApiError(400,'invalid_character_id');
+  if(!eligibleId(id)||cursor!==undefined||status!=='active'||classification!==undefined)throw new ApiError(400,'invalid_character_id');
   const row=await read(env,project,id);
   if(!row)throw new ApiError(404,'character_missing');
   return entry(row);
  }
  if(cursor!==undefined&&!eligibleId(cursor))throw new ApiError(400,'invalid_pagination');
+ if((status!=='all'&&status!=='active'&&status!=='archived')||classification!==undefined&&!validClassification(classification))
+  throw new ApiError(400,'invalid_character_filter');
  const rows=(await env.DB.prepare(`SELECT character_id id, revision, json_extract(profile,'$.Name') name,
-  json_extract(profile,'$.FullName') fullName FROM project_characters WHERE project_id=? AND character_id>?
-  ORDER BY character_id LIMIT 101`).bind(project,cursor??'').all<{id:string;revision:number;name:string;fullName:string}>()).results;
- const items=rows.slice(0,100);
+  json_extract(profile,'$.FullName') fullName, ${archiveSql} archived, ${classificationSql} classification
+  FROM project_characters WHERE project_id=? AND character_id>? AND (? IS NULL OR ${archiveSql}=?)
+  AND (? IS NULL OR (${classificationSql})=?) ORDER BY character_id LIMIT 101`)
+  .bind(project,cursor??'',status==='all'?null:status,status==='archived'?1:0,classification??null,classification??null)
+  .all<{id:string;revision:number;name:string;fullName:string;archived:0|1;classification:string}>()).results;
+ const items=rows.slice(0,100).map(row=>({...row,archived:row.archived===1}));
  return {items,next:rows.length>100?items.at(-1)!.id:null};
+}
+
+function validRevision(value:unknown):value is number{
+ return typeof value==='number'&&Number.isSafeInteger(value)&&value>=0;
+}
+async function saveProfile(env:Env,user:User,project:string,revision:number,old:Row|null,profile:Profile,archived:0|1){
+ if((old?.revision??0)!==revision){
+  if(old?.revision===revision+1&&old.actor_sub===user.sub&&old.archived===archived&&
+     canonical(entry(old).profile)===canonical(profile))return entry(old);
+  throw new ApiError(409,'character_revision_changed');
+ }
+ const serialized=JSON.stringify(profile);
+ const write=revision===0
+  ?env.DB.prepare('INSERT INTO project_characters(project_id,character_id,revision,profile,actor_sub,updated_at) VALUES(?,?,1,?,?,?) ON CONFLICT DO NOTHING RETURNING revision')
+    .bind(project,profile.Id,serialized,user.sub,now())
+  :env.DB.prepare('UPDATE project_characters SET revision=revision+1,profile=?,actor_sub=?,updated_at=? WHERE project_id=? AND character_id=? AND revision=? RETURNING revision')
+    .bind(serialized,user.sub,now(),project,profile.Id,revision);
+ // The UPDATE trigger creates the parent history revision. A lost CAS may not write a status.
+ const result=old&&old.archived!==archived
+  ?(await env.DB.batch<{revision:number}>([write,
+    env.DB.prepare('INSERT INTO project_character_status SELECT ?,?,?,? WHERE changes()=1')
+      .bind(project,profile.Id,revision+1,archived)
+   ]))[0]?.results[0]
+  :await write.first<{revision:number}>();
+ if(!result)throw new ApiError(409,'character_revision_changed');
+ return {id:profile.Id,revision:result.revision,archived:archived===1,profile};
 }
 
 export async function putCatalogCharacter(env:Env,user:User,project:string,revision:unknown,value:unknown,patch=false){
  await access(env,user,project,true);
- if(typeof revision!=='number'||!Number.isSafeInteger(revision)||revision<0||!object(value)||!eligibleId(value.Id))
-  throw new ApiError(400,'invalid_character_revision');
+ if(!validRevision(revision)||!object(value)||!eligibleId(value.Id))throw new ApiError(400,'invalid_character_revision');
  const old=await read(env,project,value.Id);
+ if(old?.archived)throw new ApiError(409,'character_archived');
  const before=old&&entry(old).profile;
  const profile=normalize(patch&&before?{...before,...value,
   ...(object(value.ProfileFields)?{ProfileFields:{...before.ProfileFields as Record<string,string>,...value.ProfileFields}}:{})}:value);
- if((old?.revision??0)!==revision){
-  if(old?.revision===revision+1&&old.actor_sub===user.sub&&canonical(before)===canonical(profile))return entry(old);
-  throw new ApiError(409,'character_revision_changed');
- }
- const serialized=JSON.stringify(profile);
- const result=revision===0
-  ?await env.DB.prepare('INSERT INTO project_characters VALUES(?,?,1,?,?,?) ON CONFLICT DO NOTHING RETURNING revision')
-    .bind(project,profile.Id,serialized,user.sub,now()).first<{revision:number}>()
-  :await env.DB.prepare('UPDATE project_characters SET revision=revision+1,profile=?,actor_sub=?,updated_at=? WHERE project_id=? AND character_id=? AND revision=? RETURNING revision')
-    .bind(serialized,user.sub,now(),project,profile.Id,revision).first<{revision:number}>();
- if(!result)throw new ApiError(409,'character_revision_changed');
- return {id:profile.Id,revision:result.revision,profile};
+ return saveProfile(env,user,project,revision,old,profile,0);
+}
+
+export async function manageCatalogCharacter(env:Env,user:User,project:string,id:unknown,revision:unknown,
+ action:unknown,classification:unknown){
+ await access(env,user,project,true);
+ if(!eligibleId(id)||!validRevision(revision)||revision===0)throw new ApiError(400,'invalid_character_revision');
+ if(action==='classify'?!validClassification(classification):
+   (action!=='delete'&&action!=='restore')||classification!==undefined)throw new ApiError(400,'invalid_character_action');
+ const old=await read(env,project,id);
+ if(!old)throw new ApiError(404,'character_missing');
+ if(action==='classify'&&old.archived)throw new ApiError(409,'character_archived');
+ const profile=entry(old).profile;
+ const updated=action==='classify'?normalize({...profile,ProfileFields:{...profile.ProfileFields as Record<string,string>,
+  hierarchy:classification}}):profile;
+ const archived=action==='delete'?1:0;
+ if(old.revision===revision&&old.archived===archived&&canonical(profile)===canonical(updated))return entry(old);
+ return saveProfile(env,user,project,revision,old,updated,archived);
 }
 
 export async function serveCharacterCatalog(request:Request,env:Env,user:User,path:string,
@@ -110,7 +158,8 @@ export async function serveCharacterCatalog(request:Request,env:Env,user:User,pa
  }
  if(request.method==='GET'){
   const query=new URL(request.url).searchParams;
-  return response(await catalogCharacters(env,user,match[1]!,query.get('id')??undefined,query.get('after')??undefined));
+  return response(await catalogCharacters(env,user,match[1]!,query.get('id')??undefined,query.get('after')??undefined,
+   query.get('status')??undefined,query.get('classification')??undefined));
  }
  if(request.method==='PUT'){
   const body=await jsonBody(request,maxProfile+4096);
@@ -122,7 +171,7 @@ export async function serveCharacterCatalog(request:Request,env:Env,user:User,pa
 // An episode supplies explicit snapshot profiles only. Existing project revisions always win.
 function insertProfile(env:Env,project:string,actor:string,id:string,profile:string,basis?:{document:string;hash:string}){
  const fence=basis?' WHERE EXISTS (SELECT 1 FROM api_documents WHERE project_id=? AND document_id=? AND hash=?)':' WHERE true';
- const stmt=env.DB.prepare('INSERT INTO project_characters SELECT ?,?,1,?,?,?'+fence+' ON CONFLICT DO NOTHING RETURNING character_id');
+ const stmt=env.DB.prepare('INSERT INTO project_characters(project_id,character_id,revision,profile,actor_sub,updated_at) SELECT ?,?,1,?,?,?'+fence+' ON CONFLICT DO NOTHING RETURNING character_id');
  const values=[project,id,profile,actor,now()];
  return basis?stmt.bind(...values,project,basis.document,basis.hash):stmt.bind(...values);
 }
@@ -182,7 +231,7 @@ export async function recoverCatalogCharacters(env:Env,user:User,project:string,
   profiles.set(candidate.Id,normalize(candidate));
  }
  if(profiles.size!==ids.length)throw new ApiError(400,'character_not_in_source');
- const existing=()=>env.DB.prepare(`SELECT character_id,revision,profile FROM project_characters
+ const existing=()=>env.DB.prepare(`SELECT character_id,revision,profile,${archiveSql} archived FROM project_characters
   WHERE project_id=? AND character_id IN (SELECT value FROM json_each(?))`).bind(project,JSON.stringify(ids)).all<Row>();
  const before=new Map((await existing()).results.map(r=>[r.character_id,r]));
  const missing=[...profiles.keys()].filter(id=>!before.has(id));
@@ -195,7 +244,7 @@ export async function recoverCatalogCharacters(env:Env,user:User,project:string,
  const after=apply?new Map((await existing()).results.map(r=>[r.character_id,r])):before;
  const items=ids.map(id=>{
   const old=after.get(id);
-  return {id,state:inserts.has(id)?'created':!old?'missing':canonical(entry(old).profile)===canonical(profiles.get(id))?'present':'different_revision',
+  return {id,state:inserts.has(id)?'created':!old?'missing':old.archived?'archived':canonical(entry(old).profile)===canonical(profiles.get(id))?'present':'different_revision',
    revision:old?.revision??0};
  });
  return {projectId:project,documentId:document,hash:digest,applied:apply===true,items};
@@ -211,6 +260,6 @@ export async function attachCatalogReferences(env:Env,project:string,document:{C
  }
  if(!wanted.size)return;
  const found=(await env.DB.prepare(`SELECT character_id,revision,profile FROM project_characters
-  WHERE project_id=? AND character_id IN (SELECT value FROM json_each(?))`).bind(project,JSON.stringify([...wanted])).all<Row>()).results;
+  WHERE project_id=? AND ${archiveSql}=0 AND character_id IN (SELECT value FROM json_each(?))`).bind(project,JSON.stringify([...wanted])).all<Row>()).results;
  document.Characters=[...(document.Characters??[]),...found.map(row=>entry(row).profile)];
 }

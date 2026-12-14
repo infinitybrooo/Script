@@ -77,12 +77,65 @@ const empty='/v1/projects/'+secondProject+'/catalog/characters';
 assert.deepEqual((await get(empty)).items,[]);
 assert.equal((await put({expectedRevision:0,profile},empty)).status,200);
 assert.equal((await get(empty)).items.length,1);
+const manage=(action,expectedRevision,fields={},token)=>mcp('manage_project_characters',{characterId:pid,action,expectedRevision,...fields},token);
+assert.equal((await manage('classify',3,{classification:'Incidental'},'mcp_'+'c'.repeat(64))).error,'editor_required');
+assert.equal((await manage('classify',3,{classification:'Inventada'})).error,'invalid_character_action');
+assert.equal((await manage('classify',2,{classification:'Incidental'})).error,'character_revision_changed');
+const classified=await manage('classify',3,{classification:'Incidental'});
+assert.equal(classified.revision,4);
+assert.equal(classified.profile.ProfileFields.hierarchy,'Incidental');
+assert.equal(classified.profile.ProfileFields.aliases,profile.ProfileFields.aliases);
+assert.equal(classified.profile.Custom.tag,true);
+assert.deepEqual((await mcp('project_characters',{classification:'Incidental'})).items.map(row=>row.id),[pid]);
+assert.deepEqual((await get(endpoint+'?classification=Incidental')).items.map(row=>row.id),[pid]);
+assert.equal((await manage('delete',3)).error,'character_revision_changed');
+const deleted=await manage('delete',4);
+assert.equal(deleted.revision,5);
+assert.equal(deleted.archived,true);
+assert.equal((await manage('delete',4)).revision,5);
+assert.equal((await put({expectedRevision:5,profile})).status,409);
+assert.equal((await mcp('project_characters')).items.some(row=>row.id===pid),false);
+assert.deepEqual((await mcp('project_characters',{status:'archived'})).items.map(row=>row.id),[pid]);
+assert.deepEqual((await get(endpoint+'?status=all')).items.filter(row=>row.archived).map(row=>row.id),[pid]);
+assert.equal((await get(endpoint+'?id='+pid)).profile.ReferenceImageBase64,profile.ReferenceImageBase64);
+assert.equal((await get(empty+'?id='+pid)).archived,false);
+const blocked=doc('04',[],[block('Dialogue',pid)]);
+assert.equal((await mcp('create_script',{requestId:randomUUID(),scriptJson:JSON.stringify(blocked)})).error,'invalid_blocks');
+const explicit=doc('04',[classified.profile],[block('Dialogue',pid)]);
+const republished=await mcp('create_script',{requestId:randomUUID(),scriptJson:JSON.stringify(explicit)});
+assert.equal(republished.guardadoDrive,true,JSON.stringify(republished));
+assert.equal((await get(endpoint+'?id='+pid)).archived,true);
+assert.equal((await get('/v1/projects/'+projectId+'/documents')).find(d=>d.document_id===episode.Id).hash,publication.hash);
+assert.equal((await get('/v1/projects/'+projectId+'/documents/'+episode.Id+'/cgs')).Scenes[0].Blocks[0].CharacterId,pid);
+
+const reserve='legado-01';
+assert.equal((await mcp('manage_project_characters',{characterId:reserve,action:'delete',expectedRevision:1})).archived,true);
+const recoveryAfter=await mcp('recover_project_characters',{...recovery,apply:true},admin.token);
+assert.equal(recoveryAfter.items.find(item=>item.id===reserve).state,'archived');
+const restored=await manage('restore',5);
+assert.equal(restored.revision,6);
+assert.equal(restored.archived,false);
+assert.equal(restored.profile.ProfileFields.hierarchy,'Incidental');
+assert.equal((await mcp('project_characters',{classification:'Incidental'})).items[0].id,pid);
+const contenders=await Promise.all([
+ mcp('manage_project_characters',{projectId:secondProject,characterId:pid,action:'classify',classification:'Principal',expectedRevision:1},admin.token),
+ mcp('manage_project_characters',{projectId:secondProject,characterId:pid,action:'delete',expectedRevision:1},admin.token)
+]);
+assert.equal(contenders.filter(row=>row.error==='character_revision_changed').length,1);
+const winner=contenders.find(row=>row.revision===2);
+assert.ok(winner,JSON.stringify(contenders));
+const effective=await get(empty+'?id='+pid);
+assert.equal(effective.revision,2);
+assert.equal(effective.archived,winner.archived);
+assert.deepEqual(effective.profile,winner.profile);
 const checks=[
  'PASS production cast independent of any episode and visible through the native API',
  'PASS access scopes, project isolation, optimistic updates and concurrent writer fencing',
  'PASS fields, aliases, images, custom fields and script references preserved',
  'PASS new publication seeds explicit profiles and excludes incidental and Imported speakers',
- 'PASS pinned recovery preview, insertion and safe retry without changing the CGS hash'
+ 'PASS pinned recovery preview, insertion and safe retry without changing the CGS hash',
+ 'PASS classification, filtered discovery, revision control, reversible deletion and preserved episode references',
+ 'PASS publication and historic recovery cannot reintroduce an archived character'
 ];
 console.log(checks.join('\n'));writeFileSync(process.argv[2],checks.join('\n')+'\n');
 

@@ -53,11 +53,12 @@ El editor de Windows y el complemento comparten el servicio de [renumeración y 
 
 ## Catálogo de personajes de una producción
 
-La migración aditiva `0018_project_characters.sql` crea perfiles e historial por la pareja de proyecto e ID de personaje. Se aplica antes de habilitar el Worker que usa las tablas.
+Las migraciones aditivas `0018_project_characters.sql` y `0019_project_character_archive.sql` crean perfiles, historial y estado de archivo por proyecto e ID de personaje. Se aplican antes de habilitar el Worker que usa las tablas.
 
-- `GET /v1/projects/{projectId}/catalog/characters` lista ID, nombres y revisión. `after` continúa con el cursor `next`; `id` devuelve una ficha completa.
+- `GET /v1/projects/{projectId}/catalog/characters` lista ID, nombres y revisión. `after` continúa con el cursor `next`. `id` devuelve una ficha completa. El listado acepta `status=active|archived|all` y `classification`.
 - `PUT /v1/projects/{projectId}/catalog/characters` recibe `{expectedRevision, profile}`. REST envía la ficha completa. El MCP `put_project_character` aplica los campos enviados y conserva claves existentes de `ProfileFields`. Un editor con acceso al proyecto puede crear con revisión 0 y actualizar con la revisión vigente. Las colisiones devuelven `409 character_revision_changed`.
 - Al publicar una pareja nueva, el servidor proyecta fichas explícitas de `Characters` que todavía faltan. El catálogo existente conserva sus revisiones. El reparto preinstalado de CheatGuys!, las voces incidentales y los IDs generados por el importador no se trasladan automáticamente a otra producción.
 - `create_script` materializa en la reserva las fichas del mismo proyecto referenciadas por un diálogo o subjetivo que todavía no figuren en el editable. El CGS conserva SchemaVersion 5 y se puede abrir sin consultar el catálogo. Las revisiones completas mantienen sus fichas explícitas y sus bases de edición.
 - `recover_project_characters` ofrece recuperación de fichas antiguas desde un CGS publicado. Administración verifica previamente el conjunto de fuentes con `tools/Plan-ProjectCharacterRecovery.mjs` y revisa los resultados sin aplicar. La escritura acepta hasta 100 IDs confirmados del documento y se condiciona al hash publicado. Las fichas existentes quedan intactas.
+- `manage_project_characters` organiza el catálogo con `classify`, retira una ficha con `delete` y la vuelve a activar con `restore`. Requiere la revisión vigente y permisos de edición. El borrado es un archivo reversible con historial. Los episodios publicados conservan identidad, perfiles locales y diálogos. Una publicación o recuperación no puede reactivar una ficha archivada.
 - Las pruebas de integración se ejecutan con `npm run test:integration`. Para este flujo se puede seleccionar el escenario `catalog` pasando la carpeta de evidencia y el escenario después de `--`.
