@@ -23,6 +23,7 @@ internal sealed class StudioAccountWindow:Window
     internal int AdminTabCount=>_tabs.Items.Count;
     internal TabControl Sections=>_tabs;
     internal string? InitialSection {get;set;}
+    internal bool CreateProjectOnLoad {get;set;}
     public StudioAccountWindow(StudioAccount account,IReadOnlyList<StudioProject>? localProjects=null,StudioCatalog? catalog=null,IReadOnlyList<Character>? initialCast=null)
     {
         _account=account;_catalog=catalog;_initialCast=initialCast??[];_localProjects=localProjects??[];
@@ -79,22 +80,34 @@ internal sealed class StudioAccountWindow:Window
         _drive=await _account.DriveStatus(_closed.Token);
         if(_catalog!=null&&_drive.Connected){try{var preferred=_localProjects.FirstOrDefault(p=>p.SystemKey=="cheatguys")?.ProjectId;var cheatguys=await _account.EnsureCheatGuys(preferred,_closed.Token);RegisterProject(cheatguys);}catch(System.IO.IOException ex){_status.Text=ex.Message;}}
         _people=await _account.Users(_closed.Token);var invitations=await _account.Invitations(_closed.Token);_projects=await _account.Projects(_closed.Token);var permissions=await _account.Permissions(_closed.Token);
-        if(_catalog!=null)foreach(var project in _projects)RegisterProject(project);
-        _closed.Token.ThrowIfCancellationRequested();RenderOverview();RenderProjects(_projects,_people,permissions);RenderUsers(_people);RenderInvitations(invitations);RenderDrive(_drive);RenderActivity(_people);SelectSection(selected??InitialSection??"Resumen");
+        foreach(var project in _projects)RegisterProject(project);
+        _closed.Token.ThrowIfCancellationRequested();RenderOverview();RenderProjects(_projects,_people,permissions);RenderUsers(_people);RenderInvitations(invitations);RenderDrive(_drive);RenderActivity(_people);SelectSection(selected=="Mi cuenta"?InitialSection??"Resumen":selected??InitialSection??"Resumen");
+        if(CreateProjectOnLoad){CreateProjectOnLoad=false;await ConfigureProject();}
     }
     void RegisterProject(RemoteStudioProject p)
     {
-        if(_catalog==null)return;_catalog.RegisterStudioProject(Guid.Parse(p.Id),p.Name,p.System_key,p.Drive_folder_id,p.Drive_folder_name,p.Storage_state,p.Folders??[],p.System_key=="cheatguys"?_initialCast:null);_localProjects=_catalog.Read();
+        if(_catalog==null)return;
+        try
+        {
+            _catalog.RegisterStudioProject(Guid.Parse(p.Id),p.Name,p.System_key,p.Drive_folder_id,p.Drive_folder_name,p.Storage_state,p.Folders??[],p.System_key=="cheatguys"?_initialCast:null);
+            _localProjects=_catalog.Read();
+        }
+        catch(System.IO.InvalidDataException ex){_status.Text=$"{p.Name} está en el estudio. No se pudo vincular a esta biblioteca: {ex.Message}";}
     }
     async Task ConfigureProject(RemoteStudioProject? project=null)
     {
-        if(_drive?.Connected!=true)throw new InvalidOperationException("Conecta primero la cuenta oficial en Drive del estudio.");
+        if(_drive?.Connected!=true)
+        {
+            _drive=await _account.DriveStatus(_closed.Token);
+            if(!_drive.Connected){SelectSection("Drive del estudio");throw new InvalidOperationException(_drive.Retryable?"Drive no respondió. Actualiza el estado e intenta de nuevo.":"Autoriza la cuenta oficial en Drive del estudio para crear las carpetas.");}
+        }
         var wizard=new StudioProjectWizard(_account,RegisterProject,project){Owner=this};if(wizard.ShowDialog()==true){await Refresh();SelectSection("Proyectos");}
     }
     void RenderOverview()
     {
         var panel=Tab("Resumen");var hero=new StackPanel();Text(hero,"Tu estudio, organizado.",30);Text(hero,"Empieza por una producción. Sus personajes y sus archivos tendrán su propio espacio.",16,true);
         var actions=new WrapPanel();hero.Children.Add(actions);actions.Children.Add(ExteriorUi.Button("Nuevo proyecto del estudio",Symbol.Add24,async()=>await Run(()=>ConfigureProject()),true));actions.Children.Add(ExteriorUi.Button("Ver proyectos",Symbol.Board24,()=>SelectSection("Proyectos")));panel.Children.Add(ExteriorUi.Card(hero));
+        Action(actions,"Abrir administración web",()=>{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(new Uri(StudioAccount.Endpoint,"admin").AbsoluteUri){UseShellExecute=true});return Task.CompletedTask;});
         var stats=new System.Windows.Controls.Primitives.UniformGrid {Columns=3,Margin=new Thickness(0,0,0,22)};panel.Children.Add(stats);
         void Stat(string label,string value,Symbol icon){var row=new StackPanel {Margin=new Thickness(0,0,12,0)};row.Children.Add(ExteriorUi.Icon(icon,25));Text(row,value,25);Text(row,label,13,true);stats.Children.Add(ExteriorUi.Card(row));}
         Stat("Proyectos del estudio",_projects.Count.ToString(),Symbol.Board24);Stat("Colaboradores activos",_people.Count(p=>p.Active==1).ToString(),Symbol.People24);Stat("Drive oficial",_drive?.Connected==true?"Conectado":"Sin conectar",Symbol.Cloud24);

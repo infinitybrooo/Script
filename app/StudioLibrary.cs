@@ -11,9 +11,9 @@ public partial class MainWindow
     internal IReadOnlyList<RecentScript> ExteriorRecent=>_preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList();
     internal StudioIdentity? ExteriorIdentity=>_profile;
     internal FrameworkElement ExteriorAvatar(int size){var view=(Border)Avatar(_profile,size);_ = LoadPhoto(_profile,view);return view;}
-    internal void ShowExteriorAdministration(string section)
+    internal void ShowExteriorAdministration(string section,bool createProject=false)
     {
-        var window=new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this,InitialSection=section};window.ShowDialog();
+        var window=new StudioAccountWindow(NativeAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this,InitialSection=section,CreateProjectOnLoad=createProject};window.ShowDialog();
         if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
     }
     internal async void ShowExteriorAccount(){new ExteriorAccountWindow(_identityAccount,()=>ShowExteriorAdministration("Proyectos")){Owner=this}.ShowDialog();await RefreshProfile();if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();}

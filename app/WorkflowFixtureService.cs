@@ -21,6 +21,11 @@ internal sealed class WorkflowFixtureService:IWorkflowService
  internal string Role="administrator";public string UserSub=>Role=="administrator"?"qa-admin":"qa-editor";
  readonly List<WorkflowChapter> chapters=Enumerable.Range(1,12).Select(n=>new WorkflowChapter(Project,"Horizonte · producción de ensayo",$"90333333-3333-4333-8333-{n:000000000000}",new[]{"El mapa del regreso","Una señal en el bosque","La puerta del observatorio","Kilómetros de silencio","Lo que queda del viaje","Antes del amanecer"}[(n-1)%6],(n-1)/6+1,((n-1)%6+1).ToString("00"),WorkflowState.Stages[(n-1)%4],1,7,new string('a',64),n%4==3?["qa-editor"]:[])).ToList();
  readonly List<WorkflowInboxItem> requests=[];readonly Dictionary<Guid,JsonElement> receipts=[];
+ internal WorkflowFixtureService()
+ {
+  chapters.Add(new("90222222-2222-4222-8222-000000000002","Órbita · segunda producción",
+   "90333333-3333-4333-8333-000000000013","La estación de ensayo",1,"01","draft",1,7,new string('b',64),[]));
+ }
  public Task<List<WorkflowChapter>> Production(CancellationToken ct=default)=>Task.FromResult(chapters.ToList());
  public Task<List<WorkflowInboxItem>> ProductionRequests(CancellationToken ct=default)=>Task.FromResult(requests.Where(r=>Role=="administrator"||r.Request.Actor==UserSub).ToList());
  public Task<WorkflowSnapshot> Workflow(string project,string document,CancellationToken ct=default){var c=chapters.Single(c=>c.DocumentId==document);var state=new WorkflowState(c.Stage!,c.Version,c.Editors.ToList());return Task.FromResult(new WorkflowSnapshot(true,state,c.Revision,c.Hash,ProductionPolicy.Evaluate(Role,UserSub,new(state.Phase,state.Version,state.Editors)),EffectiveRole:Role));}

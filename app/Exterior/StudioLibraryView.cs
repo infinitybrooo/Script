@@ -40,8 +40,8 @@ internal sealed partial class StudioLibraryView:UserControl
     }
     void NewProject()
     {
-        if(_owner is MainWindow access&&!access.RequireStudioProject())return;
-        var menu=new ContextMenu();void Choice(string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>action();menu.Items.Add(item);}Choice("Proyecto local…",()=>Create(false));Choice("Proyecto del estudio…",()=>{if(_owner is MainWindow m)m.ShowExteriorAdministration("Proyectos");else _account();});Choice("Plantilla local CheatGuys!…",()=>Create(true));menu.IsOpen=true;
+        void Local(bool template){if(_owner is not MainWindow access||access.RequireStudioProject())Create(template);}
+        var menu=new ContextMenu();void Choice(string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>action();menu.Items.Add(item);}Choice("Proyecto del estudio…",()=>{if(_owner is MainWindow m)m.ShowExteriorAdministration("Proyectos",true);else _account();});Choice("Proyecto local…",()=>Local(false));Choice("Plantilla local CheatGuys!…",()=>Local(true));menu.IsOpen=true;
     }
     internal void Projects()=>Projects(true);
     internal void RefreshCovers(){if(_state.Project==null)Projects(false);else Library(_state.Project.Value,false);}

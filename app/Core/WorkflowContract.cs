@@ -18,6 +18,15 @@ public sealed record WorkflowSnapshot(bool Managed,WorkflowState? Workflow,long 
  }
 }
 public sealed record WorkflowChapter(string ProjectId,string ProjectName,string DocumentId,string Title,int Season,string? Episode,string? Stage,long Version,long Revision,string Hash,string[] Editors);
+public sealed record WorkflowProject(string? Id,string Name)
+{
+ public override string ToString()=>Name;
+ public static WorkflowProject[] Choices(IEnumerable<WorkflowChapter> chapters)=>[
+  new(null,"Todos los proyectos"),
+  ..chapters.DistinctBy(chapter=>chapter.ProjectId).OrderBy(chapter=>chapter.ProjectName,StringComparer.CurrentCultureIgnoreCase)
+   .Select(chapter=>new WorkflowProject(chapter.ProjectId,chapter.ProjectName))
+ ];
+}
 public sealed record WorkflowRequest(string Id,string Actor,string Target,string Reason,long Version,long Revision,string Hash,string Status,long At,string? Decision=null,string? DecidedBy=null,long? DecidedAt=null,string? Note=null,string? ActorName=null);
 public sealed record WorkflowRollout(bool NewDocuments);
 public sealed record WorkflowPerson(string Sub,string Name);

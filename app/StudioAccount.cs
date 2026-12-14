@@ -26,7 +26,7 @@ internal sealed record StoragePreview(string PlanId,string ProjectId,string Proj
 internal sealed record StudioPermission(string Project_id,string User_sub,string Role,string Project_name,string Display_name,string Email);
 internal sealed record StudioEvent(string Actor_sub,string Action,string? Target_sub,long At);
 internal sealed record StudioDriveConnection(string Email,string Scope,long Connected_at);
-internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection);
+internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection,bool Retryable=false);
 internal sealed record StudioDriveAuthorization(string Url);
 internal sealed record StudioDriveFile(string Id,string Name,string MimeType,string? ModifiedTime,string? Version);
 internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? NextPageToken);

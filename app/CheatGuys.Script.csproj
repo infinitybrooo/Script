@@ -2,10 +2,10 @@
  <PropertyGroup>
   <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework><UseWPF>true</UseWPF>
   <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>CheatGuys.Script</AssemblyName>
-  <Version>1.9.6</Version><ApplicationIcon>Assets/infinity-script.ico</ApplicationIcon><Description>Infinity Brothers Script Editor</Description>
+  <Version>1.9.7</Version><ApplicationIcon>Assets/infinity-script.ico</ApplicationIcon><Description>Infinity Brothers Script Editor</Description>
  </PropertyGroup>
  <ItemGroup><Resource Include="Assets/Fonts/*.ttf" /><Resource Include="Assets/cheatguys-script.ico" /><Resource Include="Assets/infinity-script.ico" /><Resource Include="Assets/infinity-script.png" /><Resource Include="Assets/infinity-mark.png" /><Resource Include="Assets/infinity-logo.png" /><Resource Include="Assets/cheatguys-script.png" /></ItemGroup>
  <ItemGroup><Content Include="Notices/*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" /></ItemGroup>
- <ItemGroup><Compile Remove="Core/**/*.cs;Tests/**/*.cs" /><EmbeddedResource Include="Characters.json" /><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" /><PackageReference Include="WPF-UI" Version="4.3.0" /><ProjectReference Include="Core/CheatGuys.Script.Core.csproj" /><PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" /><PackageReference Include="Google.Apis.Auth" Version="1.78.0" /></ItemGroup>
+ <ItemGroup><Compile Remove="Core/**/*.cs;Tests/**/*.cs" /><EmbeddedResource Include="Characters.json" /><EmbeddedResource Include="../backend/src/project-folder-template.json" LogicalName="ProjectFolderTemplate.json" /><PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" /><PackageReference Include="WPF-UI" Version="4.3.0" /><ProjectReference Include="Core/CheatGuys.Script.Core.csproj" /><PackageReference Include="PDFsharp-MigraDoc-WPF" Version="6.2.4" /><PackageReference Include="Google.Apis.Auth" Version="1.78.0" /></ItemGroup>
 <ItemGroup><Page Remove="Mobile/**/*.xaml" /><ApplicationDefinition Remove="Mobile/**/*.xaml" /><Compile Remove="Mobile/**/*.cs;Client/**/*.cs;Client.Tests/**/*.cs" /></ItemGroup>
 </Project>

@@ -12,7 +12,8 @@ public static class CharacterHierarchy
         if(text.StartsWith("Antagon",StringComparison.OrdinalIgnoreCase))return new(3,"Antagonistas");
         if(text.StartsWith("Recurrent",StringComparison.OrdinalIgnoreCase))return new(4,"Recurrentes");
         if(text.StartsWith("Terciari",StringComparison.OrdinalIgnoreCase))return new(5,"Terciarios");
-        return new(6,"Sin clasificar");
+        if(text.StartsWith("Incidental",StringComparison.OrdinalIgnoreCase))return new(6,"Incidentales");
+        return new(7,"Sin clasificar");
     }
     public static List<Character> Sort(IEnumerable<Character> characters)=>characters.OrderBy(c=>Type(c).Order).ThenBy(c=>c.FullName,StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es-MX"),true)).ToList();
 }

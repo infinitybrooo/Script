@@ -57,6 +57,7 @@ public partial class WorkbenchPage
     var permissions=Stack(OutsideAccountText("Acceso al estudio",16,bold:true));foreach(var permission in profile.Permissions??[])permissions.Add(OutsideAccountText("✓  "+permission,14,Muted));body.Add(OutsideCard(permissions));
     body.Add(OutsideAccountButton("Abrir producciones",StudioProjects,true));
     if(profile.Role=="administrator"){
+     body.Add(OutsideButton("Administración del estudio",async()=>{await Browser.OpenAsync(new Uri(StudioClient.Endpoint,"admin"),BrowserLaunchMode.External);},"cloud"));
      body.Add(OutsideButton("Drive del estudio",StudioDrive,"cloud"));
      body.Add(OutsideButton("Etapa de capítulos nuevos",NewChapterSettings,"edit"));
     }

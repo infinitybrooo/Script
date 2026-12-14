@@ -15,7 +15,15 @@ public partial class MainWindow
   var opened=new List<Window>();try{
    var service=new WorkflowFixtureService();var rows=await service.Production();var chapter=rows[0];service.Role="editor";var basis=await service.Workflow(chapter.ProjectId,chapter.DocumentId);var command=WorkflowMutation.Create(basis,"review",reason:"Revisar continuidad antes de pasar a Preliminar.");await service.ChangeWorkflow(chapter.ProjectId,chapter.DocumentId,"request",command);await service.ChangeWorkflow(chapter.ProjectId,chapter.DocumentId,"request",command);Check((await service.ProductionRequests()).Count==1,"An identical request retry creates one pending item in the native service contract");
    var editor=new WorkflowDetailWindow(service,chapter,_=>{}){Owner=this};opened.Add(editor);editor.Show();await editor.Reload();await Capture(editor,"03-editor-solicitud");
-   service.Role="administrator";var board=new ProductionWindow(service,_=>{}){Owner=this};opened.Add(board);board.Show();await Capture(board,"01-tablero-windows");board.Width=760;board.Height=620;await Capture(board,"02-tablero-compacto");board.Close();editor.Close();
+   service.Role="administrator";var board=new ProductionWindow(service,_=>{}){Owner=this};opened.Add(board);board.Show();await Capture(board,"01-tablero-windows");
+   IEnumerable<T> Controls<T>(DependencyObject parent) where T:DependencyObject
+   {if(parent is T match)yield return match;foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())foreach(var item in Controls<T>(child))yield return item;}
+   var picker=Controls<ComboBox>(board).Single(control=>System.Windows.Automation.AutomationProperties.GetName(control)=="Proyecto de producción");
+   Check(picker.Items.Count==3,"El selector identifica ambos proyectos además de la vista conjunta");
+   picker.SelectedItem=picker.Items.Cast<WorkflowProject>().Single(item=>item.Name.StartsWith("Órbita"));
+   var visible=Controls<TextBlock>(board).Select(text=>text.Text).ToArray();
+   Check(visible.Contains("La estación de ensayo")&&!visible.Contains(chapter.Title),"El filtro de proyecto deja solo los capítulos de la producción seleccionada");
+   board.Width=760;board.Height=620;await Capture(board,"02-tablero-compacto");board.Close();editor.Close();
    var detail=new WorkflowDetailWindow(service,chapter,_=>{}){Owner=this};opened.Add(detail);detail.Show();await detail.Reload();await Capture(detail,"04-administracion-permisos");detail.Close();
    var request=(await service.WorkflowRequests(chapter.ProjectId,chapter.DocumentId)).Single();await service.ChangeWorkflow(chapter.ProjectId,chapter.DocumentId,"approve",WorkflowMutation.Create(basis,request.Target,request:request.Id));Check((await service.Workflow(chapter.ProjectId,chapter.DocumentId)).Workflow?.Stage=="review","Administration approves the requested stage through the same UI service contract");
    _workflowTestPolicy=true;_profile=new("qa-editor","Ensayo","editor",true);_session.Project=DocumentWorkspaceFixture();_session.WorkflowOwner="qa-editor";_session.Workflow=new(true,new("final",3,[]),7,"hash",ProductionPolicy.Evaluate("editor","qa-editor",new(ProductionStage.Final,3,[])));RenderAll();Check(ScriptEditor.IsReadOnly&&HeadingInput.IsReadOnly&&!TypePicker.IsEnabled&&!CanWriteDocument(),"Final locks writing, headings and metadata without changing editor layout");
