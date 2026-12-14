@@ -27,7 +27,8 @@ $taskReady=$false
 for($taskTry=0;$taskTry -lt 5;$taskTry++){
  & $taskAdb -s $Serial shell uiautomator dump /sdcard/ibs-launch.xml | Out-Null
  $taskXml=(& $taskAdb -s $Serial shell cat /sdcard/ibs-launch.xml) -join "`n"
- if($taskXml.Contains('Tu biblioteca') -and ($taskXml.Contains('Nuevo guion') -or $taskXml.Contains('Continuar escribiendo'))){$taskReady=$true;break}
+ $taskLibrary=$taskXml.Contains('Tu estudio de historias') -or $taskXml.Contains('Tu biblioteca')
+ if($taskLibrary -and ($taskXml.Contains('Nuevo guion') -or $taskXml.Contains('Continuar escribiendo'))){$taskReady=$true;break}
  Start-Sleep -Seconds 1
 }
 if(!$taskReady){throw 'El proceso sigue abierto, pero no se verificó la biblioteca utilizable.'}
