@@ -18,7 +18,7 @@ internal sealed record LoginChallenge(string ChallengeId,string Nonce,string Cli
 internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady,string? Picture_url=null,string? Job_title=null,List<string>? Permissions=null);
 internal sealed record AdminUser(string Sub,string Email,string Display_name,string Role,int Active,long Verified_at);
 internal sealed record StudioInvitation(string Email,string Role,string Status,long Created_at,long Expires_at);
-internal sealed record RemoteStudioProject(string Id,string Name,string Provider,string? System_key=null,string? Drive_folder_id=null,string? Drive_folder_name=null,string Storage_state="unconfigured",List<CheatGuys.Script.Core.StudioStorageFolder>? Folders=null,string? Cover_image_base64=null,long Cover_revision=0,List<CheatGuys.Script.Core.ProjectCharacterImage>? Character_images=null);
+internal sealed record RemoteStudioProject(string Id,string Name,string Provider,string? System_key=null,string? Drive_folder_id=null,string? Drive_folder_name=null,string Storage_state="unconfigured",List<CheatGuys.Script.Core.StudioStorageFolder>? Folders=null,string? Cover_image_base64=null,long Cover_revision=0,List<CheatGuys.Script.Core.ProjectCharacterImage>? Character_images=null,string? Effective_role=null);
 internal sealed record StorageChoice(string Key,string Path);
 internal sealed record StorageRequest(string Id,string Name,string Mode,string ParentId,string RootName,List<StorageChoice> Folders);
 internal sealed record StorageStep(string Path,string? Id,string Name,bool Exists);
@@ -70,6 +70,7 @@ internal sealed partial class StudioAccount
             string? reason=null;
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
             var detail=reason switch {
+                "character_revision_changed"=>"La ficha cambió en el estudio. El borrador local está conservado. Abre de nuevo la ficha y compara las versiones.",
                 "drive_reauthorization_required"=>"Google requiere renovar el acceso a Drive. En Drive del estudio, elige Revisar autorización en Google.",
                 "drive_not_connected"=>"Vincula primero la cuenta oficial desde Drive del estudio.",
                 "drive_not_configured"=>"La conexión de Drive todavía no está configurada en el servidor.",

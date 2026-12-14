@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using CheatGuys.Script.Core;
 namespace CheatGuys.Script;
-internal sealed record ApiDocument(string Project_id,string Document_id,string Hash,string Cgs_id,string Word_id,string Title,int Season,long Updated_at);
+internal sealed record ApiDocument(string Project_id,string Document_id,string Hash,string? Cgs_id,string? Word_id,string Title,int Season,long Updated_at);
 internal sealed partial class StudioAccount
 {
     internal async Task<ApiDocument> PublishDocument(Guid project,Guid id,string cgs,string word,string? baseHash,CancellationToken token,int retry=0,string? sharedFingerprint=null)
@@ -54,43 +54,99 @@ public partial class MainWindow
         }catch(Exception ex){results.Add("FAILED "+ex.Message);}File.WriteAllLines(receipt,results);
     }
     internal string ProductionStatus=>Production()?.Mode=="api"?_apiNotice:"Trabajo local disponible. Consulta tu cuenta y Drive en Cuenta del estudio.";
-    static string CgsHash(string path)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(File.ReadAllText(path)))).ToLowerInvariant();
+    static string CgsHash(string path)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(path))).ToLowerInvariant();
     static void AtomicBytes(string path,byte[] bytes){Directory.CreateDirectory(Path.GetDirectoryName(path)!);var temporary=path+".download.tmp";try{File.WriteAllBytes(temporary,bytes);File.Move(temporary,path,true);}finally{if(File.Exists(temporary))File.Delete(temporary);}}
-    bool _apiReconciling;
-    async Task ReconcileApiProduction()
+    readonly SemaphoreSlim _productionSync=new(1);
+    internal async Task ReconcileApiProduction(Guid? requested=null,bool wait=false)
     {
-        if(_apiReconciling)return;_apiReconciling=true;
+        if(wait)await _productionSync.WaitAsync();
+        else if(!await _productionSync.WaitAsync(0))return;
+        var changed=false;
         using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(3));
+        var account=_apiAccountOverride??_identityAccount;
+        var owner=_profile?.Sub;
+        _apiNotice="Consultando el catálogo del estudio…";
         try{
-            var account=_apiAccountOverride??_identityAccount;
-            var authorized=await account.Projects(timeout.Token);foreach(var remoteProject in authorized)Catalog.RegisterStudioProject(Guid.Parse(remoteProject.Id),remoteProject.Name,remoteProject.System_key,remoteProject.Drive_folder_id,remoteProject.Drive_folder_name,remoteProject.Storage_state,remoteProject.Folders??[],remoteProject.System_key=="cheatguys"?_baseCharacters:null);
-            await SyncProjectCovers();foreach(var production in Catalog.Read().Where(p=>authorized.Any(r=>r.Id==p.ProjectId.ToString()))){
-            var settings=Production(production.ProjectId);if(settings?.Mode!="api")continue;
-            var project=Catalog.Project(settings.ProjectId);
-            foreach(var local in project.Documents.Where(d=>File.Exists(d.Location+".pending"))){
-                if(File.Exists(local.Location+".conflict")||_sessions.Any(s=>s.Project.Id==local.DocumentId))continue;
-                var doc=ProjectStore.Read(local.Location);var word=local.Location[..^9]+".docx";ScriptExport.Docx(doc,doc.Characters.Concat(project.Characters).GroupBy(c=>c.Id).Select(g=>g.First()),word);
-                var receipt=local.Location+".api.json";var old=File.Exists(receipt)?JsonSerializer.Deserialize<ApiDocument>(File.ReadAllText(receipt)):null;
-                try{var sent=await account.PublishDocument(settings.ProjectId,doc.Id,local.Location,word,old?.Hash,timeout.Token);File.WriteAllText(receipt,JsonSerializer.Serialize(sent));File.Delete(local.Location+".pending");}catch(IOException ex)when(ex.Message.StartsWith("El guion cambió")){File.WriteAllText(local.Location+".conflict","Cambio remoto pendiente de revisión");Catalog.SetSyncState(settings.ProjectId,doc.Id,"Conflicto · conserva copia local");}
-            }
-            foreach(var remote in await account.ApiDocuments(settings.ProjectId,timeout.Token)){
-                var entry=project.Documents.SingleOrDefault(d=>d.DocumentId.ToString()==remote.Document_id);
-                var folder=CacheDestination(settings,remote.Season).Path;
-                var file=entry?.Location??Path.Combine(folder,remote.Document_id+".cgs.json");var receipt=file+".api.json";var old=File.Exists(receipt)?JsonSerializer.Deserialize<ApiDocument>(File.ReadAllText(receipt)):null;
-                if(_sessions.Any(s=>s.Project.Id.ToString()==remote.Document_id))continue;
-                if(File.Exists(file)&&CgsHash(file)!=remote.Hash&&old?.Hash==remote.Hash){File.WriteAllText(file+".pending","Cambios locales pendientes de publicación");if(entry!=null)Catalog.SetSyncState(settings.ProjectId,entry.DocumentId,"Guardado local · subida pendiente");continue;}
-                if(File.Exists(file)&&CgsHash(file)!=remote.Hash&&old?.Hash!=CgsHash(file)){File.WriteAllText(file+".conflict","Cambio remoto pendiente de revisión");if(entry!=null)Catalog.SetSyncState(settings.ProjectId,entry.DocumentId,"Conflicto · conserva copia local");_apiNotice="Conflicto de versiones: abre Sincronización";continue;}
-                if(!File.Exists(file)||CgsHash(file)!=remote.Hash||old?.Hash!=remote.Hash){
-                    var bytes=await account.ApiDownload(remote,"cgs",timeout.Token);var parsed=ProjectCodec.Decode(System.Text.Encoding.UTF8.GetString(bytes));
-                    if(parsed.Id.ToString()!=remote.Document_id||parsed.Identity?.ProjectId!=settings.ProjectId||Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant()!=remote.Hash)throw new IOException("Identidad o huella remota no coincidente.");
-                    var word=await account.ApiDownload(remote,"word",timeout.Token);AtomicBytes(file,bytes);AtomicBytes(file[..^9]+".docx",word);File.WriteAllText(receipt,JsonSerializer.Serialize(remote));
+            var authorized=await account.Projects(timeout.Token);
+            foreach(var remote in authorized){
+                if(owner!=_profile?.Sub)break;
+                var id=Guid.Parse(remote.Id);
+                try{
+                    Catalog.RegisterStudioProject(id,remote.Name,remote.System_key,remote.Drive_folder_id,
+                        remote.Drive_folder_name,remote.Storage_state,remote.Folders??[],remote.System_key=="cheatguys"?_baseCharacters:null);
+                    if(requested!=null&&requested!=id)continue;
+                    if(Production(id) is {Mode:"api"} settings)changed|=await DownloadProduction(account,settings,owner,timeout.Token);
+                    try{changed|=await PullProjectCharacters(account,id,timeout.Token);}
+                    catch(Exception ex)when(ex is IOException or HttpRequestException or JsonException){
+                        // A server without the new character endpoint still serves the document library.
+                    }
+                }catch(Exception ex)when(ex is IOException or HttpRequestException or JsonException or InvalidDataException){
+                    _apiNotice="Catálogo pendiente · copia local conservada";
                 }
-                if(File.Exists(file+".conflict")&&CgsHash(file)==remote.Hash)File.Delete(file+".conflict");
             }
-            DiscoverProductionCopies();foreach(var entry in Catalog.Project(settings.ProjectId).Documents)if(File.Exists(entry.Location+".api.json")&&!File.Exists(entry.Location+".pending")){var saved=JsonSerializer.Deserialize<ApiDocument>(File.ReadAllText(entry.Location+".api.json"));if(saved?.Hash==CgsHash(entry.Location))Catalog.SetSyncState(settings.ProjectId,entry.DocumentId,"Confirmado en Drive por API");}_apiNotice=_apiNotice.StartsWith("Conflicto")?_apiNotice:"Drive API del estudio · consulta confirmada";
-            }
-        }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or JsonException){_apiNotice="Drive API pendiente · copia local conservada · revisa Cuenta del estudio";}
-        finally{_apiReconciling=false;}
+            if(_apiNotice=="Consultando el catálogo del estudio…")_apiNotice="Drive API del estudio · consulta confirmada";
+        }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or JsonException){
+            _apiNotice="Drive API pendiente · copia local conservada · revisa Cuenta del estudio";
+        }finally{
+            _productionSync.Release();
+            if(changed&&HomeSurface.Content is StudioLibraryView home)home.RefreshCovers();
+        }
+    }
+
+    async Task<bool> DownloadProduction(StudioAccount account,ProductionSettings settings,string? owner,CancellationToken token)
+    {
+        var project=Catalog.Project(settings.ProjectId);
+        var entries=project.Documents.ToDictionary(d=>d.DocumentId.ToString());
+        var rows=await account.ApiDocuments(settings.ProjectId,token);
+        if(owner!=_profile?.Sub)return false;
+        var changed=Catalog.SetRemoteDocumentState(settings.ProjectId,rows.Count,
+            rows.Any(row=>!entries.TryGetValue(row.Document_id,out var entry)||!File.Exists(entry.Location)));
+        var pending=false;
+        foreach(var remote in rows){
+            if(owner!=_profile?.Sub)return changed;
+            if(!Guid.TryParseExact(remote.Document_id,"D",out var documentId)||remote.Project_id!=settings.ProjectId.ToString()||
+               remote.Season is <1 or >99)throw new IOException("Identidad remota inválida.");
+            entries.TryGetValue(remote.Document_id,out var entry);
+            try{
+                var folder=CacheDestination(settings,remote.Season).Path;
+                var file=entry?.Location??Path.Combine(folder,remote.Document_id+".cgs.json");
+                var receipt=file+".api.json";
+                var old=LocalStateFile.Read<ApiDocument>(receipt);
+                var basis=File.Exists(file)?CgsHash(file):null;
+                if(_sessions.Any(s=>s.Project.Id==documentId)||File.Exists(file+".pending")){
+                    pending|=entry==null||basis==null;continue;
+                }
+                if(basis!=null&&basis!=remote.Hash&&old?.Hash==remote.Hash){
+                    File.WriteAllText(file+".pending","Cambios locales pendientes de publicación");
+                    if(entry!=null)Catalog.SetSyncState(settings.ProjectId,documentId,"Guardado local · subida pendiente");
+                    continue;
+                }
+                if(basis!=null&&basis!=remote.Hash&&old?.Hash!=basis){
+                    File.WriteAllText(file+".conflict","Cambio remoto pendiente de revisión");
+                    if(entry!=null)Catalog.SetSyncState(settings.ProjectId,documentId,"Conflicto · conserva copia local");
+                    _apiNotice="Conflicto de versiones: abre Sincronización";continue;
+                }
+                var published=!string.IsNullOrEmpty(remote.Word_id);
+                var wordPath=file[..^9]+".docx";
+                if(basis==remote.Hash&&old?.Hash==remote.Hash&&entry!=null&&(!published||File.Exists(wordPath)))continue;
+                var bytes=await account.ApiDownload(remote,"cgs",token);
+                var parsed=ProjectCodec.Decode(System.Text.Encoding.UTF8.GetString(bytes));
+                if(parsed.Id!=documentId||parsed.Identity?.ProjectId!=settings.ProjectId||
+                    Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)).ToLowerInvariant()!=remote.Hash)
+                    throw new IOException("Identidad o huella remota no coincidente.");
+                var word=published?await account.ApiDownload(remote,"word",token):null;
+                if(owner!=_profile?.Sub)return changed;
+                if(_sessions.Any(s=>s.Project.Id==documentId)||File.Exists(file+".pending")||
+                   (File.Exists(file)?CgsHash(file):null)!=basis){pending|=entry==null;continue;}
+                if(word!=null)AtomicBytes(wordPath,word);
+                AtomicBytes(file,bytes);AtomicBytes(receipt,JsonSerializer.SerializeToUtf8Bytes(remote));
+                File.Delete(file+".conflict");
+                Catalog.RememberRemoteDocument(parsed,file,published?"Confirmado en Drive por API":"Registrado en el estudio · Word pendiente");
+                changed=true;
+            }catch(Exception ex)when(ex is IOException or HttpRequestException or JsonException or InvalidDataException){pending=true;}
+        }
+        if(pending)_apiNotice="Descarga pendiente · copia local conservada";
+        return Catalog.SetRemoteDocumentState(settings.ProjectId,rows.Count,pending)||changed;
     }
     StudioAccount? _apiAccountOverride;
 }

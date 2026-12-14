@@ -24,7 +24,8 @@ public partial class WorkbenchPage : ContentPage
 
  readonly DocumentWorkspace workspace=new(System.IO.Path.Combine(FileSystem.AppDataDirectory,"Documents"));
 
- readonly StudioClient api=new();List<Character> catalog=[];StudioProfile? profile;int sceneIndex;Guid? selected;bool reading,initialized;double scriptSize=17;string scriptFont="monospace";string route="home";
+ readonly StudioClient api;
+ List<Character> catalog=[];StudioProfile? profile;int sceneIndex;Guid? selected;bool reading,initialized;double scriptSize=17;string scriptFont="monospace";string route="home";
 
  Label saveLabel=new(){TextColor=Muted,FontSize=12};readonly IDispatcherTimer saveTimer,cloudTimer;Editor? activeEditor;
 
@@ -35,10 +36,20 @@ public partial class WorkbenchPage : ContentPage
 
  static readonly Dictionary<BlockKind,string> Names=new(){[BlockKind.Action]="Acción",[BlockKind.Dialogue]="Diálogo",[BlockKind.Hud]="HUD de Akane",[BlockKind.Subjective]="Momento subjetivo",[BlockKind.Screen]="Texto en pantalla",[BlockKind.ObjectText]="Texto en objeto",[BlockKind.Sound]="Sonido",[BlockKind.Note]="Nota",[BlockKind.Imported]="Texto importado",[BlockKind.Transition]="Transición",[BlockKind.SequenceStart]="Inicio de secuencia",[BlockKind.SequenceEnd]="Fin de secuencia",[BlockKind.Camera]="Cámara"};
 
- public WorkbenchPage(){api.SessionInvalidated=()=>MainThread.BeginInvokeOnMainThread(SessionEnded);BackgroundColor=Bg;SafeAreaEdges=SafeAreaEdges.All;NavigationPage.SetHasNavigationBar(this,false);Content=shell;ShowLoadingScreen();saveTimer=Dispatcher.CreateTimer();saveTimer.Interval=TimeSpan.FromMilliseconds(450);saveTimer.IsRepeating=false;cloudTimer=Dispatcher.CreateTimer();cloudTimer.Interval=TimeSpan.FromSeconds(1);cloudTimer.IsRepeating=true;cloudTimer.Tick+=async(_,_)=>{if(cloudTickRunning)return;cloudTickRunning=true;try{await AutoPublish();await ProcessClosedDrive();if(api.HasSession&&DateTimeOffset.UtcNow>=nextCoverPreview){nextCoverPreview=DateTimeOffset.UtcNow.AddSeconds(30);if(route=="home"&&outsideProductionPreview!=null)await LoadOutsidePreview(outsideProductionPreview);else if(!IsFocusedEditor())await SyncCharacterImages();}}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}finally{cloudTickRunning=false;}};cloudTimer.Start();saveTimer.Tick+=async(_,_)=>{Flush();if(live?.Ready==true&&!live.Conflict&&workspace.Document?.Id==liveDocument)try{await live.Flush(Doc);}catch{saveLabel.Text="Sin conexión · copia local conservada";}};Loaded+=async(_,_)=>{if(initialized)return;initialized=true;await Initialize();};Connectivity.ConnectivityChanged+=(_,e)=>{if(e.NetworkAccess==NetworkAccess.Internet)Dispatcher.Dispatch(async()=>await ResumeSync());};SizeChanged+=(_,_)=>{if(route=="editor"&&!IsFocusedEditor())RenderEditor();else if(initialized&&route=="home"&&Width>0&&homeWide!=(Width>=600)&&Navigation.ModalStack.Count==0&&Navigation.NavigationStack.LastOrDefault()==this)Home();};}
+ public WorkbenchPage(){
+#if DEBUG
+ api=CreateStudioClient();
+#else
+ api=new StudioClient();
+#endif
+ api.SessionInvalidated=()=>MainThread.BeginInvokeOnMainThread(SessionEnded);BackgroundColor=Bg;SafeAreaEdges=SafeAreaEdges.All;NavigationPage.SetHasNavigationBar(this,false);Content=shell;ShowLoadingScreen();saveTimer=Dispatcher.CreateTimer();saveTimer.Interval=TimeSpan.FromMilliseconds(450);saveTimer.IsRepeating=false;cloudTimer=Dispatcher.CreateTimer();cloudTimer.Interval=TimeSpan.FromSeconds(1);cloudTimer.IsRepeating=true;cloudTimer.Tick+=async(_,_)=>{if(cloudTickRunning)return;cloudTickRunning=true;try{await AutoPublish();await ProcessClosedDrive();if(api.HasSession&&DateTimeOffset.UtcNow>=nextCoverPreview){nextCoverPreview=DateTimeOffset.UtcNow.AddSeconds(30);if(refreshVisibleProduction!=null)await refreshVisibleProduction();else if(route=="home"&&outsideProductionPreview!=null)await LoadOutsidePreview(outsideProductionPreview);else if(!IsFocusedEditor())await SyncCharacterImages();}}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}finally{cloudTickRunning=false;}};cloudTimer.Start();saveTimer.Tick+=async(_,_)=>{Flush();if(live?.Ready==true&&!live.Conflict&&workspace.Document?.Id==liveDocument)try{await live.Flush(Doc);}catch{saveLabel.Text="Sin conexión · copia local conservada";}};Loaded+=async(_,_)=>{if(initialized)return;initialized=true;await Initialize();};Connectivity.ConnectivityChanged+=(_,e)=>{if(e.NetworkAccess==NetworkAccess.Internet)Dispatcher.Dispatch(async()=>await ResumeSync());};SizeChanged+=(_,_)=>{if(route=="editor"&&!IsFocusedEditor())RenderEditor();else if(initialized&&route=="home"&&Width>0&&homeWide!=(Width>=600)&&Navigation.ModalStack.Count==0&&Navigation.NavigationStack.LastOrDefault()==this)Home();};}
 
  async Task Initialize(){try{await Task.Yield();using var stream=await FileSystem.OpenAppPackageFileAsync("characters.json");catalog=await JsonSerializer.DeserializeAsync<List<Character>>(stream,ProjectCodec.Options)??[];try{var stored=await SecureStorage.GetAsync("studio-session");if(stored!=null)api.Session=JsonSerializer.Deserialize<StudioSession>(stored);}catch(Exception ex)when(ex is JsonException or System.Security.Cryptography.CryptographicException or IOException){SecureStorage.Remove("studio-session");needsLogin=true;}
 #if DEBUG
+if(IsCatalogVerification){
+ api.Session=new StudioSession(new string('f',64),DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),new StudioUser("catalog-fixture","Prueba de catálogo","editor"));
+ Home();await StudioDocuments(CatalogFixture.Project);return;
+}
 if(AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)&&DeviceInfo.DeviceType==DeviceType.Virtual&&Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario")=="expired-session"){
  var fixture=DocumentWorkspace.New("Ensayo sesión caducada",catalog);fixture.Scenes[0].Blocks[0].Text="LOCAL-QA-001";workspace.Open(fixture);api.Session=new StudioSession(new string('f',64),1,new StudioUser("qa","Cuenta de ensayo","editor"));
 }
@@ -130,7 +141,7 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
 
  async Task<string?> TransitionText(){var value=await AskChoice("Corte o transición","Cancelar",null,"CORTE A:","FUNDIDO A NEGRO","ENCADENADO A:","Personalizada…");if(value=="Personalizada…")value=await AskText("Transición","Texto de la transición");return string.IsNullOrWhiteSpace(value)||value=="Cancelar"?null:value;}
 
- async Task ChooseSpeaker(){if(Active==null)return;var characters=CharacterHierarchy.Sort(Doc.Characters);var names=characters.Select(c=>c.FullName+" · "+c.Name).ToArray();var choice=await AskChoice("Personaje del bloque","Cancelar",null,new[]{"＋ Crear personaje para este guion"}.Concat(names).ToArray());if(choice=="＋ Crear personaje para este guion"){await CreateScriptCharacter(true);return;}var index=Array.IndexOf(names,choice);if(index<0)return;Changed(_=>{DialoguePresentation.SetSpeaker(Active!,characters[index].Id);});RenderEditor();}
+ async Task ChooseSpeaker(){if(Active==null)return;var characters=CharacterHierarchy.Sort(Doc.Characters.Concat(ProjectCastForDocument()).DistinctBy(c=>c.Id));var names=characters.Select(c=>c.FullName+" · "+c.Name).ToArray();var choice=await AskChoice("Personaje del bloque","Cancelar",null,new[]{"＋ Crear personaje para este guion"}.Concat(names).ToArray());if(choice=="＋ Crear personaje para este guion"){await CreateScriptCharacter(true);return;}var index=Array.IndexOf(names,choice);if(index<0)return;Changed(p=>{var person=characters[index];if(!p.Characters.Any(c=>c.Id==person.Id))p.Characters.Add(person);DialoguePresentation.SetSpeaker(Active!,person.Id);});RenderEditor();}
 
  async Task EditHeading(){var heading=await AskText("Encabezado de escena","Interior/exterior, lugar y momento","Guardar","Cancelar",initialValue:Scene.Heading,maxLength:1000);if(heading==null)return;Changed(_=>{Scene.Heading=heading;Scene.SourceHeading=null;});RenderEditor();}
 

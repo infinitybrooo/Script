@@ -63,7 +63,13 @@ public partial class WorkbenchPage
     VerticalStackLayout? outsideProductionPreview;
     async Task LoadOutsidePreview(VerticalStackLayout host)
     {
-        var sub=profile?.Sub;try{var projects=await api.Projects();await SyncCharacterImages(projects);if(route!="home"||!api.HasSession||profile?.Sub!=sub||!ReferenceEquals(host,outsideProductionPreview))return;host.Clear();foreach(var project in projects){if(sub!=null)Preferences.Set("role:"+sub+":"+project.Id,project.Effective_role??"reader");}foreach(var project in projects.Take(3)){host.Add(OutsideActionRow(project.Name,"Explorar producción · "+EpisodeLibrary.Role(project.Effective_role??"reader"),"clapperboard",()=>StudioDocuments(project),project.Cover_image_base64));}if(projects.Count==0)host.Add(OutsideText("Tu cuenta no tiene producciones asignadas.",13,true));}catch(Exception e)when(e is IOException or HttpRequestException){if(ReferenceEquals(host,outsideProductionPreview)){host.Clear();host.Add(OutsideText("No se pudo consultar el estudio. Puedes abrir tus copias locales o revisar tu cuenta.",13,true));}}
+        var sub=profile?.Sub;try{var projects=await api.Projects();await SyncCharacterImages(projects);if(route!="home"||!api.HasSession||profile?.Sub!=sub||!ReferenceEquals(host,outsideProductionPreview))return;host.Clear();foreach(var project in projects){if(sub!=null)Preferences.Set("role:"+sub+":"+project.Id,project.Effective_role??"reader");}void Render(){
+          if(route!="home"||!api.HasSession||profile?.Sub!=sub||!ReferenceEquals(host,outsideProductionPreview))return;
+          host.Clear();
+          foreach(var project in projects.Take(3))host.Add(OutsideActionRow(project.Name,
+              sub==null?"Catálogo por descargar":CatalogStatus(project,sub),"clapperboard",()=>StudioDocuments(project),project.Cover_image_base64));
+          if(projects.Count==0)host.Add(OutsideText("Tu cuenta no tiene producciones asignadas.",13,true));
+        }Render();await SyncAssignedProductions(projects,Render);}catch(Exception e)when(e is IOException or HttpRequestException){if(ReferenceEquals(host,outsideProductionPreview)){host.Clear();host.Add(OutsideText("No se pudo consultar el estudio. Puedes abrir tus copias locales o revisar tu cuenta.",13,true));}}
     }
     async Task LocalLibrary()
     {

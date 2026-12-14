@@ -13,8 +13,8 @@ public record MobileStart(string Id,string Url,int ExpiresIn);
 public record StudioSession(string Session,long ExpiresAt,StudioUser User);
 public record StudioUser(string Sub,string DisplayName,string Role);
 public record StudioProfile(string Sub,string DisplayName,string Role,string? Picture_url,string? Job_title,List<string> Permissions);
-public record StudioProject(string Id,string Name,string? Effective_role=null,string? Cover_image_base64=null,long Cover_revision=0,List<CheatGuys.Script.Core.ProjectCharacterImage>? Character_images=null);
-public record RemoteDocument(string Project_id,string Document_id,string Hash,string Title,int Season,string? Episode=null,string? Category=null,long Updated_at=0);
+public record StudioProject(string Id,string Name,string? Effective_role=null,string? Cover_image_base64=null,long Cover_revision=0,List<CheatGuys.Script.Core.ProjectCharacterImage>? Character_images=null,string? Drive_folder_id=null,string Storage_state="unconfigured");
+public record RemoteDocument(string Project_id,string Document_id,string Hash,string Title,int Season,string? Episode=null,string? Category=null,long Updated_at=0,string? Cgs_id=null,string? Word_id=null);
 public sealed class StudioApiException(int status,string message,string? code=null):IOException(message){public int Status{get;}=status;public string? Code{get;}=code;}
 public sealed class StudioClient
 {
@@ -40,6 +40,13 @@ public sealed class StudioClient
  public Task<StudioDriveStatus> DriveStatus()=>JsonRequest<StudioDriveStatus>(HttpMethod.Get,"v1/admin/drive/status");
  public Task<StudioDriveAuthorization> AuthorizeStudioDrive(bool legacyRead)=>JsonRequest<StudioDriveAuthorization>(HttpMethod.Post,"v1/admin/drive/authorize",new{legacyRead,returnToApp=true});
  public Task<List<StudioProject>> Projects(CancellationToken ct=default)=>JsonRequest<List<StudioProject>>(HttpMethod.Get,"v1/projects",ct:ct);
+ public Task<ProjectCharacterPage> ListProjectCharacters(Guid project,string? after,CancellationToken ct=default)=>
+  JsonRequest<ProjectCharacterPage>(HttpMethod.Get,$"v1/projects/{project}/catalog/characters"+(after==null?"":"?after="+Uri.EscapeDataString(after)),ct:ct);
+ public Task<ProjectCharacter> ReadProjectCharacter(Guid project,string character,CancellationToken ct=default)=>
+  JsonRequest<ProjectCharacter>(HttpMethod.Get,$"v1/projects/{project}/catalog/characters?id="+Uri.EscapeDataString(character),ct:ct);
+ public Task<ProjectCharacter> WriteProjectCharacter(Guid project,ProjectCharacterDraft draft,CancellationToken ct=default)=>
+  JsonRequest<ProjectCharacter>(HttpMethod.Put,$"v1/projects/{project}/catalog/characters",
+   new{expectedRevision=draft.ExpectedRevision,profile=JsonSerializer.SerializeToElement(draft.Profile,ProjectCodec.Options)},ct);
  public Task<List<RemoteDocument>> Documents(string project,CancellationToken ct=default)=>JsonRequest<List<RemoteDocument>>(HttpMethod.Get,$"v1/projects/{project}/documents",ct:ct);
  // Refresh a stale library reference only; never retry an edit or relax hash verification.
  public async Task<(ScriptProject Document,RemoteDocument Row)> DownloadCurrent(RemoteDocument row){
@@ -49,6 +56,18 @@ public sealed class StudioClient
   }
  }
  public async Task<ScriptProject> Download(RemoteDocument row,CancellationToken ct=default){if(!Guid.TryParse(row.Project_id,out _)||!Guid.TryParse(row.Document_id,out _)||row.Hash.Length!=64)throw new IOException("Referencia remota inválida.");using var r=await Send(new(HttpMethod.Get,$"v1/projects/{row.Project_id}/documents/{row.Document_id}/cgs?hash={Uri.EscapeDataString(row.Hash)}"),ct);if(r.Content.Headers.ContentLength>12*1024*1024)throw new IOException("El editable remoto supera el límite de descarga.");using var stream=await r.Content.ReadAsStreamAsync(ct);using var output=new MemoryStream();var buffer=new byte[32768];int count;while((count=await stream.ReadAsync(buffer,ct))>0){if(output.Length+count>12*1024*1024)throw new IOException("El editable remoto supera el límite de descarga.");output.Write(buffer,0,count);}var bytes=output.ToArray();if(Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant()!=row.Hash)throw new IOException("La descarga no superó la verificación de integridad.");var doc=ProjectCodec.Decode(Encoding.UTF8.GetString(bytes));if(doc.Id.ToString()!=row.Document_id||doc.Identity?.ProjectId?.ToString()!=row.Project_id)throw new IOException("Identidad remota incorrecta.");return doc;}
+ public async Task<byte[]> DownloadWord(RemoteDocument row,CancellationToken ct=default)
+ {
+  if(!Guid.TryParse(row.Project_id,out _)||!Guid.TryParse(row.Document_id,out _)||row.Hash.Length!=64)throw new IOException("Referencia remota inválida.");
+  using var response=await Send(new(HttpMethod.Get,$"v1/projects/{row.Project_id}/documents/{row.Document_id}/word?hash={Uri.EscapeDataString(row.Hash)}"),ct);
+  using var stream=await response.Content.ReadAsStreamAsync(ct);
+  using var output=new MemoryStream();var buffer=new byte[32768];
+  int count;while((count=await stream.ReadAsync(buffer,ct))>0){
+   if(output.Length+count>5*1024*1024)throw new IOException("El Word remoto supera el límite de descarga.");
+   output.Write(buffer,0,count);
+  }
+  return output.ToArray();
+ }
  public async Task<RemoteDocument> Publish(ScriptProject document,string? baseHash,string? sharedFingerprint=null,CancellationToken ct=default){document=ProjectCodec.Clone(document);var id=document.Id;var project=document.Identity?.ProjectId??throw new IOException("Asocia el guion a un proyecto del estudio primero.");var cgs=Encoding.UTF8.GetBytes(ProjectCodec.Encode(document));var temp=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".docx");try{await Task.Run(()=>DocxWriter.Docx(document,document.Characters,temp),ct);using var form=new MultipartFormDataContent();form.Add(new StringContent(JsonSerializer.Serialize(new{document.Id,document.Identity,document.Season,document.Title,sharedFingerprint,Scenes=new[]{new{}}})),"metadata");form.Add(new ByteArrayContent(cgs),"cgs",id+".cgs.json");form.Add(new ByteArrayContent(await File.ReadAllBytesAsync(temp,ct)),"word",id+".docx");form.Add(new StringContent(baseHash??""),"baseHash");using var r=await Send(new(HttpMethod.Post,$"v1/projects/{project}/documents/{id}"){Content=form},ct);return (await r.Content.ReadFromJsonAsync<RemoteDocument>(Json))!;}finally{if(File.Exists(temp))File.Delete(temp);}}
  public async Task Logout(CancellationToken ct=default){var used=Session;try{if(HasSession)await JsonRequest<JsonElement>(HttpMethod.Post,"v1/logout",new{},ct);}finally{Invalidate(used);}}
 }

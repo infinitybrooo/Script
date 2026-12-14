@@ -9,13 +9,14 @@ public partial class MainWindow
 {
     sealed class SyncHandler:HttpMessageHandler
     {
-        internal Guid Project;internal byte[]? Cgs,Word;internal ApiDocument? Row;internal bool Offline;internal int Uploads;
+        internal string ProjectName="Ensayo API";internal Guid Project;internal byte[]? Cgs,Word;internal ApiDocument? Row;internal bool Offline;internal int Uploads;
         internal void Remote(ScriptProject doc){Cgs=Encoding.UTF8.GetBytes(ProjectCodec.Encode(doc));Row=new(Project.ToString(),doc.Id.ToString(),Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Cgs)).ToLowerInvariant(),"cgs","word",doc.Title,doc.Season,DateTimeOffset.UtcNow.ToUnixTimeSeconds());}
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
         {
             if(Offline)throw new HttpRequestException("Offline fixture");
             var path=request.RequestUri!.AbsolutePath;object result=new{};
-            if(path=="/v1/projects")result=new[]{new RemoteStudioProject(Project.ToString(),"Ensayo API","GoogleDrive",null,"fixture","Ensayo API","ready",[])};
+            if(path.EndsWith("/catalog/characters"))return new(HttpStatusCode.NotFound){Content=new StringContent("{}")};
+            if(path=="/v1/projects")result=new[]{new RemoteStudioProject(Project.ToString(),ProjectName,"GoogleDrive",null,"fixture","Ensayo API","ready",[])};
             else if(path.EndsWith("/documents"))result=Row==null?Array.Empty<ApiDocument>():new[]{Row};
             else if(request.Method==HttpMethod.Post){Uploads++;var form=(MultipartFormDataContent)request.Content!;var fields=form.ToDictionary(p=>p.Headers.ContentDisposition!.Name!.Trim('"'));var baseHash=await fields["baseHash"].ReadAsStringAsync(token);if(Row!=null&&baseHash!=Row.Hash)return new(HttpStatusCode.Conflict){Content=new StringContent("{\"error\":\"document_conflict\"}")};Cgs=await fields["cgs"].ReadAsByteArrayAsync(token);Word=await fields["word"].ReadAsByteArrayAsync(token);Remote(ProjectCodec.Decode(Encoding.UTF8.GetString(Cgs)));result=Row!;}
             else if(path.EndsWith("/cgs")||path.EndsWith("/word"))return new(HttpStatusCode.OK){Content=new ByteArrayContent(path.EndsWith("/cgs")?Cgs!:Word!)};
@@ -39,6 +40,14 @@ public partial class MainWindow
             await ResolveApiConflict(Catalog.Project(p.ProjectId).Documents.Single(),this,false);Check(ProjectStore.Read(session.Path).Scenes[0].Blocks[0].Text=="Cambio remoto simultáneo"&&!File.Exists(session.Path+".conflict")&&Directory.GetFiles(Path.Combine(Catalog.Root,"SyncBackups"),"local.cgs.json",SearchOption.AllDirectories).Any(f=>ProjectStore.Read(f).Scenes[0].Blocks[0].Text=="Cambio local que se conserva"),"elegir Drive respalda el local y resuelve el conflicto sin perderlo");
             local=ProjectStore.Read(session.Path);local.Scenes[0].Blocks[0].Text="Versión local elegida";ProjectStore.Save(session.Path,local);changed.Scenes[0].Blocks[0].Text="Otro cambio remoto";handler.Remote(changed);await ResolveApiConflict(Catalog.Project(p.ProjectId).Documents.Single(),this,true);Check(ProjectCodec.Decode(Encoding.UTF8.GetString(handler.Cgs!)).Scenes[0].Blocks[0].Text=="Versión local elegida"&&Directory.GetFiles(Path.Combine(Catalog.Root,"SyncBackups"),"drive.cgs.json",SearchOption.AllDirectories).Any(f=>ProjectStore.Read(f).Scenes[0].Blocks[0].Text=="Otro cambio remoto"),"elegir el local publica con base vigente y conserva respaldo remoto");
             handler.Offline=true;await ReconcileApiProduction();Check(File.Exists(session.Path)&&ProductionStatus.Contains("pendiente"),"sin internet se conserva la caché y se informa que falta confirmar");
+            handler.Offline=false;handler.Row=null;
+            var peerProject=Guid.NewGuid();handler.Project=peerProject;handler.ProjectName="Ensayo API desde otro cliente";
+            await ReconcileApiProduction(peerProject,wait:true);
+            Check(Catalog.Project(peerProject).RemoteDocumentCount==0&&Catalog.Project(peerProject).Documents.Count==0,"una producción recién vinculada confirma catálogo vacío");
+            var peer=new ScriptProject{Title="Creado por otro cliente",Episode="01",Identity=new(){ProjectId=peerProject,Season=1,Episode="01",Category=ScriptCategory.Episode}};
+            handler.Remote(peer);await ReconcileApiProduction(peerProject,wait:true);
+            var received=Catalog.Project(peerProject);
+            Check(received.RemoteDocumentCount==1&&received.Documents.Single().DocumentId==peer.Id&&File.Exists(received.Documents[0].Location[..^9]+".docx"),"descarga automática descubre otro cliente y actualiza el contador, incluso con un guion vacío");
             results.Add("RESULT "+results.Count+" sync checks passed");
         }catch(Exception ex){results.Add("FAILED "+ex.Message);}finally{session?.Lock?.Dispose();}File.WriteAllLines(Path.Combine(folder,"sync-checks.txt"),results);
     }

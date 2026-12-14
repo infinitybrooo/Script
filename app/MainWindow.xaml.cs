@@ -76,6 +76,9 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-production"){VerifyProductionCopies(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--migrate-production-api"){MigrateProductionApi(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-api-production"){await AuditProductionApi(args[1],args[2]);Close();return;}
+            if(args.Length==4&&args[0]=="--verify-studio-cast"&&args[1] is "inventory" or "preview" or "apply"){
+                await RunStudioCastRecovery(args[1],args[2],args[3]);Close();return;
+            }
             if(args.Length==2&&args[0]=="--verify-api-sync"){await RunApiSyncChecks(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration"){await VerifyCollaboration(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration-official"){await VerifyOfficialCollaboration(args[1],args[2]);Close();return;}

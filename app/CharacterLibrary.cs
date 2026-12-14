@@ -17,7 +17,17 @@ public partial class MainWindow
     {
         if(_project.Identity!=null)
         {
-            if(shared&&!_verificationMode&&_project.Identity.ProjectId is Guid id&&Catalog.Read().Any(p=>p.ProjectId==id))Catalog.SaveCharacter(id,character);
+            if(shared&&!_verificationMode&&_project.Identity.ProjectId is Guid id&&Catalog.Read().SingleOrDefault(p=>p.ProjectId==id) is {} production){
+                if(production.DriveFolderId!=null&&production.SystemKey!="cheatguys"){
+                    var version=production.CharacterRevisions.GetValueOrDefault(character.Id);
+                    var prior=_project.Characters.FirstOrDefault(p=>p.Id==character.Id)??_characters.FirstOrDefault(p=>p.Id==character.Id);
+                    var published=production.Characters.FirstOrDefault(p=>p.Id==character.Id);
+                    if(version>0&&JsonSerializer.Serialize(prior,ProjectCodec.Options)!=JsonSerializer.Serialize(published,ProjectCodec.Options))
+                        throw new IOException("La ficha del guion difiere de la del estudio. Abre Personajes desde la producción para comparar y editar la revisión vigente.");
+                    SaveStudioCharacter(id,character,version);
+                }
+                else Catalog.SaveCharacter(id,character);
+            }
             Mutate(()=>{_project.Characters.RemoveAll(c=>c.Id==character.Id);_project.Characters.Add(character);});SaveNow();return;
         }
         var next=_library.Where(c=>c.Id!=character.Id).Append(character).ToList();

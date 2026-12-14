@@ -55,7 +55,8 @@ public partial class MainWindow
         var cache=Path.Combine(Catalog.Root,"api-cache",settings.ProjectId.ToString());var files=settings.Destinations.Where(t=>Directory.Exists(t.Path)).SelectMany(t=>Directory.EnumerateFiles(t.Path,"*.cgs.json")).Concat(Directory.Exists(cache)?Directory.EnumerateFiles(cache,"*.cgs.json",SearchOption.AllDirectories):[]).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach(var file in files){
             if(project.Documents.Any(d=>d.Location==file)||project.Materials.Any(m=>m.Location==file))continue;
-            try{var doc=ProjectStore.Read(file);if(doc.Identity?.ProjectId!=settings.ProjectId||!doc.Scenes.SelectMany(s=>s.Blocks).Any(b=>!string.IsNullOrWhiteSpace(b.Text)))continue;
+            try{var doc=ProjectStore.Read(file);if(doc.Identity?.ProjectId!=settings.ProjectId)continue;
+                if(!File.Exists(file+".api.json")&&!doc.Scenes.SelectMany(s=>s.Blocks).Any(b=>!string.IsNullOrWhiteSpace(b.Text)))continue;
                 if(project.Documents.Any(d=>d.DocumentId==doc.Id)||project.Materials.Any(m=>m.Location==file))continue;
                 project.Documents.Add(new(){DocumentId=doc.Id,ProjectId=settings.ProjectId,Category=doc.Identity.Category,Season=doc.Identity.Season,Episode=doc.Identity.Episode,Title=doc.Title,Location=file,SourceFormat=".cgs.json",SyncState=settings.Mode=="api"?"Caché local · pendiente de consulta":"Carpeta de Drive",Revision=doc.Revision});changed=true;
             }catch(Exception ex)when(ex is IOException or JsonException){/* Incomplete synchronized files are not registered. */}

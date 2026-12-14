@@ -1,0 +1,178 @@
+using System.Text.Json;
+using CheatGuys.Script.Core;
+using InfinityScript.Client;
+using RemoteProject=InfinityScript.Client.StudioProject;
+
+namespace InfinityScript.Mobile;
+
+public partial class WorkbenchPage
+{
+    readonly SemaphoreSlim productionCatalogSync=new(1);
+    Func<Task>? refreshVisibleProduction;
+    string ProductionRoot(string owner)=>System.IO.Path.Combine(FileSystem.AppDataDirectory,"Production",StudioClient.Hash(owner));
+    StudioCatalog ProductionCast(string owner)=>new(System.IO.Path.Combine(ProductionRoot(owner),"Cast"));
+    ProductionLibraryCache ProductionDocuments(string owner)=>new(System.IO.Path.Combine(ProductionRoot(owner),"Library"));
+
+    string CatalogStatus(RemoteProject project,string owner)
+    {
+        var inventory=ProductionDocuments(owner).Read(Guid.Parse(project.Id));
+        var cast=ProductionCast(owner).Read().FirstOrDefault(p=>p.ProjectId.ToString()==project.Id);
+        var scripts=inventory==null?"Catálogo por descargar":inventory.Documents.Count==0?"Producción vacía":$"{inventory.Documents.Count} guiones";
+        if(inventory?.DownloadsPending==true)scripts+=" · descarga pendiente";
+        return cast?.RemoteCharactersLoaded==true?$"{scripts} · {cast.Characters.Count} personajes":scripts;
+    }
+
+    async Task SyncProduction(RemoteProject project)
+    {
+        var session=api.Session;
+        if(session==null)return;
+        var id=Guid.Parse(project.Id);
+        await productionCatalogSync.WaitAsync();
+        try{
+            if(!ReferenceEquals(api.Session,session))return;
+            using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(3));
+            var cast=ProductionCast(session.User.Sub);
+            cast.RegisterStudioProject(id,project.Name,null,project.Drive_folder_id,null,project.Storage_state,[]);
+            if(project.Drive_folder_id!=null)
+                await ProductionDocuments(session.User.Sub).Refresh(id,api,timeout.Token);
+            try{
+                await ProjectCastSync.Pull(cast,id,after=>api.ListProjectCharacters(id,after,timeout.Token),
+                    key=>api.ReadProjectCharacter(id,key,timeout.Token),()=>ReferenceEquals(api.Session,session));
+            }catch(StudioApiException ex)when(ex.Status==404){}
+        }finally{productionCatalogSync.Release();}
+    }
+
+    async Task SyncAssignedProductions(IEnumerable<RemoteProject> projects,Action afterSync)
+    {
+        var session=api.Session;
+        foreach(var project in projects){
+            if(!ReferenceEquals(api.Session,session))return;
+            try{await SyncProduction(project);}
+            catch(Exception ex)when(ex is IOException or OperationCanceledException or HttpRequestException or InvalidDataException or JsonException){}
+            afterSync();
+        }
+    }
+
+    async Task ProjectPeople(RemoteProject remote)
+    {
+        var session=api.Session??throw new IOException("Inicia sesión para consultar el catálogo.");
+        var id=Guid.Parse(remote.Id);
+        var cache=ProductionCast(session.User.Sub);
+        var page=OutsidePage("Personajes · "+remote.Name);
+        var root=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Star)},Padding=20,RowSpacing=10};
+        var actions=new HorizontalStackLayout{Spacing=8};
+        var list=OutsideRows([]);
+        root.Add(actions);root.Add(list,0,1);page.Body=root;
+        var canWrite=remote.Effective_role is "administrator" or "editor";
+        void Render(){
+            if(!ReferenceEquals(api.Session,session)){list.ItemsSource=null;return;}
+            var p=cache.Read().SingleOrDefault(p=>p.ProjectId==id);
+            list.ItemsSource=(p?.Characters??[]).Concat(p?.CharacterDrafts.Values.Select(d=>d.Profile)??[])
+                .DistinctBy(c=>c.Id).OrderBy(c=>c.FullName).Select(c=>new OutsideRow(
+                c.FullName,c.Id+(p!.CharacterDrafts.ContainsKey(c.Id)?" · Borrador conservado":""),OutsideInitials(c.Name),
+                ()=>EditProjectPerson(remote,c.Id,canWrite),ReferenceImage:c.ReferenceImageBase64)).ToList();
+        }
+        async Task Load(){try{await SyncProduction(remote);}finally{Render();}}
+        actions.Add(OutsideButton("Actualizar",Load,"redo"));
+        if(canWrite)actions.Add(OutsideButton("Crear ficha",()=>EditProjectPerson(remote,null,true),"plus"));
+        page.Appearing+=(_,_)=>{Render();refreshVisibleProduction=Load;};
+        page.Disappearing+=(_,_)=>{if(refreshVisibleProduction==Load)refreshVisibleProduction=null;};
+        await Navigation.PushAsync(page);
+        await Load();
+    }
+
+    async Task EditProjectPerson(RemoteProject remote,string? characterId,bool canWrite)
+    {
+        var session=api.Session??throw new IOException("Inicia sesión para consultar el catálogo.");
+        var id=Guid.Parse(remote.Id);
+        var cache=ProductionCast(session.User.Sub);
+        var project=cache.Project(id);
+        var current=project.Characters.FirstOrDefault(c=>c.Id==characterId);
+        var draft=characterId==null?null:project.CharacterDrafts.GetValueOrDefault(characterId);
+        var basis=current==null?0:project.CharacterRevisions.GetValueOrDefault(current.Id);
+        var useDraft=false;
+        if(draft!=null){
+            var chosen=await AskChoice("Hay un borrador conservado","Cancelar",null,"Ver ficha del estudio","Abrir borrador");
+            if(chosen=="Cancelar")return;
+            useDraft=chosen=="Abrir borrador";
+        }
+        var person=useDraft?draft!.Profile:current??new Character{Id=characterId??"local:"+Guid.NewGuid().ToString("N")};
+        if(useDraft&&draft!.ExpectedRevision!=basis){
+            var choice=await AskChoice("La ficha del estudio cambió","Cancelar",null,"Revisar borrador sin guardar","Editar borrador sobre la revisión "+basis);
+            if(choice=="Cancelar")return;
+            canWrite&=choice.StartsWith("Editar borrador",StringComparison.Ordinal);
+        }
+        person=JsonSerializer.Deserialize<Character>(JsonSerializer.Serialize(person,ProjectCodec.Options),ProjectCodec.Options)!;
+        var page=OutsidePage("Ficha de producción");
+        var body=new VerticalStackLayout{Spacing=10,Padding=20};
+        body.Add(OutsideText(person.Id,12,true));
+        var name=new Entry{Text=person.Name,MaxLength=100,IsReadOnly=!canWrite};
+        var full=new Entry{Text=person.FullName,MaxLength=250,IsReadOnly=!canWrite};
+        Editor Field(string label,string initial){
+            body.Add(OutsideText(label,14));
+            var input=new Editor{Text=initial,AutoSize=EditorAutoSizeOption.TextChanges,IsReadOnly=!canWrite};
+            body.Add(input);return input;
+        }
+        body.Add(OutsideText("Nombre de diálogo",14));body.Add(name);
+        body.Add(OutsideText("Nombre completo",14));body.Add(full);
+        var voice=Field("Voz de referencia",person.VoiceT1);
+        var working=Field("Perfil de trabajo",person.WorkingProfile);
+        var bible=Field("Perfil de referencia",person.BibleProfile);
+        var source=Field("Fuente",person.SourceUrl);
+        var notes=Field("Notas",person.Notes);
+        var color=new Entry{Text=person.AccentColor,MaxLength=7,IsReadOnly=!canWrite};
+        body.Add(OutsideText("Color de diálogo",14));body.Add(color);
+        var image=new Image{HeightRequest=160,IsVisible=false};
+        void ShowImage(){
+            image.IsVisible=person.ReferenceImageBase64!=null;
+            image.Source=person.ReferenceImageBase64 is string picture?
+                ImageSource.FromStream(()=>new MemoryStream(Convert.FromBase64String(picture))):null;
+        }
+        body.Add(image);ShowImage();
+        if(canWrite){
+            body.Add(OutsideButton("Cambiar imagen",async()=>{var photo=await PickCharacterReference();if(photo!=null){person.ReferenceImageBase64=photo;ShowImage();}}));
+            body.Add(OutsideButton("Quitar imagen",()=>{person.ReferenceImageBase64=null;ShowImage();return Task.CompletedTask;}));
+        }
+        var custom=new VerticalStackLayout{Spacing=8};
+        body.Add(custom);
+        var editors=new Dictionary<string,Editor>();
+        void CustomField(string key,string value){
+            var editor=new Editor{Text=value,IsReadOnly=!canWrite,AutoSize=EditorAutoSizeOption.TextChanges};
+            custom.Add(OutsideText(key=="aliases"?"Alias (lista JSON)":key,14));custom.Add(editor);
+            editors.Add(key,editor);
+        }
+        foreach(var field in person.ProfileFields.OrderBy(f=>f.Key))CustomField(field.Key,field.Value);
+        if(canWrite){
+            if(!editors.ContainsKey("aliases"))CustomField("aliases","");
+            body.Add(OutsideButton("Añadir campo",async()=>{
+                var key=await AskText("Nuevo campo","Nombre del campo","Añadir","Cancelar",maxLength:100);
+                if(!string.IsNullOrWhiteSpace(key)&&!editors.ContainsKey(key.Trim()))CustomField(key.Trim(),"");
+            }));
+        }
+        if(canWrite)body.Add(OutsideButton("Guardar ficha",async()=>{
+            if(!ReferenceEquals(api.Session,session))throw new IOException("La cuenta cambió.");
+            if(string.IsNullOrWhiteSpace(name.Text))throw new IOException("Escribe el nombre de diálogo.");
+            if(!System.Text.RegularExpressions.Regex.IsMatch(color.Text??"", "^#[0-9A-Fa-f]{6}$"))
+                throw new IOException("Escribe un color como #C2ACFF.");
+            if(editors.TryGetValue("aliases",out var aliases)&&!string.IsNullOrWhiteSpace(aliases.Text)){
+                try{if(JsonSerializer.Deserialize<string[]>(aliases.Text)==null)throw new JsonException();}
+                catch(JsonException){throw new IOException("Escribe los alias como una lista JSON de nombres.");}
+            }
+            person.Name=name.Text.Trim();person.FullName=string.IsNullOrWhiteSpace(full.Text)?person.Name:full.Text.Trim();
+            person.AccentColor=color.Text!;person.Notes=notes.Text??"";person.SourceUrl=source.Text??"";
+            person.VoiceT1=voice.Text??"";person.WorkingProfile=working.Text??"";person.BibleProfile=bible.Text??"";
+            foreach(var field in editors)
+                if(field.Value.Text is {Length:>0}||person.ProfileFields.ContainsKey(field.Key))person.ProfileFields[field.Key]=field.Value.Text??"";
+            await ProjectCastSync.Save(cache,id,person,basis,d=>api.WriteProjectCharacter(id,d),
+                ()=>ReferenceEquals(api.Session,session));
+            await Navigation.PopAsync();
+        },"check"));
+        page.Body=new ScrollView{Content=body};await Navigation.PushAsync(page);
+    }
+
+    IEnumerable<Character> ProjectCastForDocument()
+    {
+        var session=api.Session;var id=Doc.Identity?.ProjectId;
+        return session==null||id==null?[]:ProductionCast(session.User.Sub).Read().FirstOrDefault(p=>p.ProjectId==id)?.Characters??[];
+    }
+}

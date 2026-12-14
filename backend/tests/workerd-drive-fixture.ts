@@ -101,10 +101,19 @@ export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:
   return Response.json({token});
  }
  if(path==='/__fail')return mock('https://fixture.test/fail',{method:'POST'});
+ if(path==='/__fixture-admin-mcp'){
+  const token='mcp_'+'e'.repeat(64),digest=await hash(token),expires=Math.floor(Date.now()/1000)+3600;
+  await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(digest,'fixture',expires).run();
+  await env.DB.prepare('INSERT INTO mcp_grants VALUES(?,?,?,?,?,?,?,?,?,0)').bind(crypto.randomUUID(),'local-fixture-client','fixture','https://infinity-script-api-staging.ramonhern11.workers.dev/mcp','scripts:read scripts:write',digest,await hash('fixture-admin-refresh'),expires,expires).run();
+  return Response.json({token});
+ }
  if(path==='/__seed-work'){
   const doc=await request.json() as any,raw=JSON.stringify(doc);await mock('https://fixture.test/seed',{method:'POST',body:raw});
   const digest=createHash('sha256').update(raw).digest('hex');
-  await env.DB.prepare('UPDATE api_documents SET hash=? WHERE project_id=? AND document_id=?').bind(digest,doc.Identity.ProjectId,doc.Id).run();
+  await env.DB.batch([
+   env.DB.prepare('UPDATE api_documents SET hash=? WHERE project_id=? AND document_id=?').bind(digest,doc.Identity.ProjectId,doc.Id),
+   env.DB.prepare('INSERT OR REPLACE INTO document_details VALUES(?,?,?,?,?)').bind(doc.Identity.ProjectId,doc.Id,digest,doc.Episode,doc.Identity.Category)
+  ]);
   for(const [sub,role,token,scope] of [['work-editor','editor','mcp_'+('b'.repeat(64)),'scripts:read scripts:write scripts:comment'],['work-reader','reader','mcp_'+('c'.repeat(64)),'scripts:read scripts:write scripts:comment']]){
    await env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,1,1)').bind(sub,sub+'@example.test',sub,role).run();
    await env.DB.prepare('INSERT INTO project_permissions VALUES(?,?,?)').bind(doc.Identity.ProjectId,sub,role).run();

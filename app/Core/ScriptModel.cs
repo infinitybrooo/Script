@@ -19,6 +19,7 @@ public sealed class Character
     public string AccentColor {get;set;}="#BCA9DC";
     public string? ReferenceImageBase64 {get;set;}
     public Dictionary<string,string> ProfileFields {get;set;}=[];
+    [JsonExtensionData] public Dictionary<string,JsonElement>? AdditionalFields {get;set;}
     public bool Favorite {get;set;}
     public override string ToString() => Name;
 }

@@ -89,7 +89,12 @@ internal sealed class StudioAccountWindow:Window
     async Task ConfigureProject(RemoteStudioProject? project=null)
     {
         if(_drive?.Connected!=true)throw new InvalidOperationException("Conecta primero la cuenta oficial en Drive del estudio.");
-        var wizard=new StudioProjectWizard(_account,RegisterProject,project){Owner=this};if(wizard.ShowDialog()==true){await Refresh();SelectSection("Proyectos");}
+        Guid? linked=null;
+        var wizard=new StudioProjectWizard(_account,saved=>{RegisterProject(saved);linked=Guid.Parse(saved.Id);},project){Owner=this};
+        if(wizard.ShowDialog()==true){
+            if(linked is Guid id&&Owner is MainWindow main)await main.ReconcileApiProduction(id,wait:true);
+            await Refresh();SelectSection("Proyectos");
+        }
     }
     void RenderOverview()
     {

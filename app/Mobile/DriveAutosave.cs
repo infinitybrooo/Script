@@ -12,7 +12,7 @@ public partial class WorkbenchPage
    state=new();driveStates[doc.Id]=state;state.Observe(DriveSaveState.Content(doc),DateTimeOffset.UtcNow);
    if(DriveCheckpointStore.Restore(workspace.PathFor(doc.Id)+".drive.json",doc,state))return state;
    var receipt=workspace.Remote(doc.Id);
-   if(receipt!=null&&StudioClient.Hash(ProjectCodec.Encode(doc))==receipt.Hash)state.Confirm(state.Current,receipt.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(receipt.Updated_at):DateTimeOffset.UnixEpoch);
+   if(receipt?.Word_id!=null&&StudioClient.Hash(ProjectCodec.Encode(doc))==receipt.Hash)state.Confirm(state.Current,receipt.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(receipt.Updated_at):DateTimeOffset.UnixEpoch);
   }
   return state;
  }

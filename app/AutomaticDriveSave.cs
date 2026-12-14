@@ -22,7 +22,7 @@ public partial class MainWindow
   if(File.Exists(path)){
    var receipt=LocalStateFile.Read<ApiDocument>(path);
    var hash=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ProjectCodec.Encode(session.Project)))).ToLowerInvariant();
-   if(receipt?.Hash==hash)state.Confirm(state.Current,receipt.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(receipt.Updated_at):DateTimeOffset.UnixEpoch);
+   if(receipt?.Hash==hash&&!string.IsNullOrEmpty(receipt.Word_id))state.Confirm(state.Current,receipt.Updated_at>0?DateTimeOffset.FromUnixTimeSeconds(receipt.Updated_at):DateTimeOffset.UnixEpoch);
   }
   return state;
  }
@@ -39,7 +39,7 @@ public partial class MainWindow
   if(_verificationMode)return;
   driveTimer.Tick+=async(_,_)=>{
    if(driveTickBusy||_isClosing)return;driveTickBusy=true;
-   try{if(DateTimeOffset.UtcNow>=nextCoverSync)await SyncProjectCovers();foreach(var session in _sessions.ToArray())if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);await ProcessClosedDrive();}
+   try{if(_profile!=null&&DateTimeOffset.UtcNow>=nextCoverSync){await SyncProjectCovers();_ = ReconcileApiProduction();}foreach(var session in _sessions.ToArray())if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);await ProcessClosedDrive();}
    catch(Exception ex)when(ex is IOException or System.Text.Json.JsonException or OperationCanceledException or System.Net.Http.HttpRequestException){/* Pending sidecars remain authoritative for the next attempt. */}
    finally{driveTickBusy=false;}
   };driveTimer.Start();Closed+=(_,_)=>driveTimer.Stop();

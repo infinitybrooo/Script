@@ -1,3 +1,4 @@
+import {catalogCharacters,putCatalogCharacter,recoverCatalogCharacters} from './project-characters';
 import {scriptCharacterResolver} from './script-characters';
 import {episodeNumberActions,episodeNumberTools,mutatesNumbering} from './episode-numbering';
 import {limitToolInvocation} from './auth-throttle';
@@ -16,13 +17,16 @@ import {auditScript} from './script-visuals';
 import {patchLimits,schemaDescription} from './script-patch';
 import {blockToolOperations,findingsPage,fragmentPage,pageOffset,recordPageIndex,structuralId,structuralTools,STRUCTURAL_VERSION,validateToolArguments} from './mcp-structural-tools';
 
-const legacyWriteTools=['create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
+const legacyWriteTools=['put_project_character','recover_project_characters','create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
 const scopeFor=(name:string)=>mutatesNumbering(name)?'scripts:write':structuralTools.find(t=>t.name===name)?.scope??(legacyWriteTools.includes(name)?'scripts:write':name==='comment_script_change'?'scripts:comment':'scripts:read');
 const uuid={type:'string',pattern:'^[a-f0-9-]{36}$'},shared={projectId:uuid,documentId:uuid,expectedWorkflowVersion:{type:'integer',minimum:1}};
 const tools=[
  ...editorialTools,
+ {name:'project_characters',description:'Lista las fichas de una producción por ID/revisión. Usa next como after para continuar. Con characterId devuelve la ficha completa. Funciona sin episodios.',inputSchema:{type:'object',properties:{projectId:uuid,characterId:{type:'string',maxLength:100},after:{type:'string',maxLength:100}},required:['projectId'],additionalProperties:false},annotations:{readOnlyHint:true}},
+ {name:'put_project_character',description:'Crea una ficha explícita con expectedRevision=0 o actualiza los campos enviados con la revisión leída. profile.Id es permanente; para crear envía también Name. Si cambia la revisión, consulta y compara antes de reintentar. Los guiones conservan sus copias y referencias.',inputSchema:{type:'object',properties:{projectId:uuid,expectedRevision:{type:'integer',minimum:0},profile:{type:'object',properties:{Id:{type:'string',minLength:1,maxLength:100},Name:{type:'string',minLength:1,maxLength:100},FullName:{type:'string',maxLength:250},ProfileFields:{type:'object',additionalProperties:{type:'string'}},ReferenceImageBase64:{type:['string','null']},Favorite:{type:'boolean'},AccentColor:{type:'string'}},required:['Id'],additionalProperties:true}},required:['projectId','expectedRevision','profile'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false}},
+ {name:'recover_project_characters',description:'Administración. Recupera únicamente los IDs confirmados de Characters en una revisión CGS publicada. apply=false previsualiza. apply=true agrega los faltantes y conserva las fichas que ya existen. Requiere el hash actual del episodio publicado.',inputSchema:{type:'object',properties:{projectId:uuid,documentId:uuid,expectedHash:{type:'string',pattern:'^[a-f0-9]{64}$'},characterIds:{type:'array',minItems:1,maxItems:100,uniqueItems:true,items:{type:'string',minLength:1,maxLength:100}},apply:{type:'boolean',default:false}},required:['projectId','documentId','expectedHash','characterIds'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}},
  {name:'studio_status',description:'Comprueba la cuenta autorizada y el estado del complemento. Para administradores verifica la conexión del Drive oficial sin revelar credenciales. Distingue sesión de usuario, autorización de Drive y error temporal; un fallo de Drive no equivale a conflicto de edición. No modifica guiones.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true}},
- {name:'create_script',description:'Crea un guion nuevo SchemaVersion 5 en un proyecto autorizado. Conserva IDs válidos y genera solo los ausentes. Valida escenas, bloques y hablantes. Un diálogo incidental usa CharacterId incidental:<identificador> con SpeakerCue y carece de ficha. No sobrescribe capítulos existentes. Reutiliza el requestId UUID solo para reintentar el mismo scriptJson; si guardadoDrive=false usa save_script con documentId. La creación registra la cuenta autorizada en el historial nativo y publica editable/Word en el Drive oficial configurado.',inputSchema:{type:'object',properties:{projectId:uuid,requestId:uuid,scriptJson:{type:'string',maxLength:1800000}},required:['projectId','requestId','scriptJson'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}},
+ {name:'create_script',description:'Crea un guion nuevo SchemaVersion 5 en un proyecto autorizado. Conserva IDs válidos y genera solo los ausentes. Valida escenas, bloques y hablantes. Un CharacterId ya registrado en project_characters se incorpora a Characters conservando la ficha y el ID si el guion no lo incluye. Un diálogo incidental usa CharacterId incidental:<identificador> con SpeakerCue y carece de ficha. No sobrescribe capítulos existentes. Reutiliza el requestId UUID solo para reintentar el mismo scriptJson; si guardadoDrive=false usa save_script con documentId. La creación registra la cuenta autorizada en el historial nativo y publica editable/Word en el Drive oficial configurado.',inputSchema:{type:'object',properties:{projectId:uuid,requestId:uuid,scriptJson:{type:'string',maxLength:1800000}},required:['projectId','requestId','scriptJson'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}},
  {name:'import_script_revision',description:'Integra una revisión completa CGS convertida de un Word aprobado por el autor, incluyendo escenas nuevas o renumeradas, en un capítulo existente. Conserva identidad y perfiles existentes, comprueba fingerprint/hash previos, registra el cambio como intervención de Work y guarda editable/Word. Antes compara y valida todo el Word; conserva los IDs reconocibles. revisionJson debe ser SchemaVersion 5, con SourceFileName y SourceSha256 del archivo aprobado. Usa un requestId UUID por importación; si guardadoDrive=false reintenta save_script.',inputSchema:{type:'object',properties:{...shared,requestId:uuid,expectedFingerprint:{type:'string',pattern:'^[a-f0-9]{64}$'},expectedHash:{type:'string',pattern:'^[a-f0-9]{64}$'},revisionJson:{type:'string',maxLength:1800000}},required:['projectId','documentId','requestId','expectedFingerprint','expectedHash','revisionJson'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:true,idempotentHint:true}},
  {name:'studio_projects',description:'Lista tus proyectos autorizados de Infinity Brothers, con tu rol efectivo.',inputSchema:{type:'object',properties:{},additionalProperties:false},annotations:{readOnlyHint:true}},
  {name:'studio_episodes',description:'Lista las revisiones de Drive por temporada y episodio. revisionDriveDisponible confirma la existencia de una pareja publicada; guardadoDrive=null no afirma que la sala esté sincronizada. read_script o save_script confirman el estado actual. Usa identificadores permanentes; no busques por nombre para sobrescribir.',inputSchema:{type:'object',properties:{projectId:uuid},required:['projectId'],additionalProperties:false},annotations:{readOnlyHint:true}},
@@ -107,6 +111,22 @@ export async function publishCurrentDelivery(env:Env,user:User,token:string,proj
 }
 export async function callStudioTool(name:string,args:Record<string,unknown>,env:Env,user:User,scope:string,token:string,http:typeof fetch,trace?:ToolTrace):Promise<unknown>{
  if(!catalog.some(t=>t.name===name))throw new ApiError(404,'tool_not_found');enforceScope(scope,name);
+ if(name==='project_characters'||name==='put_project_character'){
+  const write=name==='put_project_character';
+  const allowed=write?['projectId','expectedRevision','profile']:['projectId','characterId','after'];
+  if(Object.keys(args).some(key=>!allowed.includes(key)))throw new ApiError(400,'invalid_arguments');
+  const project=structuralId(args.projectId);
+  return write?putCatalogCharacter(env,user,project,args.expectedRevision,args.profile,true):catalogCharacters(env,user,project,args.characterId,args.after);
+ }
+ if(name==='recover_project_characters'){
+  if(Object.keys(args).some(key=>!['projectId','documentId','expectedHash','characterIds','apply'].includes(key)))throw new ApiError(400,'invalid_arguments');
+  const project=structuralId(args.projectId),document=structuralId(args.documentId);
+  const path='/v1/projects/'+project+'/documents/'+document+'/cgs';
+  return recoverCatalogCharacters(env,user,project,document,args.expectedHash,args.characterIds,args.apply,async()=>{
+   const request=new Request(MCP_ORIGIN+path+'?hash='+encodeURIComponent(String(args.expectedHash)),{headers:{Authorization:'Bearer '+token}});
+   return (await documentSync(request,env,user,path,http))!;
+  });
+ }
  if(episodeNumberTools.some(tool=>tool.name===name)){
   const project=id(args.projectId);
   try{return JSON.parse(await env.MCP_GATEWAYS.getByName('numbering:'+project).episodeNumbering(await hash(token),name,args));}
@@ -241,7 +261,7 @@ function roomResult<T>(result:{ok:true;value:T}|{ok:false;error:{code:string;sta
 }
 async function structuralTool(name:string,args:Record<string,unknown>,env:Env,user:User,scope:string,token:string,
  http:typeof fetch,api:(path:string)=>Promise<any>,trace?:ToolTrace):Promise<unknown>{
- if(name==='get_script_schema')return schemaDescription();
+ if(name==='get_script_schema')return {...schemaDescription(),projectCharacters:{list:'project_characters',write:'put_project_character',createRevision:0,recovery:'recover_project_characters',reference:'create_script incorpora como ficha en Characters el CharacterId exacto del catálogo si falta en el editable; en una revisión explícita, incluye las fichas nuevas en el CGS.'}};
  const sessionHash=await hash(token);
  const member=(project:string,document:string)=>({project,document,sub:user.sub,name:user.display_name,sessionHash});
  const roomFor=(project:string,document:string)=>env.SCRIPT_ROOMS.getByName(project+':'+document);

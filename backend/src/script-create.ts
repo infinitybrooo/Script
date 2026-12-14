@@ -1,4 +1,5 @@
 import {ApiError,hash,type Role,projectRole,canEdit} from './security';
+import {attachCatalogReferences} from './project-characters';
 import {validateImportedRevision} from './script-import';
 import type {Script} from './mcp-documents';
 import type {User} from './administration';
@@ -27,7 +28,9 @@ export async function reserveCreation(env:Env,user:User,project:string,request:u
  const p=await env.DB.prepare('SELECT p.drive_folder_id,pp.role FROM projects p LEFT JOIN project_permissions pp ON pp.project_id=p.id AND pp.user_sub=? WHERE p.id=?').bind(user.sub,project).first<{drive_folder_id:string;role:Role|null}>();const role=p?projectRole(user.role,p.role):null;if(!role)throw new ApiError(403,'project_not_authorized');if(!canEdit(role))throw new ApiError(403,'editor_required');if(!p!.drive_folder_id)throw new ApiError(409,'project_storage_missing');
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>1800000)throw new ApiError(400,'invalid_script');let parsed:unknown;try{parsed=JSON.parse(raw);}catch{throw new ApiError(400,'invalid_script');}const digest=await hash(requestCanonical(parsed));
  const lookup=()=>env.DB.prepare('SELECT * FROM mcp_script_creations WHERE project_id=? AND request_id=?').bind(project,request).first<Creation>();
- const retry=(old:Creation)=>{if(old.actor_sub!==user.sub||old.request_hash!==digest)throw new ApiError(409,'operation_id_reused');return old;};const previous=await lookup();if(previous)return retry(previous);const d=parseCreation(raw,project,user.display_name);
+ const retry=(old:Creation)=>{if(old.actor_sub!==user.sub||old.request_hash!==digest)throw new ApiError(409,'operation_id_reused');return old;};const previous=await lookup();if(previous)return retry(previous);
+ if(parsed&&typeof parsed==='object')await attachCatalogReferences(env,project,parsed as Script);
+ const d=parseCreation(JSON.stringify(parsed),project,user.display_name);
  if(await env.DB.prepare('SELECT 1 FROM api_documents d LEFT JOIN document_details m ON m.project_id=d.project_id AND m.document_id=d.document_id AND m.hash=d.hash WHERE d.project_id=? AND d.season=? AND m.episode IS NULL').bind(project,d.Season).first())throw new ApiError(409,'project_catalog_incomplete');
  const draft=JSON.stringify(d),draftHash=await hash(draft),at=Date.now();
  const managed=(await env.DB.prepare('SELECT new_documents FROM workflow_project_rollout WHERE project_id=?').bind(project).first<{new_documents:number}>())?.new_documents??0;

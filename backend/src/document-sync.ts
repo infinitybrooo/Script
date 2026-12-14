@@ -1,3 +1,4 @@
+import {catalogSeed,protectedCast} from './project-characters';
 import {episodeFileStem} from './episode-number-model';
 import {currentDelivery,deliveryReceipt,type DeliveryRow} from './production-delivery';
 import {DELIVERY_PROFILE,DELIVERY_EXPORTER} from './production-export';
@@ -51,6 +52,12 @@ export async function documentSync(request:Request,env:Env,user:User,path:string
   const numbered=previous&&await env.DB.prepare("SELECT 1 FROM episode_number_items i JOIN episode_number_operations o ON o.project_id=i.project_id AND o.id=i.operation WHERE i.project_id=? AND i.document=? AND o.state='complete'").bind(project,id).first();
   if(numbered&&previous.season!==doc.Season)throw new ApiError(409,'episode_number_identity_locked');
   const stem=numbered?episodeFileStem(doc.Season,episode,doc.Title):id;
+  let seed:D1PreparedStatement[]=[];
+  if(project!==protectedCast&&previous?.hash!==digest){
+   let cast:unknown;
+   try{cast=JSON.parse(await cgs.text()).Characters;}catch{throw new ApiError(400,'invalid_document');}
+   seed=catalogSeed(env,project,user.sub,cast);
+  }
   if(previous?.hash===digest&&!final){await details().run();await confirm();return response({...previous,episode,category});}
   if(!room&&(previous?.hash??(await pendingCreation(env,project,id))?.draft_hash??'')!==(base??''))throw new ApiError(409,'document_conflict');
   if(!room&&previous&&env.SCRIPT_ROOMS&&await env.SCRIPT_ROOMS.getByName(project+':'+id).structuralFingerprintRequired(member))
@@ -77,7 +84,7 @@ export async function documentSync(request:Request,env:Env,user:User,path:string
   }
   await authority.validateWorkflowPublish(member,permit.token);
   const statements=[];if(delivery)statements.push(env.DB.prepare('INSERT INTO production_deliveries VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...Object.values(delivery)));
-  await env.DB.batch([...statements,env.DB.prepare('INSERT INTO api_documents VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(project_id,document_id) DO UPDATE SET hash=excluded.hash,cgs_id=excluded.cgs_id,word_id=excluded.word_id,title=excluded.title,season=excluded.season,updated_at=excluded.updated_at').bind(project,id,digest,attempt.cgs_id,attempt.word_id,doc.Title,doc.Season,now()),details(),auditStatement(env,user.sub,'document.published',id)]).catch(error=>{if(/episode_number_(busy|identity_locked)/.test(String(error)))throw new ApiError(409,/episode_number_busy/.test(String(error))?'episode_number_busy':'episode_number_identity_locked');if(/workflow_publish_fence/.test(String(error)))throw new ApiError(409,'workflow_publication_expired');if(/script_identity_exists|UNIQUE constraint failed: mcp_script_creations/.test(String(error)))throw new ApiError(409,'script_identity_exists');throw error;});
+  await env.DB.batch([...statements,...seed,env.DB.prepare('INSERT INTO api_documents VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(project_id,document_id) DO UPDATE SET hash=excluded.hash,cgs_id=excluded.cgs_id,word_id=excluded.word_id,title=excluded.title,season=excluded.season,updated_at=excluded.updated_at').bind(project,id,digest,attempt.cgs_id,attempt.word_id,doc.Title,doc.Season,now()),details(),auditStatement(env,user.sub,'document.published',id)]).catch(error=>{if(/episode_number_(busy|identity_locked)/.test(String(error)))throw new ApiError(409,/episode_number_busy/.test(String(error))?'episode_number_busy':'episode_number_identity_locked');if(/workflow_publish_fence/.test(String(error)))throw new ApiError(409,'workflow_publication_expired');if(/script_identity_exists|UNIQUE constraint failed: mcp_script_creations/.test(String(error)))throw new ApiError(409,'script_identity_exists');throw error;});
   saved=true;await confirm();
   return response({...await env.DB.prepare('SELECT * FROM api_documents WHERE project_id=? AND document_id=?').bind(project,id).first(),episode,category,...(delivery?{delivery:deliveryReceipt(delivery)}:{})});
  }finally{if(permit)try{await authority.endWorkflowPublish(member,permit.token,saved);}catch{console.warn('workflow_publication_receipt_pending');}await env.DB.prepare('DELETE FROM api_document_locks WHERE project_id=? AND document_id=? AND owner=?').bind(project,id,owner).run();}

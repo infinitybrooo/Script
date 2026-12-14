@@ -1,6 +1,6 @@
 ---
 name: infinity-script-production
-description: Crear o revisar guiones del estudio con Infinity Script desde ChatGPT, Work o Codex, conservando identidad, historial y la pareja editable/Word en Drive. No usar para biblias, fichas, índices o informes.
+description: Crear o revisar guiones del estudio y operar sus fichas de producción en Infinity Script desde ChatGPT, Work o Codex. Conserva identidad, revisiones, historial y la pareja editable/Word en Drive.
 ---
 
 # Guiones de Infinity Script
@@ -30,6 +30,16 @@ Si se pierde la respuesta, consulta `batch_operation_status` con el mismo UUID. 
 Usa las herramientas de numeración con una cuenta administradora. Confirma proyecto, temporada y documentos con studio_episodes. Prepara el mapa con preview_episode_renumber y revisa cada página, incluidas las vinculaciones de extras y las escenas. Conserva previewId y reviewReceipt. La ejecución oficial requiere autorización explícita de renumeración.
 
 Envía apply_episode_renumber con un UUID nuevo y conserva ese requestId. Usa episode_renumber_status tras una interrupción y reanuda con resume_episode_renumber hasta complete. Respeta retryAt. Para deshacer, usa restore_episode_renumber y registra la nueva vista con otro UUID. Confirma Drive solo cuando guardadoDrive sea true.
+
+## Personajes de producción
+
+Consulta `project_characters` con el `projectId` exacto. Sigue `next` como `after` hasta que sea nulo. Para leer una ficha completa con su revisión, solicita su `characterId`. Este catálogo está disponible antes del primer episodio y es independiente de `manage_script_characters`, que opera sobre una escena o guion existente.
+
+Crea una ficha confirmada con `put_project_character`, `expectedRevision=0` y `profile.Id` permanente. Para actualizar, lee primero la ficha y envía su revisión con los campos a cambiar. Conserva alias, imágenes y campos de perfil. Ante `character_revision_changed`, compara los datos y conserva el borrador hasta resolver las diferencias. Usa el ID exacto de producción en `CharacterId`. En `create_script`, si falta esa ficha en `Characters`, el servidor copia la ficha vigente al editable. En una revisión completa de un guion existente incluye las fichas nuevas en el CGS.
+
+Registra fichas solo por indicación explícita o usando perfiles ya confirmados. Conserva las voces incidentales y colectivas como referencias incidentales cuando no tengan ficha confirmada. El texto en bloques `Imported` nunca justifica crear una ficha.
+
+Para recuperar un catálogo legado, administración puede usar `recover_project_characters` con el ID y hash exactos de un CGS publicado y la lista de IDs confirmados. Ejecuta primero con `apply=false`. Revisa `different_revision` y conserva las fichas vigentes. Solo aplica después de comprobar la fuente y contrastar las variantes entre los CGS. La operación agrega únicamente las fichas faltantes y no cambia el episodio ni sus archivos de Drive.
 
 ## Identidad y contenido
 
