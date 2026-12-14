@@ -5,7 +5,7 @@
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 button,select{cursor:pointer}
 button{border:1px solid transparent;background:transparent;border-radius:8px;padding:7px 12px;min-height:36px}
 button:hover{background:var(--hover)}
@@ -16,7 +16,9 @@ button.primary:hover:not(:disabled){background:#dcc7ff}
 button.secondary{border-color:var(--line);background:var(--raised)}
 button.secondary:hover:not(:disabled){background:var(--hover)}
 button.danger{color:var(--bad);border-color:var(--line)}
-input:not([type=checkbox]),select{display:block;width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 11px;min-height:41px}
+input:not([type=checkbox]),select,textarea{display:block;width:100%;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 11px;min-height:41px}
+textarea{resize:vertical}
+select[multiple]{min-height:90px}
 input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent)}
 a{color:var(--accent)}
 h1,h2,p{margin:0}
@@ -93,7 +95,7 @@ h2{font-size:17px;font-weight:600}
 @media(max-width:480px){
   .titlebar,.toolstrip,.statusbar{padding-inline:10px}
   .product,.account span,.studio{display:none}
-  .rail{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;overflow:visible}
+  .rail{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;overflow:visible}
   .rail button{padding-inline:1px;font-size:11px}
   .content{padding:12px}
   .rows>div{grid-template-columns:minmax(0,1fr);gap:1px}

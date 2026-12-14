@@ -1,11 +1,12 @@
 import {ApiError,jsonBody} from "./security";
 import {auditStatement,now,response,type User} from "./administration";
 import {driveAccess} from "./drive";
+import folderTemplate from "./project-folder-template.json";
 const folderType="application/vnd.google-apps.folder";
 const defaultId="c4ea7001-11f1-4111-8111-000000000001";
 type Folder={id:string;name:string;mimeType:string;trashed?:boolean;parents?:string[]};
 type Choice={key:string;path:string};
-type Spec={id:string;name:string;mode:"existing"|"new";parentId:string;rootName:string;folders:Choice[]};
+type Spec={id:string;name:string;mode:"existing"|"new";parentId:string;rootName:string;folders:Choice[];preserveLayout?:true};
 type Step={path:string;id:string|null;name:string;exists:boolean};
 type Preview={planId:string;projectId:string;projectName:string;rootName:string;steps:Step[]};
 const validId=(v:unknown)=>typeof v==="string"&&/^[a-zA-Z0-9_-]{1,160}$/.test(v);
@@ -15,9 +16,10 @@ function name(v:unknown):string {
   const n=v.trim().normalize("NFC");if(!n||n.length>100||/[\\/:*?"<>|\x00-\x1f]/.test(n)||n==="."||n===".."||/[. ]$/.test(n))throw new ApiError(400,"invalid_folder_name");return n;
 }
 export function storageSpec(body:Record<string,unknown>):Spec {
-  if(!uuid(body.id)||typeof body.name!=="string"||!body.name.trim()||body.name.trim().length>160||!['existing','new'].includes(String(body.mode))||!validId(body.parentId)||!Array.isArray(body.folders)||body.folders.length>20)throw new ApiError(400,"invalid_storage_spec");
+  const requestedFolders=body.folders===undefined?folderTemplate:body.folders;
+  if(!uuid(body.id)||typeof body.name!=="string"||!body.name.trim()||body.name.trim().length>160||!(body.mode==='existing'||body.mode==='new')||!validId(body.parentId)||!Array.isArray(requestedFolders)||requestedFolders.length>20)throw new ApiError(400,"invalid_storage_spec");
   if(body.mode==='existing'&&body.parentId==='root')throw new ApiError(400,'invalid_storage_spec');
-  const keys=new Set<string>();const folders=body.folders.map((value:unknown)=>{
+  const keys=new Set<string>();const folders=requestedFolders.map((value:unknown)=>{
     if(!value||typeof value!=="object")throw new ApiError(400,"invalid_storage_spec");const item=value as Record<string,unknown>;
     if(typeof item.key!=="string"||!/^[a-z][a-z0-9_-]{0,79}$/.test(item.key)||keys.has(item.key)||typeof item.path!=="string")throw new ApiError(400,"invalid_storage_spec");keys.add(item.key);
     const parts=item.path.split("/");if(parts.length>4)throw new ApiError(400,"folder_depth_exceeded");return {key:item.key,path:parts.map(name).join("/")};
@@ -25,7 +27,8 @@ export function storageSpec(body:Record<string,unknown>):Spec {
   // Paths differing only in case are ambiguous on Windows/NAS.
   const paths=new Map<string,string>();for(const f of folders){for(const p of ancestors(f.path)){const prior=paths.get(p.toLowerCase());if(prior&&prior!==p)throw new ApiError(400,"ambiguous_folder_case");paths.set(p.toLowerCase(),p);}}
   if(paths.size>40)throw new ApiError(400,"too_many_folders");
-  return {id:body.id as string,name:body.name.trim(),mode:body.mode as Spec['mode'],parentId:body.parentId as string,rootName:body.mode==='new'?name(body.rootName):"",folders};
+  if(body.preserveLayout===true&&body.mode!=='existing')throw new ApiError(400,'invalid_storage_spec');
+  return {id:body.id as string,name:body.name.trim(),mode:body.mode as Spec['mode'],parentId:body.parentId as string,rootName:body.mode==='new'?name(body.rootName):"",folders,...(body.preserveLayout===true?{preserveLayout:true}: {})};
 }
 function ancestors(path:string):string[]{const parts=path.split('/');return parts.map((_,i)=>parts.slice(0,i+1).join('/'));}
 export class DriveFolders {
@@ -48,6 +51,20 @@ export class DriveFolders {
   async create(id:string,parent:string,n:string):Promise<Folder>{return await this.call('files?fields=id,name,mimeType,parents',{method:'POST',body:JSON.stringify({id,name:n,mimeType:folderType,parents:[parent]})});}
 }
 type StoredProject={id:string;name:string;provider:string;system_key:string|null;drive_folder_id:string|null;drive_folder_name:string|null;storage_state:string};
+async function existingTemplate(env:Env,id:unknown,drive:DriveFolders):Promise<Spec> {
+  if(!uuid(id))throw new ApiError(400,'invalid_storage_spec');
+  const project=await env.DB.prepare('SELECT * FROM projects WHERE id=?').bind(id).first<StoredProject>();
+  if(!project?.drive_folder_id)throw new ApiError(409,'project_storage_missing');
+  const existing=(await env.DB.prepare('SELECT key,path,drive_id FROM project_storage_layout WHERE project_id=? ORDER BY path').bind(id).all<Choice&{drive_id:string}>()).results;
+  const children=await drive.children(project.drive_folder_id);
+  const looseName=(value:string)=>value.replace(/^\d+\s*[-_.]?\s*/,'').normalize('NFC').trim().toLowerCase();
+  const missing=folderTemplate.filter(folder=>!existing.some(item=>item.key===folder.key)).map(folder=>{
+    const matches=children.filter(child=>looseName(child.name)===looseName(folder.path));
+    if(matches.length>1)throw new ApiError(409,'duplicate_drive_folders');
+    return {key:folder.key,path:matches[0]?.name??folder.path};
+  });
+  return storageSpec({id,name:project.name,mode:'existing',parentId:project.drive_folder_id,folders:missing,preserveLayout:true});
+}
 export async function studioProjects(env:Env) {
   const projects=(await env.DB.prepare("SELECT id,name,provider,system_key,drive_folder_id,drive_folder_name,storage_state FROM projects ORDER BY system_key IS NULL,name").all<StoredProject>()).results;
   const layouts=(await env.DB.prepare("SELECT project_id,key,path,drive_id FROM project_storage_layout ORDER BY path").all<{project_id:string;key:string;path:string;drive_id:string}>()).results;
@@ -75,11 +92,16 @@ export async function projectStorage(request:Request,env:Env,user:User,path:stri
     ]);return response((await studioProjects(env)).find((p:any)=>p.id===(occupied?.id??id)));
   }
   if(path==='/v1/admin/project-storage/preview'){
-    const spec=storageSpec(body);const project=await env.DB.prepare("SELECT drive_folder_id FROM projects WHERE id=?").bind(spec.id).first<{drive_folder_id:string|null}>();
+    let drive:DriveFolders|undefined;
+    const spec=body.applyTemplate===true
+      ?await existingTemplate(env,body.id,drive=new DriveFolders(await driveAccess(env,http),http))
+      :storageSpec({...body,preserveLayout:false});
+    const project=await env.DB.prepare("SELECT drive_folder_id FROM projects WHERE id=?").bind(spec.id).first<{drive_folder_id:string|null}>();
     if(await env.DB.prepare('SELECT id FROM projects WHERE lower(trim(name))=lower(?) AND id!=?').bind(spec.name,spec.id).first())throw new ApiError(409,'project_name_taken');
     if(project?.drive_folder_id&&(spec.mode!=='existing'||spec.parentId!==project.drive_folder_id))throw new ApiError(409,'project_root_immutable');
     if(spec.mode==='existing'&&await env.DB.prepare('SELECT id FROM projects WHERE drive_folder_id=? AND id!=?').bind(spec.parentId,spec.id).first())throw new ApiError(409,'folder_already_linked');
-    const drive=new DriveFolders(await driveAccess(env,http),http),parent=await drive.folder(spec.parentId);
+    drive??=new DriveFolders(await driveAccess(env,http),http);
+    const parent=await drive.folder(spec.parentId);
     if(spec.mode==='new'&&await drive.match(parent.id,spec.rootName))throw new ApiError(409,'choose_existing_folder');
     const steps:Step[]=[{path:'',id:spec.mode==='existing'?parent.id:null,name:spec.mode==='existing'?parent.name:spec.rootName,exists:spec.mode==='existing'}];
     const paths=[...new Set(spec.folders.flatMap(f=>ancestors(f.path)))].sort((a,b)=>a.split('/').length-b.split('/').length||a.localeCompare(b));
@@ -108,12 +130,13 @@ export async function projectStorage(request:Request,env:Env,user:User,path:stri
       if(await env.DB.prepare('SELECT id FROM projects WHERE lower(trim(name))=lower(?) AND id!=?').bind(spec.name,spec.id).first())throw new ApiError(409,'project_name_taken');
       if(prior?.drive_folder_id&&(spec.mode!=='existing'||spec.parentId!==prior.drive_folder_id))throw new ApiError(409,'project_root_immutable');
       if(!prior)await env.DB.prepare("INSERT INTO projects(id,name,storage_state) VALUES(?,?,'configuring')").bind(spec.id,spec.name).run();
-      const rootKey=spec.mode==='existing'?'id:'+spec.parentId:'new:'+spec.parentId+':'+spec.rootName.toLowerCase();
       const ownRoot=await env.DB.prepare('SELECT root_key FROM project_storage_roots WHERE project_id=?').bind(spec.id).first<{root_key:string}>();
+      const rootKey=spec.mode==='existing'?(prior?.drive_folder_id===spec.parentId&&ownRoot?ownRoot.root_key:'id:'+spec.parentId):'new:'+spec.parentId+':'+spec.rootName.toLowerCase();
       if(ownRoot&&ownRoot.root_key!==rootKey){if(await env.DB.prepare("SELECT drive_id FROM project_storage_folders WHERE project_id=? AND path=''").bind(spec.id).first())throw new ApiError(409,'project_root_immutable');await env.DB.prepare('DELETE FROM project_storage_roots WHERE project_id=?').bind(spec.id).run();}
       await env.DB.prepare('INSERT OR IGNORE INTO project_storage_roots VALUES(?,?)').bind(rootKey,spec.id).run();
       const claimed=await env.DB.prepare('SELECT project_id FROM project_storage_roots WHERE root_key=?').bind(rootKey).first<{project_id:string}>();
       if(claimed?.project_id!==spec.id)throw new ApiError(409,'folder_already_linked');
+      await env.DB.prepare("UPDATE projects SET storage_state='configuring' WHERE id=? AND drive_folder_id IS NULL AND storage_state!='configuring'").bind(spec.id).run();
       const drive=new DriveFolders(await driveAccess(env,http),http);const ids=new Map<string,string>();
       const ready=await env.DB.prepare("SELECT path,drive_id FROM project_storage_folders WHERE project_id=? AND state='ready'").bind(spec.id).all<{path:string;drive_id:string}>();for(const row of ready.results)ids.set(row.path,row.drive_id);
       const batch=preview.steps.slice(plan.progress_index,plan.progress_index+3);
@@ -140,10 +163,15 @@ export async function projectStorage(request:Request,env:Env,user:User,path:stri
       }
       const done=plan.progress_index+batch.length;await env.DB.prepare('UPDATE project_storage_plans SET progress_index=? WHERE id=?').bind(done,body.planId).run();
       if(done<preview.steps.length)return response({pending:true,planId:body.planId,completed:done,total:preview.steps.length},202);
+      const layout=spec.preserveLayout
+        ?spec.folders.map(f=>env.DB.prepare('INSERT OR IGNORE INTO project_storage_layout VALUES(?,?,?,?)').bind(spec.id,f.key,f.path,ids.get(f.path)!))
+        :[
+          env.DB.prepare("UPDATE projects SET name=?,provider='GoogleDrive',drive_folder_id=?,drive_folder_name=?,storage_state='ready' WHERE id=?").bind(spec.name,ids.get('')!,preview.rootName,spec.id),
+          env.DB.prepare('DELETE FROM project_storage_layout WHERE project_id=?').bind(spec.id),
+          ...spec.folders.map(f=>env.DB.prepare('INSERT INTO project_storage_layout VALUES(?,?,?,?)').bind(spec.id,f.key,f.path,ids.get(f.path)!))
+        ];
       await env.DB.batch([
-        env.DB.prepare("UPDATE projects SET name=?,provider='GoogleDrive',drive_folder_id=?,drive_folder_name=?,storage_state='ready' WHERE id=?").bind(spec.name,ids.get('')!,preview.rootName,spec.id),
-        env.DB.prepare('DELETE FROM project_storage_layout WHERE project_id=?').bind(spec.id),
-        ...spec.folders.map(f=>env.DB.prepare('INSERT INTO project_storage_layout VALUES(?,?,?,?)').bind(spec.id,f.key,f.path,ids.get(f.path)!)),
+        ...layout,
         env.DB.prepare('UPDATE project_storage_plans SET completed=1 WHERE id=?').bind(body.planId),auditStatement(env,user.sub,'project.storage.configured',spec.id)
       ]);return response((await studioProjects(env)).find((p:any)=>p.id===spec.id));
     }finally{await env.DB.prepare('DELETE FROM project_storage_leases WHERE project_id=? AND owner=?').bind(spec.id,body.planId).run();}

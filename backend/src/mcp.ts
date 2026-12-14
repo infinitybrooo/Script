@@ -16,9 +16,10 @@ import {driveAdministration} from './drive';
 import {auditScript} from './script-visuals';
 import {patchLimits,schemaDescription} from './script-patch';
 import {blockToolOperations,findingsPage,fragmentPage,pageOffset,recordPageIndex,structuralId,structuralTools,STRUCTURAL_VERSION,validateToolArguments} from './mcp-structural-tools';
+import {isProjectTool,projectTools,runProjectTool} from './mcp-project-tools';
 
 const legacyWriteTools=['put_project_character','recover_project_characters','create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
-const scopeFor=(name:string)=>mutatesNumbering(name)?'scripts:write':structuralTools.find(t=>t.name===name)?.scope??(legacyWriteTools.includes(name)?'scripts:write':name==='comment_script_change'?'scripts:comment':'scripts:read');
+const scopeFor=(name:string)=>mutatesNumbering(name)||isProjectTool(name)?'scripts:write':structuralTools.find(t=>t.name===name)?.scope??(legacyWriteTools.includes(name)?'scripts:write':name==='comment_script_change'?'scripts:comment':'scripts:read');
 const uuid={type:'string',pattern:'^[a-f0-9-]{36}$'},shared={projectId:uuid,documentId:uuid,expectedWorkflowVersion:{type:'integer',minimum:1}};
 const tools=[
  ...editorialTools,
@@ -43,7 +44,7 @@ const tools=[
  {name:'save_script',description:'Guarda el estado compartido actual como pareja .cgs.json y .docx en el Drive oficial y devuelve la confirmación verificada. En capítulos incorporados envía expectedWorkflowVersion del workflow leído. Úsalo para reintentar un guardado pendiente, sin duplicar ediciones.',inputSchema:{type:'object',properties:shared,required:['projectId','documentId'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}},
  {name:'comment_script_change',description:'Añade comentario o nota a un cambio existente del historial nativo, con el nombre de tu cuenta. Usa requestId UUID para reintentos idempotentes.',inputSchema:{type:'object',properties:{...shared,requestId:uuid,target:uuid,text:{type:'string',minLength:1,maxLength:3000},kind:{type:'string',enum:['comment','note']}},required:['projectId','documentId','requestId','target','text','kind'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}}
 ];
-const catalog=[...tools,...episodeNumberTools,...structuralTools.map(({scope,...tool})=>tool)];
+const catalog=[...tools,...projectTools,...episodeNumberTools,...structuralTools.map(({scope,...tool})=>tool)];
 function id(value:unknown){if(typeof value!=='string'||!/^[a-f0-9-]{36}$/.test(value))throw new ApiError(400,'invalid_identifier');return value;}
 function enforceScope(scope:string,name:string){if(!scope.split(' ').includes(scopeFor(name)))throw new ApiError(403,'insufficient_scope');}
 async function getDocument(env:Env,user:User,token:string,project:string,document:string,http:typeof fetch){
@@ -111,6 +112,7 @@ export async function publishCurrentDelivery(env:Env,user:User,token:string,proj
 }
 export async function callStudioTool(name:string,args:Record<string,unknown>,env:Env,user:User,scope:string,token:string,http:typeof fetch,trace?:ToolTrace):Promise<unknown>{
  if(!catalog.some(t=>t.name===name))throw new ApiError(404,'tool_not_found');enforceScope(scope,name);
+ if(isProjectTool(name))return runProjectTool(name,args,env,user,http);
  if(name==='project_characters'||name==='put_project_character'){
   const write=name==='put_project_character';
   const allowed=write?['projectId','expectedRevision','profile']:['projectId','characterId','after'];
@@ -355,6 +357,17 @@ async function structuralTool(name:string,args:Record<string,unknown>,env:Env,us
  enforceScope(scope,'apply_script_patch');
  if(!canEdit(state.role))throw new ApiError(403,'editor_required');
  let kind='patch',input=args;
+ if(name==='add_script_incidental'){
+  const characterId=structuralId(args.characterId),sceneId=structuralId(args.sceneId);
+  const name=typeof args.name==='string'?args.name.trim():'';
+  const fullName=args.fullName===undefined?name:args.fullName;
+  if(!name||name.length>160||typeof fullName!=='string'||!fullName.trim()||fullName.length>160||
+     args.dialogue!==undefined&&(typeof args.dialogue!=='string'||!args.dialogue.trim()||args.dialogue.length>40000))
+    throw new ApiError(400,'invalid_incidental');
+  const operations:unknown[]=[{op:'createCharacter',characterId,fields:{Name:name.toUpperCase(),FullName:fullName.trim(),ProfileFields:{hierarchy:'Incidental'}}}];
+  if(args.dialogue!==undefined)operations.push({op:'insertBlocks',sceneId,position:'end',blocks:[{Kind:'Dialogue',Text:args.dialogue,CharacterId:characterId,Mode:'Spoken'}]});
+  input={expectedHash:args.expectedHash,expectedFingerprint:args.expectedFingerprint,expectedWorkflowVersion:args.expectedWorkflowVersion,operations};
+ }
  if(name==='restore_script_change'){structuralId(args.changeId);kind='restore';}
  if(name==='preview_import_normalization'){
   if(args.labels!==undefined&&!['keep','simplify','remove'].includes(String(args.labels)))throw new ApiError(400,'invalid_labels');
