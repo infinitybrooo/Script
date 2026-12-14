@@ -27,6 +27,35 @@ var copy=ProjectCodec.Clone(p);
 Check(copy.Title==p.Title&&copy.Scenes[0].Blocks[0].Text==p.Scenes[0].Blocks[0].Text,"Unicode y saltos sobreviven JSON");
 Check(copy.Id==p.Id&&copy.Scenes[0].Blocks[0].Id==p.Scenes[0].Blocks[0].Id,"IDs estables al reabrir");
 var printed=ScriptText.Lines(p,cast);
+var readingSnapshot = ProjectCodec.Encode(p);
+var reading = ScriptReading.Compose(p.Scenes[0], cast);
+Check(reading.Count == 8 && reading[0] is { Kind:ReadingKind.Dialogue, Title:"AKANE", Detail:"(pausa)" }
+    && reading[0].Lines.Single().Text == "Uno.\nDos.\nTres.", "lectura conserva acotación y saltos, omite notas y vacíos");
+Check(reading[1].Kind == ReadingKind.Hud && reading[2].Kind == ReadingKind.Screen
+    && reading[5].Kind == ReadingKind.Chat && reading[6].Title == "AKANE (V.O.)"
+    && ProjectCodec.Encode(p) == readingSnapshot, "lectura distingue recursos y voces sin editar el guion");
+var readingScene = new Scene { Blocks = [
+    new() { Kind=BlockKind.Dialogue, CharacterId="akane", Mode=VoiceMode.Written, Text="Uno" },
+    new() { Kind=BlockKind.Dialogue, CharacterId="momo", Mode=VoiceMode.Written, Text="Dos" },
+    new() { Kind=BlockKind.Dialogue, CharacterId="akane", Mode=VoiceMode.Written, Text="Tres" },
+    new() { Kind=BlockKind.Dialogue, CharacterId="momo", Text="En voz alta" },
+    new() { Kind=BlockKind.Imported, SourceLines=[new("ScreenHeader","HUD DE AKANE"),new("Action","Escaneo")] },
+    new() { Kind=BlockKind.Imported, SourceLines=[new("VisibleLabel","TEXTO VISIBLE:"),new("VisibleText","Nivel 75 %"),new("ScreenEnd","FIN DEL HUD")] },
+    new() { Kind=BlockKind.Screen, Cue="Chat de grupo", Text="AKANE: Hola\nMOMO: ¿Qué tal?" },
+    new() { Kind=BlockKind.Action, Text="MOMO: Esto es acción." }
+] };
+var cards = ScriptReading.Compose(readingScene, cast);
+Check(cards.Count == 5 && cards[0].Lines is [{Speaker:"AKANE",Right:false},{Speaker:"MOMO",Right:true},{Right:false}]
+    && cards[1].Kind == ReadingKind.Dialogue, "los mensajes consecutivos forman un chat hasta el siguiente parlamento");
+Check(cards[2] is { Kind:ReadingKind.Hud, Detail:"Escaneo" } && cards[2].Lines.Single().Percent == 75
+    && cards[3].Lines.Last() is { Speaker:"MOMO", Text:"¿Qué tal?" } && cards[4].Kind == ReadingKind.Action,
+    "lectura reconstruye el HUD importado y distingue el chat de la acción");
+var screenConversation = new Scene { Blocks = [
+    new() { Kind=BlockKind.Screen, Text="Akane: ¿Me oyes?\nMOMO: Sí." },
+    new() { Kind=BlockKind.Screen, Text="Estado: activo\nSeñal: estable" }
+] };
+Check(ScriptReading.Compose(screenConversation, cast) is [{ Kind: ReadingKind.Chat }, { Kind: ReadingKind.Screen }],
+    "una pantalla sin indicación de chat exige dos remitentes del elenco");
 Check(!printed.Any(x=>x.Text.Contains("Nota privada")),"notas excluidas de entrega limpia");
 Check(printed.Any(x=>x.Text=="FIN DEL HUD")&&printed.Any(x=>x.Text=="FIN DEL INSERTO"),"recursos compuestos con cierres");
 copy.Season=3;
@@ -73,6 +102,32 @@ Console.WriteLine($"RESULT: {checks} checks passed including dialogue modes");
 
 var inheritedVoice=new ScriptBlock{Kind=BlockKind.Dialogue,Mode=VoiceMode.Spoken,SpeakerCue="AKANE (V.O)",Text="Ensayo"};DialoguePresentation.SetSpeaker(inheritedVoice,"momo");Check(inheritedVoice.Mode==VoiceMode.VoiceOver&&inheritedVoice.CharacterId=="momo"&&inheritedVoice.SpeakerCue==null,"Cambiar personaje conserva modalidad importada y evita nombre anterior");Console.WriteLine($"RESULT: {checks} checks passed with speaker reassignment");
 
+var referenceCast=new Character{Id="ref",Name="ELENA",FullName="Elena de ensayo",BibleProfile="Identificación. Jerarquía: Protagonista.\nPersonalidad. Referencia general de ensayo.\nForma de hablar y criterio vocal. Referencia vocal general.",VoiceT1="Regla exclusiva T1",ProfileFields=new(){["acting"]="Referencia del catálogo"}};
+var sparseCast=new Character{Id="ref",Name="ELENA",FullName="ELENA",ProfileFields=new(){["personality"]="Versión local",["acting"]=""}};
+var castBefore=System.Text.Json.JsonSerializer.Serialize(sparseCast);
+var enrichedCast=CharacterReferences.Merge([sparseCast],[referenceCast]).Single();
+Check(enrichedCast.Id=="ref"&&enrichedCast.FullName==referenceCast.FullName,"ficha mínima recupera referencia por ID sin duplicar personaje");
+Check(enrichedCast.ProfileFields["personality"]=="Versión local"&&enrichedCast.ProfileFields["acting"]=="","edición local incluso vacía tiene prioridad sobre catálogo");
+Check(CharacterReferences.Enrich(sparseCast,new Character{Id="ref",ReferenceImageBase64="catalog-image"}).ReferenceImageBase64==null,"la referencia no repone una imagen quitada del personaje local");
+foreach(var season in new[]{2,3,4})Check(CharacterDossier.Field(enrichedCast,"voice",season).Text=="Referencia vocal general.","voz general disponible después de T1 sin reutilizar regla exclusiva");
+Check(CharacterDossier.Field(enrichedCast,"voice",1).Text=="Regla exclusiva T1","T1 conserva su criterio vocal específico");
+Check(CharacterHierarchy.Type(enrichedCast).Order==0,"referencia recupera jerarquía en galería");
+Check(System.Text.Json.JsonSerializer.Serialize(sparseCast)==castBefore,"proyección de ficha no modifica documento ni catálogo");
+Check(CharacterReferences.Merge([new(){Id="another",Name="ELENA",FullName="ELENA"}],[referenceCast]).Single(c=>c.Id=="another").BibleProfile=="","no cruza fichas por nombre entre identidades distintas");
+Console.WriteLine($"RESULT: {checks} checks including character reference recovery");
+StudioReadinessChecks.Run(Check);
+ProductionWorkflowChecks.Run(Check);Console.WriteLine($"RESULT: {checks} checks including production workflow policy");
+
+var numberedRelease=new ScriptProject
+{
+    Season=3,Episode="07",Identity=new(){ProjectId=Guid.NewGuid(),Season=3,Episode="07",Category=ScriptCategory.Episode},
+    Scenes=[new(){Heading="INT. LABORATORIO — DÍA",SourceHeading="07.15A INT. LABORATORIO — DÍA",DisplayNumber="07.15A",Blocks=[new(){Text="CL.15 permanece en la narrativa."}]}]
+};
+var numberedPublished=ProjectCodec.Decode(ProjectCodec.Encode(numberedRelease));
+var numberedShared=SharedScript.Apply(numberedPublished,SharedScript.Elements(numberedPublished));
+Check(numberedShared.Scenes[0].DisplayNumber=="07.15A"&&ScriptText.Heading(numberedShared,0)=="07.15A INT. LABORATORIO — DÍA","renumeración publicada conserva el número explícito en JSON, colaboración y exportaciones");
+Check(numberedShared.Scenes[0].Id==numberedRelease.Scenes[0].Id&&numberedShared.Scenes[0].Blocks[0].Text=="CL.15 permanece en la narrativa.","renumeración visible conserva IDs y referencias narrativas");
+Console.WriteLine($"RESULT: {checks} checks including published episode numbering");
 var incidentalProject=new ScriptProject();
 var guard=new ScriptBlock{Kind=BlockKind.Dialogue,CharacterId="incidental:guardia-1",SpeakerCue="GUARDIA 1 (O.S.)",
     Mode=VoiceMode.OffScreen,Text="Adelante.",SourceLines=[new("Character","INDICACIÓN ANTERIOR"),new("Dialogue","Adelante.")]};

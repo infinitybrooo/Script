@@ -68,7 +68,23 @@ internal sealed class CharacterPanel:UserControl
     private static Character Copy(Character c)=>JsonSerializer.Deserialize<Character>(JsonSerializer.Serialize(c))!;
     private TextBlock Text(string text,int size=14,bool muted=false)=>new(){Text=text,FontSize=size,Foreground=R(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap,LineHeight=size*1.5};
     private Button Button(string label,Action action,bool primary=false)
-    {var b=new Button {Content=label,Style=(Style)FindResource(primary?"PrimaryButton":"QuietButton"),Padding=new Thickness(10,6,10,6),FontSize=12};b.Click+=(_,_)=>action();return b;}
+    {
+        Wpf.Ui.Controls.SymbolRegular? glyph=label switch
+        {
+            "Editar" or "Editar datos"=>Wpf.Ui.Controls.SymbolRegular.Edit24,
+            "Copiar"=>Wpf.Ui.Controls.SymbolRegular.Copy24,
+            "★" or "☆"=>Wpf.Ui.Controls.SymbolRegular.Star24,
+            "←"=>Wpf.Ui.Controls.SymbolRegular.ArrowLeft24,
+            "+ Crear personaje" or "+ Añadir imagen"=>Wpf.Ui.Controls.SymbolRegular.Add24,
+            _=>null
+        };
+        object content=label;
+        if(glyph is {} symbol){var row=new StackPanel{Orientation=Orientation.Horizontal};row.Children.Add(new Wpf.Ui.Controls.SymbolIcon{Symbol=symbol,FontSize=15,Foreground=primary?ExteriorUi.Brush("#21182D"):ExteriorUi.Brush("Accent"),VerticalAlignment=VerticalAlignment.Center});if(label is not ("★" or "☆" or "←"))row.Children.Add(new TextBlock{Text=label.TrimStart('+',' '),Margin=new Thickness(7,0,0,0),VerticalAlignment=VerticalAlignment.Center});content=row;}
+        var b=new Button {Content=content,Style=StudioAppearance.ButtonStyle(primary),Padding=new Thickness(12,8,12,8),FontSize=12,Margin=new Thickness(0,0,6,0)};
+        if(label=="★"){b.Background=ExteriorUi.Brush("Selected");b.BorderBrush=ExteriorUi.Brush("Accent");}
+        SetAccessibleName(b,label switch{"★"=>"Quitar de favoritos","☆"=>"Añadir a favoritos","←"=>"Volver al personaje anterior",_=>label.TrimStart('+',' ')});
+        b.Click+=(_,_)=>action();return b;
+    }
     private static void SetAccessibleName(DependencyObject element,string name)=>System.Windows.Automation.AutomationProperties.SetName(element,name);
     internal static string EncodeImage(string path)
     {
@@ -85,10 +101,11 @@ internal sealed class CharacterPanel:UserControl
     }
     public CharacterPanel(IReadOnlyList<Character> catalog,int season,IReadOnlyList<CharacterStats> stats,Action<Character> assign,Func<bool> canAssign,string? selectedId,Action<Character,bool>? save,ScriptProject? project=null,Action<int,Guid>? navigate=null)
     {
+        foreach(var key in new[]{"AppBackground","Panel","Input","Ink","Muted","Accent","Line"})Resources[key]=ExteriorUi.Brush(key);FontFamily=StudioAppearance.Font;
         _people=catalog.ToList();_season=season;_stats=stats;_assign=assign;_canAssign=canAssign;_save=save;_project=project;_navigate=navigate;
-        var root=new Grid {Background=R("AppBackground")};root.ColumnDefinitions.Add(new(){Width=new GridLength(264)});root.ColumnDefinitions.Add(new());Content=root;
+        var root=new Grid {Background=R("AppBackground")};root.ColumnDefinitions.Add(new(){Width=new GridLength(286)});root.ColumnDefinitions.Add(new());Content=root;
         var library=new DockPanel {Margin=new Thickness(18,22,18,14)};root.Children.Add(new Border {Child=library,Background=R("Panel"),BorderBrush=R("Line"),BorderThickness=new Thickness(0,0,1,0)});
-        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);library.Children.Add(top);top.Children.Add(Text("ELENCO",11,true));var title=Text("Personajes",24);title.FontWeight=FontWeights.SemiBold;title.Margin=new Thickness(0,6,0,16);top.Children.Add(title);
+        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);library.Children.Add(top);top.Children.Add(Text("BIBLIOTECA DE PERSONAJES",10,true));var title=Text("Personajes",28);title.FontWeight=FontWeights.SemiBold;title.Margin=new Thickness(0,6,0,16);top.Children.Add(title);
         var searchLabel=Text("Buscar por nombre",11,true);searchLabel.Margin=new Thickness(0,0,0,6);top.Children.Add(searchLabel);top.Children.Add(_search);SetAccessibleName(_search,"Buscar personaje");top.Children.Add(_filter);SetAccessibleName(_filter,"Filtrar personajes");_listCount.FontSize=11;_listCount.Foreground=R("Muted");_listCount.Margin=new Thickness(3,0,0,12);top.Children.Add(_listCount);
         if(save!=null){var add=Button("+ Crear personaje",CreatePerson);add.HorizontalContentAlignment=HorizontalAlignment.Left;DockPanel.SetDock(add,Dock.Bottom);library.Children.Add(add);}
         library.Children.Add(_list);
@@ -130,14 +147,14 @@ internal sealed class CharacterPanel:UserControl
     {
         _detail.Children.Clear();_page.Children.Clear();_columns.Clear();DraftInput=null;ColorPicker=null;HierarchyPicker=null;_commit=null;
         if(_active is not Character c){_detail.Children.Add(Text("Crea un personaje para empezar.",24));return;}
-        var head=new Grid {Margin=new Thickness(28,18,28,12)};head.ColumnDefinitions.Add(new(){Width=new GridLength(112)});head.ColumnDefinitions.Add(new());_detail.Children.Add(head);
-        var photo=new StackPanel();head.Children.Add(photo);var portrait=Avatar(c,92,120,true);portrait.Cursor=Cursors.Hand;portrait.ToolTip="Cambiar imagen de referencia";portrait.MouseLeftButtonUp+=(_,_)=>BeginSection("visual");portrait.AllowDrop=true;portrait.Drop+=(_,e)=>{if(e.Data.GetData(DataFormats.FileDrop) is string[] {Length:>0} files)BeginImage(files[0]);};photo.Children.Add(portrait);
+        var head=new Grid {Margin=new Thickness(28,18,28,12)};head.ColumnDefinitions.Add(new(){Width=new GridLength(144)});head.ColumnDefinitions.Add(new());_detail.Children.Add(head);
+        var photo=new StackPanel();head.Children.Add(photo);var portrait=Avatar(c,116,144,true);portrait.Cursor=Cursors.Hand;portrait.ToolTip="Cambiar imagen de referencia";portrait.MouseLeftButtonUp+=(_,_)=>BeginSection("visual");portrait.AllowDrop=true;portrait.Drop+=(_,e)=>{if(e.Data.GetData(DataFormats.FileDrop) is string[] {Length:>0} files)BeginImage(files[0]);};photo.Children.Add(portrait);
         if(string.IsNullOrEmpty(c.ReferenceImageBase64)){var label=Button("+ Añadir imagen",()=>BeginSection("visual"));label.MinHeight=22;label.FontSize=10;label.Padding=new Thickness(0,2,0,0);label.HorizontalAlignment=HorizontalAlignment.Center;photo.Children.Add(label);}
         var identity=new StackPanel();Grid.SetColumn(identity,1);head.Children.Add(identity);
         var line=new DockPanel();identity.Children.Add(line);var actions=new WrapPanel {HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(actions,Dock.Right);line.Children.Add(actions);
         if(_save!=null){actions.Children.Add(Button(c.Favorite?"★":"☆",ToggleFavorite));actions.Children.Add(Button("Editar datos",()=>BeginSection("identity")));}
         if(_history.Count>0){var back=Button("←",()=>{if(CanLeave()){var previous=_history.Pop();SelectPerson(previous,false);}});back.ToolTip="Volver al personaje anterior";DockPanel.SetDock(back,Dock.Left);line.Children.Add(back);}
-        var name=Text(c.FullName,28);name.FontWeight=FontWeights.SemiBold;line.Children.Add(name);
+        var name=Text(c.FullName,32);name.FontWeight=FontWeights.SemiBold;line.Children.Add(name);
         var role=CharacterDossier.Section(c,"Función");var function=Text(string.IsNullOrWhiteSpace(role)?"Define su papel en la historia desde la ficha.":role,14,true);function.MaxHeight=42;function.ToolTip=role;function.Margin=new Thickness(0,6,0,10);identity.Children.Add(function);
         var tags=new WrapPanel();identity.Children.Add(tags);void Chip(string text,bool accent=false){if(string.IsNullOrWhiteSpace(text))return;tags.Children.Add(new Border {Background=accent?new SolidColorBrush(Color.FromRgb(53,43,72)):R("Input"),CornerRadius=new CornerRadius(5),Padding=new Thickness(9,4,9,4),Margin=new Thickness(0,0,7,6),Child=new TextBlock {Text=text,FontSize=11,Foreground=accent?Readability.CharacterAccent(c.AccentColor):R("Muted")}});}
         Chip(c.Name,true);Chip(CharacterDossier.Attribute(c,"Afiliación"));var age=CharacterDossier.Attribute(c,"Edad de referencia");if(age.Length>0)Chip("Edad de referencia: "+age);Chip($"Guion T{_season}" );
@@ -161,7 +178,7 @@ internal sealed class CharacterPanel:UserControl
     private void Info(string text){var label=Text(text,12,true);label.Margin=new Thickness(0,0,0,18);_page.Children.Add(label);}
     private void AddGrid(params UIElement[] elements)
     {var grid=new UniformGrid {Columns=_detail.ActualWidth>=800?2:1,Margin=new Thickness(-6,0,-6,0)};_columns.Add(grid);foreach(var e in elements)grid.Children.Add(e);_page.Children.Add(grid);}
-    private Border Shell(UIElement content,bool emphasis=false)=>new(){Child=content,Padding=new Thickness(20),Margin=new Thickness(6,0,6,14),Background=new SolidColorBrush(emphasis?Color.FromRgb(42,36,54):Color.FromRgb(29,30,36)),CornerRadius=new CornerRadius(10),BorderBrush=emphasis?new SolidColorBrush(Color.FromRgb(83,66,112)):new SolidColorBrush(Color.FromRgb(45,46,55)),BorderThickness=new Thickness(1)};
+    private Border Shell(UIElement content,bool emphasis=false)=>new(){Child=content,Padding=new Thickness(20),Margin=new Thickness(6,0,6,14),Background=emphasis?StudioAppearance.Surface("#322A44","#222B3C"):StudioAppearance.Surface(),CornerRadius=new CornerRadius(16),BorderBrush=emphasis?ExteriorUi.Brush("#73608F"):ExteriorUi.Brush("Line"),BorderThickness=new Thickness(1)};
     private void RenderScene(Character c)
     {
         var first=new Grid {Margin=new Thickness(-6,0,-6,0)};first.ColumnDefinitions.Add(new());first.ColumnDefinitions.Add(new());for(int i=0;i<3;i++)first.RowDefinitions.Add(new(){Height=GridLength.Auto});
@@ -196,7 +213,7 @@ internal sealed class CharacterPanel:UserControl
         TextBox Field(string label,string value){var caption=Text(label,12,true);caption.Margin=new Thickness(0,16,0,6);stack.Children.Add(caption);var box=new TextBox {Text=value,Height=40};SetAccessibleName(box,label);box.TextChanged+=(_,_)=>_pending=true;stack.Children.Add(box);return box;}
         var full=Field("Nombre completo",c.FullName);DraftInput=full;var name=Field("Nombre en los diálogos",c.Name);
         var typeLabel=Text("Tipo de personaje",12,true);typeLabel.Margin=new Thickness(0,16,0,6);stack.Children.Add(typeLabel);
-        var originalType=CharacterHierarchy.Label(c);var choices=new List<string>{"Protagonista","Principal","Secundario","Antagonista","Recurrente","Terciario","Sin clasificar"};if(originalType.Length>0&&!choices.Contains(originalType))choices.Add(originalType);
+        var originalType=CharacterHierarchy.Label(c);var choices=new List<string>{"Protagonista","Principal","Secundario","Antagonista","Recurrente","Terciario","Incidental","Sin clasificar"};if(originalType.Length>0&&!choices.Contains(originalType))choices.Add(originalType);
         var type=new ComboBox {ItemsSource=choices,SelectedItem=originalType.Length==0?"Sin clasificar":originalType,Margin=new Thickness(0,0,0,16)};HierarchyPicker=type;SetAccessibleName(type,"Tipo de personaje");type.SelectionChanged+=(_,_)=>_pending=true;stack.Children.Add(type);var scope=Scope(stack);var row=new WrapPanel {Margin=new Thickness(0,18,0,0)};stack.Children.Add(row);row.Children.Add(Button("Guardar datos",()=>SaveDraft(),true));row.Children.Add(Button("Cancelar",DiscardEdit));_page.Children.Add(Shell(stack));
         _commit=()=>{if(string.IsNullOrWhiteSpace(full.Text)||string.IsNullOrWhiteSpace(name.Text)){ShowError("Completa ambos nombres.");return false;}var updated=Copy(c);updated.FullName=full.Text.Trim();updated.Name=name.Text.Trim();var selectedType=type.SelectedItem as string??originalType;if(selectedType!="Sin clasificar"&&selectedType!=originalType)updated.ProfileFields["hierarchy"]=selectedType;else if(selectedType=="Sin clasificar"&&originalType.Length>0)updated.ProfileFields["hierarchy"]="";return Persist(updated,scope.IsChecked==true);};
     }

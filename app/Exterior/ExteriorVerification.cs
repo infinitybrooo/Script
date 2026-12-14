@@ -18,7 +18,13 @@ public partial class MainWindow
         var previous=_studioCatalog;var catalog=new StudioCatalog(Path.Combine(folder,"exterior-fixtures"));
         var project=new StudioProject{Name="Producción de ensayo con un nombre extenso para revisar el espacio disponible y la legibilidad de los títulos en la biblioteca",Characters=[new(){Id="qa-a",FullName="Persona de prueba A",Name="PRUEBA A",ProfileFields=new(){["hierarchy"]="Protagonista"}},new(){Id="qa-b",FullName="Persona de prueba B",Name="PRUEBA B",ProfileFields=new(){["hierarchy"]="Principal"}}]};
         project.Documents=Enumerable.Range(1,1000).Select(n=>new CatalogDocument{DocumentId=Guid.NewGuid(),ProjectId=project.ProjectId,Title=$"Guion de ensayo {n:0000} · título extenso para comprobar su lectura",Season=1,Episode=n.ToString(),Category=ScriptCategory.Episode,Location=Path.Combine(catalog.Root,$"fixture-{n}.cgs.json")}).ToList();
-        void Write(IEnumerable<StudioProject> rows){Directory.CreateDirectory(catalog.Root);File.WriteAllText(Path.Combine(catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(rows,ProjectCodec.Options));}
+        void Write(IReadOnlyList<StudioProject> rows){
+            Directory.CreateDirectory(catalog.Root);
+            File.WriteAllText(Path.Combine(catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(rows,ProjectCodec.Options));
+            var access=rows.Select(p=>new RemoteStudioProject(p.ProjectId.ToString(),p.Name,"drive")).ToList();
+            _nativeAccountOverride=new StudioAccount(Path.Combine(folder,"project-access"),new AccessFixture(project.ProjectId,projects:access));
+            _apiAccountOverride=_nativeAccountOverride;
+        }
         try{
             _studioCatalog=catalog;ExteriorNavigation.Project=null;ExteriorNavigation.Search="";ExteriorNavigation.ProjectSearch="";ExteriorNavigation.Category=null;Write([project]);
             foreach(var size in new[]{(1440d,920d),(960d,600d),(1920d,1080d)}){Width=size.Item1;Height=size.Item2;ShowStudioHome();Capture($"exterior-home-{size.Item1:0}.png");((StudioLibraryView)HomeSurface.Content).Library(project.ProjectId);UpdateLayout();var list=Descendants<ListBox>(HomeSurface).Single();Check(list.Items.Count==1000&&list.ActualHeight>100,$"1000-row library remains usable at {size.Item1:0}x{size.Item2:0}");Check(Descendants<ListBoxItem>(list).Count()<1000,"document list recycles visual containers");Capture($"exterior-library-{size.Item1:0}.png");}

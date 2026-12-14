@@ -52,7 +52,7 @@ public partial class WorkbenchPage
      if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
     }
    }
-   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot));
+   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot),workflowVersion:live.WorkflowVersion);
    workspace.RememberRemote(id,row);
    DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,new(row.Hash,live.Fingerprint(snapshot),row.Updated_at));if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
    PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
@@ -67,5 +67,10 @@ public partial class WorkbenchPage
    Clear("home");ExteriorHome();
   }finally{leavingDocument=false;}
  }
- protected override bool OnBackButtonPressed(){if(route=="editor"){_ = Run(ReturnHome);return true;}return base.OnBackButtonPressed();}
+ protected override bool OnBackButtonPressed()
+ {
+  if (route != "editor") return base.OnBackButtonPressed();
+  _ = Run(reading ? ToggleReading : ReturnHome);
+  return true;
+ }
 }

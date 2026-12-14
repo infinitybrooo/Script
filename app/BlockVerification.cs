@@ -24,7 +24,7 @@ public partial class MainWindow
             UpdateLayout();body.ApplyTemplate();var host=(ScrollViewer)body.Template.FindName("PART_ContentHost",body);Check(host.ActualHeight-host.Padding.Top-host.Padding.Bottom>=body.FontSize,"texto y cursor tienen altura legible");
             Undo(false);Check(Selected?.Text==old,"deshacer edición de bloque");Undo(true);Check(Selected?.Text.EndsWith("日本語 💜.")==true,"rehacer edición de bloque");
             var after=ProjectCodec.Encode(_project);ViewPicker.SelectedIndex=0;Check(ProjectCodec.Encode(_project)==after&&_textParagraphs[action.Id].Inlines.Count>0,"escritura continua recibe el texto editado sin alterar contenido");ViewPicker.SelectedIndex=3;
-            SelectBlock(action.Id);TypePicker.SelectedValue=BlockKind.Dialogue;CharacterPicker.SelectedItem=_characters.First(c=>c.Id=="rika");ModePicker.SelectedValue=VoiceMode.OffScreen;
+            SelectBlock(action.Id);TypePicker.SelectedValue=BlockKind.Dialogue;CharacterPicker.SelectedValue="rika";ModePicker.SelectedValue=VoiceMode.OffScreen;
             Check(Selected is {Kind:BlockKind.Dialogue,CharacterId:"rika",Mode:VoiceMode.OffScreen},"tipo personaje y modalidad modifican el bloque activo");
             Parenthetical_Click(this,new());_blockInputs[(action.Id,"parenthetical")].Text="en voz baja";Check(Selected!.Parenthetical=="en voz baja","acotación separada editable");
             var count=ActiveScene.Blocks.Count;AddBlock();Check(ActiveScene.Blocks.Count==count+1&&Selected is {Kind:BlockKind.Dialogue,CharacterId:"rika",Mode:VoiceMode.OffScreen}&&_blockInputs[(Selected.Id,"text")].IsKeyboardFocused,"añadir bloque hereda tipo personaje voz y enfoca texto");

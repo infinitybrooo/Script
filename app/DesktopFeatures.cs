@@ -2,7 +2,6 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Documents;
 using System.Windows.Media;
 using System.Windows.Threading;
 using CheatGuys.Script.Core;
@@ -71,7 +70,7 @@ public partial class MainWindow
         ScriptStatistics.Calculate(_project,_characters),character=>
         {
             if(Selected?.Kind is not (BlockKind.Dialogue or BlockKind.Subjective))return;
-            CharacterPicker.SelectedItem=_characters.FirstOrDefault(c=>c.Id==character.Id);
+            CharacterPicker.SelectedValue=character.Id;
         },()=>Selected?.Kind is BlockKind.Dialogue or BlockKind.Subjective,(CharacterPicker.SelectedItem as Character)?.Id,c=>SaveCharacter(c),_project,(scene,block)=>{_sceneIndex=scene;_selected=block;RenderAll();FocusContinuous(block);}){Owner=this};
     private void SizePaper()
     {
@@ -82,7 +81,12 @@ public partial class MainWindow
     private void View_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_viewRendering||_baseCharacters==null||ViewPicker==null)return;
-        var before=_rendering;_rendering=true;RenderContinuous();RenderBlocks();_rendering=before;
+        if (ViewPicker.SelectedIndex == 1 && _preferences.View is 0 or 3)
+            _preferences.EditorView = _preferences.View;
+        if (_preferences.View != 1 && ViewPicker.SelectedIndex != 1)
+        {
+            var before=_rendering;_rendering=true;RenderContinuous();RenderBlocks();_rendering=before;
+        }
         _preferences.View=Math.Clamp(ViewPicker.SelectedIndex,0,3);if(_preferences.View is 0 or 3)_preferences.EditorView=_preferences.View;SetWorkspace(_preferences.View==2?"structure":"script");SavePreferences();
     }
     private void Font_Changed(object sender,SelectionChangedEventArgs e)
@@ -106,27 +110,16 @@ public partial class MainWindow
         WritingTools.Visibility=_workspace=="script"?Visibility.Visible:Visibility.Collapsed;
         BlockControls.Visibility=_preferences.View is 0 or 3?Visibility.Visible:Visibility.Collapsed;
         EditorScroll.Visibility=_workspace=="script"&&_preferences.View is 0 or 3?Visibility.Visible:Visibility.Collapsed;
-        ReadingView.Visibility=_workspace=="script"&&_preferences.View==1?Visibility.Visible:Visibility.Collapsed;
+        var reading = _workspace == "script" && _preferences.View == 1;
+        ReadingView.Visibility = reading ? Visibility.Visible : Visibility.Collapsed;
+        EditorChrome.Visibility = reading ? Visibility.Collapsed : Visibility.Visible;
+        ReadingButton.Visibility = _workspace == "script" ? Visibility.Visible : Visibility.Collapsed;
         OutlineScroll.Visibility=_workspace=="structure"?Visibility.Visible:Visibility.Collapsed;
         PeopleHost.Visibility=_workspace=="people"?Visibility.Visible:Visibility.Collapsed;
         ReferencesScroll.Visibility=_workspace=="references"?Visibility.Visible:Visibility.Collapsed;
         ApplyPanelLayout();
-        if(_preferences.View==1)
-        {
-            var doc=new FlowDocument {FontFamily=font,FontSize=16*zoom,Foreground=(Brush)FindResource("Ink"),Background=(Brush)FindResource("Page"),PagePadding=new Thickness(32),ColumnWidth=10000};
-            var one=new ScriptProject {Episode=_project.Episode,Season=_project.Season,Scenes=[ActiveScene]};
-            foreach(var line in ScriptText.Lines(one,_characters))
-            {
-                var value=line.Style=="Scene"?ScriptText.Heading(_project,_sceneIndex):line.Text;
-                var paragraph=new Paragraph(new Run(value)){Margin=new Thickness(0,0,0,10)};
-                if(line.Style=="Dialogue")paragraph.Margin=new Thickness(48,0,45,10);
-                if(line.Style=="Character")paragraph.Margin=new Thickness(96,0,0,0);
-                if(line.Style=="Transition")paragraph.TextAlignment=TextAlignment.Right;
-                if(line.Style is "Scene" or "ScreenHeader" or "VisibleLabel")paragraph.FontWeight=FontWeights.Bold;
-                doc.Blocks.Add(paragraph);
-            }
-            ReadingView.Document=doc;
-        }
+        if (reading) RenderReading(zoom);
+        else ReaderArticle.Children.Clear();
         if(_workspace=="structure")
         {
             OutlineHost.Children.Clear();

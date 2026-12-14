@@ -26,7 +26,7 @@ internal sealed record StoragePreview(string PlanId,string ProjectId,string Proj
 internal sealed record StudioPermission(string Project_id,string User_sub,string Role,string Project_name,string Display_name,string Email);
 internal sealed record StudioEvent(string Actor_sub,string Action,string? Target_sub,long At);
 internal sealed record StudioDriveConnection(string Email,string Scope,long Connected_at);
-internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection);
+internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection,bool Retryable=false);
 internal sealed record StudioDriveAuthorization(string Url);
 internal sealed record StudioDriveFile(string Id,string Name,string MimeType,string? ModifiedTime,string? Version);
 internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? NextPageToken);
@@ -69,6 +69,7 @@ internal sealed partial class StudioAccount
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");throw new StudioSessionExpiredException();}
             string? reason=null;
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
+            if(CheatGuys.Script.Core.WorkflowMessages.IsWorkflow(reason))throw new WorkflowApiException((int)response.StatusCode,reason!);
             var detail=reason switch {
                 "character_revision_changed"=>"La ficha cambió en el estudio. El borrador local está conservado. Abre de nuevo la ficha y compara las versiones.",
                 "drive_reauthorization_required"=>"Google requiere renovar el acceso a Drive. En Drive del estudio, elige Revisar autorización en Google.",

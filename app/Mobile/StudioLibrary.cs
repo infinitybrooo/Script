@@ -47,6 +47,7 @@ public partial class WorkbenchPage
   var actions=new HorizontalStackLayout{Spacing=8,Margin=new Thickness(20,0)};
   host.Add(actions,0,1);page.Body=host;
   ProductionLibraryCache.Inventory? rendered=null;
+  Dictionary<string,string>? stages=null;
   var loading=false;
   void Render(){
    if(!ReferenceEquals(api.Session,session)){status.Text="Vuelve a iniciar sesión para consultar.";if(host.Children.Count>2)host.Children.RemoveAt(2);return;}
@@ -55,11 +56,21 @@ public partial class WorkbenchPage
    if(inventory==null||rendered!=null&&rendered.Documents.SequenceEqual(inventory.Documents))return;
    rendered=inventory;
    if(host.Children.Count>2)host.Children.RemoveAt(2);
-   host.Add(OutsideLibrary(inventory.Documents,OpenStudioDocument),0,2);
+   host.Add(OutsideLibrary(inventory.Documents,OpenStudioDocument,stages:stages,cover:project.Cover_image_base64),0,2);
   }
   async Task Load(){
    if(loading)return;loading=true;
-   try{Render();await SyncProduction(project);Render();}
+   try{
+    Render();await SyncProduction(project);
+    if(stages==null){
+     try{
+      stages=(await WorkflowService.Production()).Where(c=>c.ProjectId==project.Id)
+       .ToDictionary(c=>c.DocumentId,c=>WorkflowState.LabelFor(c.Stage));
+      if(stages.Count>0)rendered=null;
+     }catch(Exception ex)when(ex is IOException or HttpRequestException){}
+    }
+    Render();
+   }
    catch(StudioApiException ex)when(ex.Status is 401 or 403){
     if(host.Children.Count>2)host.Children.RemoveAt(2);
     rendered=null;status.Text="Revisa la sesión y el acceso a esta producción.";

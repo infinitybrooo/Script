@@ -17,7 +17,7 @@ public partial class WorkbenchPage
     {
         var inventory=ProductionDocuments(owner).Read(Guid.Parse(project.Id));
         var cast=ProductionCast(owner).Read().FirstOrDefault(p=>p.ProjectId.ToString()==project.Id);
-        var scripts=inventory==null?"Catálogo por descargar":inventory.Documents.Count==0?"Producción vacía":$"{inventory.Documents.Count} guiones";
+        var scripts=project.Drive_folder_id==null?"Vinculación con Drive pendiente":inventory==null?"Catálogo por descargar":inventory.Documents.Count==0?"Producción vacía":$"{inventory.Documents.Count} guiones";
         if(inventory?.DownloadsPending==true)scripts+=" · descarga pendiente";
         return cast?.RemoteCharactersLoaded==true?$"{scripts} · {cast.Characters.Count} personajes":scripts;
     }

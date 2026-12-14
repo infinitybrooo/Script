@@ -42,7 +42,21 @@ public partial class MainWindow
             }
             var count=await CheckManifest();
             var results=new List<JsonElement>();
-            if(mode!="inventory"){
+            object? synchronization=null;
+            if(mode=="sync"){
+                _studioCatalog=new StudioCatalog(Path.Combine(Path.GetTempPath(),"InfinityScript-verified-catalog-"+Guid.NewGuid().ToString("N")));
+                await ReconcileApiProduction(project,wait:true);
+                var downloaded=Catalog.Project(project);
+                var hashes=downloaded.Documents.All(d=>expected.TryGetValue(d.DocumentId,out var value)&&
+                    CgsHash(d.Location)==value&&File.Exists(d.Location[..^9]+".docx"));
+                var allowed=downloaded.Characters.Select(c=>c.Id).ToHashSet();
+                var dialogues=downloaded.Documents.SelectMany(d=>ProjectStore.Read(d.Location).Scenes).SelectMany(s=>s.Blocks)
+                    .Where(b=>b.Kind==BlockKind.Dialogue).ToList();
+                if(downloaded.Documents.Count!=count||!hashes||dialogues.Any(b=>b.CharacterId==null||!allowed.Contains(b.CharacterId)))
+                    throw new IOException("Las descargas en la biblioteca nueva no coinciden con el inventario y los vínculos esperados.");
+                synchronization=new{scripts=downloaded.Documents.Count,profiles=allowed.Count,linkedDialogues=dialogues.Count,pending=downloaded.RemoteDownloadsPending};
+            }
+            if(mode is "preview" or "apply"){
                 var calls=plan.RootElement.GetProperty("previewCalls").EnumerateArray().Select(r=>(
                     Document:r.GetProperty("documentId").GetGuid(),Hash:r.GetProperty("expectedHash").GetString()!,
                     Ids:r.GetProperty("characterIds").EnumerateArray().Select(i=>i.GetString()!).ToArray())).ToList();
@@ -64,7 +78,7 @@ public partial class MainWindow
                 var page=await account.ListProjectCharacters(project,after,timeout.Token);
                 shared.AddRange(page.Items);after=page.Next;
             }while(after!=null);
-            LocalStateFile.Write(receiptPath,new {ok=true,mode,projectId=project,documents=count,shared=shared.Select(c=>new {c.Id,c.Revision}),results});
+            LocalStateFile.Write(receiptPath,new {ok=true,mode,projectId=project,documents=count,shared=shared.Select(c=>new {c.Id,c.Revision}),synchronization,results});
         }catch(Exception ex){LocalStateFile.Write(receiptPath,new {ok=false,mode,error=ex.Message});}
     }
 

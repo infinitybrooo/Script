@@ -15,6 +15,7 @@ public partial class MainWindow
     }
     private void SaveCharacter(Character character,bool shared=true)
     {
+        if(!CanWriteDocument())return;
         if(_project.Identity!=null)
         {
             if(shared&&!_verificationMode&&_project.Identity.ProjectId is Guid id&&Catalog.Read().SingleOrDefault(p=>p.ProjectId==id) is {} production){

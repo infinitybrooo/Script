@@ -37,6 +37,7 @@ public sealed class StudioProject
     public string Name {get;set;}="";
     public string Provider {get;set;}="Local";
     public string? SystemKey {get;set;}
+    public bool StudioRegistered {get;set;}
     public string? DriveFolderId {get;set;}
     public string? DriveFolderName {get;set;}
     public string StorageState {get;set;}="unconfigured";
@@ -114,7 +115,7 @@ public sealed class StudioCatalog(string root)
         using var gate=Gate();var list=Read();var project=list.FirstOrDefault(p=>p.ProjectId==id);
         if(list.Any(p=>p.ProjectId!=id&&p.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ya existe otro proyecto local con ese nombre. Sus documentos se conservan separados.");
         if(project==null){if(list.Any(p=>p.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ya hay un proyecto local con ese nombre y otra identidad. Conserva su registro antes de vincularlo.");project=new StudioProject {ProjectId=id,Name=name,Characters=initialCast?.ToList()??[]};list.Add(project);}
-        project.Name=name;project.SystemKey=systemKey;project.Provider=folderId==null?"Local":"GoogleDrive";project.DriveFolderId=folderId;project.DriveFolderName=folderName;project.StorageState=state;project.StorageFolders=folders.ToList();Write(list);
+        project.Name=name;project.SystemKey=systemKey;project.StudioRegistered=true;project.Provider=folderId==null?"Local":"GoogleDrive";project.DriveFolderId=folderId;project.DriveFolderName=folderName;project.StorageState=state;project.StorageFolders=folders.ToList();Write(list);
     }
     public bool SetRemoteDocumentState(Guid id,int count,bool pending)
     {

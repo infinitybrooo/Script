@@ -30,7 +30,7 @@ public partial class MainWindow
             var store=new ProtectedTokenStore(storage);await store.StoreAsync("session",new StudioSession(new string('a',64),DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),new("test","Ensayo","administrator"),false));
             handler.Body="{\"sub\":\"test\",\"displayName\":\"Ensayo\",\"role\":\"administrator\",\"foundersReady\":false}";
             Check(await account.Current(CancellationToken.None) is {Role:"administrator",FoundersReady:false}&&handler.Calls==1,"estado de identidad y fundadores procede del servidor");
-            handler.Status=HttpStatusCode.Unauthorized;var unauthorized=false;try{await account.Current(CancellationToken.None);}catch(IOException){unauthorized=true;}Check(unauthorized&&await store.GetAsync<StudioSession>("session")==null,"revocación del servidor elimina sesión local");
+            handler.Status=HttpStatusCode.Unauthorized;Check(await account.Current(CancellationToken.None)==null&&await store.GetAsync<StudioSession>("session")==null,"revocación del servidor elimina sesión local");
             handler.Calls=0;await store.StoreAsync("session",new StudioSession(new string('b',64),1,new("old","Caducada","reader"),false));var expired=new StudioAccount(storage,handler);Check(await expired.Current(CancellationToken.None)==null&&handler.Calls==0,"sesión caducada no se reutiliza");
             handler.Status=HttpStatusCode.OK;handler.Body="{\"updated\":true}";
             handler.Responses["/v1/me"]="{\"sub\":\"test\",\"displayName\":\"Administrador de ensayo\",\"role\":\"administrator\",\"foundersReady\":false}";
@@ -38,6 +38,7 @@ public partial class MainWindow
             handler.Responses["/v1/admin/invitations"]="[{\"email\":\"pending@example.test\",\"role\":\"editor\",\"status\":\"pending\",\"created_at\":1,\"expires_at\":1900000000}]";
             var projectId=Guid.Parse("99999999-9999-4999-8999-999999999999");
             handler.Responses["/v1/projects"]=JsonSerializer.Serialize(new[]{new {id=projectId.ToString(),name="Producción de ensayo",provider="Local"}});
+            handler.Responses["/v1/admin/projects"]=handler.Responses["/v1/projects"];
             handler.Responses["/v1/admin/permissions"]="[]";
             handler.Responses["/v1/admin/drive/status"]="{\"configured\":true,\"connected\":false,\"connection\":null}";
             await store.StoreAsync("session",new StudioSession(new string('c',64),DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds(),new("test","Ensayo","administrator"),false));
@@ -60,9 +61,9 @@ public partial class MainWindow
             wizard.Loaded+=async(_,_)=>{
                 try{
                     void Click(string label)=>Controls<Button>(wizard).First(b=>System.Windows.Automation.AutomationProperties.GetName(b)==label).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Controls<TextBox>(wizard).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Nombre del proyecto").Text="Producción de ensayo";Click("Elegir carpetas");Click("Atrás");Click("Elegir carpetas");
+                    Controls<TextBox>(wizard).Single(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Nombre del proyecto").Text="Producción: ensayo";Click("Elegir carpetas");Click("Atrás");Click("Elegir carpetas");
                     CaptureOther(wizard,Path.Combine(folder,"asistente-carpetas.png"));Click("Revisar estructura");await Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-                    Check(sentSpec is {Name:"Producción de ensayo",Mode:"new"}&&sentSpec.Folders.Count==5&&registered==null,"asistente conserva cinco destinos editables al volver atrás y revisa sin crear el proyecto");CaptureOther(wizard,Path.Combine(folder,"asistente-revision.png"));Click("Crear proyecto y carpetas");
+                    Check(sentSpec is {Name:"Producción: ensayo",RootName:"Producción - ensayo",Mode:"new"}&&sentSpec.Folders.Select(f=>f.Path).SequenceEqual(["01 Guiones","02 Personajes","03 Referencias","04 Exportaciones","05 Respaldos"])&&registered==null,"asistente conserva el nombre del proyecto, prepara una carpeta válida y revisa los cinco destinos sin crear archivos");CaptureOther(wizard,Path.Combine(folder,"asistente-revision.png"));Click("Crear proyecto y carpetas");
                 }catch(Exception ex){wizardError=ex;wizard.Close();}
             };var accepted=wizard.ShowDialog();if(wizardError!=null)throw wizardError;Check(accepted==true&&registered?.Id==sentSpec?.Id&&registered?.Drive_folder_id=="fixture-root","confirmación del asistente registra el mismo ProjectId y su carpeta sin crear identidades duplicadas");handler.Respond=null;
             handler.Respond=(route,body)=>{if(route=="/v1/admin/project-storage/preview"){sentSpec=JsonSerializer.Deserialize<StorageRequest>(body!,new JsonSerializerOptions {PropertyNameCaseInsensitive=true})!;return JsonSerializer.Serialize(new StoragePreview("existing-plan",sentSpec.Id,sentSpec.Name,"CHEATGUYS!",[new("","existing-root","CHEATGUYS!",true)]));}return null;};

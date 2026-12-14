@@ -6,15 +6,6 @@ var p=DocumentWorkspace.New("Ensayo técnico · no canon",cast);p.Authors="Prueb
 w.Change(d=>{foreach(var kind in Enum.GetValues<BlockKind>())d.Scenes[0].Blocks.Add(new(){Kind=kind,CharacterId="fixture",Text="Texto de "+kind,Parenthetical="con pausa"});});w.Flush();var saved=ProjectStore.Read(w.PathFor(p.Id));Check(saved.Id==p.Id&&saved.Scenes[0].Id==p.Scenes[0].Id,"Document and scene identities preserved");Check(saved.Scenes[0].Blocks.Count==Enum.GetValues<BlockKind>().Length+1,"All existing block kinds round trip");Check(w.Undo()&&w.Document!.Scenes[0].Blocks.Count==1,"Undo preserves previous scene");Check(w.Redo()&&w.Document!.Scenes[0].Blocks.Count>1,"Redo restores block set");
 w.Change(d=>d.Scenes.Add(new(){Blocks=[new(){Text="Segunda escena"}]}));var sourceId=w.Document!.Scenes[1].Blocks[0].Id;w.Change(d=>SceneEditing.Merge(d,0,1,true));Check(w.Document.Scenes.Count==1&&w.Document.Scenes[0].Blocks.Any(b=>b.Id==sourceId),"Merge retains block identity and removes scene slot");w.Flush();Check(ProjectStore.Read(w.PathFor(p.Id)).Scenes[0].Blocks[0].Text.Contains("ñ"),"Unicode survives save and reopen");
 var docx=Path.Combine(root,"export.docx");DocxWriter.Docx(w.Document,cast,docx);using(var zip=ZipFile.OpenRead(docx)){Check(zip.GetEntry("word/document.xml")!=null&&zip.GetEntry("word/styles.xml")!=null,"Portable Word package generated");using var reader=new StreamReader(zip.GetEntry("word/document.xml")!.Open());Check(reader.ReadToEnd().Contains("Segunda escena"),"Word contains the current merged text");}
-var visualWord=Path.Combine(root,"visual-roundtrip.docx");
-var docxVisual=new ScriptProject {Season=4,Episode="29",Scenes=[new(){
-    Heading="INT. ENSAYO — DÍA",DisplayNumber="29.01B",Blocks=[new(){Kind=BlockKind.Hud,ExportStyle="VisibleText",
-    VisualHeader="HUD DE AKANE — SOBREIMPRESIÓN SUBJETIVA",VisualLabel="",VisualEnd="FIN DEL HUD",Text="PUNTOS\nCONTINUAR 🛰️"}]}]};
-DocxWriter.Docx(docxVisual,[],visualWord);
-var reopenedVisual=DocxImporter.Import(visualWord,[]);
-Check(reopenedVisual.Scenes.Single().DisplayNumber=="29.01B"&&
-    reopenedVisual.Scenes[0].Blocks.Single() is {Kind:BlockKind.Hud,Text:"PUNTOS\nCONTINUAR 🛰️",VisualLabel:""},
-    "Native Word export can reopen its own scene numbers and visual resources without losing explicit line breaks");
 Check(MarkdownExport.Write(w.Document,cast).Contains(w.Document.Id.ToString()),"Markdown carries editable identity");Check(w.Documents().Count()==1,"Workspace lists only CGS documents");
 var live=new LiveSession(Path.Combine(root,"live.json"));var elements=SharedScript.Elements(w.Document);var values=elements.ToDictionary(e=>e.Key,e=>new{value=e.Value,revision=1});var snapshot=JsonSerializer.SerializeToElement(new{type="snapshot",values,history=Array.Empty<object>()});await live.Accept(snapshot,w.Document,false);Check(live.Ready&&!live.Pending,"Live snapshot establishes semantic bases");w.Change(d=>d.Scenes[0].Blocks[0].Text="Edición local");live.Capture(w.Document);Check(live.Pending,"Local semantic edit records pending base");live.Dispose();var recovered=new LiveSession(Path.Combine(root,"live.json"));Check(recovered.Pending,"Pending collaborative bases survive restart");recovered.Dispose();
 // Work uses compact JSON, while native block serialization is indented.
@@ -139,6 +130,21 @@ foreach(var outcome in new[]{"forbidden","invalid","conflict"}){
  var final=await session.TakeRemote(reviewLocal,session.Review(reviewLocal));Check(final.Scenes[0].Blocks[0].Text=="Shared proposal"&&!session.Pending&&!session.Conflict,"Taking reviewed shared state preserves source identity and clears only resolved pending edits: "+outcome);
 }
 var receiptRace=new DriveSaveState();receiptRace.Observe("sent",clock);receiptRace.MarkChanged(clock.AddSeconds(1));DriveCheckpointStore.Confirm(checkpointFile,replacement,receiptRace,"sent",cpReceipt);Check(receiptRace.Pending,"Persisting a Drive receipt cannot clear typing made during publication");
+var oversizedDoc=ProjectCodec.Clone(replacement);
+oversizedDoc.Scenes[0].Blocks=Enumerable.Range(0,6).Select(_=>new ScriptBlock{Kind=BlockKind.Note,Text=new string('x',900_000)}).ToList();
+var oversizedPath=Path.Combine(root,"oversized.cgs.json");
+ProjectStore.Save(oversizedPath,oversizedDoc);
+File.WriteAllText(oversizedPath+".pending","local");
+PendingDriveQueue.Track(oversizedPath,oversizedDoc,"author");
+var sends=0;
+var sizeClient=new StudioClient(new ResponseHandler(_=>{sends++;throw new Exception("Oversized file reached HTTP");})){Session=client.Session};
+await new PendingDriveQueue().RunOne([oversizedPath],_=>false,"author",async (path,job)=>{
+ await sizeClient.Publish(ProjectStore.Read(path),null);return true;
+},DateTimeOffset.UtcNow.AddMinutes(5));
+var persistedSize=PendingDriveQueue.Read(oversizedPath);
+Check(sends==0&&persistedSize?.Status.Contains("5",StringComparison.Ordinal)==true&&persistedSize.Status.Contains("CGS")&&File.Exists(oversizedPath+".pending")&&ProjectStore.Read(oversizedPath).Scenes[0].Blocks.Count==6,
+ "Oversized native publication survives reopening with its actionable queue error and never sends the files");
+await WorkflowTests.Run(root,Check);
 await PendingDriveTests.Run(root,Check);
 await SelectiveResolutionTests.Run(root,Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");

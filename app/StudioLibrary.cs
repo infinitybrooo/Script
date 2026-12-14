@@ -11,9 +11,9 @@ public partial class MainWindow
     internal IReadOnlyList<RecentScript> ExteriorRecent=>_preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList();
     internal StudioIdentity? ExteriorIdentity=>_profile;
     internal FrameworkElement ExteriorAvatar(int size){var view=(Border)Avatar(_profile,size);_ = LoadPhoto(_profile,view);return view;}
-    internal void ShowExteriorAdministration(string section)
+    internal void ShowExteriorAdministration(string section,bool createProject=false)
     {
-        var window=new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this,InitialSection=section};window.ShowDialog();
+        var window=new StudioAccountWindow(NativeAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this,InitialSection=section,CreateProjectOnLoad=createProject};window.ShowDialog();
         if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
         _ = ReconcileApiProduction();
     }
@@ -42,6 +42,7 @@ public partial class MainWindow
     {
         RequireStudioProject(notify:false);
         ProfileButton.Visibility=Visibility.Collapsed;
+        CollaborationBadge.Visibility=Visibility.Collapsed;
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
@@ -60,6 +61,7 @@ public partial class MainWindow
     }
     private void HideHome()
     {
+        if(_sessions.Count==0){ShowStudioHome();return;}
         if(_project.Identity?.ProjectId is Guid id&&!RequireStudioProject(id))return;
         ProfileButton.Visibility=Visibility.Visible;
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();
@@ -68,6 +70,7 @@ public partial class MainWindow
     private void ShowRecentDocuments()
     {
         ProfileButton.Visibility=Visibility.Collapsed;
+        CollaborationBadge.Visibility=Visibility.Collapsed;
         HomeSurface.Content=new RecentDocumentsView(
             _sessions.Where(s=>s.Path.Length>0&&CanShowRecent(s.Path)).Select(s=>new RecentScript(s.Path,s.Project.Title,s.Project.Scenes.Count,DateTimeOffset.Now)).ToList(),
             _preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList(),_preferences.WorkFolder,path=>OpenProject(path),()=>New_Click(this,new()),
@@ -94,7 +97,7 @@ public partial class MainWindow
     }
     Action<Character>? CharacterEditor(StudioProject project)
     {
-        if(project.DriveFolderId==null)return c=>Catalog.SaveCharacter(project.ProjectId,c);
+        if(!project.StudioRegistered&&project.DriveFolderId==null)return c=>Catalog.SaveCharacter(project.ProjectId,c);
         if(_profile?.Role!="administrator"&&_studioRoles.GetValueOrDefault(project.ProjectId)!="editor")return null;
         return c=>{
             var basis=project.CharacterRevisions.GetValueOrDefault(c.Id);

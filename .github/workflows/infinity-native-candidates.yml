@@ -1,0 +1,86 @@
+name: Compilar candidatos OTA
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'ota-build-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infinity-native-candidates-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Pruebas y paquete Windows x64
+        shell: pwsh
+        run: |
+          dotnet run --project app/Tests/CheatGuys.Script.Tests.csproj -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project app/Client.Tests/InfinityScript.Client.Tests.csproj -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version=(Select-Xml -Path app/CheatGuys.Script.csproj -XPath '/Project/PropertyGroup/Version').Node.InnerText
+          $iscc=(Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (!$iscc) { $iscc=Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6/ISCC.exe' }
+          if (!(Test-Path -LiteralPath $iscc)) { throw 'Inno Setup 6 no está disponible en el runner.' }
+          $out=Join-Path $env:RUNNER_TEMP 'windows-ota'
+          ./tools/Build-WindowsOta.ps1 -Version $version -OutputRoot $out -DotnetPath (Get-Command dotnet).Source -InnoCompiler $iscc
+          $file=Get-Item -LiteralPath (Join-Path $out "Installer/Infinity-Brothers-Script-Editor-$version-Setup.exe")
+          if ($file.VersionInfo.ProductVersion -notlike "$version*") { throw 'Versión de instalador incorrecta.' }
+          "$((Get-FileHash $file.FullName).Hash.ToLowerInvariant())  $($file.Name)" |
+            Set-Content -LiteralPath (Join-Path $file.DirectoryName 'SHA256SUMS.txt') -Encoding utf8NoBOM
+          $env:GITHUB_SHA | Set-Content -LiteralPath (Join-Path $file.DirectoryName 'SOURCE-COMMIT.txt')
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: windows-x64-candidato-${{ github.sha }}
+          path: ${{ runner.temp }}/windows-ota/Installer/
+          if-no-files-found: error
+          retention-days: 3
+
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - name: Paquete Android para firma local
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          dotnet workload install maui-android
+          dotnet publish app/Mobile/InfinityScript.Mobile.csproj -c Release -p:AndroidKeyStore=false -o "$RUNNER_TEMP/android-build"
+          out="$RUNNER_TEMP/android-ota"
+          mkdir -p "$out"
+          cp "$RUNNER_TEMP/android-build/studio.infinitybrothers.script.apk" "$out/Infinity-Script-Android-para-firma.apk"
+          cd "$out"
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging Infinity-Script-Android-para-firma.apk > APK-INFO.txt
+          grep -F "package: name='studio.infinitybrothers.script'" APK-INFO.txt
+          grep '^native-code:' APK-INFO.txt | grep "'arm64-v8a'" | grep "'x86_64'"
+          sha256sum Infinity-Script-Android-para-firma.apk > SHA256SUMS.txt
+          printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: android-candidato-para-firma-${{ github.sha }}
+          path: ${{ runner.temp }}/android-ota/
+          if-no-files-found: error
+          retention-days: 3

@@ -24,6 +24,22 @@ public partial class WorkbenchPage
   try{await api.Logout(timeout.Token);}catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException){}
   finally{api.Session=null;SessionEnded();}
  }
+ async Task NewChapterSettings()
+ {
+  var page=OutsidePage("Etapa de capítulos nuevos");
+  var body=Stack(OutsideText("Elige una producción",20,false,true));body.Padding=20;
+  foreach(var project in await api.Projects()){
+   body.Add(OutsideButton(project.Name,async()=>{
+    var current=await api.NewChapterPolicy(project.Id);
+    var action=current.NewDocuments?"Desactivar":"Activar";
+    var choice=await AskChoice(project.Name+" · Borrador automático "+(current.NewDocuments?"activado":"desactivado"),"Cancelar",null,action);
+    if(choice!=action)return;
+    var updated=await api.SetNewChapterPolicy(project.Id,!current.NewDocuments);
+    await Notice(project.Name,updated.NewDocuments?"Los próximos capítulos empezarán en Borrador.":"Los próximos capítulos tendrán incorporación manual.","Aceptar");
+   }));
+  }
+  page.Body=Scroll(body);await Navigation.PushAsync(page);
+ }
  async Task Account()
  {
   if(accountPage!=null&&Navigation.NavigationStack.Contains(accountPage)){refreshAccountPage?.Invoke();return;}
@@ -40,7 +56,11 @@ public partial class WorkbenchPage
     hero.Add(Stack(OutsideAccountText(profile.DisplayName,22,bold:true),OutsideAccountText(string.IsNullOrWhiteSpace(profile.Job_title)?"Equipo del estudio":profile.Job_title,13,Muted),OutsideAccountText(EpisodeLibrary.Role(profile.Role),12,Accent,true)),1,0);body.Add(hero);
     var permissions=Stack(OutsideAccountText("Acceso al estudio",16,bold:true));foreach(var permission in profile.Permissions??[])permissions.Add(OutsideAccountText("✓  "+permission,14,Muted));body.Add(OutsideCard(permissions));
     body.Add(OutsideAccountButton("Abrir producciones",StudioProjects,true));
-    if(profile.Role=="administrator")body.Add(OutsideButton("Drive del estudio",StudioDrive,"cloud"));
+    if(profile.Role=="administrator"){
+     body.Add(OutsideButton("Administración del estudio",async()=>{await Browser.OpenAsync(new Uri(StudioClient.Endpoint,"admin"),BrowserLaunchMode.External);},"cloud"));
+     body.Add(OutsideButton("Drive del estudio",StudioDrive,"cloud"));
+     body.Add(OutsideButton("Etapa de capítulos nuevos",NewChapterSettings,"edit"));
+    }
     body.Add(OutsideAccountButton("Editar mi cargo",async()=>{var title=await AskText("Cargo en el estudio","No cambia tus permisos.","Guardar","Cancelar",initialValue:profile?.Job_title??"",maxLength:100);if(title!=null){profile=await api.UpdateJobTitle(title);Render();}}));
    }else{
     body.Add(OutsideAccountText(needsLogin?"Volvamos al estudio.":"Tu estudio, contigo.",28,bold:true));

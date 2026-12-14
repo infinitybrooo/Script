@@ -55,7 +55,7 @@ public partial class MainWindow
                     Label(b,BlockPresentation.Label(b,_characters));
                     if(b.Cue.Length>0)doc.Blocks.Add(MakeParagraph(b.Id,"cue",b.Cue));
                 }
-                var style=b.Kind switch {BlockKind.Dialogue=>"Dialogue",BlockKind.Transition=>"Transition",BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera=>"ScreenHeader",BlockKind.Note=>"Note",BlockKind.Imported=>b.ExportStyle,_=>"Action"};
+                var style=b.Kind switch {BlockKind.Dialogue=>"Dialogue",BlockKind.Transition=>"Transition",BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera or BlockKind.SecondaryHeading or BlockKind.Intercut or BlockKind.Montage or BlockKind.Flashback or BlockKind.ReturnToPresent or BlockKind.InsertShot=>"ScreenHeader",BlockKind.Note=>"Note",BlockKind.Imported=>b.ExportStyle,_=>"Action"};
                 var body=MakeParagraph(b.Id,"text",b.Text,style);if(BlockPresentation.Resource(b.Kind)){body.Background=ExteriorUi.Brush("#211D2B");body.BorderBrush=ExteriorUi.Brush("Accent");body.BorderThickness=new Thickness(3,0,0,0);body.Padding=new Thickness(12,8,12,8);}if(b.Kind==BlockKind.Imported&&b.ExportStyle=="Action")Label(b,"SIN CLASIFICAR");doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
 
             }
@@ -65,7 +65,7 @@ public partial class MainWindow
     }
     private void Continuous_TextChanged(object sender,TextChangedEventArgs e)
     {
-        if(_documentRendering||_rendering||_baseCharacters==null)return;
+        if(_documentRendering||_rendering||_baseCharacters==null||!CanWriteDocument())return;
         var old=ActiveScene.Blocks.ToDictionary(b=>b.Id);var next=new List<ScriptBlock>();var updates=new List<Action>();var seenFields=new HashSet<(Guid,string)>();
         foreach(var p in ScriptEditor.Document.Blocks.OfType<Paragraph>().ToList())
         {

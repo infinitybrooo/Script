@@ -1,0 +1,31 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using CheatGuys.Script.Core;
+namespace CheatGuys.Script;
+public partial class MainWindow
+{
+ bool _workflowTestPolicy;
+ internal bool CanWriteDocument(DocumentSession? target=null){var session=target??_session;if(_verificationMode&&!_workflowTestPolicy)return true;if(session.Project.Identity?.ProjectId==null)return true;return _profile!=null&&session.Workflow?.Capabilities.Edit==true&&session.WorkflowOwner==_profile.Sub;}
+ void StoreWorkflow(DocumentSession session,WorkflowSnapshot state){session.Workflow=state;session.WorkflowOwner=_profile?.Sub;if(session.Project.Identity?.ProjectId is Guid project&&session.WorkflowOwner is string sub&&!_verificationMode&&session.Path.Length>0)WorkflowCache.Save(session.Path+".workflow.json",sub,project,session.Project.Id,state);if(session==_session)ApplyWorkflowEditorState();}
+ async Task RefreshWorkflow(DocumentSession session){if(session.Project.Identity?.ProjectId is not Guid project)return;if(_profile==null)await RefreshProfile();if(_profile==null)return;var owner=_profile.Sub;
+  if(session.Workflow==null||session.WorkflowOwner!=owner)session.Workflow=WorkflowCache.Read(session.Path+".workflow.json",owner,project,session.Project.Id);session.WorkflowOwner=owner;ApplyWorkflowEditorState();
+  try{var state=await NativeAccount.Workflow(project,session.Project.Id);if(_profile?.Sub==owner)StoreWorkflow(session,state);}catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException){if(session==_session&&WorkflowBadge!=null)WorkflowBadge.ToolTip=ex.Message+" · La copia local se conserva.";}
+ }
+ void ApplyWorkflowEditorState(){if(ScriptEditor==null||TitleInput==null)return;var edit=CanWriteDocument();ScriptEditor.IsReadOnly=!edit;HeadingInput.IsReadOnly=!edit;TitleInput.IsReadOnly=!edit;EpisodeInput.IsReadOnly=!edit;TypePicker.IsEnabled=CharacterPicker.IsEnabled=ModePicker.IsEnabled=SeasonPicker.IsEnabled=edit;foreach(var box in _blockInputs.Values)box.IsReadOnly=!edit;
+  if(WorkflowBadge!=null){WorkflowBadge.Content=_project.Identity?.ProjectId==null?"Documento local":(_session.Workflow?.Workflow?.Label??"Consultando etapa")+" · "+(_session.Workflow?.AccessLabel??"Solo lectura");WorkflowBadge.ToolTip="Etapa, permisos y solicitudes de este capítulo";}
+ }
+ void OpenProductionDownload(){if(_profile==null||_project.Identity?.ProjectId is not Guid project)return;var row=new WorkflowChapter(project.ToString(),Catalog.Project(project).Name,_project.Id.ToString(),_project.Title,_project.Season,_project.Episode,_session.Workflow?.Workflow?.Stage,_session.Workflow?.Version??0,_session.Workflow?.Revision??0,_session.Workflow?.Hash??"",_session.Workflow?.Workflow?.Editors.ToArray()??[]);new ProductionDownloadWindow(new DesktopWorkflowService(NativeAccount,_profile.Sub),row){Owner=this}.Show();}
+ void WorkflowBadge_Click(object sender,RoutedEventArgs e){if(_project.Identity?.ProjectId==null){ShowProduction();return;}OpenWorkflowDetail(_session);}
+ internal async void ShowProduction(){try{await RefreshProfile();if(_profile==null){ShowExteriorAccount();return;}var window=new ProductionWindow(new DesktopWorkflowService(NativeAccount,_profile.Sub),OpenWorkflowChapter){Owner=this};window.Show();}catch(Exception ex){Error(ex.Message);}}
+ async void OpenWorkflowDetail(DocumentSession session){try{await RefreshWorkflow(session);if(_profile==null)return;var project=session.Project.Identity!.ProjectId!.Value;var row=new WorkflowChapter(project.ToString(),Catalog.Project(project).Name,session.Project.Id.ToString(),session.Project.Title,session.Project.Season,session.Project.Episode,session.Workflow?.Workflow?.Stage,session.Workflow?.Version??0,session.Workflow?.Revision??0,session.Workflow?.Hash??"",session.Workflow?.Workflow?.Editors.ToArray()??[]);var dialog=new WorkflowDetailWindow(new DesktopWorkflowService(NativeAccount,_profile.Sub),row,OpenWorkflowChapter){Owner=this};dialog.Show();await dialog.Reload();dialog.Closed+=async(_,_)=>await RefreshWorkflow(session);}catch(Exception ex){Error(ex.Message);}}
+ internal async void OpenWorkflowChapter(WorkflowChapter row)=>await OpenWorkflowChapterForReview(row,null);
+ internal async Task OpenWorkflowChapterForReview(WorkflowChapter row,DeliveryFinding? finding){try{var entry=Catalog.Project(Guid.Parse(row.ProjectId)).Documents.FirstOrDefault(d=>d.DocumentId.ToString()==row.DocumentId);if(entry!=null&&File.Exists(entry.Location)){if(OpenProject(entry.Location)){HideHome();await RefreshWorkflow(_session);if(finding!=null&&_session.Project.Id.ToString()==row.DocumentId){Activate();GoToDeliveryFinding(finding);}}return;}await ReconcileApiProduction();entry=Catalog.Project(Guid.Parse(row.ProjectId)).Documents.FirstOrDefault(d=>d.DocumentId.ToString()==row.DocumentId);if(entry!=null&&File.Exists(entry.Location)){if(OpenProject(entry.Location)){HideHome();await RefreshWorkflow(_session);if(finding!=null&&_session.Project.Id.ToString()==row.DocumentId){Activate();GoToDeliveryFinding(finding);}}return;}Error("El capítulo todavía no tiene una pareja publicada. Conserva su identidad y reintenta el guardado desde la copia de origen.");}catch(Exception ex){Error(ex.Message);}}
+ void PinWorkflowProposal(LiveDocument link){if(link.ProposalCaptured)return;link.ProposalCaptured=true;link.ProposalWorkflowVersion=link.Session.Workflow?.Version;link.ProposalOwner=_profile?.Sub;}
+ void AdoptWorkflowProposal(LiveDocument link){link.ProposalCaptured=true;link.ProposalWorkflowVersion=link.Session.Workflow?.Version;link.ProposalOwner=_profile?.Sub;}
+ void ReceiveWorkflowState(LiveDocument link,JsonElement message){if(!message.TryGetProperty("workflow",out _))return;var role=link.Session.Workflow?.EffectiveRole??(_profile?.Role=="administrator"?"administrator":"reader");var state=WorkflowSnapshot.FromMessage(message,role,_profile?.Sub??"",link.Session.Workflow?.Hash);
+  if(link.ProposalCaptured&&(link.Pending!=null||link.Bases.Count>0)&&link.ProposalWorkflowVersion!=state.Version){link.Rejection=WorkflowMessages.Describe("workflow_changed");link.Status=link.Rejection;SaveSession(link.Session);PersistLive(link);}
+  StoreWorkflow(link.Session,state);
+ }
+}

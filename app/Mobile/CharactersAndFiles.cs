@@ -5,8 +5,15 @@ using Character=CheatGuys.Script.Core.Character;
 namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {
+ List<Character> DisplayCast=>CharacterReferences.Merge(Doc.Characters,Doc.Identity?.ProjectId==null||Doc.Identity.ProjectId==Guid.Parse("c4ea7001-11f1-4111-8111-000000000001")?catalog:[]);
+ void ChangeCharacter(Character character,Action<Character> edit)=>Changed(document=>{
+  // Materialize the display projection only on an explicit edit, inside the undo checkpoint.
+  var index=document.Characters.FindIndex(item=>item.Id==character.Id);edit(character);
+  if(index<0)document.Characters.Add(character);else document.Characters[index]=character;
+ });
  async Task Characters()=>await ExteriorCharacters();
  async Task Dossier(Character c){
+  c=DisplayCast.FirstOrDefault(item=>item.Id==c.Id)??c;
   var page=Sheet("Ficha de personaje");var body=new VerticalStackLayout{Spacing=16,Padding=20};var section="En escena";
   void Render(){
    body.Clear();var hero=new Grid{ColumnDefinitions={new(new GridLength(64)),new(GridLength.Star)},ColumnSpacing=14};
@@ -16,11 +23,11 @@ public partial class WorkbenchPage
    var scenes=CharacterDossier.Scenes(Doc,c.Id);var speeches=Doc.Scenes.SelectMany(s=>s.Blocks).Count(b=>b.Kind==BlockKind.Dialogue&&b.CharacterId==c.Id);body.Add(Text($"{speeches} parlamentos · {scenes.Count} escenas",12,Muted));
    var tabs=new HorizontalStackLayout{Spacing=6};foreach(var label in new[]{"En escena","Historia","Datos"}){var tab=Button(label,()=>{section=label;Render();return Task.CompletedTask;},section==label);tab.FontSize=12;tabs.Add(tab);}body.Add(new ScrollView{Content=tabs,Orientation=ScrollOrientation.Horizontal,HorizontalScrollBarVisibility=ScrollBarVisibility.Never});
    if(section=="Datos"){
-    if(CanEdit){body.Add(Button("Imagen y color RGB",async()=>{await CharacterAppearance(c);Render();},true));body.Add(Button("Editar identificación",async()=>{var full=await AskText("Nombre completo","Identificación","Guardar","Cancelar",initialValue:c.FullName,maxLength:150);if(string.IsNullOrWhiteSpace(full))return;var name=await AskText("Nombre de diálogo","Nombre de los parlamentos","Guardar","Cancelar",initialValue:c.Name,maxLength:80);if(string.IsNullOrWhiteSpace(name))return;var hierarchy=await AskChoice("Tipo de personaje","Conservar",null,"Protagonista","Principal","Secundario","Antagonista","Recurrente","Terciario");Changed(_=>{c.FullName=full;c.Name=name;if(hierarchy!=null&&hierarchy!="Conservar")c.ProfileFields["hierarchy"]=hierarchy;});Render();}));body.Add(Button(c.Favorite?"Quitar de favoritos":"Marcar favorito",()=>{Changed(_=>c.Favorite=!c.Favorite);Render();return Task.CompletedTask;}));}
+    if(CanEdit){body.Add(Button("Imagen y color RGB",async()=>{await CharacterAppearance(c);Render();},true));body.Add(Button("Editar identificación",async()=>{var full=await AskText("Nombre completo","Identificación","Guardar","Cancelar",initialValue:c.FullName,maxLength:150);if(string.IsNullOrWhiteSpace(full))return;var name=await AskText("Nombre de diálogo","Nombre de los parlamentos","Guardar","Cancelar",initialValue:c.Name,maxLength:80);if(string.IsNullOrWhiteSpace(name))return;var hierarchy=await AskChoice("Tipo de personaje","Conservar",null,"Protagonista","Principal","Secundario","Antagonista","Recurrente","Terciario");ChangeCharacter(c,c=>{c.FullName=full;c.Name=name;if(hierarchy!=null&&hierarchy!="Conservar")c.ProfileFields["hierarchy"]=hierarchy;});Render();}));body.Add(Button(c.Favorite?"Quitar de favoritos":"Marcar favorito",()=>{ChangeCharacter(c,c=>c.Favorite=!c.Favorite);Render();return Task.CompletedTask;}));}
     body.Add(Text("Color de diálogo: "+c.AccentColor,14,Color.FromArgb(c.AccentColor)));if(Uri.TryCreate(c.SourceUrl,UriKind.Absolute,out var uri)&&uri.Scheme=="https")body.Add(Button("Consultar fuente de producción",()=>Browser.OpenAsync(uri,BrowserLaunchMode.SystemPreferred)));
    }
    var fields=section=="En escena"?new[]{"voice","personality","acting"}:section=="Historia"?new[]{"motivation","vulnerability","limits","humor","relationships","continuity"}:new[]{"appearance","notes"};
-   foreach(var key in fields){var field=CharacterDossier.Field(c,key,Doc.Season);var card=Stack(Text(field.Title,18,Accent,true),Text(field.Origin,10,Muted),Text(string.IsNullOrWhiteSpace(field.Text)?"Sin datos documentados.":field.Text,15));if(CanEdit)card.Add(Button("Editar",async()=>{await EditLong(field.Title,field.Text,text=>Changed(_=>{if(key=="notes")c.Notes=text;else c.ProfileFields[key]=text;}));Render();}));body.Add(Panel(card));}
+   foreach(var key in fields){var field=CharacterDossier.Field(c,key,Doc.Season);var card=Stack(Text(field.Title,18,Accent,true),Text(field.Origin,10,Muted),Text(string.IsNullOrWhiteSpace(field.Text)?"Sin datos documentados.":field.Text,15));if(CanEdit)card.Add(Button("Editar",async()=>{await EditLong(field.Title,field.Text,text=>ChangeCharacter(c,c=>{if(key=="notes")c.Notes=text;else c.ProfileFields[key]=text;}));Render();}));body.Add(Panel(card));}
   }
   Render();page.Appearing+=(_,_)=>Render();page.Body=Scroll(body);await Navigation.PushAsync(page);
  }

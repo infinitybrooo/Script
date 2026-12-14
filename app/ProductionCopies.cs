@@ -24,7 +24,7 @@ public partial class MainWindow
     bool SaveProductionCopy(DocumentSession session,bool deferApi=false)
     {
         closingDrive.Add(session.Project.Id);try{
-            WaitForAutomaticDrive(session);
+            WaitForAutomaticDrive(session);if(session.Project.Identity?.ProjectId!=null&&File.Exists(session.Path+".api.json")&&!DriveState(session).Pending)return true;
             var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;
             if(!(deferApi&&settings?.Mode=="api")&&!EnsureLiveConfirmed(session))return false;
             if(settings==null)return true;
@@ -35,7 +35,7 @@ public partial class MainWindow
             var editable=Path.Combine(target.Path,stem+".cgs.json");
             if(!Path.GetFullPath(editable).Equals(Path.GetFullPath(session.Path),StringComparison.OrdinalIgnoreCase)){
                 if(File.Exists(editable))throw new IOException("Ya existe otra copia de destino. Abre el guion desde su carpeta de producción.");
-                ProjectStore.Save(editable,session.Project);foreach(var suffix in new[]{".api.json",".live.json",".pending",".conflict",".drive.json",".queue.json"})if(File.Exists(session.Path+suffix))File.Copy(session.Path+suffix,editable+suffix,false);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
+                ProjectStore.Save(editable,session.Project);foreach(var suffix in new[]{".api.json",".live.json",".pending",".conflict",".drive.json",".queue.json",".workflow.json"})if(File.Exists(session.Path+suffix))File.Copy(session.Path+suffix,editable+suffix,false);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
             }
             var word=Path.Combine(target.Path,stem+".docx");var temporary=word+".tmp";
             var cast=session.Project.Characters.Concat(Catalog.Project(settings.ProjectId).Characters).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
