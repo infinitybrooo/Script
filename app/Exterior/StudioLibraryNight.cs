@@ -25,7 +25,10 @@ internal sealed partial class StudioLibraryView
     {
         _notice.Text=(_owner as MainWindow)?.ProductionStatus.Replace("Drive API","Drive")??"Biblioteca local";
         if(!catalogChanged)return;
-        if(_state.Project is Guid id)NightLibrary(id,false,background:true);
+        if(_state.Project is Guid id){
+            if(_owner is MainWindow main&&!main.CanShowStudioProject(id))Projects(false);
+            else NightLibrary(id,false,background:true);
+        }
         else if(_search.Visibility==Visibility.Visible)Projects(false);
     }
 

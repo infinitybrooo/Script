@@ -74,6 +74,16 @@ public partial class MainWindow
         _apiNotice="Consultando el catálogo del estudio…";
         try{
             var authorized=await account.Projects(timeout.Token);
+            if(owner!=_profile?.Sub)return;
+            if(owner!=null){
+                var readable=authorized.Where(p=>Guid.TryParse(p.Id,out _)).ToDictionary(p=>Guid.Parse(p.Id));
+                changed=!studioReadable.SetEquals(readable.Keys);
+                studioReadable.Clear();_studioRoles.Clear();
+                foreach(var (id,remote) in readable){
+                    studioReadable.Add(id);
+                    if(remote.Effective_role!=null)_studioRoles[id]=remote.Effective_role;
+                }
+            }
             foreach(var remote in authorized){
                 if(owner!=_profile?.Sub)break;
                 var id=Guid.Parse(remote.Id);
