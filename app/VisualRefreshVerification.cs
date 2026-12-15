@@ -61,6 +61,27 @@ public partial class MainWindow
             _nativeAccountOverride = new StudioAccount(identity,new AccessFixture(production.ProjectId,chapters:production.Documents.Select(d=>new WorkflowChapter(production.ProjectId.ToString(),production.Name,d.DocumentId.ToString(),d.Title,d.Season??1,d.Episode,"draft",1,1,"",[])).ToArray()));
             _apiAccountOverride = _nativeAccountOverride;
             Check(RequireStudioProject(production.ProjectId,false),"Fixture production is authorized without a real account");
+            production.StudioRegistered=true;
+            production.RemoteDocumentCount=production.Documents.Count;
+            production.RemoteCharactersLoaded=true;
+            var firstSync=production.Documents[0];
+            File.WriteAllText(firstSync.Location+".conflict","fixture");
+            LocalStateFile.Write(firstSync.Location+".api.json",new ApiDocument(production.ProjectId.ToString(),firstSync.DocumentId.ToString(),
+                new string('a',64),"cgs","word",firstSync.Title,1,DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
+            var sync=BuildSyncWindow();
+            try{
+                sync.Show();await Frame();Capture(sync,"sync-normal");
+                Check(Children<Button>(sync).Any(b=>AutomationProperties.GetName(b)=="Comparar con Drive"),"Conflict without pending marker offers comparison");
+                Check(Children<TextBlock>(sync).Any(t=>t.Text.Contains("CGS y Word")&&t.Text.Contains("sin comprobación en vivo")),"Historical pair does not imply live confirmation");
+                sync.Width=470;sync.Height=560;await Frame();Capture(sync,"sync-compact");
+                Check(Children<Button>(sync).Count(b=>AutomationProperties.GetName(b)=="Copiar diagnóstico")==10,"Diagnostic rows are paged");
+            }finally{
+                sync.Close();
+                File.Delete(firstSync.Location+".conflict");File.Delete(firstSync.Location+".api.json");
+                production.StudioRegistered=false;production.RemoteDocumentCount=null;production.RemoteCharactersLoaded=false;
+                File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
+            }
             ExteriorNavigation.Project=null; ExteriorNavigation.Search=""; ExteriorNavigation.ProjectSearch=""; ExteriorNavigation.Category=null; ExteriorNavigation.Tab="Guiones";
             Width=1440;Height=920;ShowStudioHome();await Frame();Capture(this,"01-inicio");
             var library=(StudioLibraryView)HomeSurface.Content;library.Library(production.ProjectId);await Frame();Capture(this,"02-guiones");

@@ -10,9 +10,23 @@ public partial class WorkbenchPage
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
+        if(scenario=="sync-panel"){
+            Home();
+            var page=OutsidePage("Sincronización");
+            var body=new VerticalStackLayout{Spacing=16,Padding=20};
+            body.Add(OutsideText("Producción de ensayo",20,false,true));
+            body.Add(OutsideText(SyncDiagnostics.Catalog(2,false,null),14,true));
+            var now=DateTimeOffset.Now;
+            var state=new SyncDiagnostics(DeviceSync.Saved,StudioSync.Offline,DriveSync.Pending,now,now.AddHours(-1),true,true,2,now.AddMinutes(1));
+            body.Add(OutsideCard(SyncCard("Capítulo 1 · Ensayo",state,now)));
+            body.Add(OutsideCard(SyncCard("Capítulo 2 · Ensayo",state with{Studio=StudioSync.Confirmed,Drive=DriveSync.Pair,RetryAt=null},now)));
+            page.Body=Scroll(body);
+            await Navigation.PushAsync(page);
+            return true;
+        }
         if(scenario.StartsWith("workflow-",StringComparison.Ordinal)){
             var fixtureService=new InfinityScript.Verification.WorkflowFixtureService();workflowServiceOverride=fixtureService;
             var rows=await fixtureService.Production();var row=rows[0];fixtureService.Role="editor";var basis=await fixtureService.Workflow(row.ProjectId,row.DocumentId);await fixtureService.ChangeWorkflow(row.ProjectId,row.DocumentId,"request",WorkflowMutation.Create(basis,"review",reason:"Revisar continuidad y diálogos antes de avanzar."));fixtureService.Role="administrator";

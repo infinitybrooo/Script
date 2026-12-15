@@ -9,7 +9,7 @@ public sealed class ProductionLibraryCache(string root)
     sealed record Receipt(string RemoteHash,string LocalHash,bool HasWord);
 
     string Folder(Guid project)=>Path.Combine(root,project.ToString());
-    string FileFor(Guid project,Guid document)=>Path.Combine(Folder(project),document+".cgs.json");
+    internal string FileFor(Guid project,Guid document)=>Path.Combine(Folder(project),document+".cgs.json");
     string Index(Guid project)=>Path.Combine(Folder(project),"inventory.json");
     public Inventory? Read(Guid project)=>LocalStateFile.Read<Inventory>(Index(project));
     static string FileHash(string path)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
