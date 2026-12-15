@@ -45,8 +45,15 @@ export function compareCatalog(before, after) {
 }
 
 const catalogChanged = changes => Object.values(changes).some(names => names.length > 0);
-const discoveryMatches = (current, expected) =>
-  current.version === expected.version && !catalogChanged(compareCatalog(current, expected));
+export function compareDiscovery(current, expected) {
+  const changes = compareCatalog(current, expected);
+  return {
+    status: current.version === expected.version && !catalogChanged(changes) ? 'match' : 'different',
+    activeVersion: current.version,
+    expectedVersion: expected.version,
+    changes
+  };
+}
 
 function activeVersion(deployment) {
   const [route] = deployment?.versions ?? [];
@@ -67,7 +74,7 @@ function equivalentResources(previous, candidate) {
 async function verifyCatalog(target, discover, attempts, pause) {
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
-      if (discoveryMatches(await discover(), target)) return;
+      if (compareDiscovery(await discover(), target).status === 'match') return;
     } catch {
       // A newly promoted version can take time to propagate.
     }
@@ -237,10 +244,19 @@ function describeChanges(changes) {
   ];
 }
 
-async function main(mode) {
+async function main(mode, args) {
+  if (mode === 'check') {
+    if (args.length !== 1) throw new Error('Usa check <mcp-discovery.json generado por la integración local>.');
+    const expected = JSON.parse(await readFile(args[0], 'utf8'));
+    const result = compareDiscovery(await discoverProduction(), expected);
+    console.log(JSON.stringify(result, null, 2));
+    process.exitCode = result.status === 'match' ? 0 : 2;
+    return;
+  }
+  if (args.length) throw new Error('preview y publish usan el artefacto del workflow.');
   const {RUNNER_TEMP: temp, CLOUDFLARE_ACCOUNT_ID: account, CLOUDFLARE_API_TOKEN: token,
     GITHUB_SHA: commit, GITHUB_REF: ref, GITHUB_EVENT_NAME: event} = process.env;
-  if (!temp || !['preview', 'publish'].includes(mode)) throw new Error('Usa preview o publish con RUNNER_TEMP.');
+  if (!temp || !['preview', 'publish'].includes(mode)) throw new Error('Usa check <mcp-discovery.json>, o preview y publish con RUNNER_TEMP.');
   const expected = JSON.parse(await readFile(join(temp, 'infinity-release-tests', 'mcp-discovery.json'), 'utf8'));
   if (mode === 'preview') {
     const before = await discoverProduction();
@@ -261,7 +277,7 @@ async function main(mode) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main(process.argv[2]).catch(error => {
+  main(process.argv[2], process.argv.slice(3)).catch(error => {
     console.error(error.message);
     if (error.cause?.message) console.error(error.cause.message);
     process.exitCode = 1;

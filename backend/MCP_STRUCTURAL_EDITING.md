@@ -103,6 +103,18 @@ Ejecuta `npm ci`, `npm run types`, `npm run check`, `npm test` y `npm run test:i
 
 Integra el cambio con la fuente exacta del Worker desplegado y verifica un entorno aislado antes de publicar. Después, refresca y publica el catálogo de acciones de Infinity Script en el cliente MCP. Actualiza también Windows y Android para que entiendan los atributos nuevos y el catálogo colaborativo. Las sesiones anteriores conservan la lectura de los campos que ya conocen. El servidor rechaza escrituras antiguas que quitarían atributos estructurales, y una publicación de un documento con un parche estructural exige fingerprint colaborativo.
 
+### Verificación local del catálogo y del paquete
+
+Ejecuta desde `backend/`. El ensayo local genera el catálogo con workerd y Drive simulado. Usa una carpeta nueva para el paquete.
+
+```sh
+npm run test:integration -- ./artifacts/mcp-check mcp
+node scripts/deploy-mcp.mjs check ./artifacts/mcp-check/mcp-discovery.json
+node scripts/package-mcp-release.mjs --candidate ./artifacts/mcp-check/mcp-discovery.json ./artifacts/mcp-candidate
+```
+
+La comprobación consulta `initialize` y `tools/list`, muestra las versiones y señala las herramientas agregadas, retiradas o modificadas. El código de salida es **0** si coinciden, **2** si hay diferencias y **1** si la comprobación falla. El paquete local contiene la skill, la referencia probada, las notas y los SHA-256. Las consultas remotas de estos dos comandos se limitan al descubrimiento público y funcionan sin credenciales de despliegue.
+
 ### Despliegue desde GitHub Actions
 
 El workflow **Deploy Infinity Script MCP** se ejecuta desde **Actions → Run workflow**. La opción **Publish to the studio Worker** viene desactivada. En ese modo ejecuta las pruebas aisladas, compila el Worker y compara el catálogo candidato con el catálogo activo. También ensaya estos pasos en los PR que afectan al backend o al workflow.

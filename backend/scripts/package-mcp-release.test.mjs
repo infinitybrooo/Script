@@ -53,3 +53,10 @@ test('distinguishes historical changes from whether the active catalog needs a r
   assert.match(notes, /no requiere refrescar las acciones/);
   assert.doesNotMatch(notes, /un administrador debe revisar/);
 });
+
+test('labels the local candidate and reports the version it was compared against', () => {
+  const notes = strFromU8(makePackage({...options, candidate: true})['NOTAS.md']);
+  assert.match(notes, /Paquete de ensayo local/);
+  assert.match(notes, /Versión activa al empaquetar · 1\.8\.0/);
+  assert.doesNotMatch(strFromU8(makePackage(options)['NOTAS.md']), /Paquete de ensayo local/);
+});

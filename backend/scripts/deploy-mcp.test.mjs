@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {compareCatalog, publishRelease} from './deploy-mcp.mjs';
+import {compareCatalog, compareDiscovery, publishRelease} from './deploy-mcp.mjs';
 
 const tool = (name, properties = {}) => ({name, inputSchema: {type: 'object', properties}});
 const before = {version: '1.8.0', tools: [tool('read'), tool('edit'), tool('old')]};
@@ -33,6 +33,18 @@ test('compares tools by name and schema independently of object key order', () =
   assert.deepEqual(compareCatalog(before, expected), {added: ['preview'], removed: ['old'], updated: ['edit']});
   const reversed = {...expected, tools: expected.tools.toReversed().map(({name, inputSchema}) => ({inputSchema, name}))};
   assert.deepEqual(compareCatalog(expected, reversed), {added: [], removed: [], updated: []});
+});
+
+test('distinguishes version-only and contract-only changes from a public match', () => {
+  assert.equal(compareDiscovery(expected, expected).status, 'match');
+  assert.deepEqual(compareDiscovery({...expected, version: '1.8.0'}, expected), {
+    status: 'different', activeVersion: '1.8.0', expectedVersion: '1.9.0',
+    changes: {added: [], removed: [], updated: []}
+  });
+  const changedDescription = {...expected, tools: expected.tools.map(item =>
+    item.name === 'edit' ? {...item, description: 'Old behavior'} : item)};
+  assert.deepEqual(compareDiscovery(changedDescription, expected).changes.updated, ['edit']);
+  assert.equal(compareDiscovery(changedDescription, expected).status, 'different');
 });
 
 test('promotes only after confirming inherited resources and verifies the public catalog', async () => {

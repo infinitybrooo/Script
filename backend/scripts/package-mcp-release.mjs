@@ -39,7 +39,7 @@ export function previousRelease(releases, version) {
     .sort((a, b) => compareVersions(releaseVersion(b.tag_name), releaseVersion(a.tag_name)))[0];
 }
 
-export function makePackage({tag, expected, baseline, baselineLabel, active, commit, commits, skillFiles}) {
+export function makePackage({tag, expected, baseline, baselineLabel, active, commit, commits, skillFiles, candidate = false}) {
   const version = releaseVersion(tag);
   if (version !== expected.version) throw new Error('La etiqueta no coincide con la versión MCP que anuncian las pruebas.');
   if (!skillFiles[skillDirectory + '/SKILL.md']) throw new Error('No se encontró el SKILL.md de producción.');
@@ -49,6 +49,7 @@ export function makePackage({tag, expected, baseline, baselineLabel, active, com
   const notes = [
     '# Infinity Script MCP ' + version,
     '',
+    ...(candidate ? ['Paquete de ensayo local. El catálogo y la skill incluidos corresponden al candidato.', ''] : []),
     'Commit verificado · `' + commit + '`',
     '',
     '## Catálogo MCP',
@@ -132,23 +133,44 @@ async function build() {
 
   const range = previous ? [previous.tag_name + '..' + commit] : ['-12', commit];
   const commits = git('log', '--no-merges', '--format=%h %s', ...range).trim().split('\n').filter(Boolean);
+  const output = join(temp, 'infinity-mcp-update');
+  await mkdir(output, {recursive: true});
+  await writePackage(output, {tag, expected, baseline, baselineLabel, active, commit, commits});
+}
+
+async function writePackage(output, inputs) {
   const root = git('rev-parse', '--show-toplevel').trim();
   const paths = git('-C', root, 'ls-files', '-z', '--', sourcePath).split('\0').filter(Boolean).sort();
-  const skills = {};
+  const skillFiles = {};
   for (const path of paths) {
     const name = join(root, path);
     if (!(await lstat(name)).isFile()) throw new Error('Archivo de skill inesperado · ' + path);
-    skills[path.slice('skills/'.length)] = await readFile(name);
+    skillFiles[path.slice('skills/'.length)] = await readFile(name);
   }
-  const output = join(temp, 'infinity-mcp-update');
-  await mkdir(output, {recursive: true});
-  const files = makePackage({tag, expected, baseline, baselineLabel, active, commit, commits, skillFiles: skills});
+  const files = makePackage({...inputs, skillFiles});
   await Promise.all(Object.entries(files).map(([name, contents]) => writeFile(join(output, name), contents)));
-  console.log('Paquete generado para ' + tag + ' · ' + Object.keys(files).join(', '));
+  console.log('Paquete generado para ' + inputs.tag + ' · ' + Object.keys(files).join(', '));
+}
+
+async function buildCandidate(args) {
+  if (args.length !== 2) throw new Error('Usa --candidate <mcp-discovery.json> <carpeta nueva>.');
+  const expected = JSON.parse(await readFile(args[0], 'utf8'));
+  const tag = 'mcp-v' + expected.version;
+  releaseVersion(tag);
+  const active = await discoverProduction();
+  const commit = git('rev-parse', 'HEAD').trim();
+  const commits = git('log', '--no-merges', '--format=%h %s', '-12', commit).trim().split('\n').filter(Boolean);
+  const output = resolve(args[1]);
+  await mkdir(output);
+  await writePackage(output, {tag, expected, baseline: active, baselineLabel: 'catálogo activo ' + active.version + ' al empaquetar',
+    active, commit, commits, candidate: true});
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  build().catch(error => {
+  const args = process.argv.slice(2);
+  const operation = args[0] === '--candidate' ? buildCandidate(args.slice(1)) : args.length ?
+    Promise.reject(new Error('Opción desconocida. Usa --candidate o ejecuta desde GitHub Actions.')) : build();
+  operation.catch(error => {
     console.error(error.message);
     process.exitCode = 1;
   });
