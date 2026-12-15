@@ -1,13 +1,14 @@
-import {incidentalCue,incidentalReference} from './incidental-speaker';
+import {incidentalCue,incidentalReference,incidentalProfile} from './incidental-speaker';
 import {createHash} from 'node:crypto';
 import roster from '../../app/Characters.json';
 import type {Script} from './mcp-documents';
 
 export type Character = {Id:string;Name:string;FullName?:string;ProfileFields?:Record<string,string>};
-export type ProjectSpeaker = Character & {archived:boolean};
+export type ProjectSpeaker = Character & {archived:boolean;incidental?:boolean};
 export type CharacterSource = 'local'|'global'|'bible'|'legacy'|'incidental'|'missing';
 const cheatguys='c4ea7001-11f1-4111-8111-000000000001';
-const studioRoster:Character[]=roster.map(({Id,Name,FullName})=>({Id,Name,FullName}));
+const studioRoster:Character[]=roster.map(profile=>({Id:profile.Id,Name:profile.Name,FullName:profile.FullName,
+ ...(incidentalProfile(profile)?{ProfileFields:{hierarchy:'Incidental'}}:{ProfileFields:undefined})}));
 const imported=/^imported:([a-f0-9]{12})$/i;
 const portable=/^(?:imported|bible):[a-f0-9]{12}$/i;
 const compatibleId=(id:string)=>portable.test(id)?id.toLowerCase():id;
@@ -77,7 +78,7 @@ export function scriptCharacterResolver(doc:Script,shared:readonly ProjectSpeake
 
 export function availableProjectSpeakers(doc:Script,shared:readonly ProjectSpeaker[],includeActive=true){
  const used=new Set(doc.Scenes.flatMap((scene:any)=>scene.Blocks.map((block:any)=>block.CharacterId)));
- return shared.filter(character=>used.has(character.Id)||(includeActive&&!character.archived));
+ return shared.filter(character=>used.has(character.Id)||(includeActive&&!character.archived&&!character.incidental));
 }
 
 // Create a view for rendering. The original Characters and screenplay remain byte-for-byte intact.

@@ -98,7 +98,8 @@ public partial class MainWindow
     private void ShowProjectCharacters(StudioProject project)
     {
         if(!RequireStudioProject(project.ProjectId))return;
-        var draft=project.CharacterDrafts.Keys.FirstOrDefault(key=>project.Characters.All(c=>c.Id!=key));
+        var draft=project.CharacterDrafts.FirstOrDefault(entry=>CharacterHierarchy.HasDossier(entry.Value.Profile)&&
+            project.Characters.All(c=>c.Id!=entry.Key)&&!project.ArchivedCharacters.ContainsKey(entry.Key)).Key;
         var profiles=draft==null?project.Characters:CharacterBrowserCast(project,draft);
         var browser=new CharacterBrowser(profiles,1,[],_=>{},()=>false,draft,CharacterEditor(project),new ScriptProject {Identity=new(){ProjectId=project.ProjectId}}){Owner=this};
         browser.ShowDialog();RenderAll();

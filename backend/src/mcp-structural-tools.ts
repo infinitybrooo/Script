@@ -3,7 +3,7 @@ import {ApiError} from './security';
 import {blockFields,operationFields,patchLimits,profileText,requiredOperationFields} from './script-patch';
 import {kinds,modes,styles,uuid} from './script-import';
 
-export const STRUCTURAL_VERSION='1.14.0';
+export const STRUCTURAL_VERSION='1.15.0';
 const uuidSchema={type:'string',pattern:uuid.source};
 const digest={type:'string',pattern:'^[a-f0-9]{64}$'};
 const shared={projectId:uuidSchema,documentId:uuidSchema},ids=['projectId','documentId'];
@@ -62,9 +62,9 @@ export const structuralTools=[
  preview('edit_script_scenes','Previsualiza creación, encabezado, numeración visible, división, fusión o retiro de escenas. Para cambiar el orden usa moveScene con sceneId, anchorSceneId y position before o after; conserva los IDs y los bloques.',sceneOps),
  tool('manage_script_characters','Consulta las referencias de personajes del guion y previsualiza reasignaciones. Para crear o editar fichas compartidas usa put_project_character. Las operaciones createCharacter y updateCharacter.dossier quedan disponibles para compatibilidad con producciones sin catálogo registrado. Aplica las reasignaciones con apply_script_patch.',
   {...shared,...basis,operations:operationList(characterOps),offset},ids),
- tool('add_script_incidental','Previsualiza una ficha de personaje incidental en el guion. Genera un characterId UUID y selecciona una escena por ID. Si se indica dialogue, añade ese parlamento al final de la escena y lo asigna al incidental en el mismo cambio. Aplica con apply_script_patch.',
-  {...shared,...basis,sceneId:uuidSchema,characterId:uuidSchema,name:{type:'string',minLength:1,maxLength:160},fullName:{type:'string',minLength:1,maxLength:160},dialogue:{type:'string',minLength:1,maxLength:40000}},
-  [...ids,...baseRequired,'sceneId','characterId','name'],true),
+ tool('add_script_incidental','Previsualiza un parlamento incidental al final de una escena. La identidad y el rótulo se guardan en el diálogo. Usa characterId incidental:<identificador> o un UUID para generar esa referencia. Aplica con apply_script_patch.',
+  {...shared,...basis,sceneId:uuidSchema,characterId:{type:'string',minLength:1,maxLength:100,pattern:'^(incidental:[a-z0-9]+(-[a-z0-9]+)*|[a-f0-9-]{36})$'},name:{type:'string',minLength:1,maxLength:100},dialogue:{type:'string',minLength:1,maxLength:40000}},
+  [...ids,...baseRequired,'sceneId','characterId','name','dialogue'],true),
  tool('preview_script_patch','Crea una previa atómica con operations y las bases esperadas. format=entries devuelve la primera página de registros completos. Para continuar usa previewId, format=entries y nextCursor como cursor hasta null. Ante 429 conserva el cursor y espera Retry-After antes de reintentar la misma página, hasta dos veces. Una previa caducada requiere un cotejo nuevo. offset mantiene el formato UTF-16 anterior.',
   {...shared,...basis,operations:ops,previewId:uuidSchema,offset,format:{const:'entries',type:'string'},cursor:string},ids,true),
  tool('apply_script_patch','Para format=entries envía el reviewReceipt de la última página cotejada. Aplica la vista previa exacta por documento y publica editable y Word. Reintenta con los mismos IDs tras timeout. Si ya se registró y falla Drive, usa save_script.',

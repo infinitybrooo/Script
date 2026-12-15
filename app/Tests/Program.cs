@@ -142,3 +142,13 @@ Check(ScriptStatistics.Calculate(incidentalProject,[]).Single().Name=="GUARDIA 1
 DialoguePresentation.SetMode(guard,VoiceMode.Phone);
 Check(guard.SpeakerCue=="GUARDIA 1"&&guard.SourceLines==null&&DialoguePresentation.DisplayCue(guard,"SIN ASIGNAR")=="GUARDIA 1 (TELÉFONO)",
     "Cambiar de modalidad conserva el rótulo incidental");
+
+var newIncidental=new ScriptBlock{Kind=BlockKind.Dialogue,Mode=VoiceMode.VoiceOver,Text="Probando."};
+incidentalProject.Scenes[0].Blocks.Add(newIncidental);
+Check(DialoguePresentation.SetIncidental(incidentalProject,newIncidental,"Guardia 1")&&newIncidental.CharacterId==guard.CharacterId&&
+    newIncidental.Mode==VoiceMode.VoiceOver&&incidentalProject.Characters.Count==0,"Asignar un incidental de este guion reutiliza su ID sin ficha");
+Check(!DialoguePresentation.SetIncidental(incidentalProject,newIncidental,"Inválido\nRótulo"),"Un rótulo incidental no admite saltos de línea");
+DialoguePresentation.SetKind(newIncidental,BlockKind.Subjective);
+Check(newIncidental.CharacterId==null&&newIncidental.SpeakerCue==null&&newIncidental.Text=="Probando.","Cambiar de tipo conserva el texto y quita la referencia incidental");
+Check(!CharacterHierarchy.HasDossier(new Character{Id="old",ProfileFields=new(){["hierarchy"]="Incidental"}})
+    &&CharacterHierarchy.HasDossier(new Character{Id="regular"}),"Solo las fichas de reparto aparecen en el catálogo");

@@ -31,7 +31,9 @@ public partial class MainWindow
             }
             var hashes=new[]{first,second}.Select(LinkedProject.Fingerprint).ToArray();
             Catalog.SaveCharacter(project.ProjectId,new(){Id=id,Name="COMPARTIDA",FullName="Ficha compartida"});
-            Check(OpenProject(first,true)&&DossierCast.Single().Id==id&&_characters.Single().Name=="COMPARTIDA",
+            Catalog.SaveCharacter(project.ProjectId,new(){Id="qa-legacy-incidental",Name="PORTERA ANTERIOR",FullName="Portera anterior",
+                ProfileFields=new(){["hierarchy"]="Incidental"}});
+            Check(OpenProject(first,true)&&DossierCast.Single().Id==id&&_characters.Single(c=>c.Id==id).Name=="COMPARTIDA",
                 "El primer capítulo utiliza la ficha compartida por ID.");
             var edit=DossierEditor()??throw new IOException("El catálogo de ensayo no admite edición.");
             edit(new(){Id=id,Name="ACTUALIZADA",FullName="Ficha actualizada"},false);
@@ -39,6 +41,11 @@ public partial class MainWindow
                 "Editar desde el capítulo actualiza el catálogo y el segundo capítulo lo lee sin copia.");
             Check(new[]{first,second}.Select(LinkedProject.Fingerprint).SequenceEqual(hashes),
                 "Los dos editables conservan sus hashes.");
+            Check(DossierCast.All(c=>c.Id!="qa-legacy-incidental"),"El hablante incidental histórico queda fuera de la galería de fichas.");
+            var dialogue=ActiveScene.Blocks.Single();
+            Check(DialoguePresentation.SetIncidental(_project,dialogue,"Portera")&&_project.Characters.Count==0,"El parlamento incidental se asigna sin crear ficha.");
+            RenderAll();
+            Check(CharacterName.Text=="Portera"&&!OpenDossierButton.IsEnabled,"El editor muestra el rótulo y deshabilita el acceso a ficha.");
             SetWorkspace("people");
             await Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
             CaptureWindow(Path.Combine(folder,"catalogo.png"));

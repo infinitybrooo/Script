@@ -95,6 +95,11 @@ assert.equal(classified.revision,4);
 assert.equal(classified.profile.ProfileFields.hierarchy,'Incidental');
 assert.equal(classified.profile.ProfileFields.aliases,profile.ProfileFields.aliases);
 assert.equal(classified.profile.Custom.tag,true);
+assert.equal((await mcp('project_characters')).items.some(row=>row.id===pid),false);
+assert.equal((await get(endpoint)).items.some(row=>row.id===pid),false);
+assert.equal((await mcp('project_characters',{characterId:pid})).revision,4);
+assert.equal((await mcp('put_project_character',{expectedRevision:0,profile:{...profile,Id:'no-ficha',
+ ProfileFields:{hierarchy:'Incidental'}}})).error,'incidental_without_profile');
 assert.deepEqual((await mcp('project_characters',{classification:'Incidental'})).items.map(row=>row.id),[pid]);
 assert.deepEqual((await get(endpoint+'?classification=Incidental')).items.map(row=>row.id),[pid]);
 assert.equal((await manage('delete',3)).error,'character_revision_changed');
@@ -137,31 +142,35 @@ const effective=await get(empty+'?id='+pid);
 assert.equal(effective.revision,2);
 assert.equal(effective.archived,winner.archived);
 assert.deepEqual(effective.profile,winner.profile);
+// Start a fresh request budget for the independent dossier-editing assertions.
+assert.equal((await json('/__reset-throttle',{})).status,200);
+const madePrincipal=await manage('classify',6,{classification:'Principal'});
+assert.equal(madePrincipal.revision,7);
 const originalProjectProfile=(await get(endpoint+'?id='+pid)).profile;
 const projectDossier={voice:'Pausas breves, sin gritar.',personality:'Paciente.',motivation:'Encontrar la fuente.',
  acting:'Camina lentamente.',vulnerability:'Se detiene al oír una campana.',humor:'Seco.',limits:'Conservar el tono.',
  relationships:'Habla con su equipo.',physical:'Estatura media.',appearance:'Capa azul.',variants:'Sin capa.',
  continuity:'Recibe la capa al comienzo.',objects:'Conserva un cuaderno.',animation:'Movimiento contenido.',notes:'Nota de catálogo.'};
-const editArgs={expectedRevision:6,profile:{Id:pid},dossier:projectDossier};
+const editArgs={expectedRevision:7,profile:{Id:pid},dossier:projectDossier};
 assert.equal((await mcp('put_project_character',editArgs,'mcp_'+'c'.repeat(64))).error,'editor_required');
 assert.equal((await mcp('put_project_character',{...editArgs,expectedRevision:5},admin.token)).error,'character_revision_changed');
 assert.equal((await mcp('put_project_character',{...editArgs,dossier:{voz:'Campo incorrecto'}},admin.token)).error,'invalid_character_dossier_field');
 assert.equal((await mcp('put_project_character',{...editArgs,profile:{Id:pid,Notes:'Duplicadas'}},admin.token)).error,'duplicate_character_dossier_field');
 const edited=await mcp('put_project_character',editArgs,admin.token);
-assert.equal(edited.revision,7,JSON.stringify(edited));
+assert.equal(edited.revision,8,JSON.stringify(edited));
 const {notes,...sections}=projectDossier;
 assert.deepEqual(edited.profile,{...originalProjectProfile,
  ProfileFields:{...originalProjectProfile.ProfileFields,...sections},Notes:notes});
 assert.deepEqual(await get(endpoint+'?id='+pid),edited);
-assert.equal((await mcp('put_project_character',editArgs,admin.token)).revision,7);
-const cleared=await mcp('put_project_character',{expectedRevision:7,profile:{Id:pid},dossier:{voice:null,notes:null}},admin.token);
-assert.equal(cleared.revision,8);
+assert.equal((await mcp('put_project_character',editArgs,admin.token)).revision,8);
+const cleared=await mcp('put_project_character',{expectedRevision:8,profile:{Id:pid},dossier:{voice:null,notes:null}},admin.token);
+assert.equal(cleared.revision,9);
 assert.equal(cleared.profile.ProfileFields.voice,undefined);
 assert.equal(cleared.profile.ProfileFields.personality,sections.personality);
 assert.equal(cleared.profile.Notes,'');
 assert.deepEqual(await get(empty+'?id='+pid),effective);
 assert.equal((await get('/v1/projects/'+projectId+'/documents')).find(d=>d.document_id===episode.Id).hash,publication.hash);
-r=await put({expectedRevision:8,profile:{...cleared.profile,Name:'TESTIGO COMPARTIDO'}});
+r=await put({expectedRevision:9,profile:{...cleared.profile,Name:'TESTIGO COMPARTIDO'}});
 assert.equal(r.status,200);
 assert.equal((await mcp('read_script',{documentId:episode.Id})).characters.find(c=>c.Id===pid)?.Name,'TESTIGO COMPARTIDO');
 assert.equal((await mcp('read_script',{documentId:other.Id})).characters.find(c=>c.Id===pid)?.Name,'TESTIGO COMPARTIDO');

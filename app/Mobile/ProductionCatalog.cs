@@ -19,7 +19,7 @@ public partial class WorkbenchPage
         var cast=ProductionCast(owner).Read().FirstOrDefault(p=>p.ProjectId.ToString()==project.Id);
         var scripts=project.Drive_folder_id==null?"Vinculación con Drive pendiente":inventory==null?"Catálogo por descargar":inventory.Documents.Count==0?"Producción vacía":$"{inventory.Documents.Count} guiones";
         if(inventory?.DownloadsPending==true)scripts+=" · descarga pendiente";
-        return cast?.RemoteCharactersLoaded==true?$"{scripts} · {cast.Characters.Count} personajes":scripts;
+        return cast?.RemoteCharactersLoaded==true?$"{scripts} · {cast.Characters.Count(CharacterHierarchy.HasDossier)} personajes":scripts;
     }
 
     async Task SyncProduction(RemoteProject project)
@@ -68,7 +68,7 @@ public partial class WorkbenchPage
             if(!ReferenceEquals(api.Session,session)){list.ItemsSource=null;return;}
             var p=cache.Read().SingleOrDefault(p=>p.ProjectId==id);
             list.ItemsSource=(p?.Characters??[]).Concat(p?.CharacterDrafts.Values.Select(d=>d.Profile)??[])
-                .DistinctBy(c=>c.Id).OrderBy(c=>CharacterHierarchy.Type(c).Order).ThenBy(c=>c.FullName).Select(c=>new OutsideRow(
+                .DistinctBy(c=>c.Id).Where(CharacterHierarchy.HasDossier).OrderBy(c=>CharacterHierarchy.Type(c).Order).ThenBy(c=>c.FullName).Select(c=>new OutsideRow(
                 c.FullName,CharacterHierarchy.Type(c).Name+(p!.CharacterDrafts.ContainsKey(c.Id)?" · Borrador conservado":""),OutsideInitials(c.Name),
                 ()=>EditProjectPerson(remote,c.Id,canWrite),ReferenceImage:c.ReferenceImageBase64)).ToList();
         }
@@ -90,6 +90,7 @@ public partial class WorkbenchPage
         var archived=characterId==null?null:project.ArchivedCharacters.GetValueOrDefault(characterId);
         if(archived!=null)canWrite=false;
         var current=project.Characters.FirstOrDefault(c=>c.Id==characterId)??archived;
+        if(current!=null&&!CharacterHierarchy.HasDossier(current))return;
         var draft=characterId==null?null:project.CharacterDrafts.GetValueOrDefault(characterId);
         var basis=current==null?0:project.CharacterRevisions.GetValueOrDefault(current.Id);
         var useDraft=false;
@@ -167,6 +168,8 @@ public partial class WorkbenchPage
             person.VoiceT1=voice.Text??"";person.WorkingProfile=working.Text??"";person.BibleProfile=bible.Text??"";
             foreach(var field in editors)
                 if(field.Value.Text is {Length:>0}||person.ProfileFields.ContainsKey(field.Key))person.ProfileFields[field.Key]=field.Value.Text??"";
+            if(!CharacterHierarchy.HasDossier(person))
+                throw new IOException("Usa un hablante incidental directamente en el diálogo.");
             await ProjectCastSync.Save(cache,id,person,basis,d=>api.WriteProjectCharacter(id,d),
                 ()=>ReferenceEquals(api.Session,session));
             documentCastKey=null;

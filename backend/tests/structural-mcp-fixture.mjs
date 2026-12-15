@@ -243,9 +243,11 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  assert.equal((await call('apply_script_patch',{...doc,...incidentalReceipt})).value.guardadoDrive,true);
  const revised=(await call('read_script',{...doc,sceneCount:5})).value;
  assert.equal(revised.scenes[0].Id,nextScene.Id);
- assert.equal(revised.scenes[0].Blocks.filter(b=>b.CharacterId===characterId).length,1);
+ assert.equal(revised.scenes[0].Blocks.filter(b=>b.CharacterId==="incidental:"+characterId&&b.SpeakerCue===args.name).length,1);
  assert.ok(revised.characters.some(c=>c.Id===profileId&&c.FullName==='Testigo de ensayo'));
- assert.ok(revised.characters.some(c=>c.Id===characterId));
+ assert.ok(!revised.characters.some(c=>c.Id===characterId||c.Id==="incidental:"+characterId));
+ const cast=await call('manage_script_characters',doc);
+ assert.ok(!cast.value.jsonFragment.includes(characterId));
  results.push('PASS MCP moves scenes, creates a character dossier and adds an incidental with dialogue and idempotent Drive publication');
  results.push('PASS enrolled documents honor authoritative stage assignments and invalidate stale previews on transition');
  results.push('PASS removal is recoverable with original ID and full content; restoration creates a new native history entry');

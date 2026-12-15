@@ -91,7 +91,12 @@ public partial class MainWindow
                     case "speaker":
                         b.SpeakerCue=value;
                         var name=System.Text.RegularExpressions.Regex.Replace(value,@"\s*\([^)]*\)\s*$","").Trim();
-                        if(!DialoguePresentation.HasIncidentalId(b.CharacterId))b.CharacterId=_characters.FirstOrDefault(c=>c.Name.Equals(name,StringComparison.OrdinalIgnoreCase)||c.FullName.Equals(name,StringComparison.OrdinalIgnoreCase))?.Id;
+                        if(!DialoguePresentation.HasIncidentalId(b.CharacterId)){
+                            var prior=CharacterFor(b.CharacterId);
+                            var pool=DossierCast;
+                            if(prior!=null&&!CharacterHierarchy.HasDossier(prior))pool=pool.Append(prior).ToList();
+                            b.CharacterId=pool.FirstOrDefault(c=>c.Name.Equals(name,StringComparison.OrdinalIgnoreCase)||c.FullName.Equals(name,StringComparison.OrdinalIgnoreCase))?.Id;
+                        }
                         break;
                     case "parenthetical":b.Parenthetical=value;break;
                     case "cue":b.Cue=value;break;

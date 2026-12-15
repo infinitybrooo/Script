@@ -6,7 +6,8 @@ namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {
  List<Character> LegacyDisplayCast=>CharacterReferences.Merge(Doc.Characters,catalog);
- IReadOnlyList<Character> DossierCast=>Doc.Identity?.ProjectId==null?LegacyDisplayCast:ActiveProductionCast(Doc);
+ IReadOnlyList<Character> DossierCast=>(Doc.Identity?.ProjectId==null?LegacyDisplayCast:ActiveProductionCast(Doc))
+  .Where(CharacterHierarchy.HasDossier).ToList();
  IReadOnlyList<Character> ActiveProductionCast(ScriptProject document)
  {
   var project=document.Identity?.ProjectId;

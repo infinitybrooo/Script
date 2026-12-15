@@ -30,7 +30,7 @@ export async function reserveCreation(env:Env,user:User,project:string,request:u
  const lookup=()=>env.DB.prepare('SELECT * FROM mcp_script_creations WHERE project_id=? AND request_id=?').bind(project,request).first<Creation>();
  const retry=(old:Creation)=>{if(old.actor_sub!==user.sub||old.request_hash!==digest)throw new ApiError(409,'operation_id_reused');return old;};const previous=await lookup();if(previous)return retry(previous);
  const roster=await projectSpeakerProfiles(env,project);
- const active=new Set(roster.filter(c=>!c.archived).map(c=>c.Id));
+ const active=new Set(roster.filter(c=>!c.archived&&!c.incidental).map(c=>c.Id));
  const archived=new Set(roster.filter(c=>c.archived).map(c=>c.Id));
  const d=parseCreation(raw,project,user.display_name,active);
  if(d.Characters.some((c:any)=>archived.has(c.Id)))throw new ApiError(409,'character_archived');

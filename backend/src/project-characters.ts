@@ -1,6 +1,6 @@
 import {ApiError,canEdit,jsonBody,projectRole,type Role} from './security';
 import {now,response,type User} from './administration';
-import {incidentalReference} from './incidental-speaker';
+import {incidentalReference,incidentalProfile} from './incidental-speaker';
 import {projectCharacters,type ProjectSpeaker} from './script-characters';
 import {editDossier} from './character-dossier';
 
@@ -15,7 +15,8 @@ export const projectCharacterClassifications=['Protagonista','Principal','Secund
 const hierarchyStarts=['protagon','principal','secundari','antagon','recurrent','terciari','incidental'];
 const classificationSql='CASE '+hierarchyStarts.map((prefix,index)=>
  "WHEN lower(ltrim(json_extract(profile,'$.ProfileFields.hierarchy'))) LIKE '"+prefix+"%' THEN '"+projectCharacterClassifications[index]+"'")
- .join(' ')+" ELSE 'Sin clasificar' END";
+ .join(' ')+" WHEN json_type(profile,'$.ProfileFields.hierarchy') IS NULL AND "+
+ "instr(lower(json_extract(profile,'$.BibleProfile')),'jerarquía: incidental')>0 THEN 'Incidental' ELSE 'Sin clasificar' END";
 function validClassification(value:unknown):value is typeof projectCharacterClassifications[number]{
  return projectCharacterClassifications.some(type=>type===value);
 }
@@ -23,10 +24,6 @@ type Profile=Record<string,unknown>&{Id:string;Name:string};
 
 function eligibleId(value:unknown):value is string{
  return typeof value==='string'&&value.length<=100&&value.trim()===value&&!!value&&!/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)&&!incidentalReference(value);
-}
-function incidentalProfile(profile:Record<string,unknown>){
- const fields=profile.ProfileFields;
- return object(fields)&&typeof fields.hierarchy==='string'&&fields.hierarchy.trim().toLowerCase()==='incidental';
 }
 export function explicitCatalogId(value:unknown):value is string{
  return eligibleId(value)&&!/^imported:/i.test(value);
@@ -80,8 +77,9 @@ export async function catalogCharacters(env:Env,user:User,project:string,id?:unk
  const rows=(await env.DB.prepare(`SELECT character_id id, revision, json_extract(profile,'$.Name') name,
   json_extract(profile,'$.FullName') fullName, ${archiveSql} archived, ${classificationSql} classification
   FROM project_characters WHERE project_id=? AND character_id>? AND (? IS NULL OR ${archiveSql}=?)
-  AND (? IS NULL OR (${classificationSql})=?) ORDER BY character_id LIMIT 101`)
-  .bind(project,cursor??'',status==='all'?null:status,status==='archived'?1:0,classification??null,classification??null)
+  AND (? IS NULL OR (${classificationSql})=?)
+  AND (? OR (${classificationSql})<>'Incidental') ORDER BY character_id LIMIT 101`)
+  .bind(project,cursor??'',status==='all'?null:status,status==='archived'?1:0,classification??null,classification??null,status!=='active'||classification!==undefined?1:0)
   .all<{id:string;revision:number;name:string;fullName:string;archived:0|1;classification:string}>()).results;
  const items=rows.slice(0,100).map(row=>({...row,archived:row.archived===1}));
  return {items,next:rows.length>100?items.at(-1)!.id:null};
@@ -119,10 +117,12 @@ export async function putCatalogCharacter(env:Env,user:User,project:string,revis
  const old=await read(env,project,value.Id);
  if(old?.archived)throw new ApiError(409,'character_archived');
  const before=old&&entry(old).profile;
+ if(before&&incidentalProfile(before))throw new ApiError(409,'incidental_without_profile');
  const profile=normalize(editDossier(
   patch&&before?{...before,...value,
    ...(object(value.ProfileFields)?{ProfileFields:{...before.ProfileFields as Record<string,string>,...value.ProfileFields}}:{})}:value,
   dossier,value));
+ if(incidentalProfile(profile))throw new ApiError(400,'incidental_without_profile');
  return saveProfile(env,user,project,revision,old,profile,0);
 }
 
@@ -261,9 +261,9 @@ export async function recoverCatalogCharacters(env:Env,user:User,project:string,
 
 export async function projectSpeakerProfiles(env:Env,project:string){
  const rows=(await env.DB.prepare(`SELECT character_id id, json_extract(profile,'$.Name') name,
-  json_extract(profile,'$.FullName') fullName, json_extract(profile,'$.ProfileFields.aliases') aliases,
+  json_extract(profile,'$.FullName') fullName, json_extract(profile,'$.ProfileFields.aliases') aliases, (${classificationSql})='Incidental' incidental,
   ${archiveSql} archived FROM project_characters WHERE project_id=? ORDER BY character_id`).bind(project)
-  .all<{id:string;name:string;fullName:string;aliases:string|null;archived:number}>()).results;
+  .all<{id:string;name:string;fullName:string;aliases:string|null;archived:number;incidental:number}>()).results;
  return rows.map<ProjectSpeaker>(row=>({Id:row.id,Name:row.name,FullName:row.fullName,
-  ProfileFields:row.aliases==null?undefined:{aliases:row.aliases},archived:row.archived===1}));
+  ProfileFields:row.aliases==null?undefined:{aliases:row.aliases},archived:row.archived===1,incidental:row.incidental===1}));
 }

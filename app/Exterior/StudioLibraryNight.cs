@@ -120,7 +120,7 @@ internal sealed partial class StudioLibraryView
             _nightCover=new Image{Source=image,Stretch=Stretch.Uniform,MaxHeight=_nightLayout.ActualHeight<900?260:340,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,15,0,16)};body.Children.Add(_nightCover);
         }
         else body.Children.Add(new Border{Child=ProductionIcon(48),Height=100,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,10,0,14)});
-        Label(body,$"{project.DocumentCountLabel} · {project.Characters.Count} personajes",14,true);
+        Label(body,$"{project.DocumentCountLabel} · {project.Characters.Count(CharacterHierarchy.HasDossier)} personajes",14,true);
         if(project.CharacterDrafts.Count>0)Label(body,$"{project.CharacterDrafts.Count} borradores de fichas conservados",12,true);
         var seasons=project.Documents.Select(d=>d.Season).Distinct().OrderBy(n=>n??int.MaxValue).ToList();
         foreach(var season in seasons){

@@ -3,6 +3,8 @@ public sealed record CharacterType(int Order,string Name);
 public static class CharacterHierarchy
 {
     public static string Label(Character c)=>c.ProfileFields.TryGetValue("hierarchy",out var custom)?custom:CharacterDossier.Attribute(c,"Jerarquía");
+    public static bool HasDossier(Character character)=>!DialoguePresentation.HasIncidentalId(character.Id)&&
+        !Label(character).TrimStart().StartsWith("Incidental",StringComparison.OrdinalIgnoreCase);
     public static CharacterType Type(Character c)
     {
         var text=Label(c).Trim();

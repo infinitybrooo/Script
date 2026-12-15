@@ -15,5 +15,26 @@ public static class DialoguePresentation {
  public static string DisplayCue(ScriptBlock block,string name)=>IncidentalName(block)!=null
   ?Label(block,name):block.SpeakerCue??name+(ScriptText.ModeLabel(block.Mode) is {Length:>0} mode?" ("+mode+")":"");
  public static void SetSpeaker(ScriptBlock block,string character){block.Mode=Effective(block);block.CharacterId=character;block.SpeakerCue=null;block.SourceLines=null;}
+ public static bool SetIncidental(ScriptProject document,ScriptBlock block,string cue)
+ {
+  if(block.Kind!=BlockKind.Dialogue)return false;
+  var candidate=new ScriptBlock{Kind=BlockKind.Dialogue,CharacterId="incidental:"+Guid.NewGuid().ToString("N"),SpeakerCue=cue};
+  var name=IncidentalName(candidate);
+  if(name==null)return false;
+  var existing=document.Scenes.SelectMany(scene=>scene.Blocks)
+   .FirstOrDefault(other=>string.Equals(IncidentalName(other),name,StringComparison.OrdinalIgnoreCase));
+  block.Mode=Effective(block);
+  block.CharacterId=existing?.CharacterId??candidate.CharacterId;
+  block.SpeakerCue=name;
+  block.SourceLines=null;
+  return true;
+ }
+ public static void SetKind(ScriptBlock block,BlockKind kind)
+ {
+  if(kind!=BlockKind.Dialogue&&HasIncidentalId(block.CharacterId)){
+   block.CharacterId=null;block.SpeakerCue=null;block.Mode=VoiceMode.Spoken;block.Parenthetical="";
+  }
+  block.Kind=kind;block.SourceLines=null;
+ }
  public static void SetMode(ScriptBlock block,VoiceMode mode){block.SpeakerCue=IncidentalName(block);block.Mode=mode;block.SourceLines=null;}
 }

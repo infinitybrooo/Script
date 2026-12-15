@@ -21,8 +21,8 @@ public partial class MainWindow : Window
     private List<Character> _characters => _project.Identity?.ProjectId != null
         ? CharacterReferences.ForProduction(_project, ProductionCast?.Characters ?? [], ProductionCast?.ArchivedCharacters.Values.AsEnumerable() ?? [])
         : _project.Identity==null?CharacterReferences.Merge(_project.Characters, _library.Concat(_baseCharacters)):_project.Characters;
-    private IReadOnlyList<Character> DossierCast => _project.Identity?.ProjectId == null
-        ? _characters : ProductionCast?.Characters ?? [];
+    private IReadOnlyList<Character> DossierCast => (_project.Identity?.ProjectId == null
+        ? _characters : ProductionCast?.Characters ?? []).Where(CharacterHierarchy.HasDossier).ToList();
     private readonly bool _verificationMode;
     private ScriptProject _project {get=>_session.Project;set=>_session.Project=value;}
     private int _sceneIndex {get=>_session.SceneIndex;set=>_session.SceneIndex=value;}
@@ -253,7 +253,12 @@ public partial class MainWindow : Window
         CharacterPicker.IsEnabled = b?.Kind is BlockKind.Dialogue or BlockKind.Subjective;
         ModePicker.IsEnabled = b?.Kind==BlockKind.Dialogue;
         var character = CharacterPicker.SelectedItem as Character;
-        CharacterName.Text = character?.FullName??"Selecciona un personaje";
+        var incidental=b==null?null:DialoguePresentation.IncidentalName(b);
+        IncidentalSpeakerButton.Visibility=b?.Kind==BlockKind.Dialogue?Visibility.Visible:Visibility.Collapsed;
+        IncidentalSpeakerButton.IsEnabled=CanWriteDocument();
+        OpenDossierButton.IsEnabled=character!=null&&CharacterHierarchy.HasDossier(character);
+        if(!OpenDossierButton.IsEnabled)character=null;
+        CharacterName.Text = incidental??character?.FullName??"Selecciona un personaje";
         VoiceText.Text=character==null?"Selecciona un personaje para consultar su voz.":CharacterDossier.Field(character,"voice",_project.Season).Text;
         ContextTraits.Text=character==null?"":CharacterDossier.Field(character,"personality",_project.Season).Text+"\n\n"+CharacterDossier.Field(character,"acting",_project.Season).Text;
         SourceButton.IsEnabled=Uri.TryCreate(character?.SourceUrl,UriKind.Absolute,out var sourceUri)&&sourceUri.Scheme==Uri.UriSchemeHttps;
@@ -300,12 +305,12 @@ public partial class MainWindow : Window
     private void Type_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_rendering||Selected==null||TypePicker.SelectedValue is not BlockKind kind)return;
-        var b=Selected;Mutate(()=>{b.SourceLines=null;b.Kind=kind;if(kind is BlockKind.Dialogue or BlockKind.Subjective)b.CharacterId??=DossierCast.FirstOrDefault()?.Id;});
+        var b=Selected;Mutate(()=>{DialoguePresentation.SetKind(b,kind);if(kind is BlockKind.Dialogue or BlockKind.Subjective)b.CharacterId??=DossierCast.FirstOrDefault()?.Id;});
     }
     private void Character_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_rendering||Selected==null||CharacterPicker.SelectedItem is not Character c)return;
-        var b=Selected;Mutate(()=>{b.CharacterId=c.Id;b.SpeakerCue=null;b.SourceLines=null;});
+        var b=Selected;Mutate(()=>{DialoguePresentation.SetSpeaker(b,c.Id);});
     }
     private void Mode_Changed(object sender,SelectionChangedEventArgs e)
     {if(_rendering||Selected==null||ModePicker.SelectedValue is not VoiceMode mode)return;var b=Selected;Mutate(()=>DialoguePresentation.SetMode(b,mode));}

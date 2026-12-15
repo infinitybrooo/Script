@@ -222,7 +222,7 @@ export class ScriptRoom extends DurableObject<Env> {
    result.warnings.push(...warnings.map(w=>JSON.stringify(w)));
   }else{
    if(speakers.length&&Array.isArray(args.operations)&&args.operations.some(op=>
-      op?.op==='updateCharacter'||op?.op==='createCharacter'&&op.fields?.ProfileFields?.hierarchy!=='Incidental'))
+      op?.op==='updateCharacter'||op?.op==='createCharacter'))
     throw new ApiError(409,'edit_project_character_in_catalog');
    result=buildPatch(source,current,args.operations,false,speakers);
   }

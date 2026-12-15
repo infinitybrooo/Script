@@ -3,6 +3,13 @@ const controls=/[\x00-\x1f\x7f-\x9f\u2028\u2029\uD800-\uDFFF]/u;
 const prefix=/^incidental:/i;
 const modeSuffix=/\s*\((?:V\.?\s*O\.?|O\.?\s*S\.?|TEL[ÉE]FONO|PHONE|PENSAMIENTO\s+AUDIBLE|CANTO|MENSAJE\s+ESCRITO)\)\s*$/i;
 
+export function incidentalProfile(profile:Record<string,unknown>){
+ const fields=profile.ProfileFields as Record<string,unknown>|undefined;
+ const hierarchy=fields?.hierarchy;
+ return incidentalReference(profile.Id)||(typeof hierarchy==='string'?/^\s*incidental/i.test(hierarchy):
+  typeof profile.BibleProfile==='string'&&/Jerarquía:\s*Incidental/i.test(profile.BibleProfile));
+}
+
 export function incidentalReference(id:unknown):id is string{
  return typeof id==='string'&&prefix.test(id);
 }

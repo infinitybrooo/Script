@@ -70,6 +70,31 @@ public partial class MainWindow
     }
     private void Context_Click(object sender,RoutedEventArgs e){_contextOpen=!_contextOpen;if(_contextOpen&&_focus)_focus=false;ApplyPanelLayout();}
     private void Palette_Click(object sender,RoutedEventArgs e)=>ShowPalette();
+    private void IncidentalSpeaker_Click(object sender,RoutedEventArgs e)
+    {
+        if(Selected is not {Kind:BlockKind.Dialogue} block||!CanWriteDocument())return;
+        var dialog=new Window{Title="Hablante incidental",Owner=this,Width=380,SizeToContent=SizeToContent.Height,
+            ResizeMode=ResizeMode.NoResize,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        WindowTheme.Apply(dialog);
+        var body=new StackPanel{Margin=new Thickness(22)};
+        dialog.Content=body;
+        body.Children.Add(new TextBlock{Text="Nombre que aparecerá en el diálogo",Margin=new Thickness(0,0,0,8)});
+        var input=new TextBox{Text=DialoguePresentation.IncidentalName(block)??"",MaxLength=100,MinHeight=36};
+        System.Windows.Automation.AutomationProperties.SetName(input,"Nombre del hablante incidental");
+        body.Children.Add(input);
+        var buttons=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,16,0,0)};
+        body.Children.Add(buttons);
+        buttons.Children.Add(new Button{Content="Cancelar",IsCancel=true});
+        var apply=new Button{Content="Asignar al diálogo",IsDefault=true,Style=(Style)FindResource("PrimaryButton")};
+        buttons.Children.Add(apply);
+        apply.Click+=(_,_)=>{
+            if(string.IsNullOrWhiteSpace(input.Text))return;
+            dialog.DialogResult=true;
+        };
+        dialog.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};
+        if(dialog.ShowDialog()==true&&ReferenceEquals(Selected,block)&&CanWriteDocument())
+            Mutate(()=>DialoguePresentation.SetIncidental(_project,block,input.Text));
+    }
     private void OpenDossier_Click(object sender,RoutedEventArgs e){_session.CharacterId=(CharacterPicker.SelectedItem as Character)?.Id;_session.CharacterPage="scene";_session.CharacterScroll=0;SetWorkspace("people");}
     private void Navigation_Click(object sender,RoutedEventArgs e){_navOpen=!_navOpen;if(_navOpen){_focus=false;if(ActualWidth<1280)_contextOpen=false;}ApplyPanelLayout();}
     private void PopupMenu(object sender,IEnumerable<(string Title,Action Run)> options)

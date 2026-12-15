@@ -1,5 +1,5 @@
 import {editDossier} from './character-dossier';
-import {incidentalCue,incidentalReference} from './incidental-speaker';
+import {incidentalCue,incidentalReference,incidentalProfile} from './incidental-speaker';
 import {ApiError} from './security';
 import {availableProjectSpeakers,characterResolver,inheritedCharacters,type ProjectSpeaker} from './script-characters';
 import {refreshSourceLines} from './source-lines';
@@ -107,6 +107,7 @@ export function validatePatchBlocks(before:Script,after:Script,shared:readonly P
  const stillProven=new Map([...inheritedCharacters(after)].filter(([id])=>inherited.has(id)));
  const next=characterResolver(after.Characters,after.Identity?.ProjectId,stillProven,existing);
  const archived=new Set(shared.filter(character=>character.archived).map(character=>character.Id));
+ const incidental=new Set(shared.filter(character=>character.incidental).map(character=>character.Id));
  const prior=new Map<string,{issues:Set<string>;characterId:unknown;resolvedId:string|undefined}>();
  for(const scene of before.Scenes)for(const block of scene.Blocks)
   prior.set(block.Id,{issues:new Set(blockIssues(block,old).map(issue=>JSON.stringify(issue))),
@@ -114,9 +115,12 @@ export function validatePatchBlocks(before:Script,after:Script,shared:readonly P
  const introduced:Parameters<typeof groupedIssues>[0]=[],legacy:typeof introduced=[];
  for(const scene of after.Scenes)for(const block of scene.Blocks){
   // A missing dialogue speaker also satisfies broken_character_reference. Report it once.
-  const previous=prior.get(block.Id),resolved=next.resolve(block.CharacterId).character?.Id;
-  if(archived.has(block.CharacterId)&&previous?.characterId!==block.CharacterId)
-   throw new ApiError(409,'character_archived');
+  const previous=prior.get(block.Id),character=next.resolve(block.CharacterId).character,resolved=character?.Id;
+  if(previous?.characterId!==block.CharacterId){
+   if(archived.has(block.CharacterId))throw new ApiError(409,'character_archived');
+   if(incidental.has(block.CharacterId)||(character&&incidentalProfile(character)))
+    throw new ApiError(409,'incidental_without_profile');
+  }
   if(previous?.characterId===block.CharacterId&&previous?.resolvedId&&resolved&&previous.resolvedId!==resolved)
    introduced.push({code:'character_resolution_changed',characterId:block.CharacterId,sceneId:scene.Id,blockId:block.Id});
   const issues=blockIssues(block,next);
@@ -277,7 +281,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
  const originalSequenceProblems=sequenceProblems(doc);
  const originalNumbers=sceneNumbers(doc),generatedIds:string[]=[],warnings:string[]=[],provenance:unknown[]=[];
  const inherited=inheritedCharacters(before);
- const resolveCatalog=()=>characterResolver(doc.Characters,doc.Identity?.ProjectId,inherited,shared.filter(c=>!c.archived));
+ const resolveCatalog=()=>characterResolver(doc.Characters,doc.Identity?.ProjectId,inherited,shared.filter(c=>!c.archived&&!c.incidental));
  const localIds=new Set<string>(doc.Characters.map((c:any)=>c.Id));
  const scene=(id:unknown)=>exact(doc.Scenes.find((s:any)=>s.Id===id),'scene_missing');
  const locate=(id:unknown)=>{
@@ -427,15 +431,19 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
    }
    case 'createCharacter': {
     const id=newId(op.characterId,'character');
-    doc.Characters.push(characterFields({Id:id,Name:'',FullName:'',VoiceT1:'',SourceUrl:'',BibleProfile:'',
-     WorkingProfile:'',Notes:'',AccentColor:'#BCA9DC',ReferenceImageBase64:null,ProfileFields:{},Favorite:false},op.fields,op.aliases));
+    const profile=characterFields({Id:id,Name:'',FullName:'',VoiceT1:'',SourceUrl:'',BibleProfile:'',
+     WorkingProfile:'',Notes:'',AccentColor:'#BCA9DC',ReferenceImageBase64:null,ProfileFields:{},Favorite:false},op.fields,op.aliases);
+    if(incidentalProfile(profile))fail('incidental_without_profile');
+    doc.Characters.push(profile);
     localIds.add(id);characterChange=true;break;
    }
    case 'updateCharacter': {
     if(shared.some(c=>c.Id===op.characterId))fail('edit_project_character_in_catalog',409);
     const index=doc.Characters.findIndex((c:any)=>c.Id===op.characterId);
     if(index<0)fail('character_missing',404);
-    doc.Characters[index]=characterFields(doc.Characters[index],op.fields,op.aliases,op.dossier);
+    const profile=characterFields(doc.Characters[index],op.fields,op.aliases,op.dossier);
+    if(incidentalProfile(profile))fail('incidental_without_profile');
+    doc.Characters[index]=profile;
     const old=JSON.parse(current.characters?.value??JSON.stringify(source.Characters)).find((c:any)=>c.Id===op.characterId);
     if(old?.Name!==doc.Characters[index].Name){
      const affected=doc.Scenes.flatMap((s:any)=>s.Blocks.filter((b:any)=>b.CharacterId===op.characterId)

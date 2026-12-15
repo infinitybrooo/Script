@@ -14,7 +14,7 @@ internal sealed partial class StudioLibraryView
     {
         var metrics = new Grid { Margin = new Thickness(0, 3, 0, 22) };
         for (var i = 0; i < 3; i++) metrics.ColumnDefinitions.Add(new());
-        var values = new[] { (projects.Count.ToString(), "PRODUCCIONES", Symbol.Board24), (projects.Sum(p => p.Documents.Count).ToString(), "GUIONES EN BIBLIOTECA", Symbol.Document24), (projects.Sum(p => p.Characters.Count).ToString(), "PERSONAJES", Symbol.People24) };
+        var values = new[] { (projects.Count.ToString(), "PRODUCCIONES", Symbol.Board24), (projects.Sum(p => p.Documents.Count).ToString(), "GUIONES EN BIBLIOTECA", Symbol.Document24), (projects.Sum(p => p.Characters.Count(CharacterHierarchy.HasDossier)).ToString(), "PERSONAJES", Symbol.People24) };
         for (var i = 0; i < values.Length; i++)
         {
             var (number, caption, symbol) = values[i];
@@ -46,7 +46,7 @@ internal sealed partial class StudioLibraryView
         AutomationProperties.SetName(more, "Opciones de " + project.Name); DockPanel.SetDock(more, Dock.Right); header.Children.Add(more);
         var pills = new WrapPanel(); pills.Children.Add(StudioAppearance.Pill(project.DriveFolderId == null ? "PRODUCCIÓN LOCAL" : "ESTUDIO", "#CDB6F4")); header.Children.Add(pills); content.Children.Add(header);
         var title = Text(project.Name, featured ? 24 : 20); title.ToolTip = project.Name; title.Margin = new Thickness(0, 9, 0, 10); content.Children.Add(title);
-        Label(content, $"{project.DocumentCountLabel}   /   {project.Characters.Count} personajes", 12, true);
+        Label(content, $"{project.DocumentCountLabel}   /   {project.Characters.Count(CharacterHierarchy.HasDossier)} personajes", 12, true);
         var status = Text(project.CoverPending || project.CharacterImagesPending.Count > 0 ? "Imágenes pendientes de sincronizar" : project.DriveFolderId != null ? "Drive del estudio vinculado · consulta el guardado por guion" : "Archivos de esta producción en el equipo", 11, true);
         status.Margin = new Thickness(0, 2, 0, 17); content.Children.Add(status);
         var actions = new WrapPanel(); content.Children.Add(actions);

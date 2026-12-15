@@ -42,6 +42,13 @@ public partial class WorkbenchPage
                 Check(DisplayCast.Single().Name=="FICHA ACTUALIZADA"&&Doc.Characters.Count==0,"the other chapter uses the same ID without a local profile");
                 workspace.Open(document);
                 Check(ProjectCodec.Encode(Doc)==copyBefore,"the historical editable remains intact");
+                fixtureDocumentCast.Characters.Add(new(){Id="qa-legacy-incidental",Name="PORTERA ANTERIOR",FullName="Portera anterior",
+                    ProfileFields=new(){["hierarchy"]="Incidental"}});
+                Check(DossierCast.All(c=>c.Id!="qa-legacy-incidental"),"legacy incidental profiles are absent from the dossier list");
+                var incidentalBlock=Doc.Scenes[0].Blocks[0];
+                var count=Doc.Characters.Count;
+                Check(DialoguePresentation.SetIncidental(Doc,incidentalBlock,"Portera")&&Doc.Characters.Count==count
+                    &&DialoguePresentation.IncidentalName(incidentalBlock)=="Portera","the incidental name stays in the dialogue without creating a profile");
                 Home();await ExteriorCharacters();
             }catch(Exception ex){checks.Add("FAILED "+ex);Home();}
             File.WriteAllLines(System.IO.Path.Combine(FileSystem.AppDataDirectory,"project-cast-checks.txt"),checks);return true;
