@@ -7,6 +7,46 @@ using CheatGuys.Script.Core;
 namespace CheatGuys.Script;
 public partial class MainWindow
 {
+    async Task VerifyProjectCast(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var checks=new List<string>();
+        void Check(bool value,string label){if(!value)throw new IOException(label);checks.Add("PASS "+label);}
+        try{
+            _studioCatalog=new StudioCatalog(Path.Combine(folder,"library"));
+            _productionConfigOverride=Path.Combine(folder,"no-production.json");
+            var project=Catalog.Create("Producción de ensayo");
+            var identity=Path.Combine(folder,"fixture-identity");
+            await new ProtectedTokenStore(identity).StoreAsync("session",new StudioSession(new string('f',64),
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds()+600,new("fixture","Cuenta de ensayo","administrator"),true));
+            _nativeAccountOverride=new StudioAccount(identity,new AccessFixture(project.ProjectId));
+            var first=Catalog.CreateDocument(project.ProjectId,"Primer capítulo",ScriptCategory.Episode,1,"1");
+            var second=Catalog.CreateDocument(project.ProjectId,"Segundo capítulo",ScriptCategory.Episode,1,"2");
+            const string id="qa-cast";
+            foreach(var path in new[]{first,second}){
+                var doc=ProjectStore.Read(path);
+                doc.Scenes[0].Blocks=[new(){Kind=BlockKind.Dialogue,CharacterId=id,Text="Parlamento de ensayo."}];
+                if(path==first)doc.Characters=[new(){Id=id,Name="COPIA ANTIGUA",FullName="Copia antigua"}];
+                ProjectStore.Save(path,doc);
+            }
+            var hashes=new[]{first,second}.Select(LinkedProject.Fingerprint).ToArray();
+            Catalog.SaveCharacter(project.ProjectId,new(){Id=id,Name="COMPARTIDA",FullName="Ficha compartida"});
+            Check(OpenProject(first,true)&&DossierCast.Single().Id==id&&_characters.Single().Name=="COMPARTIDA",
+                "El primer capítulo utiliza la ficha compartida por ID.");
+            var edit=DossierEditor()??throw new IOException("El catálogo de ensayo no admite edición.");
+            edit(new(){Id=id,Name="ACTUALIZADA",FullName="Ficha actualizada"},false);
+            Check(OpenProject(second,true)&&DossierCast.Single().Name=="ACTUALIZADA"&&_project.Characters.Count==0,
+                "Editar desde el capítulo actualiza el catálogo y el segundo capítulo lo lee sin copia.");
+            Check(new[]{first,second}.Select(LinkedProject.Fingerprint).SequenceEqual(hashes),
+                "Los dos editables conservan sus hashes.");
+            SetWorkspace("people");
+            await Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+            CaptureWindow(Path.Combine(folder,"catalogo.png"));
+        }catch(Exception ex){checks.Add("FAILED "+ex);}
+        finally{foreach(var session in _sessions)session.Dirty=false;}
+        File.WriteAllLines(Path.Combine(folder,"checks.txt"),checks);
+    }
+
     async Task VerifyCharacterReferences(string source,string folder)
     {
         Directory.CreateDirectory(folder);var checks=new List<string>();

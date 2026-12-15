@@ -81,10 +81,21 @@ public partial class WorkbenchPage
     View OutsideLibrary(IEnumerable<RemoteDocument> source,Func<RemoteDocument,Task> open,bool local=false,IReadOnlyDictionary<string,string>? stages=null,string? cover=null)=>NightLibrary(source,open,local,stages,cover);
     async Task ExteriorCharacters()
     {
-        await SyncCharacterImages();
-        if(workspace.Document==null)return;var page=OutsidePage("Personajes");var root=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star),new(GridLength.Auto)},Padding=new Thickness(20,8,20,12),RowSpacing=10};var search=new SearchBar{Placeholder="Buscar personaje",TextColor=OutsideInk,PlaceholderColor=OutsideMuted,BackgroundColor=OutsideSurface};root.Add(search);
-        var groups=CharacterHierarchy.Sort(DisplayCast).Select(c=>CharacterHierarchy.Type(c).Name).Distinct().ToList();var filter=new StudioPicker(PickFilter){Title="Todos los tipos",ItemsSource=new[]{"Todos los tipos"}.Concat(groups).ToList(),SelectedIndex=0,TextColor=OutsideInk,BackgroundColor=OutsideSurface};root.Add(filter,0,1);var list=OutsideRows([]);list.IsGrouped=true;list.GroupHeaderTemplate=new DataTemplate(()=>{var label=OutsideText("",11,true,true);label.Margin=new Thickness(0,16,0,4);label.SetBinding(Label.TextProperty,nameof(OutsideGroup.Name));return label;});root.Add(list,0,2);
-        void Render(){list.ItemsSource=CharacterHierarchy.Sort(DisplayCast.Where(c=>(c.FullName+" "+c.Name).Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase)&&(filter.SelectedIndex<=0||CharacterHierarchy.Type(c).Name==filter.SelectedItem?.ToString()))).Select(c=>new OutsideRow(c.FullName,CharacterHierarchy.Label(c),OutsideInitials(c.FullName),()=>Dossier(c),CharacterHierarchy.Type(c).Name,c.ReferenceImageBase64)).GroupBy(r=>r.Group).Select(g=>new OutsideGroup(g.Key,g)).ToList();}
-        search.TextChanged+=(_,_)=>Render();filter.SelectedIndexChanged+=(_,_)=>Render();root.Add(OutsideButton("Crear personaje",async()=>{var name=await AskText("Nuevo personaje","Nombre completo");if(string.IsNullOrWhiteSpace(name))return;var c=new Character{Id="local:"+Guid.NewGuid().ToString("N"),FullName=name,Name=name.ToUpperInvariant()};Changed(p=>p.Characters.Add(c));Render();await Dossier(c);},"plus"),0,3);Render();page.Body=root;await Navigation.PushAsync(page);
+        if(workspace.Document==null)return;
+        var production=Doc.Identity?.ProjectId!=null;
+        if(production){
+            try{await RefreshDocumentCast();}
+            catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException){}
+        }else await SyncCharacterImages();
+        var page=OutsidePage(production?"Personajes de producción":"Personajes");var root=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star),new(GridLength.Auto)},Padding=new Thickness(20,8,20,12),RowSpacing=10};var search=new SearchBar{Placeholder="Buscar personaje",TextColor=OutsideInk,PlaceholderColor=OutsideMuted,BackgroundColor=OutsideSurface};root.Add(search);
+        var groups=CharacterHierarchy.Sort(DossierCast).Select(c=>CharacterHierarchy.Type(c).Name).Distinct().ToList();var filter=new StudioPicker(PickFilter){Title="Todos los tipos",ItemsSource=new[]{"Todos los tipos"}.Concat(groups).ToList(),SelectedIndex=0,TextColor=OutsideInk,BackgroundColor=OutsideSurface};root.Add(filter,0,1);var list=OutsideRows([]);list.IsGrouped=true;list.GroupHeaderTemplate=new DataTemplate(()=>{var label=OutsideText("",11,true,true);label.Margin=new Thickness(0,16,0,4);label.SetBinding(Label.TextProperty,nameof(OutsideGroup.Name));return label;});root.Add(list,0,2);
+        void Render(){list.ItemsSource=CharacterHierarchy.Sort(DossierCast.Where(c=>(c.FullName+" "+c.Name).Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase)&&(filter.SelectedIndex<=0||CharacterHierarchy.Type(c).Name==filter.SelectedItem?.ToString()))).Select(c=>new OutsideRow(c.FullName,CharacterHierarchy.Label(c),OutsideInitials(c.FullName),()=>Dossier(c),CharacterHierarchy.Type(c).Name,c.ReferenceImageBase64)).GroupBy(r=>r.Group).Select(g=>new OutsideGroup(g.Key,g)).ToList();}
+        search.TextChanged+=(_,_)=>Render();filter.SelectedIndexChanged+=(_,_)=>Render();
+        if(production&&DocumentProductionCast()?.RemoteCharactersLoaded!=true)
+            root.Add(OutsideText("Catálogo de producción pendiente de descarga.",13,true),0,3);
+        else if(production?BaseCanEdit:CanEdit)
+            root.Add(OutsideButton("Crear personaje",async()=>{await CreateScriptCharacter();Render();},"plus"),0,3);
+        page.Appearing+=(_,_)=>Render();
+        Render();page.Body=root;await Navigation.PushAsync(page);
     }
 }

@@ -53,8 +53,8 @@ public partial class MainWindow
     private void RememberDossier(){if(PeopleHost.Content is CharacterPanel panel){_session.CharacterId=panel.ActiveId;_session.CharacterPage=panel.ActiveTab;_session.CharacterScroll=panel.ScrollPosition;}}
     private CharacterPanel CreateCharacterPanel()
     {
-        var panel=new CharacterPanel(_characters,_project.Season,ScriptStatistics.Calculate(_project,_characters),c=>
-        {if(Selected?.Kind is not (BlockKind.Dialogue or BlockKind.Subjective))return;CharacterPicker.SelectedValue=c.Id;SetWorkspace("script");},()=>Selected?.Kind is BlockKind.Dialogue or BlockKind.Subjective,_session.CharacterId??(CharacterPicker.SelectedItem as Character)?.Id,(c,shared)=>SaveCharacter(c,shared),_project,(scene,block)=>{_sceneIndex=scene;_selected=block;SetWorkspace("script");RenderAll();FocusContinuous(block);});
+        var panel=new CharacterPanel(DossierCast,_project.Season,ScriptStatistics.Calculate(_project,_characters),c=>
+        {if(Selected?.Kind is not (BlockKind.Dialogue or BlockKind.Subjective))return;RenderAll();CharacterPicker.SelectedValue=c.Id;SetWorkspace("script");},()=>Selected?.Kind is BlockKind.Dialogue or BlockKind.Subjective,_session.CharacterId??(CharacterPicker.SelectedItem as Character)?.Id,DossierEditor(),_project,(scene,block)=>{_sceneIndex=scene;_selected=block;SetWorkspace("script");RenderAll();FocusContinuous(block);});
         panel.RestoreView(_session.CharacterPage,_session.CharacterScroll);return panel;
     }
     private void ApplyPanelLayout()

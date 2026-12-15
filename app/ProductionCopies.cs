@@ -38,7 +38,7 @@ public partial class MainWindow
                 ProjectStore.Save(editable,session.Project);foreach(var suffix in new[]{".api.json",".live.json",".pending",".conflict",".drive.json",".queue.json",".workflow.json"})if(File.Exists(session.Path+suffix))File.Copy(session.Path+suffix,editable+suffix,false);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
             }
             var word=Path.Combine(target.Path,stem+".docx");var temporary=word+".tmp";
-            var cast=session.Project.Characters.Concat(Catalog.Project(settings.ProjectId).Characters).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
+            var cast=PublicationCast(session.Project);
             try{ScriptExport.Docx(session.Project,cast,temporary);File.Move(temporary,word,true);}finally{if(File.Exists(temporary))File.Delete(temporary);}
             Catalog.Update(session.Project,session.Path);if(settings.Mode=="api"){
                 if(deferApi){PendingDriveQueue.Track(session.Path,session.Project,_profile?.Sub);Catalog.SetSyncState(settings.ProjectId,session.Project.Id,File.Exists(session.Path+".pending")?"En cola · guardado automático en Drive":DriveState(session).Label);}
@@ -67,7 +67,7 @@ public partial class MainWindow
     void ExportProductionPairs(string receipt)
     {
         var settings=Production()??throw new IOException("Falta la configuración de producción");var project=Catalog.Project(settings.ProjectId);var count=0;
-        foreach(var entry in project.Documents){var doc=ProjectStore.Read(entry.Location);var cast=doc.Characters.Concat(project.Characters).GroupBy(c=>c.Id).Select(g=>g.First());ScriptExport.Docx(doc,cast,entry.Location[..^9]+".docx");count++;}
+        foreach(var entry in project.Documents){var doc=ProjectStore.Read(entry.Location);var cast=CharacterReferences.ForProduction(doc,project.Characters,project.ArchivedCharacters.Values);ScriptExport.Docx(doc,cast,entry.Location[..^9]+".docx");count++;}
         File.WriteAllText(receipt,$"Exported={count}");
     }
     void VerifyProductionCopies(string root)

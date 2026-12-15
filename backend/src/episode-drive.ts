@@ -1,3 +1,5 @@
+import {projectSpeakerProfiles} from './project-characters';
+import {scriptForRendering} from './script-characters';
 
 import {createHash} from 'node:crypto';
 import {strFromU8,unzipSync} from 'fflate';
@@ -81,8 +83,9 @@ export async function episodeDrive(env:Env,transport:typeof fetch){
   }
   if(!attempt)throw new NumberDriveError('episode_drive_attempt_missing');
   const folder=attempt.folder_id,stem=episodeFileStem(basis.season,basis.to,basis.title);
-  const release=final?await productionFiles(doc,{workflowVersion:basis.version,revision:basis.revision+1,at}):null;
-  const word=new Uint8Array(release?.word??wordSnapshot(doc));
+  const rendered=scriptForRendering(doc,await projectSpeakerProfiles(env,project));
+  const release=final?await productionFiles(rendered,{workflowVersion:basis.version,revision:basis.revision+1,at}):null;
+  const word=new Uint8Array(release?.word??wordSnapshot(rendered));
   const props={infinityDocument:id,infinitySeason:String(basis.season),infinityEpisode:basis.to,infinityCategory:basis.category,infinityHash:sha};
   async function upload(fileId:string,name:string,mime:string,bytes:Uint8Array<ArrayBuffer>){
    const url=root+encodeURIComponent(fileId)+'?fields=id,name,md5Checksum,size,appProperties';

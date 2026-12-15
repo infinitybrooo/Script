@@ -87,7 +87,7 @@ public partial class WorkbenchPage
         var heading = Stack(Text(Doc.Title, 13, Accent, true), Text(ScriptText.Heading(Doc, sceneIndex), 21, Ink, true));
         heading.Spacing = 6;
         article.Add(heading);
-        foreach (var item in ScriptReading.Compose(Scene, Doc.Characters)) article.Add(ReadingBlock(item));
+        foreach (var item in ScriptReading.Compose(Scene, DisplayCast)) article.Add(ReadingBlock(item));
         if (next.IsEnabled) article.Add(Button("Escena siguiente   →", () => ReadScene(sceneIndex + 1)));
         var scroll = new ScrollView { Content = article };
         readerScroll = scroll;

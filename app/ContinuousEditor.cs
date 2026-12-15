@@ -43,6 +43,7 @@ public partial class MainWindow
                 var p=MakeParagraph(b.Id,"label","","ScreenHeader");
                 p.Inlines.Add(new InlineUIContainer(new TextBlock {Text=caption,FontSize=11,Foreground=(Brush)FindResource("Accent"),FontFamily=new FontFamily("Segoe UI"),IsHitTestVisible=false}));doc.Blocks.Add(p);
             }
+            var cast=_characters;
             foreach(var b in ActiveScene.Blocks)
             {
                 if(b.Kind==BlockKind.Dialogue)
@@ -52,7 +53,7 @@ public partial class MainWindow
                 }
                 if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)
                 {
-                    Label(b,BlockPresentation.Label(b,_characters));
+                    Label(b,BlockPresentation.Label(b,cast));
                     if(b.Cue.Length>0)doc.Blocks.Add(MakeParagraph(b.Id,"cue",b.Cue));
                 }
                 var style=b.Kind switch {BlockKind.Dialogue=>"Dialogue",BlockKind.Transition=>"Transition",BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera or BlockKind.SecondaryHeading or BlockKind.Intercut or BlockKind.Montage or BlockKind.Flashback or BlockKind.ReturnToPresent or BlockKind.InsertShot=>"ScreenHeader",BlockKind.Note=>"Note",BlockKind.Imported=>b.ExportStyle,_=>"Action"};
@@ -165,7 +166,7 @@ public partial class MainWindow
     {
         if(ScriptEditor.CaretPosition.Paragraph?.Tag is not EditorPart {Field:"speaker"} tag){if(_suggestions!=null)_suggestions.IsOpen=false;return;}
         var query=ParagraphText(ScriptEditor.CaretPosition.Paragraph).Trim();if(query.Length==0){if(_suggestions!=null)_suggestions.IsOpen=false;return;}
-        var matches=_characters.Where(c=>c.Name.StartsWith(query,StringComparison.OrdinalIgnoreCase)||c.FullName.StartsWith(query,StringComparison.OrdinalIgnoreCase)).Take(7).ToList();
+        var matches=DossierCast.Where(c=>c.Name.StartsWith(query,StringComparison.OrdinalIgnoreCase)||c.FullName.StartsWith(query,StringComparison.OrdinalIgnoreCase)).Take(7).ToList();
         if(matches.Count==0||matches.Any(c=>c.Name.Equals(query,StringComparison.OrdinalIgnoreCase))){if(_suggestions!=null)_suggestions.IsOpen=false;return;}
         if(_suggestions==null)
         {

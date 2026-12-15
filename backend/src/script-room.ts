@@ -1,3 +1,5 @@
+import {projectSpeakerProfiles} from './project-characters';
+import {scriptForRendering} from './script-characters';
 import {EpisodeRoom} from './episode-room';
 import type {NumberBasis} from './episode-number-model';
 import {speakerChange} from './mcp-editorial';
@@ -81,7 +83,7 @@ export class ScriptRoom extends DurableObject<Env> {
   }
   return {...await this.workflow.beginPublish(m,await this.role(m),m.workflowVersion,sha256),bootstrapFingerprint};
  }
- async renderProductionDelivery(m:Member,token:string,raw:string){this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);const permit=this.workflow.publication(token);if(permit.stage!=='final'||permit.profile!=='production-clean-v1'||await hash(raw)!==permit.sha256)throw rpcError(409,'delivery_basis_changed');let doc;try{doc=JSON.parse(raw);}catch{throw rpcError(400,'invalid_document');}const values=this.snapshot().values;if(!matchesSharedDocument(raw,values,m.project,m.document))throw rpcError(409,'shared_document_changed');let files;try{files=await productionFiles(doc,{workflowVersion:permit.version,revision:permit.revision,at:Math.max(Date.parse(doc.UpdatedAt)||Date.UTC(1980,0,1),this.workflow.stageAt())});}catch(error){const known=asApiError(error);if(known)throw rpcError(known.status,known.code);throw error;}this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);return {...files,fingerprint:await fingerprintElements(values)};}
+ async renderProductionDelivery(m:Member,token:string,raw:string){this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);const permit=this.workflow.publication(token);if(permit.stage!=='final'||permit.profile!=='production-clean-v1'||await hash(raw)!==permit.sha256)throw rpcError(409,'delivery_basis_changed');let doc;try{doc=JSON.parse(raw);}catch{throw rpcError(400,'invalid_document');}const values=this.snapshot().values;if(!matchesSharedDocument(raw,values,m.project,m.document))throw rpcError(409,'shared_document_changed');let files;try{files=await productionFiles(scriptForRendering(doc,await projectSpeakerProfiles(this.env,m.project)),{workflowVersion:permit.version,revision:permit.revision,at:Math.max(Date.parse(doc.UpdatedAt)||Date.UTC(1980,0,1),this.workflow.stageAt())});}catch(error){const known=asApiError(error);if(known)throw rpcError(known.status,known.code);throw error;}this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);return {...files,fingerprint:await fingerprintElements(values)};}
  async validateWorkflowPublish(m:Member,token:string){this.workflow.validatePublish(m,await this.role(m),token,m.workflowVersion);}
  async endWorkflowPublish(m:Member,token:string,saved:boolean){await this.workflow.endPublish(m,token,saved);if(saved)await this.sendAll({type:'workflow',workflow:this.workflow.state(),workflowRevision:this.workflow.revision()});}
 
@@ -153,6 +155,7 @@ export class ScriptRoom extends DurableObject<Env> {
   const prior=this.snapshot().values,currentBasis=Object.keys(prior).length?prior:Object.fromEntries(Object.entries(initial).map(([key,value])=>[key,{value,revision:0}]));
   const basis=expected?JSON.stringify(activeElements(currentBasis)):null;
   const matchesExpected=!expected||await fingerprintElements(currentBasis)===expected;
+  const speakers=initialCharacters?await projectSpeakerProfiles(this.env,m.project):[];
   let status='invalid';this.ctx.storage.transactionSync(()=>{
    this.workflow.assert(role,m,'edit',m.workflowVersion);
    const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
@@ -166,7 +169,7 @@ export class ScriptRoom extends DurableObject<Env> {
    const result=applyElements(current,changes);status=result.status;if(status!=='accepted')return;
    if(initialCharacters){
     const source={Characters:initialCharacters,Identity:{ProjectId:m.project}};
-    try{validatePatchBlocks(applyScript(source,current),applyScript(source,result.next));}
+    try{validatePatchBlocks(applyScript(source,current),applyScript(source,result.next),speakers);}
     catch(error){if(error instanceof ApiError)throw rpcError(error.status,error.code);throw error;}
    }
    this.numbering.assertIdentity(result.next.metadata?.value);
@@ -210,13 +213,19 @@ export class ScriptRoom extends DurableObject<Env> {
   this.workflow.assert(role,m,'edit',args.expectedWorkflowVersion);
   const current=this.patchValues(initial),basis=revisionBasis(current),fingerprint=await fingerprintElements(current);
   requirePatchBase(args,hash,fingerprint,workflowVersion);
+  const speakers=await projectSpeakerProfiles(this.env,m.project);
   let result;
-  if(kind==='restore')result=restorationPlan(this.ctx.storage.sql,String(args.changeId),source,current);
+  if(kind==='restore')result=restorationPlan(this.ctx.storage.sql,String(args.changeId),source,current,speakers);
   else if(kind==='normalize'){
-   const {operations,warnings}=normalizeVisuals(applyScript(source,current),args.labels as 'keep'|'simplify'|'remove',args.sceneId as string|undefined);
-   result=operations.length?buildPatch(source,current,operations,true):{entries:[],operations:[],warnings:[],generatedIds:[],provenance:[]};
+   const {operations,warnings}=normalizeVisuals(scriptForRendering(applyScript(source,current),speakers),args.labels as 'keep'|'simplify'|'remove',args.sceneId as string|undefined);
+   result=operations.length?buildPatch(source,current,operations,true,speakers):{entries:[],operations:[],warnings:[],generatedIds:[],provenance:[]};
    result.warnings.push(...warnings.map(w=>JSON.stringify(w)));
-  }else result=buildPatch(source,current,args.operations);
+  }else{
+   if(speakers.length&&Array.isArray(args.operations)&&args.operations.some(op=>
+      op?.op==='updateCharacter'||op?.op==='createCharacter'&&op.fields?.ProfileFields?.hierarchy!=='Incidental'))
+    throw new ApiError(409,'edit_project_character_in_catalog');
+   result=buildPatch(source,current,args.operations,false,speakers);
+  }
   const plan={...result,basis,hash,fingerprint,workflowVersion};
   return this.ctx.storage.transactionSync(()=>{
    this.workflow.assert(role,m,'edit',args.expectedWorkflowVersion);
@@ -300,6 +309,8 @@ export class ScriptRoom extends DurableObject<Env> {
   if(basis===row.basis&&fingerprint===row.fingerprint&&hash===row.hash&&
      plan.entries.every(e=>(current[e.key]?.revision??0)===e.beforeRevision)){
    if(new TextEncoder().encode(JSON.stringify(next)).length>5.5*1024*1024)throw new ApiError(413,'collaboration_snapshot_too_large');
+   const speakers=await projectSpeakerProfiles(this.env,m.project);
+   if(speakers.length)validatePatchBlocks(applyScript(source,current),applyScript(source,next),speakers);
    after=await fingerprintElements(next);
   }
   const lock=crypto.randomUUID(),db=this.env.DB;

@@ -50,9 +50,17 @@ assert.equal(publication.guardadoDrive,true,JSON.stringify(publication));
 const visible=await get('/v1/projects/'+projectId+'/documents');
 assert.equal(visible.length,2);
 const published=await get('/v1/projects/'+projectId+'/documents/'+episode.Id+'/cgs');
-assert.equal(published.Characters.length,1);
+assert.deepEqual(published.Characters,[]);
 assert.equal(published.Scenes[0].Blocks[0].CharacterId,pid);
-assert.equal(published.Characters[0].Custom.tag,true);
+assert.equal((await get(endpoint+'?id='+pid)).profile.Custom.tag,true);
+const linked=await mcp('read_script',{documentId:episode.Id});
+const validation=await mcp('validate_script',{documentId:episode.Id});
+assert.equal(validation.summary.references.global,1,JSON.stringify(validation));
+assert.equal(validation.summary.references.missing,0,JSON.stringify(validation));
+const localEdit=await mcp('manage_script_characters',{documentId:episode.Id,expectedHash:linked.hash,
+ expectedFingerprint:linked.fingerprint,operations:[{op:'updateCharacter',characterId:pid,fields:{Name:'Duplicado'}}]});
+assert.equal(localEdit.error,'edit_project_character_in_catalog',JSON.stringify(localEdit));
+assert.equal(linked.characters.find(c=>c.Id===pid)?.Name,'TESTIGO II');
 assert.equal((await mcp('create_script',create)).hash,publication.hash);
 const incidentalId=randomUUID();
 const other=doc('03',[{Id:'nuevo',Name:'NUEVO'},{Id:incidentalId,Name:'CORO DE ENSAYO',ProfileFields:{hierarchy:'Incidental'}}],
@@ -60,6 +68,7 @@ const other=doc('03',[{Id:'nuevo',Name:'NUEVO'},{Id:incidentalId,Name:'CORO DE E
 const seeded=await mcp('create_script',{requestId:randomUUID(),scriptJson:JSON.stringify(other)});
 assert.equal(seeded.guardadoDrive,true,JSON.stringify(seeded));
 assert.equal((await get(endpoint+'?id=nuevo')).revision,1);
+assert.deepEqual((await get('/v1/projects/'+projectId+'/documents/'+other.Id+'/cgs')).Characters.map(c=>c.Id),[incidentalId]);
 
 const expectedHash=createHash('sha256').update(JSON.stringify(old)).digest('hex');
 const recovery={documentId,expectedHash,characterIds:legacy.map(c=>c.Id)};
@@ -103,7 +112,7 @@ const blocked=doc('04',[],[block('Dialogue',pid)]);
 assert.equal((await mcp('create_script',{requestId:randomUUID(),scriptJson:JSON.stringify(blocked)})).error,'invalid_blocks');
 const explicit=doc('04',[classified.profile],[block('Dialogue',pid)]);
 const republished=await mcp('create_script',{requestId:randomUUID(),scriptJson:JSON.stringify(explicit)});
-assert.equal(republished.guardadoDrive,true,JSON.stringify(republished));
+assert.equal(republished.error,"character_archived",JSON.stringify(republished));
 assert.equal((await get(endpoint+'?id='+pid)).archived,true);
 assert.equal((await get('/v1/projects/'+projectId+'/documents')).find(d=>d.document_id===episode.Id).hash,publication.hash);
 assert.equal((await get('/v1/projects/'+projectId+'/documents/'+episode.Id+'/cgs')).Scenes[0].Blocks[0].CharacterId,pid);
@@ -152,7 +161,13 @@ assert.equal(cleared.profile.ProfileFields.personality,sections.personality);
 assert.equal(cleared.profile.Notes,'');
 assert.deepEqual(await get(empty+'?id='+pid),effective);
 assert.equal((await get('/v1/projects/'+projectId+'/documents')).find(d=>d.document_id===episode.Id).hash,publication.hash);
+r=await put({expectedRevision:8,profile:{...cleared.profile,Name:'TESTIGO COMPARTIDO'}});
+assert.equal(r.status,200);
+assert.equal((await mcp('read_script',{documentId:episode.Id})).characters.find(c=>c.Id===pid)?.Name,'TESTIGO COMPARTIDO');
+assert.equal((await mcp('read_script',{documentId:other.Id})).characters.find(c=>c.Id===pid)?.Name,'TESTIGO COMPARTIDO');
+assert.equal((await get('/v1/projects/'+projectId+'/documents')).find(d=>d.document_id===episode.Id).hash,publication.hash);
 const checks=[
+ 'PASS two chapters resolve the latest project character by ID without storing a copy or changing published hashes',
  'PASS production cast independent of any episode and visible through the native API',
  'PASS access scopes, project isolation, optimistic updates and concurrent writer fencing',
  'PASS fields, aliases, images, custom fields and script references preserved',

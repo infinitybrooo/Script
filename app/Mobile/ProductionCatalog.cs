@@ -121,7 +121,7 @@ public partial class WorkbenchPage
         var working=Field("Perfil de trabajo",person.WorkingProfile);
         var bible=Field("Perfil de referencia",person.BibleProfile);
         var source=Field("Fuente",person.SourceUrl);
-        var notes=Field("Notas",person.Notes);
+        var notes=Field("Notas de producción",person.Notes);
         var color=new Entry{Text=person.AccentColor,MaxLength=7,IsReadOnly=!canWrite};
         body.Add(OutsideText("Color de diálogo",14));body.Add(color);
         var image=new Image{HeightRequest=160,IsVisible=false};
@@ -140,12 +140,14 @@ public partial class WorkbenchPage
         var editors=new Dictionary<string,Editor>();
         void CustomField(string key,string value){
             var editor=new Editor{Text=value,IsReadOnly=!canWrite,AutoSize=EditorAutoSizeOption.TextChanges};
-            custom.Add(OutsideText(key=="aliases"?"Alias (lista JSON)":key,14));custom.Add(editor);
+            custom.Add(OutsideText(key switch{"aliases"=>"Alias (lista JSON)","hierarchy"=>"Tipo de personaje",_=>CharacterDossier.Field(person,key,1,true).Title},14));custom.Add(editor);
             editors.Add(key,editor);
         }
         foreach(var field in person.ProfileFields.OrderBy(f=>f.Key))CustomField(field.Key,field.Value);
         if(canWrite){
             if(!editors.ContainsKey("aliases"))CustomField("aliases","");
+            foreach(var key in new[]{"hierarchy","voice","personality","motivation","acting","vulnerability","humor","limits","relationships","appearance","physical","variants","continuity","objects","animation"})
+                if(!editors.ContainsKey(key))CustomField(key,"");
             body.Add(OutsideButton("Añadir campo",async()=>{
                 var key=await AskText("Nuevo campo","Nombre del campo","Añadir","Cancelar",maxLength:100);
                 if(!string.IsNullOrWhiteSpace(key)&&!editors.ContainsKey(key.Trim()))CustomField(key.Trim(),"");
@@ -167,14 +169,76 @@ public partial class WorkbenchPage
                 if(field.Value.Text is {Length:>0}||person.ProfileFields.ContainsKey(field.Key))person.ProfileFields[field.Key]=field.Value.Text??"";
             await ProjectCastSync.Save(cache,id,person,basis,d=>api.WriteProjectCharacter(id,d),
                 ()=>ReferenceEquals(api.Session,session));
+            documentCastKey=null;
             await Navigation.PopAsync();
         },"check"));
         page.Body=new ScrollView{Content=body};await Navigation.PushAsync(page);
     }
 
-    IEnumerable<Character> ProjectCastForDocument()
+#if DEBUG
+    CheatGuys.Script.Core.StudioProject? fixtureDocumentCast;
+#endif
+    CheatGuys.Script.Core.StudioProject? cachedDocumentCast;
+    (string Owner,Guid Project,DateTime Stamp)? documentCastKey;
+
+    CheatGuys.Script.Core.StudioProject? DocumentProductionCast(Guid? project=null)
     {
-        var session=api.Session;var id=Doc.Identity?.ProjectId;
-        return session==null||id==null?[]:ProductionCast(session.User.Sub).Read().FirstOrDefault(p=>p.ProjectId==id)?.Characters??[];
+        if((project??workspace.Document?.Identity?.ProjectId) is not Guid id)return null;
+#if DEBUG
+        if(fixtureDocumentCast?.ProjectId==id)return fixtureDocumentCast;
+#endif
+        if(api.Session is not {} session)return null;
+        var cache=ProductionCast(session.User.Sub);
+        var key=(session.User.Sub,id,File.GetLastWriteTimeUtc(System.IO.Path.Combine(cache.Root,"studio-catalog.json")));
+        if(documentCastKey!=key){
+            cachedDocumentCast=cache.Read().SingleOrDefault(project=>project.ProjectId==id);
+            documentCastKey=key;
+        }
+        return cachedDocumentCast;
+    }
+
+    async Task<bool> RefreshDocumentCast()
+    {
+        if(!api.HasSession||api.Session is not {} session||workspace.Document?.Identity?.ProjectId is not Guid id)return false;
+        var cache=ProductionCast(session.User.Sub);
+        await productionCatalogSync.WaitAsync();
+        try{
+            if(!ReferenceEquals(api.Session,session))return false;
+            using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
+            if(cache.Read().All(project=>project.ProjectId!=id)){
+                var remote=(await api.Projects(timeout.Token)).SingleOrDefault(project=>project.Id==id.ToString());
+                if(remote==null||!ReferenceEquals(api.Session,session))return false;
+                cache.RegisterStudioProject(id,remote.Name,null,remote.Drive_folder_id,null,remote.Storage_state,[]);
+            }
+            var changed=await ProjectCastSync.Pull(cache,id,after=>api.ListProjectCharacters(id,after,timeout.Token),
+                key=>api.ReadProjectCharacter(id,key,timeout.Token),()=>ReferenceEquals(api.Session,session));
+            if(changed)documentCastKey=null;
+            return changed;
+        }catch(StudioApiException ex)when(ex.Status==404){return false;}
+        finally{productionCatalogSync.Release();}
+    }
+
+    async Task SaveDocumentCastCharacter(Character character)
+    {
+        var session=api.Session??throw new IOException("Inicia sesión para editar el catálogo de producción.");
+        var id=Doc.Identity?.ProjectId??throw new IOException("Este guion no está vinculado a una producción.");
+        await RefreshDocumentCast();
+        if(!ReferenceEquals(session,api.Session)||workspace.Document?.Identity?.ProjectId!=id)
+            throw new IOException("Cambió la cuenta o la producción.");
+        var cache=ProductionCast(session.User.Sub);
+        var existing=cache.Project(id);
+        if(existing.Characters.Any(c=>c.Id==character.Id)||existing.ArchivedCharacters.ContainsKey(character.Id))
+            throw new IOException("La ficha ya existe. Abre la revisión del catálogo.");
+        await ProjectCastSync.Save(cache,id,character,0,draft=>api.WriteProjectCharacter(id,draft),
+            ()=>ReferenceEquals(api.Session,session));
+        documentCastKey=null;
+    }
+
+    async Task OpenDocumentCastEditor(string id)
+    {
+        var project=Doc.Identity?.ProjectId;
+        var production=(await api.Projects()).SingleOrDefault(p=>p.Id==project?.ToString());
+        if(production==null||workspace.Document?.Identity?.ProjectId!=project)return;
+        await EditProjectPerson(production,id,production.Effective_role is "administrator" or "editor");
     }
 }

@@ -7,7 +7,7 @@ export const kinds=['Action','Dialogue','Hud','Subjective','Screen','ObjectText'
 export const modes=['Spoken','VoiceOver','OffScreen','Phone','AudibleThought','Singing','Written'];
 export const styles=['Scene','Action','Character','Parenthetical','Dialogue','ScreenHeader','VisibleLabel','VisibleText','ScreenEnd','Transition'];
 function text(v:unknown,max=40000){return typeof v==='string'&&v.length<=max;}
-export function validateImportedRevision(raw:unknown,existing:Script,project:string,document:string,creation=false){
+export function validateImportedRevision(raw:unknown,existing:Script,project:string,document:string,creation=false,shared:ReadonlySet<string>=new Set()){
  if(typeof raw!=='string'||new TextEncoder().encode(raw).length>1800000)throw new ApiError(400,'invalid_revision');
  let d:Script;try{d=JSON.parse(raw);}catch{throw new ApiError(400,'invalid_revision');}
  if(d?.SchemaVersion!==5||d.Id!==document||d.Identity?.ProjectId!==project||
@@ -19,10 +19,10 @@ export function validateImportedRevision(raw:unknown,existing:Script,project:str
  const ids=new Set<string>([d.Id]),characters=new Set<string>();
  for(const c of d.Characters){if(!c||!text(c.Id,100)||!c.Id||incidentalReference(c.Id)||characters.has(c.Id)||!text(c.Name,100)||!text(c.FullName,250)||!(/^#[a-fA-F0-9]{6}$/.test(c.AccentColor))||c.ReferenceImageBase64!=null&&!text(c.ReferenceImageBase64,2000000)||c.ProfileFields==null||typeof c.ProfileFields!=='object'||Array.isArray(c.ProfileFields)||Object.entries(c.ProfileFields).some(([k,v])=>!text(k,100)||!text(v,2000000)))throw new ApiError(400,'invalid_characters');characters.add(c.Id);}
  for(const s of d.Scenes){if(!s||!uuid.test(s.Id)||ids.has(s.Id)||!text(s.Heading,2000)||s.SourceHeading!=null&&!text(s.SourceHeading,2000)||s.DisplayNumber!=null&&(!text(s.DisplayNumber,40)||!/^[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*$/u.test(s.DisplayNumber))||!Array.isArray(s.Blocks))throw new ApiError(400,'invalid_scenes');ids.add(s.Id);
-  for(const b of s.Blocks){if(!b||!uuid.test(b.Id)||ids.has(b.Id)||!kinds.includes(b.Kind)||!modes.includes(b.Mode)||!styles.includes(b.ExportStyle)||!text(b.Text)||!text(b.Cue)||!text(b.Parenthetical)||b.SpeakerCue!=null&&!text(b.SpeakerCue,2000)||['VisualHeader','VisualEnd','VisualLabel'].some(k=>b[k]!=null&&!text(b[k]))||(incidentalReference(b.CharacterId)?!incidentalCue(b):b.CharacterId!=null&&!characters.has(b.CharacterId))||b.SourceLines!=null&&(!Array.isArray(b.SourceLines)||b.SourceLines.some((l:any)=>!l||!styles.includes(l.Style)||!text(l.Text))))throw new ApiError(400,'invalid_blocks');ids.add(b.Id);}
+  for(const b of s.Blocks){if(!b||!uuid.test(b.Id)||ids.has(b.Id)||!kinds.includes(b.Kind)||!modes.includes(b.Mode)||!styles.includes(b.ExportStyle)||!text(b.Text)||!text(b.Cue)||!text(b.Parenthetical)||b.SpeakerCue!=null&&!text(b.SpeakerCue,2000)||['VisualHeader','VisualEnd','VisualLabel'].some(k=>b[k]!=null&&!text(b[k]))||(incidentalReference(b.CharacterId)?!incidentalCue(b):b.CharacterId!=null&&!characters.has(b.CharacterId)&&!shared.has(b.CharacterId))||b.SourceLines!=null&&(!Array.isArray(b.SourceLines)||b.SourceLines.some((l:any)=>!l||!styles.includes(l.Style)||!text(l.Text))))throw new ApiError(400,'invalid_blocks');ids.add(b.Id);}
  }
  const values=scriptElements(d);if(!validateElements(values))throw new ApiError(400,'revision_too_large');
  // Imported content may add characters but cannot overwrite existing production profiles.
- d.Characters=existing.Characters.concat(d.Characters.filter((c:any)=>!existing.Characters.some((old:any)=>old.Id===c.Id)));
+ d.Characters=existing.Characters.concat(d.Characters.filter((c:any)=>!shared.has(c.Id)&&!existing.Characters.some((old:any)=>old.Id===c.Id)));
  return {document:d,values,metadata:{Characters:d.Characters,SourceFileName:d.SourceFileName,SourceSha256:d.SourceSha256,SourceParagraphs:d.SourceParagraphs,ImportWarnings:d.ImportWarnings,Status:d.Status}};
 }

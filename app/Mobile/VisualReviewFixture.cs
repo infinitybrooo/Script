@@ -10,7 +10,7 @@ public partial class WorkbenchPage
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
         if(scenario.StartsWith("workflow-",StringComparison.Ordinal)){
@@ -18,6 +18,33 @@ public partial class WorkbenchPage
             var rows=await fixtureService.Production();var row=rows[0];fixtureService.Role="editor";var basis=await fixtureService.Workflow(row.ProjectId,row.DocumentId);await fixtureService.ChangeWorkflow(row.ProjectId,row.DocumentId,"request",WorkflowMutation.Create(basis,"review",reason:"Revisar continuidad y diálogos antes de avanzar."));fixtureService.Role="administrator";
             Home();if(scenario.StartsWith("workflow-delivery",StringComparison.Ordinal)){fixtureService.DeliveryPending=scenario.EndsWith("pending",StringComparison.Ordinal);await ProductionDeliveryPage(rows.First(r=>r.Stage=="final"));}else if(scenario=="workflow-detail")await WorkflowDetailPage(row);else await ProductionPage();
             File.WriteAllText(System.IO.Path.Combine(FileSystem.AppDataDirectory,"workflow-checks.txt"),"PASS QA package + emulator only; production account remains absent\nPASS native Production page loaded through isolated workflow contract\n");return true;
+        }
+        if(scenario=="project-cast"){
+            var checks=new List<string>();
+            void Check(bool ok,string message){if(!ok)throw new IOException(message);checks.Add("PASS "+message);}
+            try{
+                var project=Guid.NewGuid();
+                var outdated=new Character{Id="qa-cast",Name="COPIA ANTIGUA",Notes="Nota antigua",FullName="Copia antigua"};
+                var document=DocumentWorkspace.New("Capítulo de ensayo",[outdated]);
+                document.Identity=new(){ProjectId=project};
+                document.Scenes[0].Blocks=[new(){Kind=BlockKind.Dialogue,CharacterId=outdated.Id,Text="Un vínculo de ensayo."}];
+                var copyBefore=ProjectCodec.Encode(document);
+                workspace.Open(document);
+                fixtureDocumentCast=new(){ProjectId=project,Name="Producción de ensayo",
+                    RemoteCharactersLoaded=true,Characters=[new(){Id=outdated.Id,Name="FICHA COMPARTIDA",FullName="Ficha compartida"}]};
+                Check(DossierCast.Single().Name=="FICHA COMPARTIDA"&&DisplayCast.Single().Notes=="","the chapter uses the current catalog");
+                fixtureDocumentCast.Characters[0].Name="FICHA ACTUALIZADA";
+                Check(DisplayCast.Single().Name=="FICHA ACTUALIZADA","the same chapter observes a catalog edit");
+                var second=DocumentWorkspace.New("Segundo capítulo",[]);
+                second.Identity=new(){ProjectId=project};
+                second.Scenes[0].Blocks=[new(){Kind=BlockKind.Dialogue,CharacterId=outdated.Id,Text="Segundo vínculo."}];
+                workspace.Open(second);
+                Check(DisplayCast.Single().Name=="FICHA ACTUALIZADA"&&Doc.Characters.Count==0,"the other chapter uses the same ID without a local profile");
+                workspace.Open(document);
+                Check(ProjectCodec.Encode(Doc)==copyBefore,"the historical editable remains intact");
+                Home();await ExteriorCharacters();
+            }catch(Exception ex){checks.Add("FAILED "+ex);Home();}
+            File.WriteAllLines(System.IO.Path.Combine(FileSystem.AppDataDirectory,"project-cast-checks.txt"),checks);return true;
         }
         if(scenario=="character-references"){
             var checks=new List<string>();

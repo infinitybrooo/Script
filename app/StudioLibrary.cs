@@ -28,26 +28,32 @@ public partial class MainWindow
     private bool _developmentLibrary;
     private Guid? _castProject;
     private DateTime _castStamp;
-    private List<Character> _projectCast=[];
-    private List<Character> _archivedProjectCast=[];
-    private List<Character> DocumentCast
+    private StudioProject? _cachedProjectCast;
+    private StudioProject? ProductionCast
     {
         get
         {
-            if(_project.Identity==null)return _library.Concat(_baseCharacters).ToList();
-            if(_project.Identity.ProjectId is not Guid id)return [];
+            if(_project.Identity?.ProjectId is not Guid id)return null;
             try{
                 var stamp=File.GetLastWriteTimeUtc(Path.Combine(Catalog.Root,"studio-catalog.json"));
                 if(_castProject!=id||_castStamp!=stamp){
-                    var project=Catalog.Project(id);
-                    _projectCast=project.Characters;_archivedProjectCast=project.ArchivedCharacters.Values.ToList();
+                    _cachedProjectCast=Catalog.Read().SingleOrDefault(project=>project.ProjectId==id);
                     _castProject=id;_castStamp=stamp;
                 }
-                if(_archivedProjectCast.Count==0)return _projectCast;
-                var used=_project.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();
-                return _projectCast.Concat(_archivedProjectCast.Where(c=>used.Contains(c.Id))).ToList();
-            }catch(InvalidDataException){return [];}
+                return _cachedProjectCast;
+            }catch(InvalidDataException){return null;}
         }
+    }
+    private Action<Character,bool>? DossierEditor()
+    {
+        if(_project.Identity?.ProjectId==null)return SaveCharacter;
+        if(ProductionCast is not {} project || CharacterEditor(project) is not {} edit)return null;
+        return (character,_)=>edit(character);
+    }
+    private List<Character> PublicationCast(ScriptProject document)
+    {
+        var production=document.Identity?.ProjectId is Guid id?Catalog.Read().SingleOrDefault(p=>p.ProjectId==id):null;
+        return CharacterReferences.ForProduction(document,production?.Characters??[],production?.ArchivedCharacters.Values.AsEnumerable()??[]);
     }
     private void ShowStudioHome()
     {
@@ -108,13 +114,14 @@ public partial class MainWindow
     }
     Action<Character>? CharacterEditor(StudioProject project)
     {
-        if(!project.StudioRegistered&&project.DriveFolderId==null)return c=>Catalog.SaveCharacter(project.ProjectId,c);
+        if(!project.StudioRegistered&&project.DriveFolderId==null)return c=>{Catalog.SaveCharacter(project.ProjectId,c);_castProject=null;};
         if(_profile?.Role!="administrator"&&_studioRoles.GetValueOrDefault(project.ProjectId)!="editor")return null;
+        var revisions=new Dictionary<string,long>(project.CharacterRevisions);
         return c=>{
             if(project.ArchivedCharacters.ContainsKey(c.Id))throw new IOException("La ficha está archivada. Restaúrala en el catálogo antes de publicar el borrador.");
-            var basis=project.CharacterRevisions.GetValueOrDefault(c.Id);
+            var basis=revisions.GetValueOrDefault(c.Id);
             var saved=SaveStudioCharacter(project.ProjectId,c,basis);
-            project.CharacterRevisions[c.Id]=saved.Revision;
+            project.CharacterRevisions[c.Id]=saved.Revision;revisions[c.Id]=saved.Revision;_castProject=null;
         };
     }
     private bool CreateLibraryDocument(StudioProject project,bool import)

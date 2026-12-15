@@ -125,7 +125,7 @@ export function nextValues(current:Elements,entries:PatchPlan['entries']):Elemen
  return next;
 }
 
-export function restorationPlan(sql:SqlStorage,request:string,source:Script,current:Elements){
+export function restorationPlan(sql:SqlStorage,request:string,source:Script,current:Elements,shared:readonly import('./script-characters').ProjectSpeaker[]=[]){
  const row=sql.exec<StoredPlan>('SELECT * FROM patch_plans WHERE request=?',request).toArray()[0];
  if(!row)throw new ApiError(404,'recoverable_change_missing');
  const original=planData(sql,row.id),active=activeElements(current);
@@ -143,7 +143,7 @@ export function restorationPlan(sql:SqlStorage,request:string,source:Script,curr
  let document:Script;
  try{document=applyScript(source,values);}catch{throw new ApiError(409,'restore_conflict_later_change');}
  const before=applyScript(source,current);
- try{validatePatchBlocks(before,document);}catch{throw new ApiError(409,'restore_conflict_later_reference');}
+ try{validatePatchBlocks(before,document,shared);}catch{throw new ApiError(409,'restore_conflict_later_reference');}
  const previousSequences=sequenceProblems(before);
  if([...sequenceProblems(document).keys()].some(key=>!previousSequences.has(key)))
   throw new ApiError(409,'restore_conflict_later_reference');

@@ -24,6 +24,18 @@ internal static class StudioChecks
         check(result.Scenes[0].Blocks.Any(x=>x.Kind==BlockKind.Imported&&x.Text=="Conservar.")&&result.ImportWarnings.Count>0&&LinkedProject.Fingerprint(fdx)==fdxHash,"FDX conserva texto desconocido y advierte limitaciones sin modificar original");
         catalog.AddMaterial(a.ProjectId,original);check(catalog.Project(a.ProjectId).Materials.Count==1&&catalog.Project(a.ProjectId).Documents.Count==1,"material de apoyo no se convierte en guion");
         check(File.Exists(Path.Combine(root,"studio-catalog.json.bak")),"catálogo conserva respaldo previo");
+        var shared=new Character{Id="test",Name="ANA NUEVA",FullName="Ana del catálogo"};
+        var archive=new Character{Id="retired",Name="Retiro",FullName="Retiro"};
+        var stale=new Character{Id="test",Name="VIEJA",Notes="Nota antigua"};
+        var legacyProfile=new Character{Id="legacy",Name="Anterior"};
+        var chapter=new ScriptProject{Identity=new(){ProjectId=b.ProjectId},Characters=[stale,legacyProfile,new(){Id="unused",Name="Sobró"}],
+            Scenes=[new(){Blocks=[new(){Kind=BlockKind.Dialogue,CharacterId="test"},new(){Kind=BlockKind.Dialogue,CharacterId="retired"},new(){Kind=BlockKind.Dialogue,CharacterId="legacy"}]}]};
+        var beforeCatalogRead=ProjectCodec.Encode(chapter);
+        var catalogView=CharacterReferences.ForProduction(chapter,[shared],[archive]);
+        check(catalogView.Count==3&&catalogView[0].Name==shared.Name&&catalogView[0].Notes=="","la ficha compartida reemplaza por ID la vista antigua sin resucitar campos");
+        check(catalogView[1].Id=="retired"&&catalogView[2].Id=="legacy"&&ProjectCodec.Encode(chapter)==beforeCatalogRead,"vínculos archivados y anteriores se resuelven sin modificar el guion");
+        var newChapter=new ScriptProject{Identity=new(){ProjectId=b.ProjectId},Scenes=[new(){Blocks=[new(){Kind=BlockKind.Dialogue,CharacterId="test"}]}]};
+        check(CharacterReferences.ForProduction(newChapter,[shared],[]).Single().Name==shared.Name&&newChapter.Characters.Count==0,"un segundo guion usa la ficha sin duplicarla");
         var first=catalog.Project(b.ProjectId).Characters[0];first.Notes="Solo otra producción";catalog.SaveCharacter(b.ProjectId,first);check(catalog.Project(a.ProjectId).Characters.Count==0,"guardar ficha no contamina otro proyecto");
         catalog.AcceptProjectCharacters(b.ProjectId,[new(first.Id,1,first)]);
         catalog.StageProjectCharacter(b.ProjectId,new Character{Id=first.Id,Name="BORRADOR"},1);

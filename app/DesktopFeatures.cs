@@ -66,12 +66,17 @@ public partial class MainWindow
         ()=>{var dialog=new OpenFileDialog {Filter=SourceFilter,Multiselect=true,InitialDirectory=Directory.Exists(_preferences.WorkFolder)?_preferences.WorkFolder:""};if(dialog.ShowDialog(this)!=true)return false;var any=false;foreach(var path in dialog.FileNames)any|=OpenProject(path);return any;},
         ()=>{var dialog=new OpenFolderDialog {Title="Carpeta de trabajo · puede ser tu carpeta de Google Drive"};if(dialog.ShowDialog(this)==true){_preferences.WorkFolder=dialog.FolderName;SavePreferences();}return _preferences.WorkFolder;}){Owner=this};
     private void Characters_Click(object sender,RoutedEventArgs e)=>SetWorkspace("people");
-    private CharacterBrowser CreateCharacters()=>new(_characters,_project.Season,
+    private CharacterBrowser CreateCharacters()
+    {
+        var edit=DossierEditor();
+        return new(DossierCast,_project.Season,
         ScriptStatistics.Calculate(_project,_characters),character=>
         {
             if(Selected?.Kind is not (BlockKind.Dialogue or BlockKind.Subjective))return;
+            RenderAll();
             CharacterPicker.SelectedValue=character.Id;
-        },()=>Selected?.Kind is BlockKind.Dialogue or BlockKind.Subjective,(CharacterPicker.SelectedItem as Character)?.Id,c=>SaveCharacter(c),_project,(scene,block)=>{_sceneIndex=scene;_selected=block;RenderAll();FocusContinuous(block);}){Owner=this};
+        },()=>Selected?.Kind is BlockKind.Dialogue or BlockKind.Subjective,(CharacterPicker.SelectedItem as Character)?.Id,edit==null?null:c=>edit(c,false),_project,(scene,block)=>{_sceneIndex=scene;_selected=block;RenderAll();FocusContinuous(block);}){Owner=this};
+    }
     private void SizePaper()
     {
         if(EditorScroll.ActualWidth<=0)return;

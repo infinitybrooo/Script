@@ -105,7 +105,7 @@ internal sealed class CharacterPanel:UserControl
         _people=catalog.ToList();_season=season;_stats=stats;_assign=assign;_canAssign=canAssign;_save=save;_project=project;_navigate=navigate;
         var root=new Grid {Background=R("AppBackground")};root.ColumnDefinitions.Add(new(){Width=new GridLength(286)});root.ColumnDefinitions.Add(new());Content=root;
         var library=new DockPanel {Margin=new Thickness(18,22,18,14)};root.Children.Add(new Border {Child=library,Background=R("Panel"),BorderBrush=R("Line"),BorderThickness=new Thickness(0,0,1,0)});
-        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);library.Children.Add(top);top.Children.Add(Text("BIBLIOTECA DE PERSONAJES",10,true));var title=Text("Personajes",28);title.FontWeight=FontWeights.SemiBold;title.Margin=new Thickness(0,6,0,16);top.Children.Add(title);
+        var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);library.Children.Add(top);top.Children.Add(Text(project?.Identity?.ProjectId!=null?"CATÁLOGO DE PRODUCCIÓN":"BIBLIOTECA DE PERSONAJES",10,true));var title=Text("Personajes",28);title.FontWeight=FontWeights.SemiBold;title.Margin=new Thickness(0,6,0,16);top.Children.Add(title);
         var searchLabel=Text("Buscar por nombre",11,true);searchLabel.Margin=new Thickness(0,0,0,6);top.Children.Add(searchLabel);top.Children.Add(_search);SetAccessibleName(_search,"Buscar personaje");top.Children.Add(_filter);SetAccessibleName(_filter,"Filtrar personajes");_listCount.FontSize=11;_listCount.Foreground=R("Muted");_listCount.Margin=new Thickness(3,0,0,12);top.Children.Add(_listCount);
         if(save!=null){var add=Button("+ Crear personaje",CreatePerson);add.HorizontalContentAlignment=HorizontalAlignment.Left;DockPanel.SetDock(add,Dock.Bottom);library.Children.Add(add);}
         library.Children.Add(_list);
@@ -189,7 +189,7 @@ internal sealed class CharacterPanel:UserControl
     }
     private Border Card(Character c,string key,bool emphasis=false)
     {
-        var field=CharacterDossier.Field(c,key,_season);var stack=new StackPanel();var top=new DockPanel {Margin=new Thickness(0,0,0,12)};stack.Children.Add(top);
+        var field=CharacterDossier.Field(c,key,_season,_project?.Identity?.ProjectId!=null);var stack=new StackPanel();var top=new DockPanel {Margin=new Thickness(0,0,0,12)};stack.Children.Add(top);
         if(_save!=null&&_editKey!=key){var edit=Button("Editar",()=>BeginSection(key));DockPanel.SetDock(edit,Dock.Right);top.Children.Add(edit);}
         var caption=new StackPanel();top.Children.Add(caption);var title=Text(field.Title,18);title.FontWeight=FontWeights.SemiBold;caption.Children.Add(title);var origin=Text(field.Origin,10,true);origin.Margin=new Thickness(0,5,0,0);caption.Children.Add(origin);
         if(_editKey==key){RenderTextEdit(stack,c,key,field.Text);return Shell(stack,true);}
@@ -206,7 +206,9 @@ internal sealed class CharacterPanel:UserControl
         _commit=()=>{var updated=Copy(c);if(key=="notes")updated.Notes=input.Text;else if(key=="legacy")updated.WorkingProfile=input.Text;else updated.ProfileFields[key]=input.Text;return Persist(updated,share.IsChecked==true);};
     }
     private CheckBox Scope(StackPanel stack)
-    {var share=new CheckBox {Content="Compartir también con mi biblioteca",IsChecked=false,Foreground=R("Muted"),FontSize=12,Margin=new Thickness(0,0,0,14)};share.Checked+=(_,_)=>_pending=true;share.Unchecked+=(_,_)=>_pending=true;stack.Children.Add(share);return share;}
+    {
+        if(_project?.Identity?.ProjectId!=null)return new CheckBox {IsChecked=true};
+        var share=new CheckBox {Content="Compartir también con mi biblioteca",IsChecked=false,Foreground=R("Muted"),FontSize=12,Margin=new Thickness(0,0,0,14)};share.Checked+=(_,_)=>_pending=true;share.Unchecked+=(_,_)=>_pending=true;stack.Children.Add(share);return share;}
     private void RenderIdentity(Character c)
     {
         var stack=new StackPanel();stack.Children.Add(Text("Datos del personaje",22));
@@ -264,7 +266,7 @@ internal sealed class CharacterPanel:UserControl
     }
     private bool Persist(Character updated,bool shared)
     {
-        try{_save!(updated,shared);_people[_people.FindIndex(c=>c.Id==updated.Id)]=updated;_active=updated;_unsaved.Remove(updated.Id);_pending=false;_editKey=null;_message=shared?"Ficha guardada en este guion y en tu biblioteca.":"Ficha guardada en este guion.";RenderList(updated.Id);RenderDetail();return true;}catch(Exception ex){ShowError("No se pudo guardar: "+ex.Message);return false;}
+        try{_save!(updated,shared);_people[_people.FindIndex(c=>c.Id==updated.Id)]=updated;_active=updated;_unsaved.Remove(updated.Id);_pending=false;_editKey=null;_message=_project?.Identity?.ProjectId!=null?"Ficha guardada en el catálogo de producción.":shared?"Ficha guardada en este guion y en tu biblioteca.":"Ficha guardada en este guion.";RenderList(updated.Id);RenderDetail();return true;}catch(Exception ex){ShowError("No se pudo guardar: "+ex.Message);return false;}
     }
     private void ToggleFavorite(){var target=_active?.Id;if(target==null||_save==null||!CanLeave()||_active?.Id!=target)return;var c=Copy(_active);c.Favorite=!c.Favorite;Persist(c,false);}
     private void ShowError(string message)=>MessageBox.Show(Window.GetWindow(this),message,"Ficha de personaje",MessageBoxButton.OK,MessageBoxImage.Information);

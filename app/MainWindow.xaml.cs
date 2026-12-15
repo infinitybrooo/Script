@@ -18,7 +18,11 @@ namespace CheatGuys.Script;
 public partial class MainWindow : Window
 {
     private readonly List<Character> _baseCharacters;
-    private List<Character> _characters => CharacterReferences.Merge(_project.Characters,DocumentCast);
+    private List<Character> _characters => _project.Identity?.ProjectId != null
+        ? CharacterReferences.ForProduction(_project, ProductionCast?.Characters ?? [], ProductionCast?.ArchivedCharacters.Values.AsEnumerable() ?? [])
+        : _project.Identity==null?CharacterReferences.Merge(_project.Characters, _library.Concat(_baseCharacters)):_project.Characters;
+    private IReadOnlyList<Character> DossierCast => _project.Identity?.ProjectId == null
+        ? _characters : ProductionCast?.Characters ?? [];
     private readonly bool _verificationMode;
     private ScriptProject _project {get=>_session.Project;set=>_session.Project=value;}
     private int _sceneIndex {get=>_session.SceneIndex;set=>_session.SceneIndex=value;}
@@ -65,6 +69,7 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             if(!_verificationMode)_ = CheckWindowsUpdates();
+            if(args.Length==2&&args[0]=="--verify-project-cast"){await VerifyProjectCast(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-character-references"){await VerifyCharacterReferences(args[1],args[2]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-brand-startup"){await VerifyBrandStartup(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-workflow"){await VerifyWorkflow(args[1]);Close();return;}
@@ -202,8 +207,7 @@ public partial class MainWindow : Window
         _rendering = true;
         _sceneIndex = Math.Clamp(_sceneIndex,0,_project.Scenes.Count-1);
         TitleInput.Text = _project.Title; EpisodeInput.Text = _project.Episode; SeasonPicker.SelectedItem = _project.Season;
-        var selectedPerson=(CharacterPicker.SelectedItem as Character)?.Id;
-        ApplyWorkflowEditorState();CharacterPicker.ItemsSource=_characters;CharacterPicker.SelectedValue=(_characters.FirstOrDefault(c=>c.Id==selectedPerson)??_characters.FirstOrDefault())?.Id;
+        ApplyWorkflowEditorState();
         DocumentTitle.Text = _project.Title; Title = _project.Title + " — Infinity Brothers Script Editor · "+(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");
         Breadcrumb.Text = "GUION / "+ScriptText.DocumentLabel(_project);
         SceneList.ItemsSource = _project.Scenes.Select((s,i) => $"{_project.Episode}.{i+1:00}   {s.Heading}").ToList(); SceneList.SelectedIndex = _sceneIndex;
@@ -215,7 +219,16 @@ public partial class MainWindow : Window
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         RefreshTabs();ApplyView();UpdateConflict();
     }
-    private string CharacterNameFor(string? id) => _characters.FirstOrDefault(c=>c.Id==id)?.Name??"[PERSONAJE SIN ASIGNAR]";
+    private Character? CharacterFor(string? id)
+    {
+        if(id==null)return null;
+        if(_project.Identity?.ProjectId==null)return _characters.FirstOrDefault(character=>character.Id==id);
+        var production=ProductionCast;
+        return production?.Characters.FirstOrDefault(character=>character.Id==id)
+            ??production?.ArchivedCharacters.GetValueOrDefault(id)
+            ??_project.Characters.FirstOrDefault(character=>character.Id==id);
+    }
+    private string CharacterNameFor(string? id) => CharacterFor(id)?.Name??"[PERSONAJE SIN ASIGNAR]";
     private void SelectBlock(Guid id)
     {
         if (_selected==id) return;
@@ -225,6 +238,11 @@ public partial class MainWindow : Window
     {
         SyncBlockBorders();
         var b=Selected;
+        var choices=DossierCast;
+        if(b?.CharacterId is string id&&choices.All(c=>c.Id!=id)&&_characters.FirstOrDefault(c=>c.Id==id) is {} historical)
+            choices=choices.Append(historical).ToList();
+        CharacterPicker.ItemsSource=choices;
+        CharacterPicker.SelectedValue=b?.CharacterId??choices.FirstOrDefault()?.Id;
         if(b!=null)
         {
             TypePicker.SelectedValue=b.Kind;ModePicker.SelectedValue=b.Mode;
@@ -282,7 +300,7 @@ public partial class MainWindow : Window
     private void Type_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_rendering||Selected==null||TypePicker.SelectedValue is not BlockKind kind)return;
-        var b=Selected;Mutate(()=>{b.SourceLines=null;b.Kind=kind;if(kind is BlockKind.Dialogue or BlockKind.Subjective)b.CharacterId??=(_characters.FirstOrDefault()?.Id);});
+        var b=Selected;Mutate(()=>{b.SourceLines=null;b.Kind=kind;if(kind is BlockKind.Dialogue or BlockKind.Subjective)b.CharacterId??=DossierCast.FirstOrDefault()?.Id;});
     }
     private void Character_Changed(object sender,SelectionChangedEventArgs e)
     {
@@ -337,7 +355,6 @@ public partial class MainWindow : Window
         {
             nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;if(candidate.Identity?.ProjectId is Guid studioId&&!RequireStudioProject(studioId,!quiet)){nextLock.Dispose();return false;}
             var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+Path.GetFileName(path)};
-            if(next.Project.Identity?.ProjectId is Guid pictureProject&&Catalog.Read().FirstOrDefault(p=>p.ProjectId==pictureProject) is {} pictureCatalog)foreach(var c in next.Project.Characters)if(pictureCatalog.CharacterImageVersions.ContainsKey(c.Id))c.ReferenceImageBase64=pictureCatalog.Characters.FirstOrDefault(x=>x.Id==c.Id)?.ReferenceImageBase64;
             AttachSession(next);Remember(next);if(!_verificationMode)ReviewOpenedDocument(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
         }
         catch(Exception ex){nextLock?.Dispose();if(!quiet)Error("No se pudo abrir el proyecto. Puede estar abierto en otra ventana, dañado o ser incompatible. La copia .bak conserva el guardado anterior.",ex);return false;}

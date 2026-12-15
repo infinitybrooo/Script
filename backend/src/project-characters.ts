@@ -1,7 +1,7 @@
 import {ApiError,canEdit,jsonBody,projectRole,type Role} from './security';
 import {now,response,type User} from './administration';
 import {incidentalReference} from './incidental-speaker';
-import {projectCharacters} from './script-characters';
+import {projectCharacters,type ProjectSpeaker} from './script-characters';
 import {editDossier} from './character-dossier';
 
 export const protectedCast='c4ea7001-11f1-4111-8111-000000000001';
@@ -179,14 +179,20 @@ function insertProfile(env:Env,project:string,actor:string,id:string,profile:str
  return basis?stmt.bind(...values,project,basis.document,basis.hash):stmt.bind(...values);
 }
 
-export function catalogSeed(env:Env,project:string,actor:string,raw:unknown):D1PreparedStatement[]{
- if(project===protectedCast||!Array.isArray(raw))return [];
+export function catalogSeedProfiles(project:string,raw:unknown){
  const rows=new Map<string,string>();
+ if(project===protectedCast||!Array.isArray(raw))return rows;
  for(const candidate of raw){
   if(!object(candidate)||!explicitCatalogId(candidate.Id)||studioTemplateIds.has(candidate.Id)||incidentalProfile(candidate)||rows.has(candidate.Id))continue;
   try{rows.set(candidate.Id,JSON.stringify(normalize(candidate)));}
   catch(error){if(!(error instanceof ApiError))throw error;}
  }
+ return rows;
+}
+export function catalogSeed(env:Env,project:string,actor:string,raw:unknown):D1PreparedStatement[]{
+ return catalogSeedStatements(env,project,actor,catalogSeedProfiles(project,raw));
+}
+export function catalogSeedStatements(env:Env,project:string,actor:string,rows:Map<string,string>){
  const statements:D1PreparedStatement[]=[];
  let packed:[string,string][]=[];let bytes=0;
  function flush(){
@@ -253,16 +259,11 @@ export async function recoverCatalogCharacters(env:Env,user:User,project:string,
  return {projectId:project,documentId:document,hash:digest,applied:apply===true,items};
 }
 
-export async function attachCatalogReferences(env:Env,project:string,document:{Characters?:Profile[];Scenes?:any[]}){
- if(!Array.isArray(document.Scenes)||!Array.isArray(document.Characters??[]))return;
- const existing=new Set((document.Characters??[]).map(c=>c?.Id));
- const wanted=new Set<string>();
- for(const scene of document.Scenes)if(Array.isArray(scene?.Blocks))for(const b of scene.Blocks){
-  const id=b?.CharacterId;
-  if((b.Kind==='Dialogue'||b.Kind==='Subjective')&&eligibleId(id)&&!existing.has(id))wanted.add(id);
- }
- if(!wanted.size)return;
- const found=(await env.DB.prepare(`SELECT character_id,revision,profile FROM project_characters
-  WHERE project_id=? AND ${archiveSql}=0 AND character_id IN (SELECT value FROM json_each(?))`).bind(project,JSON.stringify([...wanted])).all<Row>()).results;
- document.Characters=[...(document.Characters??[]),...found.map(row=>entry(row).profile)];
+export async function projectSpeakerProfiles(env:Env,project:string){
+ const rows=(await env.DB.prepare(`SELECT character_id id, json_extract(profile,'$.Name') name,
+  json_extract(profile,'$.FullName') fullName, json_extract(profile,'$.ProfileFields.aliases') aliases,
+  ${archiveSql} archived FROM project_characters WHERE project_id=? ORDER BY character_id`).bind(project)
+  .all<{id:string;name:string;fullName:string;aliases:string|null;archived:number}>()).results;
+ return rows.map<ProjectSpeaker>(row=>({Id:row.id,Name:row.name,FullName:row.fullName,
+  ProfileFields:row.aliases==null?undefined:{aliases:row.aliases},archived:row.archived===1}));
 }

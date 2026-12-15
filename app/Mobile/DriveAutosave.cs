@@ -52,7 +52,7 @@ public partial class WorkbenchPage
      if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
     }
    }
-   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot),workflowVersion:live.WorkflowVersion);
+   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot),workflowVersion:live.WorkflowVersion,cast:PublicationCast(snapshot));
    workspace.RememberRemote(id,row);
    DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,new(row.Hash,live.Fingerprint(snapshot),row.Updated_at));if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
    PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;

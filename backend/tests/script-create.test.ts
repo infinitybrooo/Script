@@ -25,7 +25,7 @@ test('native publication cannot take a chapter reserved by create_script',async(
 
 test('concurrent identical reservations keep the first generated IDs',async()=>{
  const f=await fixture();try{await f.call('/v1/admin/projects/ensure-cheatguys',{});const project='c4ea7001-11f1-4111-8111-000000000001',request=crypto.randomUUID(),doc=sample();doc.Identity.ProjectId=project;doc.Identity.Episode=doc.Episode='98';
- const env={DB:{prepare(sql:string){let values:any[]=[];return {bind(...args:any[]){values=args;return this;},async first(){return f.db.prepare(sql).get(...values)??null;},async run(){return f.db.prepare(sql).run(...values);}};}}} as unknown as Env;
+ const env=f.env;
  const user={sub:'admin',display_name:'Admin',role:'administrator'} as any;const [a,b]=await Promise.all([reserveCreation(env,user,project,request,JSON.stringify(doc)),reserveCreation(env,user,project,request,JSON.stringify(doc))]);assert.equal(a.document_id,b.document_id);assert.equal(a.draft,b.draft);assert.equal(f.db.prepare('SELECT count(*) n FROM mcp_script_creations').get()!.n,1);
  }finally{f.db.close();}
 });

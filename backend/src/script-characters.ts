@@ -4,6 +4,7 @@ import roster from '../../app/Characters.json';
 import type {Script} from './mcp-documents';
 
 export type Character = {Id:string;Name:string;FullName?:string;ProfileFields?:Record<string,string>};
+export type ProjectSpeaker = Character & {archived:boolean};
 export type CharacterSource = 'local'|'global'|'bible'|'legacy'|'incidental'|'missing';
 const cheatguys='c4ea7001-11f1-4111-8111-000000000001';
 const studioRoster:Character[]=roster.map(({Id,Name,FullName})=>({Id,Name,FullName}));
@@ -40,10 +41,11 @@ export function inheritedCharacters(doc:Script){
  return result;
 }
 
-export function characterResolver(local:readonly Character[],project:unknown,legacy:ReadonlyMap<string,Character>=new Map()){
+export function characterResolver(local:readonly Character[],project:unknown,legacy:ReadonlyMap<string,Character>=new Map(),shared:readonly Character[]=[]){
  const exact=new Map<string,{character:Character;source:CharacterSource}>(),compatible=new Map<string,Character>(),byAlias=new Map<string,Map<string,Character>>();
  for(const character of projectCharacters(project))exact.set(character.Id,{character,source:character.Id.startsWith('bible:')?'bible':'global'});
  for(const character of local)exact.set(character.Id,{character,source:'local'});
+ for(const character of shared)exact.set(character.Id,{character,source:'global'});
  for(const {character} of exact.values()){
   if(portable.test(character.Id))compatible.set(compatibleId(character.Id),character);
   for(const alias of aliases(character)){
@@ -68,6 +70,20 @@ export function characterResolver(local:readonly Character[],project:unknown,leg
  return {resolve,resolveSpeaker,has:(id:unknown)=>resolve(id).source!=='missing',catalog:()=>[...exact.values()]};
 }
 
-export function scriptCharacterResolver(doc:Script){
- return characterResolver(doc.Characters??[],doc.Identity?.ProjectId,inheritedCharacters(doc));
+export function scriptCharacterResolver(doc:Script,shared:readonly ProjectSpeaker[]=[]){
+ return characterResolver(doc.Characters??[],doc.Identity?.ProjectId,inheritedCharacters(doc),availableProjectSpeakers(doc,shared));
+
+}
+
+export function availableProjectSpeakers(doc:Script,shared:readonly ProjectSpeaker[],includeActive=true){
+ const used=new Set(doc.Scenes.flatMap((scene:any)=>scene.Blocks.map((block:any)=>block.CharacterId)));
+ return shared.filter(character=>used.has(character.Id)||(includeActive&&!character.archived));
+}
+
+// Create a view for rendering. The original Characters and screenplay remain byte-for-byte intact.
+export function scriptForRendering(doc:Script,shared:readonly ProjectSpeaker[]){
+ const preferred=availableProjectSpeakers(doc,shared,false);
+ if(!preferred.length)return doc;
+ const sharedIds=new Set(preferred.map(character=>character.Id));
+ return {...doc,Characters:[...preferred,...(doc.Characters??[]).filter((character:Character)=>!sharedIds.has(character.Id))]};
 }

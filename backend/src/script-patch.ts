@@ -1,7 +1,7 @@
 import {editDossier} from './character-dossier';
 import {incidentalCue,incidentalReference} from './incidental-speaker';
 import {ApiError} from './security';
-import {characterResolver,inheritedCharacters} from './script-characters';
+import {availableProjectSpeakers,characterResolver,inheritedCharacters,type ProjectSpeaker} from './script-characters';
 import {refreshSourceLines} from './source-lines';
 import {activeElements} from './drive-checkpoint';
 import {applyScript,patchIdentity,scriptElements,type Script} from './mcp-documents';
@@ -98,13 +98,15 @@ function groupedIssues(issues:{code:string;characterId:string|null;sceneId:strin
  return [...groups.values()];
 }
 
-export function validatePatchBlocks(before:Script,after:Script){
+export function validatePatchBlocks(before:Script,after:Script,shared:readonly ProjectSpeaker[]=[]){
  const inherited=inheritedCharacters(before);
- const old=characterResolver(before.Characters,before.Identity?.ProjectId,inherited);
+ const existing=availableProjectSpeakers(before,shared);
+ const old=characterResolver(before.Characters,before.Identity?.ProjectId,inherited,existing);
  // A recognized legacy ID may survive edits, but it keeps authoritative or
  // importer evidence. The patch cannot introduce a new hash-only identity.
  const stillProven=new Map([...inheritedCharacters(after)].filter(([id])=>inherited.has(id)));
- const next=characterResolver(after.Characters,after.Identity?.ProjectId,stillProven);
+ const next=characterResolver(after.Characters,after.Identity?.ProjectId,stillProven,existing);
+ const archived=new Set(shared.filter(character=>character.archived).map(character=>character.Id));
  const prior=new Map<string,{issues:Set<string>;characterId:unknown;resolvedId:string|undefined}>();
  for(const scene of before.Scenes)for(const block of scene.Blocks)
   prior.set(block.Id,{issues:new Set(blockIssues(block,old).map(issue=>JSON.stringify(issue))),
@@ -113,6 +115,8 @@ export function validatePatchBlocks(before:Script,after:Script){
  for(const scene of after.Scenes)for(const block of scene.Blocks){
   // A missing dialogue speaker also satisfies broken_character_reference. Report it once.
   const previous=prior.get(block.Id),resolved=next.resolve(block.CharacterId).character?.Id;
+  if(archived.has(block.CharacterId)&&previous?.characterId!==block.CharacterId)
+   throw new ApiError(409,'character_archived');
   if(previous?.characterId===block.CharacterId&&previous?.resolvedId&&resolved&&previous.resolvedId!==resolved)
    introduced.push({code:'character_resolution_changed',characterId:block.CharacterId,sceneId:scene.Id,blockId:block.Id});
   const issues=blockIssues(block,next);
@@ -263,7 +267,7 @@ export function sequenceProblems(doc:Script){
  }
  return problems;
 }
-export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer=false){
+export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer=false,shared:readonly ProjectSpeaker[]=[]){
  const operations=list(raw),doc=applyScript(source,current);
  const before={...doc,Characters:[...doc.Characters],Scenes:doc.Scenes.map((scene:any)=>({...scene,Blocks:scene.Blocks.map((block:any)=>({...block}))}))};
  if(bytes(JSON.stringify(operations))>patchLimits.patchBytes)fail('patch_too_large',413);
@@ -273,7 +277,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
  const originalSequenceProblems=sequenceProblems(doc);
  const originalNumbers=sceneNumbers(doc),generatedIds:string[]=[],warnings:string[]=[],provenance:unknown[]=[];
  const inherited=inheritedCharacters(before);
- const resolveCatalog=()=>characterResolver(doc.Characters,doc.Identity?.ProjectId,inherited);
+ const resolveCatalog=()=>characterResolver(doc.Characters,doc.Identity?.ProjectId,inherited,shared.filter(c=>!c.archived));
  const localIds=new Set<string>(doc.Characters.map((c:any)=>c.Id));
  const scene=(id:unknown)=>exact(doc.Scenes.find((s:any)=>s.Id===id),'scene_missing');
  const locate=(id:unknown)=>{
@@ -428,6 +432,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
     localIds.add(id);characterChange=true;break;
    }
    case 'updateCharacter': {
+    if(shared.some(c=>c.Id===op.characterId))fail('edit_project_character_in_catalog',409);
     const index=doc.Characters.findIndex((c:any)=>c.Id===op.characterId);
     if(index<0)fail('character_missing',404);
     doc.Characters[index]=characterFields(doc.Characters[index],op.fields,op.aliases,op.dossier);
@@ -465,7 +470,7 @@ export function buildPatch(source:Script,current:Elements,raw:unknown,normalizer
    }
   }
  }
- for(const issue of validatePatchBlocks(before,doc))warnings.push(JSON.stringify({kind:'legacy',...issue}));
+ for(const issue of validatePatchBlocks(before,doc,shared))warnings.push(JSON.stringify({kind:'legacy',...issue}));
  const numbers=sceneNumbers(doc);
  for(const [number,ids] of numbers)if(ids.length>1&&ids.some(id=>!originalNumbers.get(number)?.includes(id)))fail('duplicate_visible_scene_number');
  for(const [key,issue] of sequenceProblems(doc))if(!originalSequenceProblems.has(key))

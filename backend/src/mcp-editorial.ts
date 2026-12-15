@@ -1,5 +1,5 @@
 import {incidentalCue,incidentalReference} from './incidental-speaker';
-import {scriptCharacterResolver} from './script-characters';
+import {scriptCharacterResolver,type ProjectSpeaker} from './script-characters';
 import {refreshSourceLines} from './source-lines';
 import {ApiError} from './security';
 import {activeElements} from './drive-checkpoint';
@@ -40,8 +40,8 @@ function context(block:any){return block?{blockId:block.Id,kind:block.Kind,chara
 function possibleDialogue(b:any){
  return b.Kind==='Action'&&/^\s*(?:[¿¡]|[—-]\s+|\([^)]*\)\s*$)/u.test(b.Text??'');
 }
-export function scan(doc:Script,mode:string,query:string,person:string,skip:number){
- const known=scriptCharacterResolver(doc);
+export function scan(doc:Script,mode:string,query:string,person:string,skip:number,shared:readonly ProjectSpeaker[]=[]){
+ const known=scriptCharacterResolver(doc,shared);
  const hits=[];let count=0;
  for(const [index,scene] of doc.Scenes.entries()){
   for(const [i,b] of scene.Blocks.entries()){

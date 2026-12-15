@@ -8,6 +8,16 @@ public static class CharacterReferences
         var fallback=references.GroupBy(c=>c.Id).ToDictionary(g=>g.Key,g=>g.Aggregate((preferred,next)=>Enrich(preferred,next)),StringComparer.Ordinal);
         return local.Concat(fallback.Values).DistinctBy(c=>c.Id).Select(c=>fallback.TryGetValue(c.Id,out var reference)?Enrich(c,reference):c).ToList();
     }
+    public static List<Character> ForProduction(ScriptProject document, IEnumerable<Character> active,
+        IEnumerable<Character> archived)
+    {
+        var used = document.Scenes.SelectMany(scene => scene.Blocks)
+            .Select(block => block.CharacterId).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return active.Concat(archived.Where(character => used.Contains(character.Id)))
+            .Concat(document.Characters.Where(character => used.Contains(character.Id)))
+            .DistinctBy(character => character.Id, StringComparer.Ordinal).ToList();
+    }
+
     public static Character Enrich(Character local,Character reference)
     {
         if(local.Id!=reference.Id)return local;

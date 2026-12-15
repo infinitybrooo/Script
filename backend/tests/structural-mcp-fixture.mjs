@@ -106,12 +106,15 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
 
  await reset();
  const current=await ctx(),newSceneId=randomUUID(),newBlockId=randomUUID(),fragmentId=randomUUID(),updated=dialogue.Id;
+ const sharedId='personaje-fixture-dos';
+ const shared=await call('put_project_character',{projectId,expectedRevision:0,
+  profile:{Id:sharedId,Name:'PERSONAJE DOS',ProfileFields:{aliases:'["DOS"]'}}});
+ assert.equal(shared.value.profile.Id,sharedId,JSON.stringify(shared));
  const compound=[{op:'createScene',sceneId:newSceneId,anchorSceneId:model.Scenes[0].Id,position:'after',heading:'INT. LAB — DÍA',displayNumber:'95.A'},
   {op:'insertBlocks',sceneId:newSceneId,position:'start',blocks:[{Id:newBlockId,Kind:'Action',Text:'Primera. Segunda.'}]},
   {op:'splitBlock',blockId:newBlockId,parts:[{fields:{Text:'Primera.'}},{Id:fragmentId,fields:{Text:' Segunda.'}}]},
   {op:'mergeBlocks',blockIds:[newBlockId,fragmentId],primaryId:newBlockId,separator:''},
   {op:'moveBlocks',blockIds:[updated],sceneId:newSceneId,position:'end'},
-  {op:'createCharacter',characterId:'personaje-fixture-dos',fields:{Name:'PERSONAJE DOS'},aliases:['DOS']},
   {op:'reassignCharacter',fromId:model.Characters[0].Id,toId:'personaje-fixture-dos',blockIds:[updated]},
   {op:'editBlock',blockId:updated,fields:{Text:'Texto técnico editado'}}];
  const failed=await call('preview_script_patch',{...current,operations:[...compound,{op:'deleteScene',sceneId:model.Scenes[1].Id}]});
@@ -229,9 +232,9 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  const moved=await call('edit_script_scenes',{...await editorialBasis(),operations:[{op:'moveScene',sceneId:nextScene.Id,anchorSceneId:firstScene.Id,position:'before'}]});
  assert.ok(!moved.error,JSON.stringify(moved.value));
  await applyEditorial(moved.value.previewId);
- const profileId=randomUUID(),character=await call('manage_script_characters',{...await editorialBasis(),operations:[{op:'createCharacter',characterId:profileId,fields:{Name:'TESTIGO',FullName:'Testigo de ensayo',WorkingProfile:'Ficha de ensayo'}}]});
- assert.ok(!character.error,JSON.stringify(character.value));
- await applyEditorial(character.value.previewId);
+ const profileId=randomUUID(),character=await call('put_project_character',{projectId,expectedRevision:0,
+  profile:{Id:profileId,Name:'TESTIGO',FullName:'Testigo de ensayo',WorkingProfile:'Ficha de ensayo'}});
+ assert.equal(character.value.profile.Id,profileId,JSON.stringify(character));
  const characterId=randomUUID(),args={...await editorialBasis(),sceneId:nextScene.Id,characterId,name:'Recepcionista',dialogue:'El estudio ya está abierto.'};
  assert.equal((await call('add_script_incidental',args,true)).value.error,'editor_required');
  const incidental=await call('add_script_incidental',args);

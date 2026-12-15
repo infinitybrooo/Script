@@ -1,4 +1,4 @@
-import {scriptCharacterResolver,type CharacterSource} from './script-characters';
+import {scriptCharacterResolver,type CharacterSource,type ProjectSpeaker} from './script-characters';
 import {blockIssues,sequenceProblems} from './script-patch';
 import type {Script} from './mcp-documents';
 
@@ -92,10 +92,10 @@ export function normalizeVisuals(doc:Script,labels:Labels='keep',sceneId?:string
  return {operations,warnings};
 }
 
-export function auditScript(doc:Script){
+export function auditScript(doc:Script,shared:readonly ProjectSpeaker[]=[]){
  const locations=new Map<string,{position:number[];block:any}>();
  const structure=new Map([...sequenceProblems(doc).values()].map(v=>[v.blockId,v.code]));
- const findings:any[]=[],ids=new Set([doc.Id]),chars=new Set<string>(),numbered=new Set<string>(),resolver=scriptCharacterResolver(doc);
+ const findings:any[]=[],ids=new Set([doc.Id]),chars=new Set<string>(),numbered=new Set<string>(),resolver=scriptCharacterResolver(doc,shared);
  const references={local:0,global:0,bible:0,legacy:0,incidental:0,missing:0};
  const grouped=new Map<string,{source:CharacterSource;characterId:string|null;resolvedId?:string;name?:string;count:number;examples:{sceneId:string;blockId:string;position:number[]}[]}>();
  const excerpt=(value:unknown)=>typeof value==='string'?value.slice(0,240):null;

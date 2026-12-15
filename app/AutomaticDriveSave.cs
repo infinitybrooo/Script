@@ -69,7 +69,7 @@ public partial class MainWindow
    if(live.Rejection!=null)throw new IOException(live.Rejection);
    if(live.Pending!=null||live.Bases.Count>0)throw new IOException("esperando confirmación compartida");
    var stamp=state.Current;var snapshot=ProjectCodec.Clone(session.Project);var signature=SharedScript.Fingerprint(LiveWireElements(live,snapshot));
-   Directory.CreateDirectory(folder);var cgs=Path.Combine(folder,id+".cgs.json");var word=Path.Combine(folder,id+".docx");await Task.Run(()=>{ProjectStore.Save(cgs,snapshot);ScriptExport.Docx(snapshot,snapshot.Characters,word);});
+   Directory.CreateDirectory(folder);var cgs=Path.Combine(folder,id+".cgs.json");var word=Path.Combine(folder,id+".docx");var cast=PublicationCast(snapshot);await Task.Run(()=>{ProjectStore.Save(cgs,snapshot);ScriptExport.Docx(snapshot,cast,word);});
    if(session.QueueOwner!=null&&await NativeAccount.QueueOwner()!=session.QueueOwner)throw new IOException("La cuenta cambió; pendiente para su autor");
    var previous=LocalStateFile.Read<ApiDocument>(session.Path+".api.json");
    var row=await (_apiAccountOverride??_identityAccount).PublishDocument(project.Value,id,cgs,word,previous?.Hash,CancellationToken.None,sharedFingerprint:signature,workflowVersion:session.Workflow?.Version);
