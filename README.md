@@ -48,6 +48,15 @@ Los administradores gestionan colaboradores y permisos desde Windows. En Android
 - Asistente para clasificar texto no reconocido; un documento común puede consultarse sin convertirlo en guion.
 - Android exporta editable, Word y Markdown. Windows añade PDF, CSV, impresión y adaptadores FDX/Fountain con sus límites de compatibilidad.
 
+## Revisiones y observaciones
+
+En Windows, abre **Perfil → Guion e historial → Revisiones y observaciones**. En Android, ve a **Herramientas del guion → Cambios y comentarios → Revisiones y observaciones**. Se requiere una sala compartida inicializada y una versión del servidor que incluya esta función.
+
+- **Nombrar revisión compartida** conserva un hito inmutable con nombre, autor y fecha. Espera la confirmación de tus cambios en el estudio. Puedes guardar un borrador aunque Drive tenga una entrega pendiente.
+- Selecciona dos hitos en **Desde** y **Hasta**. **Ver escenas afectadas** compara identificadores estables, encabezados, posiciones, números, cambios de texto, hablantes y formato. **Exportar lista** genera un archivo de texto con los identificadores de escena. Comparar deja intacto el guion.
+- Selecciona una escena o un bloque en el editor antes de añadir una observación. Puedes indicar un responsable por nombre, cambiarlo, resolver la observación o reabrirla con **Incluir resueltas**. El nombre es una indicación para el equipo y no concede permisos ni envía avisos.
+- **Ir al guion** localiza el bloque aunque se haya movido. Una referencia retirada conserva su encabezado y ubicación originales. **Actualizar bandeja** consulta los cambios del equipo. Si otra persona modificó la nota, revisa su versión antes de reintentar.
+
 ## Guardado, colaboración y recuperación
 
 **Local, colaboración y Drive son estados distintos.** Android muestra las tres confirmaciones; en Windows el detalle también está disponible al pasar sobre el indicador. Los recibos del guardado automático se conservan entre reinicios. El indicador de guardado muestra si la pareja editable/Word está confirmada en Drive, pendiente o requiere atención.

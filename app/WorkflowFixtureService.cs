@@ -5,6 +5,19 @@ using CheatGuys.Script.Core;
 namespace InfinityScript.Verification;
 internal sealed class WorkflowFixtureService:IWorkflowService
 {
+ internal static SceneReviews ReviewFixture(ScriptProject doc){
+  var first=Guid.NewGuid();var second=Guid.NewGuid();var at=DateTimeOffset.Now.ToUnixTimeMilliseconds();
+  var scene=doc.Scenes[0];var block=scene.Blocks.FirstOrDefault();
+  var board=new ReviewBoard("fixture",null,false,false,
+   [new(second,"Lectura de mesa","Bruno",at,"b"),new(first,"Primer borrador","Elena",at-86400000,"a")],
+   [new(Guid.NewGuid(),scene.Id,block?.Id,scene.Id,"1 · INT. ESTACIÓN — DÍA","Revisar la pausa antes de responder.","Bruno","Elena",at,"open",1)],null);
+  return new(body=>{
+   var action=JsonSerializer.SerializeToElement(body).GetProperty("action").GetString();
+   if(action=="list")return Task.FromResult(JsonSerializer.SerializeToElement(board));
+   if(action=="compare")return Task.FromResult(JsonSerializer.SerializeToElement(new{changes=new[]{new AffectedScene(scene.Id,"INT. ESTACIÓN — DÍA","1","1",["Texto","Hablante"])}}));
+   throw new IOException("La prueba de lectura no admite cambios.");
+  });
+ }
  internal const string Project="90222222-2222-4222-8222-000000000001";
  internal bool DeliveryPending;
  public async Task<DeliveryReviewSource> ReviewDelivery(string project,string document,CancellationToken ct=default){

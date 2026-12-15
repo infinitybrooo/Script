@@ -111,6 +111,16 @@ public partial class MainWindow
             ProjectStore.Save(path,document);
             var hash=LinkedProject.Fingerprint(path);
             Check(OpenProject(path),"Fixture script opens in the existing editor");HideHome();await Frame();Capture(this,"06-editor");
+            var service=InfinityScript.Verification.WorkflowFixtureService.ReviewFixture(_project);
+            var reviews=ReviewWindow(service,await service.Read(),()=>true);
+            try{
+                reviews.Show();await Frame();Capture(reviews,"reviews");
+                var buttons=Children<Button>(reviews).ToList();
+                Check(!buttons.Any(b=>AutomationProperties.GetName(b)=="Añadir observación")&&buttons.Any(b=>AutomationProperties.GetName(b)=="Ir al guion"),"Reader can follow an anchor without editing");
+                buttons.Single(b=>AutomationProperties.GetName(b)=="Ver escenas afectadas").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                reviews.Width=490;await Frame();Capture(reviews,"reviews-compact");
+                Check(Children<Button>(reviews).Any(b=>AutomationProperties.GetName(b)=="Exportar lista"),"Reader can compare and export named revisions");
+            }finally{reviews.Close();}
             Check(LinkedProject.Fingerprint(path)==hash,"Presentation does not rewrite the script");
             File.WriteAllText(Path.Combine(folder,"editor-geometry.json"),JsonSerializer.Serialize(new{Width,Height,Navigation=Navigation.ActualWidth,Document=DocumentArea.ActualWidth,Tools=WritingTools.ActualHeight,PaperMax=Paper.MaxWidth,Rail=EditorChrome.ColumnDefinitions[0].ActualWidth},ProjectCodec.Options));
             var originalView=ViewPicker.SelectedIndex;

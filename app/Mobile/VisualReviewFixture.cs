@@ -10,9 +10,17 @@ public partial class WorkbenchPage
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
+        if(scenario=="scene-reviews"){
+            var chapter=DocumentWorkspace.New("El último tren",[]);
+            workspace.Open(chapter);
+            sceneIndex=0;selected=Doc.Scenes[0].Blocks.FirstOrDefault()?.Id;
+            Home();
+            await ReviewPage(InfinityScript.Verification.WorkflowFixtureService.ReviewFixture(Doc),()=>true,()=>false);
+            return true;
+        }
         if(scenario=="sync-panel"){
             Home();
             var page=OutsidePage("Sincronización");

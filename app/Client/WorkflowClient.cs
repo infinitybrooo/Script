@@ -18,4 +18,5 @@ public sealed partial class StudioClient:IWorkflowService
  public Task<List<WorkflowPerson>> WorkflowEditors(string project,CancellationToken ct=default)=>JsonRequest<List<WorkflowPerson>>(HttpMethod.Get,$"v1/projects/{project}/workflow-editors",ct:ct);
  public Task<JsonElement> WorkflowEvents(string project,string document,CancellationToken ct=default)=>JsonRequest<JsonElement>(HttpMethod.Get,$"v1/projects/{project}/documents/{document}/workflow/events",ct:ct);
  public Task<JsonElement> ChangeWorkflow(string project,string document,string action,WorkflowMutation command,CancellationToken ct=default)=>JsonRequest<JsonElement>(HttpMethod.Post,$"v1/projects/{project}/documents/{document}/workflow/{action}",command,ct);
+ public SceneReviews Reviews(Guid project,Guid document)=>new(body=>JsonRequest<JsonElement>(HttpMethod.Post,$"v1/projects/{project}/documents/{document}/workflow/reviews",body));
 }

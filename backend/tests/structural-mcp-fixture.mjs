@@ -110,6 +110,12 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  const shared=await call('put_project_character',{projectId,expectedRevision:0,
   profile:{Id:sharedId,Name:'PERSONAJE DOS',ProfileFields:{aliases:'["DOS"]'}}});
  assert.equal(shared.value.profile.Id,sharedId,JSON.stringify(shared));
+ const reviewBefore=randomUUID(),noteKey=randomUUID();
+ const originalScene=model.Scenes.find(s=>s.Blocks.some(b=>b.Id===updated)).Id;
+ const boardBase={...doc,expectedFingerprint:current.expectedFingerprint};
+ assert.equal((await call('name_script_revision',{...boardBase,requestId:reviewBefore,name:'Antes del traslado'})).value.id,reviewBefore);
+ assert.equal((await call('add_scene_note',{...boardBase,sceneId:originalScene,blockId:updated,requestId:noteKey,text:'Revisar hablante'})).value.id,noteKey);
+ const findNote=async()=> (await call('script_review_board',doc)).value.notes.find(n=>n.id===noteKey);
  const compound=[{op:'createScene',sceneId:newSceneId,anchorSceneId:model.Scenes[0].Id,position:'after',heading:'INT. LAB — DÍA',displayNumber:'95.A'},
   {op:'insertBlocks',sceneId:newSceneId,position:'start',blocks:[{Id:newBlockId,Kind:'Action',Text:'Primera. Segunda.'}]},
   {op:'splitBlock',blockId:newBlockId,parts:[{fields:{Text:'Primera.'}},{Id:fragmentId,fields:{Text:' Segunda.'}}]},
@@ -126,6 +132,15 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  const write={...doc,previewId:together.value.previewId,requestId:randomUUID()};
  const changed=await call('apply_script_patch',write);
  assert.equal(changed.value.guardadoDrive,true,JSON.stringify(changed));
+ assert.equal((await findNote()).currentSceneId,newSceneId);
+ const reviewAfter=randomUUID();
+ assert.equal((await call('name_script_revision',{...doc,expectedFingerprint:(await ctx()).expectedFingerprint,requestId:reviewAfter,name:'Traslado'})).value.id,reviewAfter);
+ const affected=(await call('compare_script_revisions',{...doc,from:reviewBefore,to:reviewAfter})).value.changes;
+ const targetScene=affected.find(s=>s.sceneId===newSceneId);
+ assert.equal(targetScene.after,'95.A');
+ for(const field of ['Hablante','Texto','Bloque trasladado'])assert.ok(targetScene.changes.includes(field));
+ assert.ok(affected.some(s=>s.sceneId===originalScene&&s.changes.includes('Bloque trasladado')));
+ results.push('PASS comparison tracks moved dialogue by stable ID, speaker, text and displayed numbering');
  const staleWrite={...doc,previewId:stale.value.previewId,requestId:randomUUID()};
  assert.equal((await call('apply_script_patch',staleWrite)).value.error,'patch_conflict_read_again');
  assert.equal((await call('batch_operation_status',{requests:[staleWrite].map(({previewId,...rest})=>rest)})).value.results[0].state,'conflict');
@@ -146,6 +161,8 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  await pages(removable.value,offset=>call('preview_script_patch',{...doc,previewId:removable.value.previewId,offset}));
  const removeId=randomUUID();
  assert.equal((await call('apply_script_patch',{...doc,previewId:removable.value.previewId,requestId:removeId})).value.guardadoDrive,true);
+ const historical=await findNote();
+ assert.equal(historical.currentSceneId,null);assert.equal(historical.sceneId,originalScene);assert.ok(historical.anchor);
  const unrelated=await call('edit_block_properties',{...await ctx(),operation:{blockId:newBlockId,fields:{Text:'Otro elemento actualizado'}}});
  assert.equal((await call('apply_script_patch',{...doc,previewId:unrelated.value.previewId,requestId:randomUUID()})).value.guardadoDrive,true);
  const restore=await call('restore_script_change',{...await ctx(),changeId:removeId});
@@ -155,6 +172,8 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  assert.equal((await call('apply_script_patch',{...doc,previewId:restore.value.previewId,requestId:restoredId})).value.guardadoDrive,true);
  const after=await call('read_script',{...doc,sceneCount:5});
  assert.equal(after.value.scenes.find(s=>s.Id===newSceneId).Blocks.find(b=>b.Id===updated).Text,'Edición posterior');
+ assert.equal((await findNote()).currentSceneId,newSceneId);
+ results.push('PASS a removed block keeps its historical anchor and a restoration reattaches the same note');
  assert.ok(after.value.history.some(h=>h.id===restoredId&&h.target===removeId));
  assert.equal(after.value.scenes.find(s=>s.Id===newSceneId).Blocks.find(b=>b.Id===newBlockId).Text,'Otro elemento actualizado');
  const timeoutPreview=await call('edit_block_properties',{...await ctx(),operation:{blockId:updated,fields:{Text:'Registro con respuesta perdida'}}});
@@ -209,7 +228,12 @@ export async function structuralChecks({call,origin,catalog,projectId,fresh,resu
  assert.equal((await transition('transition','preliminary')).workflow.version,2);
  assert.equal((await call('apply_script_patch',{...doc,previewId:draft.previewId,requestId:randomUUID()})).value.error,'workflow_edit_forbidden');
  assert.equal((await call('edit_block_properties',{...await ctx(),operation:op,expectedWorkflowVersion:2})).value.error,'workflow_edit_forbidden');
+ const named={...doc,requestId:randomUUID(),expectedFingerprint:(await ctx()).expectedFingerprint,name:'Ensayo de permisos',expectedWorkflowVersion:2};
+ assert.equal((await call('name_script_revision',named)).value.error,'workflow_edit_forbidden');
  assert.equal((await transition('transition','preliminary',['work-editor'])).workflow.version,3);
+ assert.equal((await call('name_script_revision',named)).value.error,'workflow_changed');
+ assert.equal((await call('name_script_revision',{...named,expectedWorkflowVersion:3})).value.id,named.requestId);
+ results.push('PASS named revisions respect the assigned editors and the current production stage version');
  assert.equal((await call('apply_script_patch',{...doc,previewId:draft.previewId,requestId:randomUUID()})).value.error,'workflow_changed');
  const allowed=await call('edit_block_properties',{...await ctx(),operation:op,expectedWorkflowVersion:3});
  const managedApply=await call('apply_script_patch',{...doc,previewId:allowed.value.previewId,requestId:randomUUID()});

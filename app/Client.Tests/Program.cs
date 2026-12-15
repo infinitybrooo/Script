@@ -147,6 +147,7 @@ Check(sends==0&&persistedSize?.Status.Contains("5",StringComparison.Ordinal)==tr
 await WorkflowTests.Run(root,Check);
 await PendingDriveTests.Run(root,Check);
 SyncInventoryTests.Run(root,Check);
+await SceneReviewTests.Run(Check);
 await SelectiveResolutionTests.Run(root,Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 

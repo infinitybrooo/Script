@@ -19,6 +19,16 @@ Usa el complemento autenticado Infinity Script para que los cambios queden regis
 
 Las herramientas de creación, edición y revisión generan y guardan el editable y Word del mismo estado. No hace falta fabricar otro Word cuando el servidor ya entregó la pareja oficial. Una subida mediante un conector Drive ordinario no registra el episodio en Infinity Script.
 
+## Hitos y observaciones por escena
+
+Comprueba en el catálogo de herramientas si está disponible `script_review_board` (MCP 1.16.0). Usa los ID de producción y documento. Recorre las páginas enviando `next` como `offset` hasta que sea nulo. Si la sala todavía no está inicializada, indica que se debe abrir el guion en colaboración. Conserva los episodios existentes.
+
+- Para nombrar el estado compartido usa `name_script_revision` con `name`. El hito es inmutable e independiente del guardado en Drive.
+- Para comparar llama a `compare_script_revisions` con los ID de hito `from` y `to`. Informa de las escenas afectadas y conserva los identificadores en la lista exportada.
+- Para observar usa `add_scene_note` con `sceneId`, `text`, opcionalmente `blockId` y el nombre visible `assignee`. Comprueba las referencias con `read_script`. Si `currentSceneId` es nulo, conserva la referencia histórica y no asignes el comentario a otro bloque por similitud.
+- Para resolver, reabrir o reasignar usa `update_scene_note` con `noteId`, `expectedVersion`, `status` (`resolved` u `open`) y `assignee`. Conserva el nombre leído salvo petición de cambio. Una cadena vacía quita la asignación.
+- Cada escritura requiere un UUID `requestId`, el `fingerprint` de la bandeja como `expectedFingerprint` y, si existe, `workflowVersion` como `expectedWorkflowVersion`. Ante un timeout repite exactamente la solicitud. Ante un conflicto, vuelve a leer y compara. Resolver una observación no modifica el texto literario.
+
 ## Edición estructural
 
 Cuando el cliente exponga `get_script_schema`, consulta sus campos y tipos nativos y lee las bases vigentes con `read_script`. Usa `preview_script_patch` para reunir texto, propiedades, bloques, escenas y personajes en una intervención. Usa `preview_import_normalization` para fragmentos de HUD, pantalla y subjetiva. Recorre todas las páginas, coteja el texto y aplica la vista previa autorizada con `apply_script_patch` y un UUID de solicitud. Una corrección técnica no concede aprobación creativa.

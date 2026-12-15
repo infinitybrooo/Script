@@ -33,8 +33,14 @@ public sealed record WorkflowPerson(string Sub,string Name);
 public static class WorkflowMessages
 {
  public static string EventLabel(string? kind)=>kind switch{"enroll"=>"Incorporación como Borrador","created_draft"=>"Creación como Borrador","transition"=>"Cambio de etapa o editores","requested"=>"Solicitud de cambio","approved"=>"Solicitud aprobada","rejected"=>"Solicitud rechazada","canceled"=>"Solicitud cancelada","superseded"=>"Solicitud superada",_=>"Decisión de producción"};
- public static bool IsWorkflow(string? code)=>code?.StartsWith("workflow_",StringComparison.Ordinal)==true||code?.StartsWith("delivery_",StringComparison.Ordinal)==true||code=="final_delivery_profile_pending";
+ public static bool IsWorkflow(string? code)=>code?.StartsWith("review_",StringComparison.Ordinal)==true||code is "shared_document_not_ready" or "invalid_review_text"||code?.StartsWith("workflow_",StringComparison.Ordinal)==true||code?.StartsWith("delivery_",StringComparison.Ordinal)==true||code=="final_delivery_profile_pending";
  public static string Describe(string? code)=>code switch{
+  "shared_document_not_ready"=>"Conecta el guion a la sala del estudio antes de consultar revisiones.",
+  "review_base_changed"=>"El guion compartido cambió. Actualiza y revisa la nueva versión antes de continuar.",
+  "review_version_changed"=>"Otra persona actualizó la observación. Vuelve a consultar la bandeja.",
+  "review_anchor_missing"=>"El bloque o la escena cambió de lugar. Vuelve a seleccionarlo.",
+  "review_request_reused"=>"La solicitud ya se usó con otros datos. Actualiza la bandeja.",
+  "invalid_review_text"=>"Comprueba la longitud del texto y usa una sola línea.",
   "workflow_edit_forbidden"=>"La etapa actual no permite editar este capítulo. Tu propuesta local está conservada.",
   "workflow_comment_forbidden"=>"Esta etapa no permite añadir comentarios con tu cuenta.",
   "workflow_changed" or "workflow_basis_changed" or "workflow_request_stale"=>"El capítulo o su etapa cambió. Revisa la versión actual antes de enviar; tu propuesta local está conservada.",

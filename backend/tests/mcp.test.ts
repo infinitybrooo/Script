@@ -63,8 +63,8 @@ test('OAuth only allows exact ChatGPT callbacks or local Codex loopback',()=>{
 });
 test('MCP exposes discovery but requires authentication for tools',async()=>{
  const f=fixture();const meta=await f.call('/.well-known/oauth-authorization-server');assert.equal((await meta.json() as any).authorization_response_iss_parameter_supported,true);
- const init=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-06-18'}});assert.equal(init.status,200);assert.equal((await init.json() as any).result.serverInfo.version,'1.15.0');
- const catalog=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/list'});assert.equal(catalog.status,200);const list=(await catalog.json() as any).result.tools;assert.equal(list.length,48);
+ const init=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-06-18'}});assert.equal(init.status,200);assert.equal((await init.json() as any).result.serverInfo.version,'1.16.0');
+ const catalog=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/list'});assert.equal(catalog.status,200);const list=(await catalog.json() as any).result.tools;assert.equal(list.length,53);
  for(const tool of list){assert.equal(tool.securitySchemes[0].type,'oauth2');assert.deepEqual(tool._meta.securitySchemes,tool.securitySchemes);
   const denied=await f.call('/mcp',{jsonrpc:'2.0',id:3,method:'tools/call',params:{name:tool.name,arguments:{}}});assert.equal(denied.status,401,tool.name);assert.match(denied.headers.get('WWW-Authenticate')!,/oauth-protected-resource\/mcp/);
  }
@@ -80,9 +80,17 @@ test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, r
  const stored=f.db.prepare('SELECT * FROM mcp_grants').get() as any;assert.notEqual(stored.access_hash,token.access_token);assert.notEqual(stored.refresh_hash,token.refresh_token);assert.equal(stored.access_hash,await hash(token.access_token));
  assert.equal((await f.call('/v1/me',undefined,token.access_token)).status,401,'connector token cannot access general API/admin');
  const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);
- const exposed=(await tools.json() as any).result.tools;assert.equal(exposed.length,48);
- for(const name of ['preview_project_storage','create_project','add_script_incidental','put_project_character','recover_project_characters','manage_project_characters']){
+ const exposed=(await tools.json() as any).result.tools;assert.equal(exposed.length,53);
+ for(const name of ['name_script_revision','preview_project_storage','create_project','add_script_incidental','put_project_character','recover_project_characters','manage_project_characters']){
   assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:write']);
+ }
+ for(const name of ['script_review_board','compare_script_revisions']){
+  assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:read']);
+ }
+ for(const name of ['add_scene_note','update_scene_note']){
+  assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:comment']);
+  const denied=await f.call('/mcp',{jsonrpc:'2.0',id:3,method:'tools/call',params:{name,arguments:{}}},token.access_token);
+  assert.match(JSON.stringify(await denied.json()),/insufficient_scope/);
  }
  const edit=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'edit_script_blocks',arguments:{}}},token.access_token);assert.match(JSON.stringify(await edit.json()),/insufficient_scope/);
  const refresh=new URLSearchParams({grant_type:'refresh_token',client_id:client.client_id,resource:MCP_RESOURCE,refresh_token:token.refresh_token});

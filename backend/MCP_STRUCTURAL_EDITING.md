@@ -1,6 +1,20 @@
-# Edición estructural de Infinity Script MCP 1.8.0
+# Edición estructural de Infinity Script MCP
 
 El servidor presenta el catálogo nuevo en `initialize` y `tools/list`. La edición usa la sala colaborativa del documento y publica la pareja oficial `.cgs.json` y `.docx` con el mecanismo de Drive existente.
+
+## Revisiones y observaciones del guion compartido
+
+El candidato MCP 1.16.0 agrega cinco operaciones. Comprueba la disponibilidad con `tools/list`. El servidor nativo expone las mismas acciones mediante POST en `/v1/projects/{projectId}/documents/{documentId}/workflow/reviews`. La sala almacena hitos, fragmentos de instantánea, observaciones y eventos de forma aislada por documento. Estas acciones no publican archivos ni modifican el historial literario.
+
+| Herramienta | Acción nativa | Alcance OAuth | Datos |
+|---|---|---|---|
+| `script_review_board` | `list` | scripts:read | Devuelve hitos, observaciones, permisos, fingerprint y workflowVersion. |
+| `compare_script_revisions` | `compare` | scripts:read | from y to identifican los hitos. Devuelve escenas y categorías de cambio. |
+| `name_script_revision` | `name` | scripts:write | name de hasta 100 caracteres. |
+| `add_scene_note` | `add` | scripts:comment | sceneId y text de hasta 1500 caracteres. blockId y assignee son opcionales. |
+| `update_scene_note` | `update` | scripts:comment | noteId, expectedVersion, status y assignee. |
+
+Las lecturas admiten offset y devuelven next. Cada página contiene hasta 40 registros por colección. Las escrituras comprueban requestId, expectedFingerprint, permisos de etapa y expectedWorkflowVersion en documentos gestionados. Conserva los argumentos ante un reintento. Las observaciones usan un nombre visible de hasta 100 caracteres, estado open o resolved y versión incremental. Consulta la [guía de producción](../skills/infinity-script-production/SKILL.md) para los recorridos y la recuperación de conflictos.
 
 ## Flujo de trabajo
 

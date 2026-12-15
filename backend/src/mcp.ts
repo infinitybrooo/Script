@@ -20,9 +20,22 @@ import {patchLimits,schemaDescription} from './script-patch';
 import {blockToolOperations,findingsPage,fragmentPage,pageOffset,recordPageIndex,structuralId,structuralTools,STRUCTURAL_VERSION,validateToolArguments} from './mcp-structural-tools';
 import {isProjectTool,projectTools,runProjectTool} from './mcp-project-tools';
 
-const legacyWriteTools=['manage_project_characters','put_project_character','recover_project_characters','create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
-const scopeFor=(name:string)=>mutatesNumbering(name)||isProjectTool(name)?'scripts:write':structuralTools.find(t=>t.name===name)?.scope??(legacyWriteTools.includes(name)?'scripts:write':name==='comment_script_change'?'scripts:comment':'scripts:read');
+const legacyWriteTools=['name_script_revision','manage_project_characters','put_project_character','recover_project_characters','create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
+const scopeFor=(name:string)=>mutatesNumbering(name)||isProjectTool(name)?'scripts:write':structuralTools.find(t=>t.name===name)?.scope??(legacyWriteTools.includes(name)?'scripts:write':['comment_script_change','add_scene_note','update_scene_note'].includes(name)?'scripts:comment':'scripts:read');
 const uuid={type:'string',pattern:'^[a-f0-9-]{36}$'},shared={projectId:uuid,documentId:uuid,expectedWorkflowVersion:{type:'integer',minimum:1}};
+const reviewBase={...shared,requestId:uuid,expectedFingerprint:{type:'string',pattern:'^[a-f0-9]{64}$'}};
+const reviewPage={projectId:uuid,documentId:uuid,offset:{type:'integer',minimum:0}};
+function reviewTool(name:string,action:string,description:string,properties:Record<string,unknown>,required:string[]){
+ return {action,name,description,inputSchema:{type:'object',properties,required:['projectId','documentId',...required],additionalProperties:false},
+  annotations:{readOnlyHint:action==='list'||action==='compare',destructiveHint:false}};
+}
+const reviewTools=[
+ reviewTool('script_review_board','list','Lista hitos y observaciones del guion compartido con fingerprint, workflowVersion y permisos. Continúa con next como offset.',reviewPage,[]),
+ reviewTool('compare_script_revisions','compare','Compara dos hitos por ID y devuelve las escenas afectadas. Continúa con next como offset.',{...reviewPage,from:uuid,to:uuid},['from','to']),
+ reviewTool('name_script_revision','name','Conserva un hito inmutable de la sala actual sin publicar en Drive. Usa la base de script_review_board.',{...reviewBase,name:{type:'string',minLength:1,maxLength:100}},['name','requestId','expectedFingerprint']),
+ reviewTool('add_scene_note','add','Ancla una observación a una escena y opcionalmente a un bloque vigente. assignee es un nombre visible. Usa la base de script_review_board.',{...reviewBase,sceneId:uuid,blockId:uuid,text:{type:'string',minLength:1,maxLength:1500},assignee:{type:'string',maxLength:100}},['sceneId','text','requestId','expectedFingerprint']),
+ reviewTool('update_scene_note','update','Asigna, resuelve o reabre una observación por ID y versión. Conserva assignee o envía una cadena vacía para quitarlo.',{...reviewBase,noteId:uuid,expectedVersion:{type:'integer',minimum:1},status:{type:'string',enum:['open','resolved']},assignee:{type:'string',maxLength:100}},['noteId','expectedVersion','status','assignee','requestId','expectedFingerprint'])
+];
 const tools=[
  ...editorialTools,
  {name:'project_characters',description:'Lista las fichas activas por ID y revisión. Filtra por classification o status, y usa next como after para continuar. Con characterId devuelve la ficha completa, incluso archivada. Funciona sin episodios.',inputSchema:{type:'object',properties:{projectId:uuid,characterId:{type:'string',maxLength:100},after:{type:'string',maxLength:100},status:{type:'string',enum:['active','archived','all']},classification:{type:'string',enum:projectCharacterClassifications}},required:['projectId'],additionalProperties:false},annotations:{readOnlyHint:true}},
@@ -47,7 +60,7 @@ const tools=[
  {name:'save_script',description:'Guarda el estado compartido actual como pareja .cgs.json y .docx en el Drive oficial y devuelve la confirmación verificada. En capítulos incorporados envía expectedWorkflowVersion del workflow leído. Úsalo para reintentar un guardado pendiente, sin duplicar ediciones.',inputSchema:{type:'object',properties:shared,required:['projectId','documentId'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}},
  {name:'comment_script_change',description:'Añade comentario o nota a un cambio existente del historial nativo, con el nombre de tu cuenta. Usa requestId UUID para reintentos idempotentes.',inputSchema:{type:'object',properties:{...shared,requestId:uuid,target:uuid,text:{type:'string',minLength:1,maxLength:3000},kind:{type:'string',enum:['comment','note']}},required:['projectId','documentId','requestId','target','text','kind'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false,idempotentHint:true}}
 ];
-const catalog=[...tools,...projectTools,...episodeNumberTools,...structuralTools.map(({scope,...tool})=>tool)];
+const catalog=[...tools,...reviewTools.map(({action,...tool})=>tool),...projectTools,...episodeNumberTools,...structuralTools.map(({scope,...tool})=>tool)];
 function id(value:unknown){if(typeof value!=='string'||!/^[a-f0-9-]{36}$/.test(value))throw new ApiError(400,'invalid_identifier');return value;}
 function enforceScope(scope:string,name:string){if(!scope.split(' ').includes(scopeFor(name)))throw new ApiError(403,'insufficient_scope');}
 async function getDocument(env:Env,user:User,token:string,project:string,document:string,http:typeof fetch){
@@ -205,6 +218,13 @@ export async function callStudioTool(name:string,args:Record<string,unknown>,env
   catch(error){error=asApiError(error)??error;return {changeRegistered:true,requestId:creation.request_id,documentId:document,hash:state.row.hash,fingerprint,editable:null,word:null,guardadoDrive:false,error:asApiError(error)?.code??'drive_temporarily_unavailable',nextAction:'Capítulo registrado. Completa el guardado con save_script usando este documentId; no crees otro capítulo.'};}
  }
  const document=id(args.documentId);
+ const review=reviewTools.find(t=>t.name===name);
+ if(review){
+  if(Object.keys(args).some(k=>!Object.hasOwn(review.inputSchema.properties,k))||review.inputSchema.required.some(k=>args[k]==null))throw new ApiError(400,'invalid_arguments');
+  const member={sub:user.sub,name:user.display_name,sessionHash:await hash(token),project,document};
+  const {projectId,documentId,...fields}=args;
+  return env.SCRIPT_ROOMS.getByName(project+':'+document).sceneReviews(member,{...fields,action:review.action});
+ }
  if(name==='script_request_status'){
   const operation=id(args.requestId),row=await env.DB.prepare('SELECT hash FROM api_documents WHERE project_id=? AND document_id=?').bind(project,document).first<{hash:string}>();
   if(!row&&!await pendingCreation(env,project,document))throw new ApiError(404,'document_missing');

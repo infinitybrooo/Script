@@ -1,3 +1,4 @@
+import {reviewBoard} from './scene-reviews';
 import {projectSpeakerProfiles} from './project-characters';
 import {scriptForRendering} from './script-characters';
 import {EpisodeRoom} from './episode-room';
@@ -37,6 +38,16 @@ export class ScriptRoom extends DurableObject<Env> {
  async numberingComplete(m:Member,id:string,raw:string){await this.numberingAdmin(m);await this.numbering.complete(m,id,raw,()=>this.snapshot().values);await this.sendAll({type:'snapshot',...this.snapshot()});}
  async numberingCancel(m:Member,id:string){await this.numberingAdmin(m);await this.numbering.cancel(m,id);}
 
+ async sceneReviews(m:Member,args:Record<string,unknown>){
+  const role=await this.role(m);
+  if(!role)throw rpcError(403,'project_not_authorized');
+  await this.numbering.requireReadable(m);
+  return reviewBoard(this.ctx,this.workflow,m,role,args,()=>{
+   const values:Elements={};
+   for(const row of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[row.key]={value:row.value,revision:row.revision};
+   return values;
+  });
+ }
  async workflowView(m:Member){const role=await this.role(m);const view=this.workflow.view(role,m);try{await this.workflow.flush();return {...this.workflow.view(role,m),projectionPending:false};}catch(error){if(asApiError(error)?.code!=='workflow_projection_pending')throw error;return {...view,projectionPending:true};}}
  async workflowList(m:Member){return this.workflow.list(await this.role(m),m);}
  async workflowAudit(m:Member){return this.workflow.audit(await this.role(m));}
