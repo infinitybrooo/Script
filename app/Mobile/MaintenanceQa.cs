@@ -23,7 +23,7 @@ public partial class WorkbenchPage
                 new StudioUser(session.User.Sub, session.User.DisplayName, session.User.Role));
             profile = await api.Profile(timeout.Token);
             var catalog = await api.Projects(timeout.Token);
-            if (profile.Sub != "qa:maintenance")
+            if (profile.Sub != "qa:maintenance-editor")
                 throw new IOException("La sesión QA pertenece a otra identidad.");
             if (session.Journey is {} journey)
                 await EditMaintenanceScript(journey, timeout.Token);

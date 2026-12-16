@@ -38,8 +38,8 @@ public partial class MainWindow
                     throw new IOException("El catálogo de QA contiene un proyecto del estudio.");
                 if (session.Journey is {} journey)
                     await ReopenMaintenanceScript(account, journey, folder, timeout.Token);
-                else if (Environment.GetEnvironmentVariable("INFINITY_QA_DRIVE_PARENT") is {Length: > 0} parent)
-                    await CreateMaintenanceScript(account, parent, folder, timeout.Token);
+                else if (Environment.GetEnvironmentVariable("INFINITY_QA_CREATE_PROJECT") == "true")
+                    await CreateMaintenanceScript(account, folder, timeout.Token);
                 await account.SignOut(timeout.Token);
                 await File.WriteAllTextAsync(output, "PASS: Windows abrió una sesión temporal QA, leyó el catálogo y cerró sesión.", timeout.Token);
             }
@@ -67,14 +67,10 @@ public partial class MainWindow
         }
     }
 
-    async Task CreateMaintenanceScript(StudioAccount account, string parent, string folder, CancellationToken token)
+    async Task CreateMaintenanceScript(StudioAccount account, string folder, CancellationToken token)
     {
-        var project = Guid.NewGuid();
-        var name = "Infinity QA " + project.ToString("N");
-        var preview = await account.PreviewStorage(new(project.ToString(), name, "new", parent, name,
-            [new StorageChoice("scripts", "Guiones QA")]), token);
-        var configured = await account.CommitStorage(preview.PlanId, token);
-        if (configured.Id != project.ToString() || configured.Storage_state != "ready")
+        var configured = await account.CreateQaProject(token);
+        if (!Guid.TryParse(configured.Id, out var project) || configured.Storage_state != "ready")
             throw new IOException("El proyecto QA no qued� listo.");
         var document = new ScriptProject
         {
@@ -120,4 +116,10 @@ public partial class MainWindow
             throw new IOException("El editor de Windows no abrió el guion de ensayo.");
         HideHome();
     }
+}
+
+internal sealed partial class StudioAccount
+{
+    internal Task<RemoteStudioProject> CreateQaProject(CancellationToken token) =>
+        Request<RemoteStudioProject>(HttpMethod.Post, "__qa/project", null, token);
 }

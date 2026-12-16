@@ -27,7 +27,7 @@ internal static class Input
             @"\Ahttps://infinity-script-maintenance-qa\.[a-z0-9-]+\.workers\.dev\z") ||
             session.Session is null || !Regex.IsMatch(session.Session, @"\A[a-f0-9]{64}\z") ||
             session.ExpiresAt <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() ||
-            session is not {Scope: "qa:admin", Profile: "DEV_ADMIN", User: {Sub: "qa:maintenance", Role: "administrator"}})
+            session is not {Scope: "qa:edit", Profile: "DEV_EDITOR", User: {Sub: "qa:maintenance-editor", Role: "editor"}})
             throw new IOException("El destino o la sesión QA no son válidos.");
 
         var endpoint = new Uri(session.Audience + "/");

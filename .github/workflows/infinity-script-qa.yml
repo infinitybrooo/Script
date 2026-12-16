@@ -2,11 +2,6 @@ name: Infinity Script Live QA
 
 on:
   workflow_dispatch:
-    inputs:
-      authorize-drive:
-        description: Prepare the initial consent link for the dedicated QA Google account
-        type: boolean
-        default: false
   # Automaticos desactivados al unificar ramas (2026-12-16). Descomentar para activarlos.
   # schedule:
   #   - cron: '15 11 * * 1'
@@ -22,32 +17,9 @@ env:
   INFINITY_QA_ORIGIN: ${{ vars.INFINITY_QA_ORIGIN }}
 
 jobs:
-  consent:
-    name: Initial QA Drive consent
-    if: github.event_name == 'workflow_dispatch' && inputs.authorize-drive && github.ref == 'refs/heads/main' && vars.INFINITY_QA_ORIGIN != ''
-    environment: infinity-qa
-    permissions:
-      contents: read
-      id-token: write
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
-        with:
-          node-version: '24'
-      - name: Create temporary consent link for the configured QA account
-        run: |
-          file="$RUNNER_TEMP/drive-consent"
-          node tools/maintenance/qa-cloud.mjs authorize-drive "$file"
-          printf '[Autorizar Drive de QA](%s)\n' "$(cat "$file")" >> "$GITHUB_STEP_SUMMARY"
-          rm -f -- "$file"
-
   dependencies:
     name: QA auth, MCP and Drive availability
-    if: github.ref == 'refs/heads/main' && vars.INFINITY_QA_ORIGIN != '' && !inputs.authorize-drive
+    if: github.ref == 'refs/heads/main' && vars.INFINITY_QA_ORIGIN != ''
     environment: infinity-qa
     permissions:
       contents: read
@@ -96,7 +68,7 @@ jobs:
       - run: dotnet publish app/CheatGuys.Script.csproj -c Release -p:InfinityMaintenanceQa=true -o "$env:RUNNER_TEMP/windows-qa"
       - name: Log in and create a fictional project if Drive is ready
         env:
-          INFINITY_QA_DRIVE_PARENT: ${{ needs.dependencies.outputs.drive == 'ready' && vars.INFINITY_QA_DRIVE_PARENT || '' }}
+          INFINITY_QA_CREATE_PROJECT: ${{ needs.dependencies.outputs.drive == 'ready' && 'true' || 'false' }}
         run: |
           $env:INFINITY_QA_SESSION_FILE = Join-Path $env:RUNNER_TEMP 'windows-qa-session.json'
           try {
@@ -178,7 +150,7 @@ jobs:
 
   mcp:
     name: MCP edit, conflict and Drive receipt
-    if: needs.dependencies.outputs.drive == 'ready' && vars.INFINITY_QA_DRIVE_PARENT != ''
+    if: needs.dependencies.outputs.drive == 'ready'
     environment: infinity-qa
     needs: [dependencies, windows, android]
     permissions:
@@ -252,7 +224,7 @@ jobs:
 
   report:
     name: Live QA report
-    if: ${{ always() && !inputs.authorize-drive }}
+    if: ${{ always() }}
     needs: [dependencies, windows, android, mcp, reopen]
     runs-on: ubuntu-24.04
     timeout-minutes: 5

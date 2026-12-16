@@ -50,7 +50,7 @@ async function availability(session) {
   for (const delay of [0, 3000, 8000]) {
     if (delay) await new Promise(resolve => setTimeout(resolve, delay));
     try {
-      const response = await call('/v1/admin/drive/status', session);
+      const response = await call('/__qa/drive', session);
       if (response.status === 429 || response.status >= 500) continue;
       assert.equal(response.status, 200, 'Drive status');
       const status = await response.json();
@@ -68,33 +68,26 @@ assert.equal(health.status, 200);
 assert.equal((await health.json()).stage, 'qa');
 const [command, argument] = process.argv.slice(2);
 if (command === 'session') {
-  const session = await issue('DEV_ADMIN');
+  const session = await issue('DEV_EDITOR');
   let journey = null;
   const path = process.env.INFINITY_QA_JOURNEY;
   if (path) journey = JSON.parse(await readFile(path, 'utf8'));
   await writeFile(argument, JSON.stringify({...session, journey}), {mode: 0o600, flag: 'wx'});
 } else if (command === 'check') {
-  const admin = await issue('DEV_ADMIN');
+  const editor = await issue('DEV_EDITOR');
   const reader = await issue('DEV_READER');
-  assert.equal((await call('/v1/admin/users', admin.session)).status, 200);
+  assert.equal((await call('/v1/admin/users', editor.session)).status, 403);
   assert.equal((await call('/v1/admin/users', reader.session)).status, 403);
   const connector = await issue('DEV_MCP');
   assert.ok(!(await mcp(connector.session, 'studio_projects', {})).error);
-  const state = await availability(admin.session);
+  const state = await availability(editor.session);
   await writeFile(argument, JSON.stringify({identity: 'pass', drive: state}) + '\n');
   if (process.env.GITHUB_OUTPUT) await writeFile(process.env.GITHUB_OUTPUT, 'drive=' + state + '\n', {flag: 'a'});
-  for (const login of [admin, reader]) {
+  for (const login of [editor, reader]) {
     assert.equal((await call('/v1/logout', login.session, {})).status, 200);
     assert.equal((await call('/v1/me', login.session)).status, 401);
   }
   if (state !== 'ready') console.log('::warning::Google Drive QA dependency: ' + state);
-} else if (command === 'authorize-drive') {
-  const session = await issue('DEV_ADMIN');
-  const response = await call('/v1/admin/drive/authorize', session.session, {legacyRead: false});
-  assert.equal(response.status, 200);
-  const {url} = await response.json();
-  // The initiating session remains valid only until consent completes or the 15-minute TTL elapses.
-  await writeFile(argument, url + '\n', {mode: 0o600, flag: 'wx'});
 } else if (command === 'mcp-edit') {
   const {projectId, documentId, firstBlock, secondBlock} = JSON.parse(await readFile(argument, 'utf8'));
   const ids = {projectId, documentId};

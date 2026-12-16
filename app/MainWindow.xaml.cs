@@ -47,6 +47,14 @@ public partial class MainWindow : Window
     public MainWindow(string[] args)
     {
         _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--configure-identity-client")||args.Contains("--export-production-pairs")||args.Contains("--migrate-production-api");
+#if INFINITY_MAINTENANCE_QA
+        if (ConfigureLocalMaintenance(args) is { } maintenance)
+        {
+            (_local, _productionConfigOverride, _studioCatalog, _identityAccount) = maintenance;
+            _developmentLibrary = true;
+            _localMaintenance = true;
+        }
+#endif
         _sessions.Add(_session);
         InitializeComponent();
         if(!_verificationMode)BeginStartupScreen();
@@ -68,7 +76,11 @@ public partial class MainWindow : Window
         Closing += OnClosing;
         Loaded += async (_, _) =>
         {
+#if INFINITY_MAINTENANCE_QA
+            if (!_verificationMode && !_localMaintenance) _ = CheckWindowsUpdates();
+#else
             if(!_verificationMode)_ = CheckWindowsUpdates();
+#endif
 #if INFINITY_MAINTENANCE_QA
             if (args.Length == 2 && args[0] == "--verify-maintenance-qa")
             {

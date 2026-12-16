@@ -1,5 +1,7 @@
 import {createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey} from 'jose';
-import api from '../src/index';
+import api, {userFor} from '../src/index';
+import {driveAdministration} from '../src/drive';
+import {projectStorage} from '../src/project-storage';
 import {now, response} from '../src/administration';
 import {ApiError, hash, jsonBody, randomToken} from '../src/security';
 import {MCP_SCOPES} from '../src/mcp-oauth';
@@ -12,6 +14,7 @@ export type QaEnv = Env & {
   QA_OWNER_ID: string;
   QA_WORKFLOW_REF: string;
   QA_SUBJECT: string;
+  QA_DRIVE_PARENT?: string;
 };
 
 const issuer = 'https://token.actions.githubusercontent.com';
@@ -22,9 +25,9 @@ export const verifyGithubAssertion = (jwks: JWTVerifyGetKey) => async (token: st
 })).payload;
 
 const profiles = {
-  DEV_ADMIN: {sub: 'qa:maintenance', role: 'administrator', scope: 'qa:admin'},
+  DEV_EDITOR: {sub: 'qa:maintenance-editor', role: 'editor', scope: 'qa:edit'},
   DEV_READER: {sub: 'qa:maintenance-reader', role: 'reader', scope: 'qa:read'},
-  DEV_MCP: {sub: 'qa:maintenance', role: 'administrator', scope: MCP_SCOPES.join(' ')}
+  DEV_MCP: {sub: 'qa:maintenance-editor', role: 'editor', scope: MCP_SCOPES.join(' ')}
 } as const;
 
 export function authorizedAssertion(payload: JWTPayload, env: QaEnv): payload is JWTPayload & {jti: string; exp: number} {
@@ -42,7 +45,7 @@ export function authorizedAssertion(payload: JWTPayload, env: QaEnv): payload is
 async function exchange(request: Request, env: QaEnv, verifyAssertion: ReturnType<typeof verifyGithubAssertion>): Promise<Response> {
   const body = await jsonBody(request, 16_384);
   const kind = body.profile;
-  if (kind !== 'DEV_ADMIN' && kind !== 'DEV_READER' && kind !== 'DEV_MCP')
+  if (kind !== 'DEV_EDITOR' && kind !== 'DEV_READER' && kind !== 'DEV_MCP')
     throw new ApiError(400, 'invalid_qa_profile');
   const assertion = request.headers.get('Authorization') ?? '';
   if (!/^Bearer [\w-]+\.[\w-]+\.[\w-]+$/.test(assertion) || assertion.length > 16_384)
@@ -94,7 +97,44 @@ async function exchange(request: Request, env: QaEnv, verifyAssertion: ReturnTyp
   return response({session: token, expiresAt, user, audience, scope: profile.scope, profile: kind});
 }
 
-export function createQa(apiHandler = api, verifyAssertion = verifyGithubAssertion(keys)): ExportedHandler<QaEnv> {
+async function runFixture(request: Request, env: QaEnv, path: string, driveFetch: typeof fetch) {
+  const editor = await userFor(request, env);
+  if (editor.sub !== profiles.DEV_EDITOR.sub || editor.role !== 'editor')
+    throw new ApiError(403, 'qa_editor_required');
+
+  // Only these two operations are delegated. CI never receives an administrator session.
+  const fixtureActor = {...editor, role: 'administrator'} as const;
+  if (path === '/__qa/drive' && request.method === 'GET') {
+    const status = await driveAdministration(request, env, fixtureActor, '/v1/admin/drive/status', driveFetch);
+    const {configured, connected, reauthorizationRequired, retryable} =
+      await status!.json<{configured: boolean; connected: boolean; reauthorizationRequired: boolean; retryable: boolean}>();
+    return response({configured: configured && !!env.QA_DRIVE_PARENT, connected: connected && !!env.QA_DRIVE_PARENT,
+      reauthorizationRequired, retryable});
+  }
+  if (path !== '/__qa/project' || request.method !== 'POST')
+    throw new ApiError(405, 'method_not_allowed');
+
+  const parent = env.QA_DRIVE_PARENT;
+  if (!parent || !/^[a-zA-Z0-9_-]{10,160}$/.test(parent)) throw new ApiError(503, 'qa_drive_parent_required');
+  const id = crypto.randomUUID();
+  const name = 'Infinity QA ' + id;
+  const storage = async (action: 'preview' | 'commit', body: Record<string, unknown>) => {
+    const route = '/v1/admin/project-storage/' + action;
+    return (await projectStorage(new Request(env.QA_ORIGIN + route, {method: 'POST',
+      headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}), env, fixtureActor, route, driveFetch))!;
+  };
+  const preview = await storage('preview', {id, name, mode: 'new', parentId: parent, rootName: name,
+    folders: [{key: 'scripts', path: 'Guiones QA'}]});
+  if (!preview.ok) return preview;
+  const {planId} = await preview.json<{planId: string}>();
+  const configured = await storage('commit', {planId});
+  if (configured.status !== 200) return configured;
+  await env.DB.prepare("INSERT INTO project_permissions (project_id, user_sub, role) VALUES (?, ?, 'editor')")
+    .bind(id, editor.sub).run();
+  return configured;
+}
+
+export function createQa(apiHandler = api, verifyAssertion = verifyGithubAssertion(keys), driveFetch: typeof fetch = fetch): ExportedHandler<QaEnv> {
   return {
     async fetch(request, env, ctx) {
       try {
@@ -108,6 +148,8 @@ export function createQa(apiHandler = api, verifyAssertion = verifyGithubAsserti
           if (request.method !== 'POST') return response({error: 'method_not_allowed'}, 405);
           return await exchange(request, env, verifyAssertion);
         }
+        if (url.pathname === '/__qa/drive' || url.pathname === '/__qa/project')
+          return await runFixture(request, env, url.pathname, driveFetch);
         if (url.pathname === '/health' && request.method === 'GET')
           return response({service: 'infinity-script-api', stage: 'qa'});
         // QA reuses the offline Drive flow with the narrow drive.file authorization.

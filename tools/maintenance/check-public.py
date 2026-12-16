@@ -7,6 +7,7 @@ for pattern in sys.argv[1:]:
     assembly = path.read_bytes()
     for marker in (
         "maintenance-session.json", "--verify-maintenance-qa", "qa:maintenance",
+        "--local-maintenance", "qa:local-admin", "InfinityScriptLocalMaintenance",
         "LoadMaintenanceSession", "VerifyMaintenanceAccount", "qaEndpoint",
     ):
         if marker.encode() in assembly or marker.encode("utf-16-le") in assembly:

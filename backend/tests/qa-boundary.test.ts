@@ -64,25 +64,35 @@ test('isolated QA issuer, sessions, MCP scopes, replay and revocation', async ()
       {repository_id: '999'}, {repository_owner_id: '999'}, {sub: 'wrong'}, {environment: 'elsewhere'},
       {ref: 'refs/heads/untrusted'}, {workflow_ref: 'wrong'}, {runner_environment: 'self-hosted'},
       {event_name: 'pull_request'},
-    ]) assert.equal((await issue('DEV_ADMIN', invalid)).status, 403);
-    assert.equal((await issue('DEV_ADMIN', {aud: production})).status, 401);
-    assert.equal((await issue('DEV_ADMIN', {exp: 1})).status, 401);
-    assert.equal((await issue('DEV_ADMIN', {iss: production})).status, 401);
-    assert.equal((await issue('DEV_ADMIN', {}, forged.privateKey)).status, 401);
+    ]) assert.equal((await issue('DEV_EDITOR', invalid)).status, 403);
+    assert.equal((await issue('DEV_EDITOR', {aud: production})).status, 401);
+    assert.equal((await issue('DEV_EDITOR', {exp: 1})).status, 401);
+    assert.equal((await issue('DEV_EDITOR', {iss: production})).status, 401);
+    assert.equal((await issue('DEV_EDITOR', {}, forged.privateKey)).status, 401);
     assert.equal((await issue('invalid')).status, 400);
+    assert.equal((await issue('DEV_ADMIN')).status, 400);
     const jti = crypto.randomUUID();
-    const race = await Promise.all([issue('DEV_ADMIN', {jti}), issue('DEV_ADMIN', {jti})]);
+    const race = await Promise.all([issue('DEV_EDITOR', {jti}), issue('DEV_EDITOR', {jti})]);
     assert.deepEqual(race.map(r => r.status).sort(), [200, 401]);
     const {session, scope, audience} = await race.find(r => r.ok)!.json() as Record<string, string>;
-    assert.equal(scope, 'qa:admin');
+    assert.equal(scope, 'qa:edit');
     assert.equal(audience, origin);
     const auth = (token: string) => ({Authorization: 'Bearer ' + token});
-    assert.equal((await fixtureFetch('/v1/admin/users', {headers: auth(session!)})).status, 200);
+    assert.equal((await fixtureFetch('/v1/admin/users', {headers: auth(session!)})).status, 403);
+    assert.equal((await fixtureFetch('/v1/me', {headers: auth(session!)})).status, 200);
+    const drive = await fixtureFetch('/__qa/drive', {headers: auth(session!)});
+    assert.equal(drive.status, 200);
+    assert.deepEqual(await drive.json(), {configured: false, connected: false, reauthorizationRequired: true, retryable: false});
+    assert.equal((await fixtureFetch('/__qa/project', {method: 'POST', headers: auth(session!)})).status, 503);
+    assert.equal((await fixtureFetch('/v1/admin/project-storage/preview',
+      {method: 'POST', headers: auth(session!), body: '{}'})).status, 403);
     assert.equal((await fixtureFetch('/__qa/production/v1/me', {headers: auth(session!)})).status, 401);
     assert.equal((await fixtureFetch('/__qa/production/__qa/session', {method: 'POST'})).status, 401);
     const {session: read} = await (await issue('DEV_READER')).json() as {session: string};
     assert.equal((await fixtureFetch('/v1/me', {headers: auth(read)})).status, 200);
     assert.equal((await fixtureFetch('/v1/admin/users', {headers: auth(read)})).status, 403);
+    assert.equal((await fixtureFetch('/__qa/drive', {headers: auth(read)})).status, 403);
+    assert.equal((await fixtureFetch('/__qa/project', {method: 'POST', headers: auth(read)})).status, 403);
     await db.prepare('UPDATE sessions SET expires_at=0 WHERE user_sub=?').bind('qa:maintenance-reader').run();
     assert.equal((await fixtureFetch('/v1/me', {headers: auth(read)})).status, 401);
     assert.equal((await fixtureFetch('/v1/logout', {method: 'POST', headers: auth(session!)})).status, 200);
@@ -100,7 +110,7 @@ test('isolated QA issuer, sessions, MCP scopes, replay and revocation', async ()
     await db.prepare('UPDATE mcp_grants SET revoked=1').run();
     assert.equal((await mcpRequest()).status, 401);
     await db.prepare('UPDATE maintenance_boundary SET enabled=0').run();
-    assert.equal((await issue('DEV_ADMIN')).status, 503);
+    assert.equal((await issue('DEV_EDITOR')).status, 503);
   } finally {
     await runtime.dispose();
   }

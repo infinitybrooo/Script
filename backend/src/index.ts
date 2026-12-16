@@ -21,7 +21,7 @@ import {publicPages} from './public-pages';
 
 // Public Google keys may be cached; no user/session data is held in module globals.
 const googleKeys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
-async function userFor(request: Request, env: Env): Promise<User> {
+export async function userFor(request: Request, env: Env): Promise<User> {
   const bearer = request.headers.get("Authorization") ?? "";
   if (!/^Bearer [a-f0-9]{64}$/.test(bearer)) throw new ApiError(401, "session_required");
   const user = await env.DB.prepare("SELECT u.* FROM users u JOIN sessions s ON s.user_sub=u.sub WHERE s.token_hash=? AND s.expires_at>? AND u.active=1")

@@ -26,7 +26,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    runs-on: ubuntu-24.04
+    runs-on: [self-hosted, linux, x64, infinity-repair-plus]
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -51,16 +51,10 @@ jobs:
       - name: Prepare repro dependencies without studio credentials
         working-directory: backend
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run types
       - name: Reproduce and propose a minimal defensive repair
-        uses: openai/codex-action@7c536bb5d85a1862fb9196883f1e73ac7f857114
-        with:
-          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
-          permission-profile: ':workspace'
-          safety-strategy: drop-sudo
-          output-file: repair-output/diagnosis.md
-          prompt-file: tools/maintenance/repair-prompt.md
+        run: bash tools/maintenance/run-codex-plus.sh
       - name: Export candidate and incident
         if: always()
         run: |
