@@ -504,3 +504,9 @@ Comprobado: 151 pruebas unitarias y 8 suites de integración del servidor, 186 c
 Preparados y sin publicar: Worker MCP 1.16.0, Windows 1.10.0 y Android 0.8.0 (37), en `artifacts/release-1.10.0/` (incluye `publicar.ps1`). Producción seguía en MCP 1.15.0, Windows 1.9.9 y Android 0.7.7. No hay migraciones de base pendientes y la publicación del Worker no retira herramientas.
 
 Comprobado: verificadores del editor empaquetado y, en emulador con Android 16, actualización desde 0.6.0 con arranque hasta la biblioteca.
+
+## 32. Entrega 1.10.0 publicada · 16/12/2026
+
+Publicados en el canal estable: Worker MCP 1.16.0 (versión de Cloudflare `bf00339e`), Windows 1.10.0 y Android 0.8.0 (37). Versión anterior del Worker para revertir: `734da525` (MCP 1.15.0). Sin migraciones de base.
+
+Verificado: catálogo público igual al de las pruebas locales, sin herramientas retiradas; ambas descargas del canal coinciden en SHA-256 con lo compilado. Falta comprobar la actualización desde la propia app en los equipos de uso y refrescar el conector en ChatGPT y Claude.
