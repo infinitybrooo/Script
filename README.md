@@ -4,7 +4,9 @@ Editor de guiones de **Infinity Brothers Studios** para Windows y Android. Organ
 
 ## Descargar
 
-| Plataforma | Versión disponible | Descarga |
+El código de `main` corresponde a **Windows 1.9.9** y **Android 0.7.7 (36)**. Los instaladores guardados en el repositorio sirven para la primera instalación; después, el actualizador de la aplicación entrega la versión vigente del canal estable.
+
+| Plataforma | Instalador del repositorio | Descarga |
 | --- | --- | --- |
 | Windows x64 | **1.5.0** · instalador y OTA privado | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.5.0-Setup.exe) |
 | Android de 64 bits | **0.3.0** · APK privada | [Descargar APK](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.3.0.apk) |

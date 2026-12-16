@@ -488,3 +488,13 @@ El plan Free agotó escrituras DO: 33 publicados, CheatManager! registrado pendi
 Resultado final PASS: 76 parejas CGS/Word publicadas, descargadas íntegramente y verificadas; inventario final coincide con sus hashes. Cero Sin clasificar en los editables guardados. Etapa Borrador y versión de etapa conservadas en todos los modificados. MCP confirma guardadoDrive=true en los ejemplos posteriores. Informe design/REVISION_TEXTO_AMBIGUO_2026-11-16.md; entrega outputs/infinity-script-revision-ambiguos-2026-11-16 del chat. Trabajo recuperable en work/ambiguous-text-2026-11-16, pending-resume.json ahora COMPLETE.
 
 Operador tools/ScriptReviewOperator: audit <folder>; apply <folder> [documentId]; resume-publication <folder> <documentId>. Usa sesión nativa y APIs normales; los planes y bases pertenecen a esta intervención y NO se deben aplicar otra vez. Ante una futura revisión, leer bases nuevas y respetar cambios posteriores del usuario. Fuentes nuevas de operador sin commit; no se publicó nueva OTA ni se alteró el diseño del editor. P6 físico y renovación del esquema antiguo de ChatGPT siguen siendo asuntos separados del plan previo.
+
+## 30. Ramas unificadas en main · 16/12/2026
+
+`main` reúne la línea Windows 1.9.9 / Android 0.7.7, el conector MCP de Claude, el mantenimiento con QA aislado y lo que solo existía en la carpeta local (instrucciones, informes, herramientas de operador y pruebas). Las ramas de trabajo anteriores se retiran; queda una copia completa en un bundle de Git fuera del repositorio.
+
+Se corrigió que el servidor rechazaba los tipos de estructura que el editor ya produce (encabezado secundario, intercorte, montaje, flashback, regreso al presente e inserto) y se conservó el filtro que no marca como ambiguos los rótulos importados con estilo visual exacto. `backend/src/mcp-reading.ts` queda probado pero sin registrar como herramienta MCP.
+
+Las ejecuciones automáticas de Maintenance y QA quedan desactivadas; ambos flujos se inician a mano. Unificar no despliega el Worker ni publica OTA.
+
+Comprobado: 151 pruebas unitarias y 8 suites de integración del servidor, 186 comprobaciones del modelo, 154 del cliente, compilación Release de Windows con sus verificadores locales y compilación Debug de Android. No se probó en un dispositivo ni contra servicios reales.
