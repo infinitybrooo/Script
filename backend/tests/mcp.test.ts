@@ -34,7 +34,23 @@ function fixture(){
   const verifier='v'.repeat(64),params={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource:MCP_RESOURCE,response_type:'code',scope,state:'external-state',code_challenge:await pkce(verifier),code_challenge_method:'S256'};
   const consent=await call('/oauth/authorize?'+new URLSearchParams(params)),html=await consent.text();assert.match(html,/Work &lt;unsafe&gt;/);assert.doesNotMatch(html,/Work <unsafe>/);
   const id=/name="id" value="([^"]+)"/.exec(html)![1]!,secret=/name="consent" value="([^"]+)"/.exec(html)![1]!;
-  const accepted=await call('/oauth/consent',new URLSearchParams({id,consent:secret}));assert.equal(accepted.status,302);const google=new URL(accepted.headers.get('Location')!);nonce=google.searchParams.get('nonce')!;
+  const accepted=await call('/oauth/consent',new URLSearchParams({id,consent:secret}));
+  assert.equal(accepted.status,200);
+  assert.equal(accepted.headers.get('Location'),null);
+  assert.equal(accepted.headers.get('Cache-Control'),'no-store');
+  assert.equal(accepted.headers.get('Referrer-Policy'),'no-referrer');
+  assert.match(accepted.headers.get('Content-Security-Policy')!,/form-action 'self';/);
+  const handoff=await accepted.text();
+  const target=/<a href="([^"]+)">continúa con Google/.exec(handoff)![1]!;
+  assert.ok(handoff.includes(`<meta http-equiv="refresh" content="0;url=${target}">`));
+  const google=new URL(target.replaceAll('&amp;','&'));
+  assert.equal(google.origin,'https://accounts.google.com');
+  assert.equal(google.searchParams.get('code_challenge_method'),'S256');
+  nonce=google.searchParams.get('nonce')!;
+  for(const retry of [await call('/oauth/consent'),await call('/oauth/consent',new URLSearchParams({id,consent:secret}))]){
+   assert.equal(retry.status,400);
+   assert.match(await retry.text(),/Inicia la conexión de nuevo/);
+  }
   const callback=await call('/v1/drive/oauth/callback?'+new URLSearchParams({state:google.searchParams.get('state')!,code:'fake-google-code'}));assert.equal(callback.status,302);const url=new URL(callback.headers.get('Location')!);
   assert.equal(url.searchParams.get('iss'),MCP_ORIGIN);assert.equal(url.searchParams.get('state'),'external-state');
   return {client,verifier,url};
@@ -47,8 +63,8 @@ test('OAuth only allows exact ChatGPT callbacks or local Codex loopback',()=>{
 });
 test('MCP exposes discovery but requires authentication for tools',async()=>{
  const f=fixture();const meta=await f.call('/.well-known/oauth-authorization-server');assert.equal((await meta.json() as any).authorization_response_iss_parameter_supported,true);
- const init=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-06-18'}});assert.equal(init.status,200);assert.equal((await init.json() as any).result.serverInfo.version,'1.4.0');
- const catalog=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/list'});assert.equal(catalog.status,200);const list=(await catalog.json() as any).result.tools;assert.equal(list.length,11);
+ const init=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-06-18'}});assert.equal(init.status,200);assert.equal((await init.json() as any).result.serverInfo.version,'1.16.0');
+ const catalog=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/list'});assert.equal(catalog.status,200);const list=(await catalog.json() as any).result.tools;assert.equal(list.length,53);
  for(const tool of list){assert.equal(tool.securitySchemes[0].type,'oauth2');assert.deepEqual(tool._meta.securitySchemes,tool.securitySchemes);
   const denied=await f.call('/mcp',{jsonrpc:'2.0',id:3,method:'tools/call',params:{name:tool.name,arguments:{}}});assert.equal(denied.status,401,tool.name);assert.match(denied.headers.get('WWW-Authenticate')!,/oauth-protected-resource\/mcp/);
  }
@@ -63,7 +79,19 @@ test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, r
  assert.equal((await f.call('/oauth/token',new URLSearchParams(base))).status,400);
  const stored=f.db.prepare('SELECT * FROM mcp_grants').get() as any;assert.notEqual(stored.access_hash,token.access_token);assert.notEqual(stored.refresh_hash,token.refresh_token);assert.equal(stored.access_hash,await hash(token.access_token));
  assert.equal((await f.call('/v1/me',undefined,token.access_token)).status,401,'connector token cannot access general API/admin');
- const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);assert.equal((await tools.json() as any).result.tools.length,11);
+ const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);
+ const exposed=(await tools.json() as any).result.tools;assert.equal(exposed.length,53);
+ for(const name of ['name_script_revision','preview_project_storage','create_project','add_script_incidental','put_project_character','recover_project_characters','manage_project_characters']){
+  assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:write']);
+ }
+ for(const name of ['script_review_board','compare_script_revisions']){
+  assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:read']);
+ }
+ for(const name of ['add_scene_note','update_scene_note']){
+  assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:comment']);
+  const denied=await f.call('/mcp',{jsonrpc:'2.0',id:3,method:'tools/call',params:{name,arguments:{}}},token.access_token);
+  assert.match(JSON.stringify(await denied.json()),/insufficient_scope/);
+ }
  const edit=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'edit_script_blocks',arguments:{}}},token.access_token);assert.match(JSON.stringify(await edit.json()),/insufficient_scope/);
  const refresh=new URLSearchParams({grant_type:'refresh_token',client_id:client.client_id,resource:MCP_RESOURCE,refresh_token:token.refresh_token});
  const rotated=await f.call('/oauth/token',refresh);assert.equal(rotated.status,200);const next=await rotated.json() as any;
@@ -112,4 +140,29 @@ test('Work import metadata preserves characters subsequently created in native e
  const source={SourceSha256:'same',Status:'Actual',Characters:[{Id:'momo',Name:'MOMO',Notes:'Perfil actualizado'},{Id:'new',Name:'NUEVO'}]};
  mergeImportMetadata(source,{SourceSha256:'same',Status:'Antiguo',Characters:[{Id:'momo',Name:'MOMO',Notes:'Anterior'},{Id:'import',Name:'IMPORTADO'}]});
  assert.deepEqual(source.Characters.map(c=>c.Id),['momo','new','import']);assert.equal(source.Characters[0].Notes,'Perfil actualizado');assert.equal(source.Status,'Actual');
+});
+
+test('invalid OAuth grants remain limited while authenticated reads have a separate path',async()=>{
+ const f=fixture();
+ try{
+  const failed=()=>f.call('/oauth/token',new URLSearchParams({grant_type:'authorization_code',client_id:'fixture',
+   resource:MCP_RESOURCE,code:'0'.repeat(64),code_verifier:'v'.repeat(64)}));
+  for(let i=0;i<30;i++)assert.equal((await failed()).status,400);
+  const rejected=await failed();assert.equal(rejected.status,429);assert.equal(rejected.headers.get('Retry-After'),'60');
+ }finally{f.db.close();}
+});
+
+test('incidental speakers survive CGS import and replace the source cue in Word',()=>{
+ const doc=JSON.parse(readFileSync(new NodeURL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+ doc.SourceFileName='incidental.docx';doc.SourceSha256='f'.repeat(64);
+ const block=doc.Scenes[0].Blocks[0];
+ Object.assign(block,{Kind:'Dialogue',CharacterId:'incidental:guardia-1',SpeakerCue:'GUARDIA 1 (O.S.)',Mode:'OffScreen',Text:'Adelante.',
+  SourceLines:[{Style:'Character',Text:'INDICACIÓN ANTERIOR'},{Style:'Dialogue',Text:'Adelante.'}]});
+ const revision=validateImportedRevision(JSON.stringify(doc),doc,doc.Identity.ProjectId,doc.Id).document;
+ assert.deepEqual(revision.Characters,doc.Characters);
+ const lines=scriptLines({...revision,Scenes:[{...revision.Scenes[0],Blocks:[revision.Scenes[0].Blocks[0]]}]});
+ assert.deepEqual(lines.filter(l=>l.Style==='Character'),[{Style:'Character',Text:'GUARDIA 1 (O.S.)'}]);
+ assert.ok(lines.some(l=>l.Style==='Dialogue'&&l.Text==='Adelante.'));
+ block.SpeakerCue='';
+ assert.throws(()=>validateImportedRevision(JSON.stringify(doc),doc,doc.Identity.ProjectId,doc.Id),/invalid_blocks/);
 });

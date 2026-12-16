@@ -26,12 +26,12 @@ public static class CharacterDossier
     {
         var match=Regex.Match(Section(c,"Identificación"),Regex.Escape(key)+@":\s*([^\r\n.]+(?:!|(?=\.))?)",RegexOptions.IgnoreCase);return match.Success?match.Groups[1].Value.Trim():"";
     }
-    public static DossierField Field(Character c,string key,int season)
+    public static DossierField Field(Character c,string key,int season,bool production=false)
     {
         var title=key switch {"voice"=>"Cómo habla","personality"=>"Personalidad","acting"=>"Cómo actúa en escena","motivation"=>"Motivación","vulnerability"=>"Qué le afecta","humor"=>"Su humor","limits"=>"Cuidar la interpretación","physical"=>"Referencia física","appearance"=>"Aspecto y vestuario","variants"=>"Variantes","continuity"=>"Evolución y etapas","objects"=>"Objetos y continuidad","animation"=>"Actuación y animación","relationships"=>"Relaciones","notes"=>"Notas para este guion","legacy"=>"Ficha de trabajo anterior",_=>key};
-        if(key=="notes")return new(key,title,c.Notes,"Tu versión");
+        if(key=="notes")return production?new(key,"Notas de producción",c.Notes,"Catálogo de producción"):new(key,title,c.Notes,"Tu versión");
         if(key=="legacy")return new(key,title,c.WorkingProfile,"Tu versión");
-        if(c.ProfileFields.TryGetValue(key,out var edited))return new(key,title,edited,"Tu versión");
+        if(c.ProfileFields.TryGetValue(key,out var edited))return new(key,title,edited,production?"Catálogo de producción":"Tu versión");
         if(key=="voice")return season==1&&!string.IsNullOrWhiteSpace(c.VoiceT1)?new(key,title,c.VoiceT1,"Voz · T1"):new(key,title,Section(c,"Forma de hablar y criterio vocal"),"Biblia · referencia general");
         return new(key,title,Section(c,Sections.GetValueOrDefault(key,key)),"Biblia de producción");
     }

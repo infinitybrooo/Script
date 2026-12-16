@@ -17,7 +17,7 @@ test('creation request canonicalization ignores object ordering and normalizes n
 test('native publication cannot take a chapter reserved by create_script',async()=>{
  const f=await fixture();try{
   await f.call('/v1/admin/projects/ensure-cheatguys',{});const project='c4ea7001-11f1-4111-8111-000000000001',reserved=crypto.randomUUID(),other=crypto.randomUUID();
-  f.db.prepare('INSERT INTO mcp_script_creations VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(project,crypto.randomUUID(),reserved,'admin','Admin','request-digest','{}','draft-hash',1,'Episode','1',Date.now());
+  f.db.prepare('INSERT INTO mcp_script_creations(project_id,request_id,document_id,actor_sub,actor_name,request_hash,draft,draft_hash,season,category,episode_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').run(project,crypto.randomUUID(),reserved,'admin','Admin','request-digest','{}','draft-hash',1,'Episode','1',Date.now());
   const d={Id:other,SchemaVersion:5,Title:'Ensayo nativo',Season:1,Episode:'01',Identity:{ProjectId:project,Category:'Episode',Season:1,Episode:'01'},Scenes:[{Blocks:[]}]};const form=new FormData();form.set('metadata',JSON.stringify(d));form.set('cgs',new File([JSON.stringify(d)],'native.cgs.json'));form.set('word',new File(['fixture'],'native.docx'));form.set('baseHash','');
   const response=await f.call(`/v1/projects/${project}/documents/${other}`,form);assert.equal(response.status,409,await response.clone().text());assert.equal(f.db.prepare('SELECT count(*) n FROM api_documents WHERE document_id=?').get(other)!.n,0);
  }finally{f.db.close();}
@@ -25,7 +25,7 @@ test('native publication cannot take a chapter reserved by create_script',async(
 
 test('concurrent identical reservations keep the first generated IDs',async()=>{
  const f=await fixture();try{await f.call('/v1/admin/projects/ensure-cheatguys',{});const project='c4ea7001-11f1-4111-8111-000000000001',request=crypto.randomUUID(),doc=sample();doc.Identity.ProjectId=project;doc.Identity.Episode=doc.Episode='98';
- const env={DB:{prepare(sql:string){let values:any[]=[];return {bind(...args:any[]){values=args;return this;},async first(){return f.db.prepare(sql).get(...values)??null;},async run(){return f.db.prepare(sql).run(...values);}};}}} as unknown as Env;
+ const env=f.env;
  const user={sub:'admin',display_name:'Admin',role:'administrator'} as any;const [a,b]=await Promise.all([reserveCreation(env,user,project,request,JSON.stringify(doc)),reserveCreation(env,user,project,request,JSON.stringify(doc))]);assert.equal(a.document_id,b.document_id);assert.equal(a.draft,b.draft);assert.equal(f.db.prepare('SELECT count(*) n FROM mcp_script_creations').get()!.n,1);
  }finally{f.db.close();}
 });

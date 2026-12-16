@@ -1,9 +1,9 @@
 using System.Text.RegularExpressions;
 namespace CheatGuys.Script.Core;
 public sealed class ComplexWordDocumentException():IOException("El documento contiene tablas o imágenes y se abrirá en el visor para conservar su composición.");
-public sealed record ImportQuestion(Guid BlockId,string Reason,string Scene,string OriginalText);
+public sealed record ImportQuestion(Guid BlockId,string Reason,string Scene,string OriginalText,string Before="",string After="");
 public sealed record ImportAnalysis(ScriptProject? Project,List<ImportQuestion> Questions);
-public enum ImportRole { Dialogue,Action,VisibleText,Parenthetical,Character,Note,Unclassified,Subjective,Hud,ObjectText }
+public enum ImportRole { Dialogue,Action,VisibleText,Parenthetical,Character,Note,Unclassified,Subjective,Hud,ObjectText,Transition,SecondaryHeading,Intercut,Montage,Flashback,ReturnToPresent,InsertShot,Sound }
 public static class ImportReview
 {
     public static ImportAnalysis Analyze(string path,IEnumerable<Character> characters)
@@ -30,6 +30,27 @@ public static class ImportReview
     public static void Resolve(ScriptProject project,ImportQuestion question,ImportRole role,string? characterId=null,string? newCharacter=null)
     {
         var block=project.Scenes.SelectMany(s=>s.Blocks).Single(b=>b.Id==question.BlockId);
+        if(role==ImportRole.Unclassified)return;
+        var target=role switch
+        {
+            ImportRole.Transition=>BlockKind.Transition,
+            ImportRole.SecondaryHeading=>BlockKind.SecondaryHeading,
+            ImportRole.Intercut=>BlockKind.Intercut,
+            ImportRole.Montage=>BlockKind.Montage,
+            ImportRole.Flashback=>BlockKind.Flashback,
+            ImportRole.ReturnToPresent=>BlockKind.ReturnToPresent,
+            ImportRole.InsertShot=>BlockKind.InsertShot,
+            ImportRole.Sound=>BlockKind.Sound,
+            _=>(BlockKind?)null
+        };
+        if(target is BlockKind kind)
+        {
+            block.Kind=kind;
+            block.SourceLines=null;
+            block.CharacterId=null;
+            block.SpeakerCue=null;
+            return;
+        }
         if(role==ImportRole.Dialogue&&string.IsNullOrWhiteSpace(characterId)&&string.IsNullOrWhiteSpace(newCharacter))throw new InvalidOperationException("Elige un personaje o escribe el nombre de uno nuevo.");
         if(role==ImportRole.Dialogue&&!string.IsNullOrWhiteSpace(newCharacter))
         {

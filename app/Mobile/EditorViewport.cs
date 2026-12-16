@@ -6,6 +6,7 @@ public partial class WorkbenchPage
  readonly Dictionary<Guid,View> blockViews=[];
  (double Offset,Guid? Anchor,double Relative) CaptureViewport()
  {
+  if(reviewAnchor is Guid target){reviewAnchor=null;return (0,target,0);}
   var offset=renderedScene is Guid id?sceneOffsets.GetValueOrDefault(id):0;
   if(editorViewport!=null&&renderedScene is Guid previous){offset=editorViewport.ScrollY;sceneOffsets[previous]=offset;}
   var same=renderedScene==Scene.Id;var anchor=same?selected:null;

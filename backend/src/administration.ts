@@ -48,6 +48,35 @@ export async function administration(request:Request,env:Env,user:User,path:stri
     await env.DB.batch([env.DB.prepare("INSERT INTO projects(id,name) VALUES(?,?)").bind(body.id,body.name.trim()),auditStatement(env,user.sub,"project.registered",body.id)]);
     return response({registered:true});
   }
+  if(request.method==="PATCH"&&(path==="/v1/admin/user-profile"||path==="/v1/admin/project")) {
+    const body=await jsonBody(request);
+    const userProfile=path.endsWith("/user-profile");
+    const id=userProfile?body.sub:body.id;
+    const name=userProfile?body.displayName:body.name;
+    const invalid=userProfile?"invalid_user_profile":"invalid_project";
+    if(typeof id!=="string"||!id||id.length>255||
+       (!userProfile&&!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(id))||
+       typeof name!=="string"||!name.trim()||name.trim().length>160||typeof body.previousName!=="string")
+      throw new ApiError(400,invalid);
+    const table=userProfile?"users":"projects";
+    const key=userProfile?"sub":"id";
+    const column=userProfile?"display_name":"name";
+    const action=userProfile?"user.profile.updated":"project.renamed";
+    const match=`${key}=? AND ${column}=?`;
+    // Audit and compare-and-set use the same previous name in one D1 transaction.
+    const [,updated]=await env.DB.batch([
+      env.DB.prepare(`INSERT INTO admin_events SELECT ?,?,?,?,? FROM ${table} WHERE ${match}`)
+        .bind(crypto.randomUUID(),user.sub,action,id,now(),id,body.previousName),
+      env.DB.prepare(`UPDATE ${table} SET ${column}=? WHERE ${match}`)
+        .bind(name.trim(),id,body.previousName)
+    ]);
+    if(!updated?.meta.changes) {
+      if(!await env.DB.prepare(`SELECT 1 FROM ${table} WHERE ${key}=?`).bind(id).first())
+        throw new ApiError(404,userProfile?"user_not_found":"project_not_found");
+      throw new ApiError(409,userProfile?"user_profile_changed":"project_changed");
+    }
+    return response({updated:true});
+  }
   if(request.method==="GET"&&path==="/v1/admin/permissions")return response((await env.DB.prepare("SELECT pp.project_id,pp.user_sub,pp.role,p.name project_name,u.display_name,u.email FROM project_permissions pp JOIN projects p ON p.id=pp.project_id JOIN users u ON u.sub=pp.user_sub ORDER BY p.name,u.display_name").all()).results);
   if(request.method==="PATCH"&&path==="/v1/admin/permission") {
     const body=await jsonBody(request);

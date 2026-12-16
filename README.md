@@ -8,7 +8,7 @@ Editor de guiones de **Infinity Brothers Studios** para Windows y Android. Organ
 | --- | --- | --- |
 | Windows x64 | **1.5.0** · instalador y OTA privado | [Descargar instalador](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.5.0-Setup.exe) |
 | Android de 64 bits | **0.3.0** · APK privada | [Descargar APK](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.3.0.apk) |
-| Skill para IA | Guiones y conector actualizado | [Descargar skill ZIP](downloads/infinity-script-production.skill.zip) |
+| Skill para IA | Paquete incluido en el repositorio | [Descargar skill ZIP](downloads/infinity-script-production.skill.zip) |
 
 [Sumas SHA-256 de los archivos](downloads/SHA256SUMS.txt) · [Página informativa](https://infinity-script-api-staging.ramonhern11.workers.dev/) · [Privacidad](https://infinity-script-api-staging.ramonhern11.workers.dev/privacy) · [Condiciones](https://infinity-script-api-staging.ramonhern11.workers.dev/terms)
 
@@ -48,12 +48,24 @@ Los administradores gestionan colaboradores y permisos desde Windows. En Android
 - Asistente para clasificar texto no reconocido; un documento común puede consultarse sin convertirlo en guion.
 - Android exporta editable, Word y Markdown. Windows añade PDF, CSV, impresión y adaptadores FDX/Fountain con sus límites de compatibilidad.
 
+## Revisiones y observaciones
+
+En Windows, abre **Perfil → Guion e historial → Revisiones y observaciones**. En Android, ve a **Herramientas del guion → Cambios y comentarios → Revisiones y observaciones**. Se requiere una sala compartida inicializada y una versión del servidor que incluya esta función.
+
+- **Nombrar revisión compartida** conserva un hito inmutable con nombre, autor y fecha. Espera la confirmación de tus cambios en el estudio. Puedes guardar un borrador aunque Drive tenga una entrega pendiente.
+- Selecciona dos hitos en **Desde** y **Hasta**. **Ver escenas afectadas** compara identificadores estables, encabezados, posiciones, números, cambios de texto, hablantes y formato. **Exportar lista** genera un archivo de texto con los identificadores de escena. Comparar deja intacto el guion.
+- Selecciona una escena o un bloque en el editor antes de añadir una observación. Puedes indicar un responsable por nombre, cambiarlo, resolver la observación o reabrirla con **Incluir resueltas**. El nombre es una indicación para el equipo y no concede permisos ni envía avisos.
+- **Ir al guion** localiza el bloque aunque se haya movido. Una referencia retirada conserva su encabezado y ubicación originales. **Actualizar bandeja** consulta los cambios del equipo. Si otra persona modificó la nota, revisa su versión antes de reintentar.
+
 ## Guardado, colaboración y recuperación
 
 **Local, colaboración y Drive son estados distintos.** Android muestra las tres confirmaciones; en Windows el detalle también está disponible al pasar sobre el indicador. Los recibos del guardado automático se conservan entre reinicios. El indicador de guardado muestra si la pareja editable/Word está confirmada en Drive, pendiente o requiere atención.
 
 - El programa intenta publicar tras una pausa de escritura o periódicamente durante la edición, y al salir del guion. Sigue disponible «Guardar en Drive ahora».
-- La cola recupera también los pendientes de capítulos cerrados mientras la aplicación permanece abierta y al reiniciarla. Android permite consultarlos en **Inicio → Guardado en Drive**; Windows, en **Sincronización**. Un conflicto conserva ambas versiones y requiere revisión. Android puede suspender el proceso en segundo plano: la cola se recupera al volver a la aplicación.
+- En **Inicio → Sincronización**, Windows y Android agrupan los guiones por producción. El panel muestra el estado de descarga de guiones y fichas, los borradores de ficha y los guiones que necesitan atención. **Ver más guiones** agrega diez filas por producción.
+- **Actualizar vista** vuelve a consultar el estado local. La fecha del dispositivo corresponde a la última escritura del archivo. El estudio solo aparece confirmado cuando hay una sesión colaborativa lista y sin cambios pendientes ni rechazos. En un capítulo cerrado se indica que falta una comprobación en vivo. La fecha de Drive corresponde al último registro conocido del CGS o de la pareja CGS y Word. Puede ser anterior al borrador actual.
+- **Sincronizar y reintentar** actualiza los catálogos y reactiva la cola. Los capítulos cerrados se procesan por turnos mientras la aplicación está abierta. En Android el sistema puede suspender el proceso y se reanuda al volver. Los conflictos requieren revisión. En Windows usa **Comparar con Drive** o **Comparar con el estudio** según el origen. En Android usa **Abrir y revisar**.
+- **Copiar diagnóstico** genera un identificador aleatorio para el informe e incluye versión, hora de consulta, códigos de estado e intentos de la cola. Excluye nombres, texto, imágenes, rutas, identificadores de cuenta y credenciales. El informe se guarda en el portapapeles sin enviarse al estudio.
 - La conexión central usa el **Drive oficial por API**, independiente de Google Drive para escritorio.
 - Historial por autor y fecha, comentarios/notas sobre cambios y presencia de colaboradores autorizados.
 - Las ediciones simultáneas se coordinan por bloques y estructura. No hay cursores remotos ni edición CRDT carácter por carácter.
@@ -66,15 +78,18 @@ Si no hay conexión, conserva la copia y revisa el indicador antes de dar por pu
 
 **Android:** «Mi cuenta → Actualizaciones» consulta el canal privado y permite descargar e instalar la siguiente APK. La descarga pasa por la API autenticada desde R2 privado, con verificación de integridad y certificado. La confirmación del instalador corresponde a Android.
 
-La APK **0.3.0 (24)** está activa en el canal OTA estable e incorpora la cola de capítulos cerrados y su pantalla de pendientes. Se verificó su descarga completa por la API privada. También puede instalarse desde la descarga de este README.
+La descarga de primera instalación de este README corresponde a **0.3.0 (24)**. Usa el actualizador de la aplicación para consultar la versión vigente del canal estable.
 
 **Windows:** desde **Mi cuenta → Actualizaciones de Windows**, comprueba la versión y elige **Actualizar y reiniciar**. Con tu sesión vigente, el programa también busca y descarga actualizaciones en segundo plano al iniciar. La descarga privada desde R2 se verifica mediante manifiesto firmado, tamaño y SHA-256. El editor cierra normalmente antes de instalar y vuelve a abrirse al terminar; no reinicia Windows.
 
-La versión **1.5.0** está activa en el canal OTA estable e incorpora la cola de capítulos cerrados y corrige un rechazo de guardado relacionado con la representación JSON de Work. Se verificó su descarga autenticada completa, firma y SHA-256. El mecanismo OTA se probó mediante actualizaciones reales de 1.4.5 a 1.4.6 y de 1.4.6 a 1.4.7. Si todavía tienes una versión sin actualizador, instala **una vez** el paquete de este README; las siguientes actualizaciones se gestionan dentro del programa. La firma del manifiesto protege el paquete OTA, pero no sustituye una firma Authenticode ni elimina los avisos de seguridad de Windows. [Detalles del OTA](design/WINDOWS_OTA.md) · [Cola y pruebas de sincronización](design/COLA_DRIVE_1.4.7_0.2.10.md).
+El instalador de primera instalación de este README corresponde a **1.5.0**. Consulta el canal estable desde la aplicación para obtener la versión vigente. Si tu instalación no incluye el actualizador, instala una vez el paquete de este README. La firma del manifiesto protege el paquete OTA, pero no sustituye una firma Authenticode ni elimina los avisos de seguridad de Windows. [Detalles del OTA](design/WINDOWS_OTA.md) · [Cola y pruebas de sincronización](design/COLA_DRIVE_1.4.7_0.2.10.md).
 
 Compatibilidad: Windows x64; Android 10 o posterior de **64 bits**, con validación enfocada en dispositivos de 2023 en adelante. La APK incluye ARM64 y x86_64. No se distribuye por Google Play.
 
 ## ChatGPT, Work y Codex
+
+La [guía de edición estructural MCP](backend/MCP_STRUCTURAL_EDITING.md) documenta las vistas previas, parches atómicos, auditoría, normalización de recursos visuales, reversión y verificación en Drive.
+
 
 El complemento **Infinity Script** respeta tu cuenta y tus proyectos autorizados. Servidor MCP: `https://infinity-script-api-staging.ramonhern11.workers.dev/mcp`.
 
@@ -93,7 +108,9 @@ El complemento **Infinity Script** respeta tu cuenta y tus proyectos autorizados
 
 La [skill de producción](skills/infinity-script-production/SKILL.md) y su [ZIP descargable](downloads/infinity-script-production.skill.zip) explican el flujo y el esquema. El complemento proporciona también instrucciones de uso a sus clientes. Refresca el catálogo si tu cliente sigue mostrando herramientas antiguas; no hace falta revocar el acceso por una actualización del catálogo.
 
-El complemento MCP 1.4.0 ofrece 11 herramientas. En el inventario, `revisionDriveDisponible` indica que existe una pareja publicada; `guardadoDrive=null` no confirma todavía la sala actual. Usa `read_script` o `save_script` para comprobar los cambios más recientes.
+La versión publicada del MCP depende del Worker y es independiente de las OTA. Usa `studio_status` para identificar la versión de la conexión autenticada. `assign_speaker` admite un hablante incidental mediante `characterId` con prefijo `incidental:` y su rótulo `speakerCue`. El contrato que añade un parlamento con `add_script_incidental` sin generar ficha se prepara en MCP 1.15.0. Comprueba el catálogo activo antes de usarlo desde ChatGPT o Work. [Comprobación del MCP](backend/MCP_STRUCTURAL_EDITING.md#verificación-local-del-catálogo-y-del-paquete)
+
+En el inventario, `revisionDriveDisponible` indica que existe una pareja publicada; `guardadoDrive=null` no confirma todavía la sala actual. Usa `read_script` o `save_script` para comprobar los cambios más recientes.
 
 En Codex, instala la carpeta `infinity-script-production` en tu directorio de skills. En otros clientes importa el ZIP si admiten skills; si no, utiliza su contenido como guía junto con el complemento. La instalación de una skill no concede permisos ni conecta automáticamente una cuenta.
 

@@ -18,7 +18,11 @@ namespace CheatGuys.Script;
 public partial class MainWindow : Window
 {
     private readonly List<Character> _baseCharacters;
-    private List<Character> _characters => _project.Characters.Concat(DocumentCast).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
+    private List<Character> _characters => _project.Identity?.ProjectId != null
+        ? CharacterReferences.ForProduction(_project, ProductionCast?.Characters ?? [], ProductionCast?.ArchivedCharacters.Values.AsEnumerable() ?? [])
+        : _project.Identity==null?CharacterReferences.Merge(_project.Characters, _library.Concat(_baseCharacters)):_project.Characters;
+    private IReadOnlyList<Character> DossierCast => (_project.Identity?.ProjectId == null
+        ? _characters : ProductionCast?.Characters ?? []).Where(CharacterHierarchy.HasDossier).ToList();
     private readonly bool _verificationMode;
     private ScriptProject _project {get=>_session.Project;set=>_session.Project=value;}
     private int _sceneIndex {get=>_session.SceneIndex;set=>_session.SceneIndex=value;}
@@ -34,7 +38,7 @@ public partial class MainWindow : Window
     private DateTime _lastEdit {get=>_session.LastEdit;set=>_session.LastEdit=value;}
     private readonly string _local = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CheatGuysScript", "Prototype");
     private static readonly KeyValuePair<BlockKind, string>[] Kinds =
-    [new(BlockKind.Action,"Acción"),new(BlockKind.Dialogue,"Diálogo"),new(BlockKind.Hud,"HUD de Akane"),new(BlockKind.Subjective,"Momento subjetivo"),new(BlockKind.Screen,"Pantalla / chat"),new(BlockKind.ObjectText,"Objeto escrito"),new(BlockKind.Sound,"Sonido"),new(BlockKind.Note,"Nota editorial"),new(BlockKind.Transition,"Transición"),new(BlockKind.SequenceStart,"Inicio de secuencia"),new(BlockKind.SequenceEnd,"Fin de secuencia"),new(BlockKind.Camera,"Plano / cámara"),new(BlockKind.Imported,"Recurso importado")];
+    [new(BlockKind.Action,"Acción"),new(BlockKind.Dialogue,"Diálogo"),new(BlockKind.Hud,"HUD de Akane"),new(BlockKind.Subjective,"Momento subjetivo"),new(BlockKind.Screen,"Pantalla / chat"),new(BlockKind.ObjectText,"Objeto escrito"),new(BlockKind.Sound,"Sonido"),new(BlockKind.Note,"Nota editorial"),new(BlockKind.Transition,"Transición"),new(BlockKind.SequenceStart,"Inicio de secuencia"),new(BlockKind.SequenceEnd,"Fin de secuencia"),new(BlockKind.Camera,"Plano / cámara"),new(BlockKind.SecondaryHeading,"Encabezado secundario"),new(BlockKind.Intercut,"Intercut"),new(BlockKind.Montage,"Montaje"),new(BlockKind.Flashback,"Flashback"),new(BlockKind.ReturnToPresent,"Regreso al presente"),new(BlockKind.InsertShot,"Inserto / plano detalle"),new(BlockKind.Imported,"Recurso importado")];
     private static readonly KeyValuePair<VoiceMode, string>[] Modes =
     [new(VoiceMode.Spoken,"Presencial"),new(VoiceMode.VoiceOver,"V.O."),new(VoiceMode.OffScreen,"O.S."),new(VoiceMode.Phone,"Teléfono"),new(VoiceMode.AudibleThought,"Pensamiento audible"),new(VoiceMode.Singing,"Canto"),new(VoiceMode.Written,"Mensaje escrito")];
     private Scene ActiveScene => _project.Scenes[_sceneIndex];
@@ -54,7 +58,7 @@ public partial class MainWindow : Window
         var labelTemplate=new DataTemplate {VisualTree=labelFactory};
         TypePicker.ItemsSource = Kinds; TypePicker.ItemTemplate=labelTemplate; TypePicker.SelectedValuePath = "Key";
         ModePicker.ItemsSource = Modes; ModePicker.ItemTemplate=labelTemplate; ModePicker.SelectedValuePath = "Key";
-        CharacterPicker.ItemsSource = _characters; CharacterPicker.SelectedIndex = 0;
+        CharacterPicker.SelectedValuePath="Id"; CharacterPicker.ItemsSource = _characters; CharacterPicker.SelectedIndex = 0;
         SeasonPicker.ItemsSource = new[] {1,2,3,4}; SeasonPicker.SelectedItem = 1;
         _rendering = false;
         InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeStudioAccessWatch();InitializeNativeCollaboration();InitializeDriveAutosave();
@@ -65,6 +69,12 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             if(!_verificationMode)_ = CheckWindowsUpdates();
+            if(args.Length==2&&args[0]=="--verify-project-cast"){await VerifyProjectCast(args[1]);Close();return;}
+            if(args.Length==3&&args[0]=="--verify-character-references"){await VerifyCharacterReferences(args[1],args[2]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-brand-startup"){await VerifyBrandStartup(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-workflow"){await VerifyWorkflow(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-ui-refresh"){await VerifyUiRefresh(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-document-tabs"){VerifyDocumentTabs(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-studio-access"){await VerifyStudioAccess(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-word-chapter"){VerifyWordChapter(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
@@ -76,6 +86,9 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-production"){VerifyProductionCopies(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--migrate-production-api"){MigrateProductionApi(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-api-production"){await AuditProductionApi(args[1],args[2]);Close();return;}
+            if(args.Length==4&&args[0]=="--verify-studio-cast"&&args[1] is "inventory" or "preview" or "apply" or "sync"){
+                await RunStudioCastRecovery(args[1],args[2],args[3]);Close();return;
+            }
             if(args.Length==2&&args[0]=="--verify-api-sync"){await RunApiSyncChecks(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration"){await VerifyCollaboration(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-collaboration-official"){await VerifyOfficialCollaboration(args[1],args[2]);Close();return;}
@@ -125,8 +138,8 @@ public partial class MainWindow : Window
             }
             try{
             await System.Windows.Threading.Dispatcher.Yield(DispatcherPriority.Render);
-            StartupStatus("Comprobando las versiones del estudio…");
-            if(!_verificationMode){await ReconcileApiProduction();StartupStatus("Recuperando tu cuenta…");await RefreshProfile();}
+            StartupStatus("Recuperando tu cuenta…");
+            if(!_verificationMode)await RefreshProfile();
             StartupStatus("Abriendo tu biblioteca y borradores…");
             var supplied=args.FirstOrDefault(a=>a.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase)||(Path.GetExtension(a).ToLowerInvariant() is ".fdx" or ".fountain")||WordFormats.Contains(Path.GetExtension(a).ToLowerInvariant())||ViewFormats.Contains(Path.GetExtension(a).ToLowerInvariant()));
             if (supplied != null && OpenProject(supplied)) return;
@@ -135,10 +148,10 @@ public partial class MainWindow : Window
             if (supplied == null && File.Exists(lastFile))
             {
                 var last = File.ReadAllText(lastFile);
-                if (File.Exists(last) && OpenProject(last,true)){ShowHome();return;}
+                if (File.Exists(last) && !IsEmptyStartupDraft(last) && OpenProject(last,true)){ShowHome();return;}
             }
-            _project.Identity=new();_path = NewDraftPath(); AcquireInitialLock(); _dirty = true; RenderAll(); SaveNow();ShowHome();
-            }finally{await EndStartupScreen();}
+            ShowEmptyStartup();
+            }finally{await EndStartupScreen();if(!_verificationMode)_=RefreshProductionAfterStartup();}
         };
     }
 
@@ -165,7 +178,7 @@ public partial class MainWindow : Window
         CaptureLiveChanges(_session);RefreshTabs();
         if (render) RenderAll(); else RenderStats();
     }
-    private void Mutate(Action action) { Capture(); action(); Changed(true); }
+    private void Mutate(Action action) { if(!CanWriteDocument()){SaveStatus.Text=WorkflowMessages.Describe("workflow_edit_forbidden");return;}Capture(); action(); Changed(true); }
     private readonly IDocumentRepository _documentRepository=new LocalDocumentRepository();
     private bool SaveNow()=>SaveSession(_session);
     private void SavePendingSessions(){_autosave.Stop();foreach(var session in _sessions)SaveSession(session);RefreshTabs();}
@@ -194,8 +207,7 @@ public partial class MainWindow : Window
         _rendering = true;
         _sceneIndex = Math.Clamp(_sceneIndex,0,_project.Scenes.Count-1);
         TitleInput.Text = _project.Title; EpisodeInput.Text = _project.Episode; SeasonPicker.SelectedItem = _project.Season;
-        var selectedPerson=(CharacterPicker.SelectedItem as Character)?.Id;
-        CharacterPicker.ItemsSource=_characters;CharacterPicker.SelectedItem=_characters.FirstOrDefault(c=>c.Id==selectedPerson)??_characters.FirstOrDefault();
+        ApplyWorkflowEditorState();
         DocumentTitle.Text = _project.Title; Title = _project.Title + " — Infinity Brothers Script Editor · "+(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");
         Breadcrumb.Text = "GUION / "+ScriptText.DocumentLabel(_project);
         SceneList.ItemsSource = _project.Scenes.Select((s,i) => $"{_project.Episode}.{i+1:00}   {s.Heading}").ToList(); SceneList.SelectedIndex = _sceneIndex;
@@ -207,7 +219,16 @@ public partial class MainWindow : Window
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         RefreshTabs();ApplyView();UpdateConflict();
     }
-    private string CharacterNameFor(string? id) => _characters.FirstOrDefault(c=>c.Id==id)?.Name??"[PERSONAJE SIN ASIGNAR]";
+    private Character? CharacterFor(string? id)
+    {
+        if(id==null)return null;
+        if(_project.Identity?.ProjectId==null)return _characters.FirstOrDefault(character=>character.Id==id);
+        var production=ProductionCast;
+        return production?.Characters.FirstOrDefault(character=>character.Id==id)
+            ??production?.ArchivedCharacters.GetValueOrDefault(id)
+            ??_project.Characters.FirstOrDefault(character=>character.Id==id);
+    }
+    private string CharacterNameFor(string? id) => CharacterFor(id)?.Name??"[PERSONAJE SIN ASIGNAR]";
     private void SelectBlock(Guid id)
     {
         if (_selected==id) return;
@@ -217,17 +238,27 @@ public partial class MainWindow : Window
     {
         SyncBlockBorders();
         var b=Selected;
+        var choices=DossierCast;
+        if(b?.CharacterId is string id&&choices.All(c=>c.Id!=id)&&_characters.FirstOrDefault(c=>c.Id==id) is {} historical)
+            choices=choices.Append(historical).ToList();
+        CharacterPicker.ItemsSource=choices;
+        CharacterPicker.SelectedValue=b?.CharacterId??choices.FirstOrDefault()?.Id;
         if(b!=null)
         {
             TypePicker.SelectedValue=b.Kind;ModePicker.SelectedValue=b.Mode;
-            if(b.CharacterId!=null)CharacterPicker.SelectedItem=_characters.FirstOrDefault(c=>c.Id==b.CharacterId);
+            if(b.CharacterId!=null)CharacterPicker.SelectedValue=b.CharacterId;
             else if(b.Kind is BlockKind.Dialogue or BlockKind.Subjective)CharacterPicker.SelectedItem=null;
         }
         DialogueOptions.Visibility=b?.Kind is BlockKind.Dialogue or BlockKind.Subjective?Visibility.Visible:Visibility.Collapsed;
         CharacterPicker.IsEnabled = b?.Kind is BlockKind.Dialogue or BlockKind.Subjective;
         ModePicker.IsEnabled = b?.Kind==BlockKind.Dialogue;
         var character = CharacterPicker.SelectedItem as Character;
-        CharacterName.Text = character?.FullName??"Selecciona un personaje";
+        var incidental=b==null?null:DialoguePresentation.IncidentalName(b);
+        IncidentalSpeakerButton.Visibility=b?.Kind==BlockKind.Dialogue?Visibility.Visible:Visibility.Collapsed;
+        IncidentalSpeakerButton.IsEnabled=CanWriteDocument();
+        OpenDossierButton.IsEnabled=character!=null&&CharacterHierarchy.HasDossier(character);
+        if(!OpenDossierButton.IsEnabled)character=null;
+        CharacterName.Text = incidental??character?.FullName??"Selecciona un personaje";
         VoiceText.Text=character==null?"Selecciona un personaje para consultar su voz.":CharacterDossier.Field(character,"voice",_project.Season).Text;
         ContextTraits.Text=character==null?"":CharacterDossier.Field(character,"personality",_project.Season).Text+"\n\n"+CharacterDossier.Field(character,"acting",_project.Season).Text;
         SourceButton.IsEnabled=Uri.TryCreate(character?.SourceUrl,UriKind.Absolute,out var sourceUri)&&sourceUri.Scheme==Uri.UriSchemeHttps;
@@ -257,14 +288,14 @@ public partial class MainWindow : Window
     }
     private void Metadata_Changed(object sender,TextChangedEventArgs e)
     {
-        if(_rendering || TitleInput==null || EpisodeInput==null)return;
+        if(_rendering || TitleInput==null || EpisodeInput==null||!CanWriteDocument())return;
         Capture("metadata");_project.Title=TitleInput.Text;_project.Episode=EpisodeInput.Text;
         var rendering=_rendering;_rendering=true;SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;_rendering=rendering;
         DocumentTitle.Text=_project.Title;Title=_project.Title+" — Infinity Brothers Script Editor · "+(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");Changed();
     }
     private void Heading_Changed(object sender,TextChangedEventArgs e)
     {
-        if(_rendering)return;Capture("heading"+ActiveScene.Id);ActiveScene.Heading=HeadingInput.Text;ActiveScene.SourceHeading=null;
+        if(_rendering||!CanWriteDocument())return;Capture("heading"+ActiveScene.Id);ActiveScene.Heading=HeadingInput.Text;ActiveScene.SourceHeading=null;
         _rendering=true;
         SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;
         _rendering=false;Changed();
@@ -274,19 +305,19 @@ public partial class MainWindow : Window
     private void Type_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_rendering||Selected==null||TypePicker.SelectedValue is not BlockKind kind)return;
-        var b=Selected;Mutate(()=>{b.SourceLines=null;b.Kind=kind;if(kind is BlockKind.Dialogue or BlockKind.Subjective)b.CharacterId??=(_characters.FirstOrDefault()?.Id);});
+        var b=Selected;Mutate(()=>{DialoguePresentation.SetKind(b,kind);if(kind is BlockKind.Dialogue or BlockKind.Subjective)b.CharacterId??=DossierCast.FirstOrDefault()?.Id;});
     }
     private void Character_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_rendering||Selected==null||CharacterPicker.SelectedItem is not Character c)return;
-        var b=Selected;Mutate(()=>{b.CharacterId=c.Id;b.SpeakerCue=null;b.SourceLines=null;});
+        var b=Selected;Mutate(()=>{DialoguePresentation.SetSpeaker(b,c.Id);});
     }
     private void Mode_Changed(object sender,SelectionChangedEventArgs e)
-    {if(_rendering||Selected==null||ModePicker.SelectedValue is not VoiceMode mode)return;var b=Selected;Mutate(()=>{b.Mode=mode;b.SpeakerCue=null;b.SourceLines=null;});}
+    {if(_rendering||Selected==null||ModePicker.SelectedValue is not VoiceMode mode)return;var b=Selected;Mutate(()=>DialoguePresentation.SetMode(b,mode));}
     private void AddBlock_Click(object sender,RoutedEventArgs e)=>AddBlock();
     private void AddBlock()
     {
-        var kind=TypePicker.SelectedValue is BlockKind k?k:BlockKind.Action;
+        var kind=TypePicker.SelectedValue is BlockKind k && k!=BlockKind.Imported?k:BlockKind.Action;
         var block=new ScriptBlock {Kind=kind,CharacterId=(CharacterPicker.SelectedItem as Character)?.Id,Mode=ModePicker.SelectedValue is VoiceMode v?v:VoiceMode.Spoken};
         Mutate(()=>{var index=ActiveScene.Blocks.FindIndex(b=>b.Id==_selected);ActiveScene.Blocks.Insert(index<0?ActiveScene.Blocks.Count:index+1,block);_selected=block.Id;});
         FocusContinuous(block.Id);
@@ -307,6 +338,7 @@ public partial class MainWindow : Window
     private void Redo_Click(object sender,RoutedEventArgs e)=>Undo(true);
     private void Undo(bool redo)
     {
+        if(!CanWriteDocument())return;
         var from=redo?_redo:_undo;var to=redo?_undo:_redo;if(from.Count==0)return;
         var revision=_project.Revision;to.Push(ProjectCodec.Encode(_project));_project=ProjectCodec.Decode(from.Pop());_project.Revision=revision;
         _lastEditKey=null;Changed(true);
@@ -328,7 +360,6 @@ public partial class MainWindow : Window
         {
             nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;if(candidate.Identity?.ProjectId is Guid studioId&&!RequireStudioProject(studioId,!quiet)){nextLock.Dispose();return false;}
             var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+Path.GetFileName(path)};
-            if(next.Project.Identity?.ProjectId is Guid pictureProject&&Catalog.Read().FirstOrDefault(p=>p.ProjectId==pictureProject) is {} pictureCatalog)foreach(var c in next.Project.Characters)if(pictureCatalog.CharacterImageVersions.ContainsKey(c.Id))c.ReferenceImageBase64=pictureCatalog.Characters.FirstOrDefault(x=>x.Id==c.Id)?.ReferenceImageBase64;
             AttachSession(next);Remember(next);if(!_verificationMode)ReviewOpenedDocument(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
         }
         catch(Exception ex){nextLock?.Dispose();if(!quiet)Error("No se pudo abrir el proyecto. Puede estar abierto en otra ventana, dañado o ser incompatible. La copia .bak conserva el guardado anterior.",ex);return false;}
@@ -338,7 +369,7 @@ public partial class MainWindow : Window
     private void New_Click(object sender,RoutedEventArgs e)
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
-        var next=new DocumentSession {Project=new ScriptProject {Identity=new()}};next.Path=DraftPath(next.Project);next.Lock=LockFor(next.Path);next.Dirty=true;AttachSession(next);SaveNow();RefreshTabs();
+        var next=new DocumentSession {Project=new ScriptProject {Identity=new()},ExplicitDraft=true};next.Path=DraftPath(next.Project);next.Lock=LockFor(next.Path);next.Dirty=true;AttachSession(next);SaveNow();RefreshTabs();
     }
     private void SaveAs_Click(object sender,RoutedEventArgs e)
     {
@@ -362,7 +393,7 @@ public partial class MainWindow : Window
     private void Drive_Click(object sender,RoutedEventArgs e)=>CreateDriveFolderWindow().ShowDialog();
     private void AdvancedDrive()=>new DriveWindow(()=>{if(!SaveNow())throw new IOException("Guarda una copia local antes de respaldar.");return ProjectCodec.Clone(_project);},project=>OpenRestoredProject(project)){Owner=this}.ShowDialog();
     private static string SafeFileName(string value)=>string.Concat(value.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));
-    private void Export_Click(object sender,RoutedEventArgs e)=>new ExportWindow(_project.Title,(path,format,sceneOnly)=>
+    private void Export_Click(object sender,RoutedEventArgs e){if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}new ExportWindow(_project.Title,(path,format,sceneOnly)=>
     {
         if(!SaveNow())throw new IOException("Guarda una copia local antes de exportar.");
         var snapshot=ProjectCodec.Clone(_project);
@@ -372,9 +403,10 @@ public partial class MainWindow : Window
         else if(format==2)ScriptExport.Markdown(snapshot,_characters,path);
         else ScriptExport.Csv(snapshot,_characters,path);
         SaveStatus.Text="Exportado · revisión "+snapshot.Revision+" · "+Path.GetFileName(path);
-    }){Owner=this}.ShowDialog();
+    }){Owner=this}.ShowDialog();}
     private void Print_Click(object sender,RoutedEventArgs e)
     {
+        if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}
         var reader=new FlowDocumentReader {Document=ScriptExport.Flow(_project,_characters),ViewingMode=FlowDocumentReaderViewingMode.Page,IsFindEnabled=true};
         new Window {Title="Vista previa · "+_project.Title,Width=900,Height=800,Owner=this,Content=reader}.Show();
     }
@@ -387,6 +419,16 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (ReadingView.IsVisible)
+        {
+            if (e.Key == Key.Escape && !ReaderScenes.IsDropDownOpen)
+            {
+                Reading_Click(this, new());
+                e.Handled = true;
+            }
+            if (Keyboard.Modifiers != ModifierKeys.Control || e.Key is not
+                (Key.OemPlus or Key.Add or Key.OemMinus or Key.Subtract or Key.D0 or Key.NumPad0)) return;
+        }
         if(e.Key==Key.F11){e.Handled=true;Focus_Click(FocusButton,new());return;}
         if(Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)&&e.Key==Key.P){e.Handled=true;ShowPalette();return;}
         if(Keyboard.Modifiers==ModifierKeys.Alt&&e.Key==Key.Home){e.Handled=true;ShowHome();return;}
@@ -424,7 +466,7 @@ public partial class MainWindow : Window
             Check(ScriptStatistics.Calculate(_project,_characters).Sum(x=>x.Spoken)==1,"cambio de tipo mediante selector actualiza estadísticas");
             Undo(false);
             Check(Selected!.Kind==BlockKind.Dialogue&&ScriptStatistics.Calculate(_project,_characters).Sum(x=>x.Spoken)==2,"deshacer estructural restaura voz y conteo");
-            CharacterPicker.SelectedItem=_characters.Single(c=>c.Id=="momo");
+            CharacterPicker.SelectedValue="momo";
             Check(Selected!.CharacterId=="momo","selector de elenco cambia atribución");
             ModePicker.SelectedValue=VoiceMode.Singing;
             Check(ScriptStatistics.Calculate(_project,_characters).Sum(x=>x.Songs)==1&&ScriptStatistics.Calculate(_project,_characters).Sum(x=>x.Spoken)==1,"modalidad de canto se separa de voz en la ventana");

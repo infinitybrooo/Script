@@ -11,53 +11,74 @@ public partial class MainWindow
     internal IReadOnlyList<RecentScript> ExteriorRecent=>_preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList();
     internal StudioIdentity? ExteriorIdentity=>_profile;
     internal FrameworkElement ExteriorAvatar(int size){var view=(Border)Avatar(_profile,size);_ = LoadPhoto(_profile,view);return view;}
-    internal void ShowExteriorAdministration(string section)
+    internal void ShowExteriorAdministration(string section,bool createProject=false)
     {
-        var window=new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this,InitialSection=section};window.ShowDialog();
+        var window=new StudioAccountWindow(NativeAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this,InitialSection=section,CreateProjectOnLoad=createProject};window.ShowDialog();
         if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
+        _ = ReconcileApiProduction();
     }
-    internal async void ShowExteriorAccount(){new ExteriorAccountWindow(_identityAccount,()=>ShowExteriorAdministration("Proyectos")){Owner=this}.ShowDialog();await RefreshProfile();if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();}
+    internal async void ShowExteriorAccount(){new ExteriorAccountWindow(_identityAccount,()=>ShowExteriorAdministration("Proyectos")){Owner=this}.ShowDialog();await RefreshProfile();_ = ReconcileApiProduction();if(!_isClosing&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();}
     internal void ShowExteriorCharacter(StudioProject project,string id)
     {
         if(!RequireStudioProject(project.ProjectId))return;
-        var browser=new CharacterBrowser(project.Characters,1,[],_=>{},()=>false,id,c=>Catalog.SaveCharacter(project.ProjectId,c),new ScriptProject{Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();
+        var browser=new CharacterBrowser(CharacterBrowserCast(project,id),1,[],_=>{},()=>false,id,CharacterEditor(project),new ScriptProject{Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();
     }
     private StudioCatalog? _studioCatalog;
     private StudioCatalog Catalog=>_studioCatalog??=new StudioCatalog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Library"));
     private bool _developmentLibrary;
     private Guid? _castProject;
     private DateTime _castStamp;
-    private List<Character> _projectCast=[];
-    private List<Character> DocumentCast
+    private StudioProject? _cachedProjectCast;
+    private StudioProject? ProductionCast
     {
         get
         {
-            if(_project.Identity==null)return _library.Concat(_baseCharacters).ToList();
-            if(_project.Identity.ProjectId is not Guid id)return [];
-            try{var stamp=File.GetLastWriteTimeUtc(Path.Combine(Catalog.Root,"studio-catalog.json"));if(_castProject!=id||_castStamp!=stamp){_projectCast=Catalog.Project(id).Characters;_castProject=id;_castStamp=stamp;}return _projectCast;}catch(InvalidDataException){return [];}
+            if(_project.Identity?.ProjectId is not Guid id)return null;
+            try{
+                var stamp=File.GetLastWriteTimeUtc(Path.Combine(Catalog.Root,"studio-catalog.json"));
+                if(_castProject!=id||_castStamp!=stamp){
+                    _cachedProjectCast=Catalog.Read().SingleOrDefault(project=>project.ProjectId==id);
+                    _castProject=id;_castStamp=stamp;
+                }
+                return _cachedProjectCast;
+            }catch(InvalidDataException){return null;}
         }
+    }
+    private Action<Character,bool>? DossierEditor()
+    {
+        if(_project.Identity?.ProjectId==null)return SaveCharacter;
+        if(ProductionCast is not {} project || CharacterEditor(project) is not {} edit)return null;
+        return (character,_)=>edit(character);
+    }
+    private List<Character> PublicationCast(ScriptProject document)
+    {
+        var production=document.Identity?.ProjectId is Guid id?Catalog.Read().SingleOrDefault(p=>p.ProjectId==id):null;
+        return CharacterReferences.ForProduction(document,production?.Characters??[],production?.ArchivedCharacters.Values.AsEnumerable()??[]);
     }
     private void ShowStudioHome()
     {
         RequireStudioProject(notify:false);
         ProfileButton.Visibility=Visibility.Collapsed;
+        CollaborationBadge.Visibility=Visibility.Collapsed;
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
             path=>OpenProject(path),()=>New_Click(this,new()),()=>Open_Click(this,new()),
             (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,
             ShowRecentDocuments,()=>IncorporateActive(),HideHome,ShowStudioAccount);
-        EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor · Inicio";
+        EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor Â· Inicio";
     }
     private readonly StudioAccount _identityAccount=new();
     private void ShowStudioAccount()
     {
         new StudioAccountWindow(_identityAccount,Catalog.Read(),Catalog,_baseCharacters){Owner=this}.ShowDialog();
+        _ = ReconcileApiProduction();
         if(_project.Identity?.ProjectId is Guid locked&&!RequireStudioProject(locked,false)){ShowStudioHome();return;}
         if(!_isClosing&&IsLoaded&&!Dispatcher.HasShutdownStarted&&HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
     }
     private void HideHome()
     {
+        if(_sessions.Count==0){ShowStudioHome();return;}
         if(_project.Identity?.ProjectId is Guid id&&!RequireStudioProject(id))return;
         ProfileButton.Visibility=Visibility.Visible;
         HomeSurface.Visibility=Visibility.Collapsed;HomeSurface.Content=null;EditorSurface.Visibility=Visibility.Visible;RenderAll();
@@ -66,6 +87,7 @@ public partial class MainWindow
     private void ShowRecentDocuments()
     {
         ProfileButton.Visibility=Visibility.Collapsed;
+        CollaborationBadge.Visibility=Visibility.Collapsed;
         HomeSurface.Content=new RecentDocumentsView(
             _sessions.Where(s=>s.Path.Length>0&&CanShowRecent(s.Path)).Select(s=>new RecentScript(s.Path,s.Project.Title,s.Project.Scenes.Count,DateTimeOffset.Now)).ToList(),
             _preferences.Recent.Where(r=>CanShowRecent(r.Path)).ToList(),_preferences.WorkFolder,path=>OpenProject(path),()=>New_Click(this,new()),
@@ -76,7 +98,32 @@ public partial class MainWindow
     private void ShowProjectCharacters(StudioProject project)
     {
         if(!RequireStudioProject(project.ProjectId))return;
-        var browser=new CharacterBrowser(project.Characters,1,[],_=>{},()=>false,null,c=>Catalog.SaveCharacter(project.ProjectId,c),new ScriptProject {Identity=new(){ProjectId=project.ProjectId}}){Owner=this};browser.ShowDialog();RenderAll();
+        var draft=project.CharacterDrafts.FirstOrDefault(entry=>CharacterHierarchy.HasDossier(entry.Value.Profile)&&
+            project.Characters.All(c=>c.Id!=entry.Key)&&!project.ArchivedCharacters.ContainsKey(entry.Key)).Key;
+        var profiles=draft==null?project.Characters:CharacterBrowserCast(project,draft);
+        var browser=new CharacterBrowser(profiles,1,[],_=>{},()=>false,draft,CharacterEditor(project),new ScriptProject {Identity=new(){ProjectId=project.ProjectId}}){Owner=this};
+        browser.ShowDialog();RenderAll();
+    }
+    IReadOnlyList<Character> CharacterBrowserCast(StudioProject project,string id)
+    {
+        if(!project.CharacterDrafts.TryGetValue(id,out var draft))return project.Characters;
+        var current=project.CharacterRevisions.GetValueOrDefault(id);
+        var text=current==draft.ExpectedRevision?"Hay un borrador local pendiente. ¿Abrirlo para continuar?"
+            :$"El borrador local corresponde a la revisión {draft.ExpectedRevision}. La ficha del estudio está en la revisión {current}. ¿Abrir el borrador para revisarlo y, si es necesario, guardarlo sobre la revisión actual?";
+        return MessageBox.Show(this,text,"Borrador de ficha",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes
+            ?project.Characters.Where(c=>c.Id!=id).Append(draft.Profile).ToList():project.Characters;
+    }
+    Action<Character>? CharacterEditor(StudioProject project)
+    {
+        if(!project.StudioRegistered&&project.DriveFolderId==null)return c=>{Catalog.SaveCharacter(project.ProjectId,c);_castProject=null;};
+        if(_profile?.Role!="administrator"&&_studioRoles.GetValueOrDefault(project.ProjectId)!="editor")return null;
+        var revisions=new Dictionary<string,long>(project.CharacterRevisions);
+        return c=>{
+            if(project.ArchivedCharacters.ContainsKey(c.Id))throw new IOException("La ficha está archivada. Restaúrala en el catálogo antes de publicar el borrador.");
+            var basis=revisions.GetValueOrDefault(c.Id);
+            var saved=SaveStudioCharacter(project.ProjectId,c,basis);
+            project.CharacterRevisions[c.Id]=saved.Revision;revisions[c.Id]=saved.Revision;_castProject=null;
+        };
     }
     private bool CreateLibraryDocument(StudioProject project,bool import)
     {
@@ -116,7 +163,7 @@ public partial class MainWindow
             if(review.Questions.Count>0&&new ImportReviewWindow(review,cast.ToList()){Owner=this}.ShowDialog()!=true)return null;
         }
         else{OpenViewer(source);return null;}
-        if(doc.ImportWarnings.Count>0&&MessageBox.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\n¿Continuar creando una copia para revisar?","Revisar importación",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
+        if(doc.ImportWarnings.Count>0&&MessageBox.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\nÂ¿Continuar creando una copia para revisar?","Revisar importaciÃ³n",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
         if(doc.Identity==null){var used=doc.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();doc.Characters=doc.Characters.Concat(_baseCharacters.Where(c=>used.Contains(c.Id))).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();}
         doc.SourceFileName=Path.GetFileName(source);doc.SourceSha256=LinkedProject.Fingerprint(source);return doc;
     }
@@ -126,7 +173,7 @@ public partial class MainWindow
         if(!_developmentLibrary){Error("Abre el modo de desarrollo local desde Inicio para administrar proyectos.");return;}
         var projects=Catalog.Read();if(projects.Count==0){Error("Crea primero un proyecto.");return;}
         var picker=new Window {Title="Incorporar copia del guion activo",Width=470,Height=260,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(picker);
-        var panel=new StackPanel {Margin=new Thickness(24)};picker.Content=panel;panel.Children.Add(new TextBlock {Text="Proyecto de destino · se conserva el archivo actual",TextWrapping=TextWrapping.Wrap});var list=new ComboBox {ItemsSource=projects,DisplayMemberPath="Name",SelectedIndex=0,Margin=new Thickness(0,15,0,15)};panel.Children.Add(list);var button=new Button {Content="Clasificar y crear copia"};panel.Children.Add(button);button.Click+=(_,_)=>picker.DialogResult=true;if(picker.ShowDialog()!=true)return;
+        var panel=new StackPanel {Margin=new Thickness(24)};picker.Content=panel;panel.Children.Add(new TextBlock {Text="Proyecto de destino Â· se conserva el archivo actual",TextWrapping=TextWrapping.Wrap});var list=new ComboBox {ItemsSource=projects,DisplayMemberPath="Name",SelectedIndex=0,Margin=new Thickness(0,15,0,15)};panel.Children.Add(list);var button=new Button {Content="Clasificar y crear copia"};panel.Children.Add(button);button.Click+=(_,_)=>picker.DialogResult=true;if(picker.ShowDialog()!=true)return;
         var target=(StudioProject)list.SelectedItem;var metadata=new LibraryMetadataWindow(target.Name,_project){Owner=this};if(metadata.ShowDialog()!=true)return;
         try{var path=Catalog.Import(target.ProjectId,_project,_path,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode);OpenProject(path);}catch(Exception ex){Error("No se pudo incorporar el documento.",ex);}
     }
@@ -134,14 +181,14 @@ public partial class MainWindow
     {
         try
         {
-            var doc=ScreenplayAdapters.Read(path);if(MessageBox.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardará un editable independiente. ¿Continuar?","Importación experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
+            var doc=ScreenplayAdapters.Read(path);if(MessageBox.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardarÃ¡ un editable independiente. Â¿Continuar?","ImportaciÃ³n experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
             doc.SourceFileName=Path.GetFileName(path);doc.SourceSha256=LinkedProject.Fingerprint(path);var review=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(review);return target!=null&&CommitImport(review,path,target);
         }
         catch(Exception ex){Error("No se pudo importar. El original se conserva.",ex);return false;}
     }
     private void ImportIndependent()
     {
-        var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar guion independiente · original intacto"};if(pick.ShowDialog(this)!=true)return;
+        var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar guion independiente Â· original intacto"};if(pick.ShowDialog(this)!=true)return;
         try{var doc=ReadForLibrary(pick.FileName,[]);if(doc==null)return;
             if(WordFormats.Contains(Path.GetExtension(pick.FileName).ToLowerInvariant())){var existing=ChooseWordChapter(out var chapter);if(existing==null)return;if(existing==true){ImportIntoExistingChapter(doc,pick.FileName,chapter!);return;}}
             var metadata=new LibraryMetadataWindow("Documento independiente",doc,pick.FileName){Owner=this};if(metadata.ShowDialog()!=true)return;doc.Title=metadata.DocumentTitle;doc.Identity=new(){Category=metadata.Category,Season=metadata.Season,Episode=metadata.Episode};doc.Season=metadata.Season??1;doc.Episode=metadata.Episode;var analysis=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(analysis);if(target!=null)CommitImport(analysis,pick.FileName,target);}

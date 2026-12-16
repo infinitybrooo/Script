@@ -43,19 +43,20 @@ public partial class MainWindow
                 var p=MakeParagraph(b.Id,"label","","ScreenHeader");
                 p.Inlines.Add(new InlineUIContainer(new TextBlock {Text=caption,FontSize=11,Foreground=(Brush)FindResource("Accent"),FontFamily=new FontFamily("Segoe UI"),IsHitTestVisible=false}));doc.Blocks.Add(p);
             }
+            var cast=_characters;
             foreach(var b in ActiveScene.Blocks)
             {
                 if(b.Kind==BlockKind.Dialogue)
                 {
-                    var mode=ScriptText.ModeLabel(b.Mode);doc.Blocks.Add(MakeParagraph(b.Id,"speaker",b.SpeakerCue??CharacterNameFor(b.CharacterId)+(mode.Length>0?" ("+mode+")":""),"Character"));
+                    doc.Blocks.Add(MakeParagraph(b.Id,"speaker",DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),"Character"));
                     if(b.Parenthetical.Length>0)doc.Blocks.Add(MakeParagraph(b.Id,"parenthetical","("+b.Parenthetical.Trim('(',')')+")","Parenthetical"));
                 }
                 if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)
                 {
-                    Label(b,BlockPresentation.Label(b,_characters));
+                    Label(b,BlockPresentation.Label(b,cast));
                     if(b.Cue.Length>0)doc.Blocks.Add(MakeParagraph(b.Id,"cue",b.Cue));
                 }
-                var style=b.Kind switch {BlockKind.Dialogue=>"Dialogue",BlockKind.Transition=>"Transition",BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera=>"ScreenHeader",BlockKind.Note=>"Note",BlockKind.Imported=>b.ExportStyle,_=>"Action"};
+                var style=b.Kind switch {BlockKind.Dialogue=>"Dialogue",BlockKind.Transition=>"Transition",BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera or BlockKind.SecondaryHeading or BlockKind.Intercut or BlockKind.Montage or BlockKind.Flashback or BlockKind.ReturnToPresent or BlockKind.InsertShot=>"ScreenHeader",BlockKind.Note=>"Note",BlockKind.Imported=>b.ExportStyle,_=>"Action"};
                 var body=MakeParagraph(b.Id,"text",b.Text,style);if(BlockPresentation.Resource(b.Kind)){body.Background=ExteriorUi.Brush("#211D2B");body.BorderBrush=ExteriorUi.Brush("Accent");body.BorderThickness=new Thickness(3,0,0,0);body.Padding=new Thickness(12,8,12,8);}if(b.Kind==BlockKind.Imported&&b.ExportStyle=="Action")Label(b,"SIN CLASIFICAR");doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
 
             }
@@ -65,7 +66,7 @@ public partial class MainWindow
     }
     private void Continuous_TextChanged(object sender,TextChangedEventArgs e)
     {
-        if(_documentRendering||_rendering||_baseCharacters==null)return;
+        if(_documentRendering||_rendering||_baseCharacters==null||!CanWriteDocument())return;
         var old=ActiveScene.Blocks.ToDictionary(b=>b.Id);var next=new List<ScriptBlock>();var updates=new List<Action>();var seenFields=new HashSet<(Guid,string)>();
         foreach(var p in ScriptEditor.Document.Blocks.OfType<Paragraph>().ToList())
         {
@@ -80,7 +81,7 @@ public partial class MainWindow
             var b=old[tag.Id];
             if(!next.Contains(b))next.Add(b);
             string value=tag.Field=="parenthetical"?text.Trim().Trim('(',')'):text;
-            var current=tag.Field switch {"speaker"=>b.SpeakerCue??CharacterNameFor(b.CharacterId)+(ScriptText.ModeLabel(b.Mode) is {Length:>0} mode?" ("+mode+")":""),"parenthetical"=>b.Parenthetical,"cue"=>b.Cue,_=>b.Text};
+            var current=tag.Field switch {"speaker"=>DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),"parenthetical"=>b.Parenthetical,"cue"=>b.Cue,_=>b.Text};
             if(value==current)continue;
             updates.Add(()=>
             {
@@ -90,7 +91,12 @@ public partial class MainWindow
                     case "speaker":
                         b.SpeakerCue=value;
                         var name=System.Text.RegularExpressions.Regex.Replace(value,@"\s*\([^)]*\)\s*$","").Trim();
-                        b.CharacterId=_characters.FirstOrDefault(c=>c.Name.Equals(name,StringComparison.OrdinalIgnoreCase)||c.FullName.Equals(name,StringComparison.OrdinalIgnoreCase))?.Id;
+                        if(!DialoguePresentation.HasIncidentalId(b.CharacterId)){
+                            var prior=CharacterFor(b.CharacterId);
+                            var pool=DossierCast;
+                            if(prior!=null&&!CharacterHierarchy.HasDossier(prior))pool=pool.Append(prior).ToList();
+                            b.CharacterId=pool.FirstOrDefault(c=>c.Name.Equals(name,StringComparison.OrdinalIgnoreCase)||c.FullName.Equals(name,StringComparison.OrdinalIgnoreCase))?.Id;
+                        }
                         break;
                     case "parenthetical":b.Parenthetical=value;break;
                     case "cue":b.Cue=value;break;
@@ -165,7 +171,7 @@ public partial class MainWindow
     {
         if(ScriptEditor.CaretPosition.Paragraph?.Tag is not EditorPart {Field:"speaker"} tag){if(_suggestions!=null)_suggestions.IsOpen=false;return;}
         var query=ParagraphText(ScriptEditor.CaretPosition.Paragraph).Trim();if(query.Length==0){if(_suggestions!=null)_suggestions.IsOpen=false;return;}
-        var matches=_characters.Where(c=>c.Name.StartsWith(query,StringComparison.OrdinalIgnoreCase)||c.FullName.StartsWith(query,StringComparison.OrdinalIgnoreCase)).Take(7).ToList();
+        var matches=DossierCast.Where(c=>c.Name.StartsWith(query,StringComparison.OrdinalIgnoreCase)||c.FullName.StartsWith(query,StringComparison.OrdinalIgnoreCase)).Take(7).ToList();
         if(matches.Count==0||matches.Any(c=>c.Name.Equals(query,StringComparison.OrdinalIgnoreCase))){if(_suggestions!=null)_suggestions.IsOpen=false;return;}
         if(_suggestions==null)
         {

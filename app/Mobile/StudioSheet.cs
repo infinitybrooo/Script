@@ -14,13 +14,13 @@ internal sealed class StudioSheet : ContentPage
  View? footer;public View Footer{set{if(footer!=null)frame.Children.Remove(footer);footer=value;frame.Add(value,0,2);}}
  public StudioSheet(string title)
  {
-  Title=title;BackgroundColor=Color.FromArgb("#141519");SafeAreaEdges=SafeAreaEdges.All;
+  Title=title;BackgroundColor=Color.FromArgb("#111317");SafeAreaEdges=SafeAreaEdges.All;
   NavigationPage.SetHasNavigationBar(this,false);
   var header=new Grid{ColumnDefinitions={new(GridLength.Auto),new(GridLength.Star),new(GridLength.Auto)},Padding=new Thickness(8,6),ColumnSpacing=8};
   var back=new ImageButton{Source="arrow_left.png",WidthRequest=48,HeightRequest=48,Padding=13,BackgroundColor=Colors.Transparent};
   SemanticProperties.SetDescription(back,"Volver");
   back.Clicked+=async(_,_)=>{if(!back.IsEnabled)return;back.IsEnabled=false;try{if(Navigation.NavigationStack.Count>1)await Navigation.PopAsync();}finally{back.IsEnabled=true;}};
-  header.Add(back,0,0);header.Add(new Label{Text=title,FontFamily="OpenSansSemibold",FontSize=20,TextColor=Color.FromArgb("#F1F0F5"),VerticalOptions=LayoutOptions.Center},1,0);
+  header.Add(back,0,0);header.Add(new Label{Text=title,FontFamily="InstrumentSansSemiBold",FontSize=20,TextColor=Color.FromArgb("#EEEAF2"),VerticalOptions=LayoutOptions.Center},1,0);
   StudioMotion.Attach(frame);  frame.Add(header,0,0);base.Content=frame;
  }
 }

@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -48,14 +50,24 @@ internal sealed class StudioProjectWizard:Window
         _account=account;_register=register;_project=project;_id=project?.Id??Guid.NewGuid().ToString();
         Title=project==null?"Nuevo proyecto del estudio":"Organizar carpetas · "+project.Name;Width=980;Height=790;MinWidth=830;MinHeight=650;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
         _newRoot.Style=ExteriorUi.RadioStyle();_existing.Style=_newRoot.Style;_newRoot.GroupName="ProjectRootMode";_existing.GroupName="ProjectRootMode";
-        AutomationProperties.SetName(_name,"Nombre del proyecto");AutomationProperties.SetName(_rootName,"Nombre de la carpeta principal");_name.Text=project?.Name??"";_rootName.Text=project?.Name??"";_name.TextChanged+=(_,_)=>{if(_project==null&&_step==0)_rootName.Text=_name.Text;};
+        AutomationProperties.SetName(_name,"Nombre del proyecto");AutomationProperties.SetName(_rootName,"Nombre de la carpeta principal");_name.Text=project?.Name??"";_rootName.Text=DefaultFolderName(_name.Text);_name.TextChanged+=(_,_)=>{if(_project?.Drive_folder_id==null&&_step==0)_rootName.Text=DefaultFolderName(_name.Text);};
         if(project?.Drive_folder_id is string rootId){_parentId=rootId;_parentName=project.Drive_folder_name??project.Name;_newRoot.IsChecked=false;_existing.IsChecked=true;_newRoot.IsEnabled=false;}
-        if(project==null){AddFolder("scripts","01 Guiones");AddFolder("characters","02 Personajes");AddFolder("references","03 Referencias");AddFolder("exports","04 Exportaciones");AddFolder("backups","05 Respaldos");}
+        if(project?.Drive_folder_id==null)
+        {
+            using var template=typeof(StudioProjectWizard).Assembly.GetManifestResourceStream("ProjectFolderTemplate.json")!;
+            var folders=JsonSerializer.Deserialize<StorageChoice[]>(template, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+            foreach(var folder in folders)AddFolder(folder.Key,folder.Path);
+        }
         else foreach(var folder in project.Folders??[])AddFolder(folder.Key,folder.Path);
         var layout=new DockPanel {Margin=new Thickness(30)};Content=layout;var header=new StackPanel();DockPanel.SetDock(header,Dock.Top);layout.Children.Add(header);header.Children.Add(_steps);header.Children.Add(_stepTitle);
         var footer=new StackPanel();DockPanel.SetDock(footer,Dock.Bottom);layout.Children.Add(footer);footer.Children.Add(_status);footer.Children.Add(_buttons);
         layout.Children.Add(new ScrollViewer {Content=_body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled});
         Closed+=(_,_)=>_closed.Cancel();Render();if(project?.Storage_state=="configuring")Loaded+=async(_,_)=>await Run(async()=>{_preview=await _account.ResumeStorage(_id,_closed.Token);_step=2;Render();});
+    }
+    static string DefaultFolderName(string projectName)
+    {
+        var name=Regex.Replace(projectName,@"\s*[:/\\*?""<>|]+\s*"," - ").Trim();
+        return name[..Math.Min(name.Length,100)].TrimEnd('.',' ');
     }
     void AddFolder(string key,string path){var input=new TextBox {Text=path,Margin=new Thickness(0,0,0,12),MinWidth=280};AutomationProperties.SetName(input,"Ruta de carpeta "+key);_folders.Add(new(key,new CheckBox {Content=FolderLabel(key),IsChecked=true,Margin=new Thickness(0,0,0,5)},input));}
     internal static string FolderLabel(string key)=>key switch {"scripts"=>"Guiones","characters"=>"Personajes","references"=>"Material de apoyo","exports"=>"Exportaciones","backups"=>"Respaldos","editorial"=>"Control editorial","locations"=>"Planos y escenarios",_=>"Carpeta adicional"};

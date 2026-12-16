@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "infinity-script-api-staging",
   "main": "src/worker.ts",
+  "assets": { "directory": "./assets", "run_worker_first": false },
   "durable_objects": {
     "bindings": [
       {
@@ -40,6 +41,7 @@
   "compatibility_flags": [
     "nodejs_compat"
   ],
+  "rules": [{"type":"Data","globs":["**/*.ttf"],"fallthrough":true}],
   "workers_dev": true,
   "preview_urls": false,
   "observability": {

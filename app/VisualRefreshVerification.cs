@@ -1,0 +1,175 @@
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using CheatGuys.Script.Core;
+
+namespace CheatGuys.Script;
+
+public partial class MainWindow
+{
+    // Uses only an isolated catalog and an in-memory HTTP fixture; never a production account.
+    async Task VerifyUiRefresh(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var checks = new List<string>();
+        void Check(bool ok, string text) { if (!ok) throw new IOException(text); checks.Add("PASS " + text); }
+        IEnumerable<T> Children<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T match) yield return match;
+                foreach (var item in Children<T>(child)) yield return item;
+            }
+        }
+        async Task Frame() { UpdateLayout(); await Dispatcher.InvokeAsync(() => {}, System.Windows.Threading.DispatcherPriority.ApplicationIdle); await Task.Delay(120); UpdateLayout(); }
+        void Capture(FrameworkElement view, string name)
+        {
+            var background=view is Window owner?owner.Background:null;
+            if(view is Window window && window.Content is FrameworkElement content) view=content;
+            view.UpdateLayout();
+            var bitmap = new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth), (int)Math.Ceiling(view.ActualHeight), 96, 96, PixelFormats.Pbgra32);
+            if(background!=null){var canvas=new DrawingVisual();using(var drawing=canvas.RenderOpen())drawing.DrawRectangle(background,null,new Rect(0,0,bitmap.PixelWidth,bitmap.PixelHeight));bitmap.Render(canvas);}
+            bitmap.Render(view);
+            var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(bitmap));
+            using var output = File.Create(Path.Combine(folder, name + ".png")); png.Save(output);
+        }
+        try
+        {
+            var boldFace=new Typeface(StudioAppearance.Font,FontStyles.Normal,FontWeights.Bold,FontStretches.Normal);
+            Check(boldFace.TryGetGlyphTypeface(out var glyphs)&&glyphs.FontUri.OriginalString.Contains("InstrumentSans",StringComparison.OrdinalIgnoreCase)&&glyphs.Weight==FontWeights.Bold&&"ÁÉÍÓÚáéíóúÑñ¿¡".All(c=>glyphs.CharacterToGlyphMap.ContainsKey(c)),"Embedded Instrument Sans Bold is resolved with Spanish glyphs");
+            _productionConfigOverride = Path.Combine(folder, "no-production.json");
+            _studioCatalog = new StudioCatalog(Path.Combine(folder, "fixture-library"));
+            _developmentLibrary = true;
+            var cast = new List<Character>
+            {
+                new() { Id="visual-a", Name="ELENA", FullName="Elena Ríos", VoiceT1="Habla con calma y frases breves. Antes de responder, observa lo que ocurre.", AccentColor="#D1BAFF", ProfileFields=new() { ["hierarchy"]="Protagonista", ["personality"]="Observadora y perseverante. Conserva la calma cuando el plan cambia.", ["motivation"]="Llegar al observatorio antes del amanecer.", ["relationships"]="Trabaja con Bruno, aunque no siempre coinciden en cómo resolver un problema." }},
+                new() { Id="visual-b", Name="BRUNO", FullName="Bruno Vidal", VoiceT1="Directo, rápido y expresivo.", AccentColor="#8CCED0", ProfileFields=new() { ["hierarchy"]="Principal" }}
+            };
+            var production = new StudioProject { ProjectId=Guid.Parse("90111111-1111-4111-8111-111111111111"), Name="La última estación · producción de ensayo", Characters=cast };
+            Directory.CreateDirectory(Catalog.Root);
+            File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"), JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
+            var titles = new[]{"El mapa del regreso","Una señal en el bosque","La puerta del observatorio","Kilómetros de silencio","Lo que queda del viaje","Antes del amanecer"};
+            for(var i=0;i<12;i++) Catalog.CreateDocument(production.ProjectId,titles[i%titles.Length],ScriptCategory.Episode,i<6?1:2,(i%6+1).ToString("00"));
+            production = Catalog.Project(production.ProjectId);
+            var identity = Path.Combine(folder,"fixture-identity");
+            await new ProtectedTokenStore(identity).StoreAsync("session",new StudioSession(new string('f',64),DateTimeOffset.UtcNow.ToUnixTimeSeconds()+600,new("fixture","Cuenta de ensayo","administrator"),true));
+            _nativeAccountOverride = new StudioAccount(identity,new AccessFixture(production.ProjectId,chapters:production.Documents.Select(d=>new WorkflowChapter(production.ProjectId.ToString(),production.Name,d.DocumentId.ToString(),d.Title,d.Season??1,d.Episode,"draft",1,1,"",[])).ToArray()));
+            _apiAccountOverride = _nativeAccountOverride;
+            Check(RequireStudioProject(production.ProjectId,false),"Fixture production is authorized without a real account");
+            production.StudioRegistered=true;
+            production.RemoteDocumentCount=production.Documents.Count;
+            production.RemoteCharactersLoaded=true;
+            var firstSync=production.Documents[0];
+            File.WriteAllText(firstSync.Location+".conflict","fixture");
+            LocalStateFile.Write(firstSync.Location+".api.json",new ApiDocument(production.ProjectId.ToString(),firstSync.DocumentId.ToString(),
+                new string('a',64),"cgs","word",firstSync.Title,1,DateTimeOffset.UtcNow.ToUnixTimeSeconds()));
+            File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
+            var sync=BuildSyncWindow();
+            try{
+                sync.Show();await Frame();Capture(sync,"sync-normal");
+                Check(Children<Button>(sync).Any(b=>AutomationProperties.GetName(b)=="Comparar con Drive"),"Conflict without pending marker offers comparison");
+                Check(Children<TextBlock>(sync).Any(t=>t.Text.Contains("CGS y Word")&&t.Text.Contains("sin comprobación en vivo")),"Historical pair does not imply live confirmation");
+                sync.Width=470;sync.Height=560;await Frame();Capture(sync,"sync-compact");
+                Check(Children<Button>(sync).Count(b=>AutomationProperties.GetName(b)=="Copiar diagnóstico")==10,"Diagnostic rows are paged");
+            }finally{
+                sync.Close();
+                File.Delete(firstSync.Location+".conflict");File.Delete(firstSync.Location+".api.json");
+                production.StudioRegistered=false;production.RemoteDocumentCount=null;production.RemoteCharactersLoaded=false;
+                File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
+            }
+            ExteriorNavigation.Project=null; ExteriorNavigation.Search=""; ExteriorNavigation.ProjectSearch=""; ExteriorNavigation.Category=null; ExteriorNavigation.Tab="Guiones";
+            Width=1440;Height=920;ShowStudioHome();await Frame();Capture(this,"01-inicio");
+            var library=(StudioLibraryView)HomeSurface.Content;library.Library(production.ProjectId);await Frame();Capture(this,"02-guiones");
+            var list=Children<ListBox>(HomeSurface).Single();Check(list.Items.Count==6&&list.ActualHeight>180,"Season list has six readable episodes");
+            Check(list.Items.OfType<StudioLibraryView.Row>().All(row=>row.StageText=="Borrador"),"Episode stages refresh from the scoped workflow response");
+            var search=Children<TextBox>(HomeSurface).Single(t=>AutomationProperties.GetName(t)=="Buscar título o capítulo");
+            search.Text="bosque";await Frame();Check(Children<ListBox>(HomeSurface).Single().Items.Count==1,"Search filters episodes");
+            ShowStudioHome();await Frame();Check(Children<ListBox>(HomeSurface).Single().Items.Count==1,"Returning preserves the search");
+            search=Children<TextBox>(HomeSurface).Single(t=>AutomationProperties.GetName(t)=="Buscar título o capítulo");search.Text="";
+            var people=Children<Button>(HomeSurface).Single(b=>AutomationProperties.GetName(b)=="Personajes");people.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();Capture(this,"03-personajes");Check(Children<ListBox>(HomeSurface).Single().Items.Count==2,"Character list keeps both fixture identities");
+            var browser=new CharacterBrowser(cast,1,[],_=>{},()=>false,"visual-a",_=>{}) {Owner=this,Width=1440,Height=920};
+            browser.Show();await Frame();browser.UpdateLayout();Capture(browser,"04-ficha");browser.Close();
+            ExteriorNavigation.Tab="Guiones";((StudioLibraryView)HomeSurface.Content).Library(production.ProjectId);
+            Width=960;Height=600;await Frame();Capture(this,"05-biblioteca-compacta");Check(Children<ListBox>(HomeSurface).Single().ActualHeight>90,"Episode list remains usable at 960 by 600");
+            Width=1440;Height=920;
+            var path=production.Documents[0].Location;
+            var document=ProjectStore.Read(path);document.Authors="Estudio · datos de ensayo";document.Characters=cast;document.Scenes=[new(){Heading="EXT. ESTACIÓN — AMANECER",Blocks=[new(){Kind=BlockKind.Action,Text="La primera luz atraviesa los cristales del andén. Elena despliega un mapa sobre el banco."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-a",Text="Si la señal vuelve a aparecer, estaremos listos."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-b",Text="Entonces será mejor no perder el próximo tren."},new(){Kind=BlockKind.Action,Text="A lo lejos, una luz se enciende sobre la torre del observatorio."}]}];
+            document.Scenes[0].Blocks.AddRange([
+                new() { Kind=BlockKind.Screen, Cue="Chat del andén", Text="ELENA: ¿Lo ves?\nBRUNO: Sí. Justo encima del reloj." },
+                new() { Kind=BlockKind.Hud, Cue="Barrido del andén", Text="Señal  72 %\nOrigen  ·  Torre norte" },
+                new() { Kind=BlockKind.Screen, Cue="Panel de salidas", Text="06:12   Observatorio   ·   Vía 3" }
+            ]);
+            document.Scenes.Add(new Scene { Heading="INT. TREN — AMANECER", Blocks=[
+                new() { Kind=BlockKind.Subjective, CharacterId="visual-a", Text="Las luces del andén se funden en una sola línea." },
+                new() { Kind=BlockKind.ObjectText, Cue="Billete", Text="Destino abierto" }
+            ] });
+            ProjectStore.Save(path,document);
+            var hash=LinkedProject.Fingerprint(path);
+            Check(OpenProject(path),"Fixture script opens in the existing editor");HideHome();await Frame();Capture(this,"06-editor");
+            var service=InfinityScript.Verification.WorkflowFixtureService.ReviewFixture(_project);
+            var reviews=ReviewWindow(service,await service.Read(),()=>true);
+            try{
+                reviews.Show();await Frame();Capture(reviews,"reviews");
+                var buttons=Children<Button>(reviews).ToList();
+                Check(!buttons.Any(b=>AutomationProperties.GetName(b)=="Añadir observación")&&buttons.Any(b=>AutomationProperties.GetName(b)=="Ir al guion"),"Reader can follow an anchor without editing");
+                buttons.Single(b=>AutomationProperties.GetName(b)=="Ver escenas afectadas").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                reviews.Width=490;await Frame();Capture(reviews,"reviews-compact");
+                Check(Children<Button>(reviews).Any(b=>AutomationProperties.GetName(b)=="Exportar lista"),"Reader can compare and export named revisions");
+            }finally{reviews.Close();}
+            Check(LinkedProject.Fingerprint(path)==hash,"Presentation does not rewrite the script");
+            File.WriteAllText(Path.Combine(folder,"editor-geometry.json"),JsonSerializer.Serialize(new{Width,Height,Navigation=Navigation.ActualWidth,Document=DocumentArea.ActualWidth,Tools=WritingTools.ActualHeight,PaperMax=Paper.MaxWidth,Rail=EditorChrome.ColumnDefinitions[0].ActualWidth},ProjectCodec.Options));
+            var originalView=ViewPicker.SelectedIndex;
+            var originalScript=ProjectCodec.Encode(_project);
+            ReadingButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            Check(ReadingView.IsVisible&&!EditorChrome.IsVisible&&ReaderArticle.Children.Count>6,"Eye opens a dedicated reader");
+            Capture(this,"10-lectura");
+            ReaderScroll.ScrollToEnd();await Frame();Capture(this,"11-recursos");
+            Width=960;Height=600;await Frame();
+            NextScene.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();Capture(this,"12-lectura-compacta");
+            Check(_sceneIndex==1&&ReaderScroll.VerticalOffset==0,"Scene navigation resets the reader viewport");
+            PreviousScene.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            CloseReader.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            Check(EditorChrome.IsVisible&&ViewPicker.SelectedIndex==originalView&&_sceneIndex==0&&ProjectCodec.Encode(_project)==originalScript,"Reader returns to editor with script intact");
+            ViewPicker.SelectedIndex=3;
+            ReadingButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            SetZoom(140);await Frame();
+            Check(ReaderScroll.ScrollableWidth==0&&ReaderArticle.LayoutTransform is ScaleTransform { ScaleX:1.4 },"Reader zoom fits compact window");
+            SetZoom(100);
+            CloseReader.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            Check(BlockPaper.IsVisible&&ViewPicker.SelectedIndex==3&&ProjectCodec.Encode(_project)==originalScript,"Eye also returns to block editing");
+            ViewPicker.SelectedIndex=originalView;
+            Width=1440;Height=920;await Frame();
+            ShowToolbox();await Frame();Check(ToolContent.Children.Count>0,"Existing editor toolbox still opens");Capture((FrameworkElement)ToolsPopup.Child,"07-herramientas");ToolsPopup.IsOpen=false;
+            var account=new ExteriorAccountWindow(new StudioAccount(Path.Combine(folder,"empty-account")),()=>{}){Owner=this};
+            account.Show();await Frame();Capture(account,"08-cuenta");Check(Children<Button>(account).Any(b=>AutomationProperties.GetName(b)=="Iniciar con Google"),"Account still exposes Google sign-in");account.Close();
+            // A large catalog must keep native row recycling and search.
+            production.Documents=Enumerable.Range(1,1000).Select(n=>new CatalogDocument{DocumentId=Guid.NewGuid(),ProjectId=production.ProjectId,Title=$"Guion de ensayo {n:0000} · prueba de catálogo extenso",Category=ScriptCategory.Episode,Season=1,Episode=n.ToString(),Location=Path.Combine(Catalog.Root,$"stress-{n}.cgs.json")}).ToList();
+            File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
+            ExteriorNavigation.Project=production.ProjectId;ExteriorNavigation.Search="";ExteriorNavigation.Tab="Guiones";ShowStudioHome();await Frame();
+            list=Children<ListBox>(HomeSurface).Single();Check(list.Items.Count==1000&&Children<ListBoxItem>(list).Count()<100,"Large library recycles row containers");
+            search=Children<TextBox>(HomeSurface).Single(t=>AutomationProperties.GetName(t)=="Buscar título o capítulo");search.Text="0999";await Frame();Check(Children<ListBox>(HomeSurface).Single().Items.Count==1,"Search finds a specific episode among 1000 rows");
+            // Representative appearance capture: metadata/cover only, no official scripts are opened or saved.
+            var officialCatalog=new StudioCatalog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Library"));
+            var official=officialCatalog.Read().FirstOrDefault(p=>p.SystemKey=="cheatguys"||p.Name=="CheatGuys!");
+            if(official!=null){
+                production.Name=official.Name;production.CoverImageBase64=official.CoverImageBase64;
+                production.Documents=official.Documents.Select(d=>new CatalogDocument{DocumentId=Guid.NewGuid(),ProjectId=production.ProjectId,Title=d.Title,Category=d.Category,Season=d.Season,Episode=d.Episode,Location=Path.Combine(Catalog.Root,"appearance-"+Guid.NewGuid().ToString("N")+".cgs.json")}).ToList();
+                foreach(var d in production.Documents)WorkflowCache.Save(d.Location+".workflow.json","fixture",production.ProjectId,d.DocumentId,new(true,new("draft",1,[]),0,null,new(true,true,true,true,true),EffectiveRole:"administrator"));
+                File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
+                ExteriorNavigation.Search="";ExteriorNavigation.SelectedDocument=null;ExteriorNavigation.Season=1;ExteriorNavigation.Tab="Guiones";
+                Width=1503;Height=1057;ShowStudioHome();await Frame();Capture(this,"09-foco-nocturno");
+                Check(officialCatalog.Read().First(p=>p.ProjectId==official.ProjectId).Documents.Count==official.Documents.Count,"Representative capture reads metadata without changing the official catalog");
+            }
+            checks.Add("RESULT: native visual review passed; only isolated fixture files were used.");
+        }
+        catch(Exception ex) {checks.Add("FAILED "+ex);}
+        finally {ToolsPopup.IsOpen=false;foreach(var session in _sessions)session.Dirty=false;}
+        File.WriteAllLines(Path.Combine(folder,"checks.txt"),checks);
+    }
+}
+

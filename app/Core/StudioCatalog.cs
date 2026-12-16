@@ -37,6 +37,7 @@ public sealed class StudioProject
     public string Name {get;set;}="";
     public string Provider {get;set;}="Local";
     public string? SystemKey {get;set;}
+    public bool StudioRegistered {get;set;}
     public string? DriveFolderId {get;set;}
     public string? DriveFolderName {get;set;}
     public string StorageState {get;set;}="unconfigured";
@@ -47,9 +48,21 @@ public sealed class StudioProject
     public long CoverRevision {get;set;}
     public bool CoverPending {get;set;}
     public List<Character> Characters {get;set;}=[];
+    public int? RemoteDocumentCount {get;set;}
+    public bool RemoteDownloadsPending {get;set;}
+    public bool RemoteCharactersLoaded {get;set;}
+    public Dictionary<string,long> CharacterRevisions {get;set;}=[];
+    public Dictionary<string,Character> ArchivedCharacters {get;set;}=[];
+    public Dictionary<string,ProjectCharacterDraft> CharacterDrafts {get;set;}=[];
+    [System.Text.Json.Serialization.JsonIgnore] public string DocumentCountLabel=>DriveFolderId==null?$"{Documents.Count} guiones":RemoteDocumentCount is null
+        ?"Catálogo por descargar":$"{Documents.Count} guiones"+(RemoteDownloadsPending?" · descarga pendiente":"");
     public List<CatalogDocument> Documents {get;set;}=[];
     public List<SupportMaterial> Materials {get;set;}=[];
 }
+public sealed record ProjectCharacterDraft(Character Profile,long ExpectedRevision);
+public sealed record ProjectCharacter(string Id,long Revision,Character Profile,bool Archived=false);
+public sealed record ProjectCharacterSummary(string Id,long Revision,string Name,string FullName,bool Archived=false);
+public sealed record ProjectCharacterPage(List<ProjectCharacterSummary> Items,string? Next);
 public sealed record StudioStorageFolder(string Key,string Path,string DriveId);
 public interface IDocumentRepository
 {
@@ -103,7 +116,65 @@ public sealed class StudioCatalog(string root)
         using var gate=Gate();var list=Read();var project=list.FirstOrDefault(p=>p.ProjectId==id);
         if(list.Any(p=>p.ProjectId!=id&&p.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ya existe otro proyecto local con ese nombre. Sus documentos se conservan separados.");
         if(project==null){if(list.Any(p=>p.Name.Equals(name,StringComparison.OrdinalIgnoreCase)))throw new InvalidDataException("Ya hay un proyecto local con ese nombre y otra identidad. Conserva su registro antes de vincularlo.");project=new StudioProject {ProjectId=id,Name=name,Characters=initialCast?.ToList()??[]};list.Add(project);}
-        project.Name=name;project.SystemKey=systemKey;project.Provider=folderId==null?"Local":"GoogleDrive";project.DriveFolderId=folderId;project.DriveFolderName=folderName;project.StorageState=state;project.StorageFolders=folders.ToList();Write(list);
+        project.Name=name;project.SystemKey=systemKey;project.StudioRegistered=true;project.Provider=folderId==null?"Local":"GoogleDrive";project.DriveFolderId=folderId;project.DriveFolderName=folderName;project.StorageState=state;project.StorageFolders=folders.ToList();Write(list);
+    }
+    public bool SetRemoteDocumentState(Guid id,int count,bool pending)
+    {
+        using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);
+        if(p.RemoteDocumentCount==count&&p.RemoteDownloadsPending==pending)return false;
+        p.RemoteDocumentCount=count;p.RemoteDownloadsPending=pending;Write(list);return true;
+    }
+    public void RememberRemoteDocument(ScriptProject doc,string path,string state)
+    {
+        var id=doc.Identity?.ProjectId??throw new InvalidDataException("Falta la identidad del guion.");
+        using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);
+        var previous=p.Documents.SingleOrDefault(d=>d.DocumentId==doc.Id);
+        var entry=Entry(doc,path,previous?.Original);entry.SyncState=state;
+        if(previous!=null){entry.Opened=previous.Opened;entry.SourceFormat=previous.SourceFormat;p.Documents.Remove(previous);}
+        p.Documents.Add(entry);Write(list);
+    }
+    // Legacy recovery restores the local library from verified snapshots without inventing remote revisions.
+    public int RestoreCachedCharacters(Guid id,IReadOnlyList<Character> profiles)
+    {
+        if(profiles.Any(c=>string.IsNullOrWhiteSpace(c.Id))||profiles.Select(c=>c.Id).Distinct().Count()!=profiles.Count)
+            throw new InvalidDataException("La recuperación contiene identificadores de ficha inválidos o repetidos.");
+        using var gate=Gate();var list=Read();var project=list.Single(p=>p.ProjectId==id);
+        var current=project.Characters.ToDictionary(c=>c.Id);
+        var missing=profiles.Where(c=>!current.ContainsKey(c.Id)&&!project.ArchivedCharacters.ContainsKey(c.Id)&&!project.CharacterDrafts.ContainsKey(c.Id)).ToList();
+        if(missing.Count==0)return 0;
+        project.Characters.AddRange(missing);Write(list);
+        return missing.Count;
+    }
+    public void StageProjectCharacter(Guid id,Character profile,long expectedRevision)
+    {
+        using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);
+        p.CharacterDrafts[profile.Id]=new(profile,expectedRevision);Write(list);
+    }
+    public bool AcceptProjectCharacters(Guid id,IEnumerable<ProjectCharacter> updates,ProjectCharacterDraft? saved=null)
+    {
+        using var gate=Gate();var list=Read();var p=list.Single(p=>p.ProjectId==id);var changed=!p.RemoteCharactersLoaded;
+        foreach(var update in updates){
+            if(update.Id!=update.Profile.Id||update.Revision<1)throw new InvalidDataException("Ficha remota inválida.");
+            var previous=p.CharacterRevisions.GetValueOrDefault(update.Id);
+            if(saved!=null&&p.CharacterDrafts.TryGetValue(update.Id,out var draft)&&
+               JsonSerializer.Serialize(draft,ProjectCodec.Options)==JsonSerializer.Serialize(saved,ProjectCodec.Options)){
+                p.CharacterDrafts.Remove(update.Id);changed=true;
+            }
+            if(previous>=update.Revision)continue;
+            var local=p.Characters.FindIndex(c=>c.Id==update.Id);
+            if(previous==0&&local>=0&&saved==null&&!p.CharacterDrafts.ContainsKey(update.Id)&&
+                JsonSerializer.Serialize(p.Characters[local],ProjectCodec.Options)!=JsonSerializer.Serialize(update.Profile,ProjectCodec.Options))
+                p.CharacterDrafts.Add(update.Id,new(p.Characters[local],0));
+            if(update.Archived){
+                if(local>=0)p.Characters.RemoveAt(local);
+                p.ArchivedCharacters[update.Id]=update.Profile;
+            }else{
+                p.ArchivedCharacters.Remove(update.Id);
+                if(local>=0)p.Characters[local]=update.Profile;else p.Characters.Add(update.Profile);
+            }
+            p.CharacterRevisions[update.Id]=update.Revision;p.CharacterImagesPending.Remove(update.Id);changed=true;
+        }
+        if(changed){p.RemoteCharactersLoaded=true;Write(list);}return changed;
     }
     public void SetCover(Guid id,string? image)
     {

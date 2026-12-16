@@ -1,4 +1,4 @@
-﻿using InfinityScript.Client;
+using InfinityScript.Client;
 namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {

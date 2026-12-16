@@ -1,0 +1,7 @@
+[
+  { "key": "scripts", "path": "01 Guiones" },
+  { "key": "characters", "path": "02 Personajes" },
+  { "key": "references", "path": "03 Referencias" },
+  { "key": "exports", "path": "04 Exportaciones" },
+  { "key": "backups", "path": "05 Respaldos" }
+]

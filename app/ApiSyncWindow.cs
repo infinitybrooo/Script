@@ -10,24 +10,96 @@ public partial class MainWindow
 {
     internal void ShowApiSync()
     {
+        BuildSyncWindow().ShowDialog();
+        if(HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
+    }
+
+    Window BuildSyncWindow()
+    {
+        var limits=new Dictionary<Guid,int>();
         var window=new Window {Owner=this,Title="Sincronización del estudio",Width=780,Height=660,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(window);ExteriorUi.Apply(window);
         var body=new StackPanel {Margin=new Thickness(26)};window.Content=new ScrollViewer {Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         void Render()
         {
-            body.Children.Clear();ExteriorUi.Label(body,"Drive del estudio",28);ExteriorUi.Label(body,_apiNotice,14,true);
-            ExteriorUi.Label(body,"Los cambios se guardan automáticamente en Drive. Los capítulos cerrados con pendientes también se reintentan mientras el programa está abierto; la cola se recupera al reiniciar. Los conflictos requieren revisión.",13,true);
-            body.Children.Add(ExteriorUi.Button("Actualizar y reintentar pendientes",Symbol.ArrowClockwise24,async()=>{
-                body.IsEnabled=false;try{foreach(var s in _sessions)if(!SaveSession(s))throw new IOException("Hay un guion con cambios locales sin guardar.");foreach(var s in _sessions.Where(s=>File.Exists(s.Path+".pending")&&!File.Exists(s.Path+".conflict")))if(!SaveProductionCopy(s))break;foreach(var d in Catalog.Read().SelectMany(p=>p.Documents))PendingDriveQueue.Retry(d.Location);await ProcessClosedDrive(true);await ReconcileApiProduction();}catch(Exception ex){MessageBox.Show(window,ex.Message,"Sincronización");}finally{body.IsEnabled=true;Render();}
+            body.Children.Clear();
+            var observed=DateTimeOffset.Now;
+            var owner=_profile?.Sub;
+            var projects=Catalog.Read().Where(p=>studioReadable.Contains(p.ProjectId)&&
+                (p.StudioRegistered||Production(p.ProjectId)?.Mode=="api")).ToArray();
+            ExteriorUi.Label(body,"Sincronización del estudio",26);
+            ExteriorUi.Label(body,$"Estado local consultado a las {observed:HH:mm:ss} · {_apiNotice}",13,true);
+            ExteriorUi.Label(body,"El último registro de Drive puede corresponder a una versión anterior. Los conflictos se revisan por separado.",13,true);
+            var actions=new WrapPanel();
+            body.Children.Add(actions);
+            actions.Children.Add(ExteriorUi.Button("Actualizar vista",Symbol.ArrowClockwise24,Render));
+            actions.Children.Add(ExteriorUi.Button("Sincronizar y reintentar",Symbol.ArrowClockwise24,async()=>{
+                body.IsEnabled=false;
+                try{
+                    if(owner==null||owner!=_profile?.Sub||!StudioSessionValid())throw new IOException("Vuelve a iniciar sesión.");
+                    foreach(var s in _sessions)if(!SaveSession(s))throw new IOException("Hay un guion con cambios locales sin guardar.");
+                    foreach(var doc in projects.Where(p=>Production(p.ProjectId)?.Mode=="api").SelectMany(p=>p.Documents)){
+                        var path=doc.Location;
+                        if(!File.Exists(path+".pending")||File.Exists(path+".conflict"))continue;
+                        if(PendingDriveQueue.Read(path)?.Owner is {} author&&author!=owner)continue;
+                        var session=_sessions.FirstOrDefault(s=>s.Path==path);
+                        if(session!=null){
+                            if(_live.TryGetValue(doc.DocumentId,out var link)&&(link.Conflict||link.Rejection!=null))continue;
+                            if(!SaveProductionCopy(session))break;
+                        }else PendingDriveQueue.Retry(path);
+                    }
+                    await ProcessClosedDrive(true);
+                    await ReconcileApiProduction(wait:true);
+                }catch(Exception ex){MessageBox.Show(window,ex.Message,"Sincronización");}
+                finally{body.IsEnabled=true;Render();}
             },true));
-            var docs=Catalog.Read().Where(p=>Production(p.ProjectId)?.Mode=="api").SelectMany(p=>p.Documents).ToList();
-            var pending=docs.Where(d=>File.Exists(d.Location+".pending")||File.Exists(d.Location+".conflict")).ToList();
-            var confirmed=docs.Count(d=>File.Exists(d.Location+".api.json")&&!File.Exists(d.Location+".pending")&&!File.Exists(d.Location+".conflict"));ExteriorUi.Label(body,$"{confirmed} con confirmación registrada · {pending.Count} por revisar",17);
-            foreach(var doc in pending){var row=new StackPanel();ExteriorUi.Label(row,doc.Title,18);var conflict=File.Exists(doc.Location+".conflict");ExteriorUi.Label(row,conflict?"Conflicto: hay una versión distinta en Drive.":PendingDriveQueue.Read(doc.Location)?.Status??"Guardado local · pendiente de confirmar en Drive.",13,true);
-                if(conflict)row.Children.Add(ExteriorUi.Button("Comparar y resolver",Symbol.Document24,async()=>{body.IsEnabled=false;try{await ResolveApiConflict(doc,window);}catch(Exception ex){MessageBox.Show(window,ex.Message,"No se cambió la versión confirmada");}finally{body.IsEnabled=true;Render();}}));body.Children.Add(ExteriorUi.Card(row));}
-            if(pending.Count==0)ExteriorUi.Label(body,"No hay conflictos ni subidas pendientes en esta biblioteca.",14,true);
-            ExteriorUi.Label(body,"Si estás sin conexión, conserva la copia local y vuelve a intentar cuando haya internet. Las versiones anteriores permanecen en Drive. La sesión del estudio dura ocho horas; una sesión caducada debe renovarse para publicar.",12,true);
+            if(projects.Length==0)ExteriorUi.Label(body,"Sin producciones disponibles. Verifica la sesión y actualiza el catálogo.",14,true);
+            foreach(var project in projects){
+                ExteriorUi.Label(body,project.Name,20);
+                ExteriorUi.Label(body,SyncDiagnostics.Catalog(project.RemoteDocumentCount,project.RemoteDownloadsPending,project),14,true);
+                var rows=new List<(CatalogDocument Doc,SyncDiagnostics State)>();
+                foreach(var doc in project.Documents){
+                    var job=PendingDriveQueue.Read(doc.Location);
+                    if(job?.Owner!=null&&job.Owner!=owner)continue;
+                    var current=_sessions.FirstOrDefault(s=>s.Path==doc.Location);
+                    var live=current!=null?_live.GetValueOrDefault(doc.DocumentId):null;
+                    var studio=SyncDiagnostics.Collaboration(current!=null,live?.Ready==true&&live.Socket?.Connected==true,
+                        live?.Pending!=null||live?.Bases.Count>0,live?.Conflict==true,live?.Rejection!=null);
+                    var receipt=LocalStateFile.Read<ApiDocument>(doc.Location+".api.json");
+                    if(receipt?.Project_id!=project.ProjectId.ToString()||receipt.Document_id!=doc.DocumentId.ToString())receipt=null;
+                    rows.Add((doc,SyncDiagnostics.Inspect(doc.Location,current?.Dirty==true,studio,current?.DriveSave,
+                        receipt?.Cgs_id,receipt?.Word_id,receipt?.Updated_at??0,job)));
+                }
+                var limit=limits.GetValueOrDefault(project.ProjectId,10);
+                foreach(var (doc,state) in rows.OrderByDescending(r=>r.State.NeedsReview).Take(limit)){
+                    var row=new StackPanel();
+                    ExteriorUi.Label(row,doc.Title,17);
+                    ExteriorUi.Label(row,state.Details(),14,true);
+                    var buttons=new WrapPanel();
+                    row.Children.Add(buttons);
+                    if(state.Drive==DriveSync.Conflict)buttons.Children.Add(ExteriorUi.Button("Comparar con Drive",Symbol.Document24,async()=>{
+                        body.IsEnabled=false;
+                        try{if(owner!=null&&owner==_profile?.Sub&&CanShowStudioProject(project.ProjectId))await ResolveApiConflict(doc,window);}
+                        catch(Exception ex){MessageBox.Show(window,ex.Message,"No se cambió la versión confirmada");}
+                        finally{body.IsEnabled=true;Render();}
+                    }));
+                    if(state.Studio==StudioSync.Conflict)buttons.Children.Add(ExteriorUi.Button("Comparar con el estudio",Symbol.Document24,()=>{
+                        var session=_sessions.FirstOrDefault(s=>s.Path==doc.Location);
+                        if(session==null||!CanShowStudioProject(project.ProjectId))return;
+                        window.Close();SwitchSession(session);if(_session==session)ReviewNativeConflict(false);
+                    }));
+                    var report=state.Report(typeof(MainWindow).Assembly.GetName().Version!,observed,Guid.NewGuid());
+                    buttons.Children.Add(ExteriorUi.Button("Copiar diagnóstico",Symbol.Copy24,()=>{
+                        Clipboard.SetText(report);MessageBox.Show(window,"Diagnóstico copiado sin datos del guion.","Sincronización");
+                    }));
+                    body.Children.Add(ExteriorUi.Card(row));
+                }
+                if(rows.Count>limit)body.Children.Add(ExteriorUi.Button($"Ver más guiones ({rows.Count-limit} restantes)",Symbol.Document24,()=>{
+                    limits[project.ProjectId]=limit+10;
+                    Render();
+                }));
+            }
         }
-        Render();window.ShowDialog();if(HomeSurface.Visibility==Visibility.Visible)ShowStudioHome();
+        Render();return window;
     }
     async Task ResolveApiConflict(CatalogDocument entry,Window owner,bool? verificationChoice=null)
     {
@@ -42,7 +114,7 @@ public partial class MainWindow
         var keepLocal=false;panel.Children.Add(ExteriorUi.Button("Publicar la versión de este equipo",Symbol.Cloud24,()=>{keepLocal=true;choice.DialogResult=true;},true));panel.Children.Add(ExteriorUi.Button("Continuar con la versión de Drive",Symbol.Document24,()=>choice.DialogResult=true));panel.Children.Add(ExteriorUi.Button("Decidir después",Symbol.Dismiss24,()=>choice.Close()));if(_verificationMode&&verificationChoice.HasValue)keepLocal=verificationChoice.Value;else if(choice.ShowDialog()!=true)return;
         if(CgsHash(entry.Location)!=localHash)throw new IOException("La copia local cambió durante la revisión. Vuelve a comparar.");
         var remoteWord=await account.ApiDownload(row,"word",timeout.Token);var backup=Path.Combine(Catalog.Root,"SyncBackups",entry.DocumentId.ToString(),DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);File.Copy(entry.Location,Path.Combine(backup,"local.cgs.json"));AtomicBytes(Path.Combine(backup,"drive.cgs.json"),remote);AtomicBytes(Path.Combine(backup,"drive.docx"),remoteWord);var word=entry.Location[..^9]+".docx";if(File.Exists(word))File.Copy(word,Path.Combine(backup,"local.docx"));
-        if(keepLocal){ScriptExport.Docx(local,local.Characters.Concat(Catalog.Project(entry.ProjectId).Characters).GroupBy(c=>c.Id).Select(g=>g.First()),word);var published=await account.PublishDocument(entry.ProjectId,entry.DocumentId,entry.Location,word,row.Hash,timeout.Token);AtomicBytes(entry.Location+".api.json",JsonSerializer.SerializeToUtf8Bytes(published));}
+        if(keepLocal){ScriptExport.Docx(local,PublicationCast(local),word);var published=await account.PublishDocument(entry.ProjectId,entry.DocumentId,entry.Location,word,row.Hash,timeout.Token);AtomicBytes(entry.Location+".api.json",JsonSerializer.SerializeToUtf8Bytes(published));}
         else{AtomicBytes(entry.Location,remote);AtomicBytes(word,remoteWord);AtomicBytes(entry.Location+".api.json",JsonSerializer.SerializeToUtf8Bytes(row));if(session!=null){session.Project=remoteDoc;session.Dirty=false;session.ExternalConflict=false;session.DiskHash=LinkedProject.Fingerprint(entry.Location);session.Undo.Clear();session.Redo.Clear();session.Selected=null;session.SceneIndex=0;if(session==_session)RenderAll();}Catalog.Update(remoteDoc,entry.Location);}
         File.Delete(entry.Location+".pending");File.Delete(entry.Location+".conflict");Catalog.SetSyncState(entry.ProjectId,entry.DocumentId,"Confirmado en Drive por API");_apiNotice="Conflicto resuelto · ambas copias respaldadas";
     }

@@ -18,7 +18,7 @@ internal sealed record LoginChallenge(string ChallengeId,string Nonce,string Cli
 internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady,string? Picture_url=null,string? Job_title=null,List<string>? Permissions=null);
 internal sealed record AdminUser(string Sub,string Email,string Display_name,string Role,int Active,long Verified_at);
 internal sealed record StudioInvitation(string Email,string Role,string Status,long Created_at,long Expires_at);
-internal sealed record RemoteStudioProject(string Id,string Name,string Provider,string? System_key=null,string? Drive_folder_id=null,string? Drive_folder_name=null,string Storage_state="unconfigured",List<CheatGuys.Script.Core.StudioStorageFolder>? Folders=null,string? Cover_image_base64=null,long Cover_revision=0,List<CheatGuys.Script.Core.ProjectCharacterImage>? Character_images=null);
+internal sealed record RemoteStudioProject(string Id,string Name,string Provider,string? System_key=null,string? Drive_folder_id=null,string? Drive_folder_name=null,string Storage_state="unconfigured",List<CheatGuys.Script.Core.StudioStorageFolder>? Folders=null,string? Cover_image_base64=null,long Cover_revision=0,List<CheatGuys.Script.Core.ProjectCharacterImage>? Character_images=null,string? Effective_role=null);
 internal sealed record StorageChoice(string Key,string Path);
 internal sealed record StorageRequest(string Id,string Name,string Mode,string ParentId,string RootName,List<StorageChoice> Folders);
 internal sealed record StorageStep(string Path,string? Id,string Name,bool Exists);
@@ -26,7 +26,7 @@ internal sealed record StoragePreview(string PlanId,string ProjectId,string Proj
 internal sealed record StudioPermission(string Project_id,string User_sub,string Role,string Project_name,string Display_name,string Email);
 internal sealed record StudioEvent(string Actor_sub,string Action,string? Target_sub,long At);
 internal sealed record StudioDriveConnection(string Email,string Scope,long Connected_at);
-internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection);
+internal sealed record StudioDriveStatus(bool Configured,bool Connected,StudioDriveConnection? Connection,bool Retryable=false);
 internal sealed record StudioDriveAuthorization(string Url);
 internal sealed record StudioDriveFile(string Id,string Name,string MimeType,string? ModifiedTime,string? Version);
 internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? NextPageToken);
@@ -69,7 +69,10 @@ internal sealed partial class StudioAccount
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");throw new StudioSessionExpiredException();}
             string? reason=null;
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
+            if(CheatGuys.Script.Core.WorkflowMessages.IsWorkflow(reason))throw new WorkflowApiException((int)response.StatusCode,reason!);
             var detail=reason switch {
+                "character_archived"=>"La ficha está archivada en la producción. Tu borrador local está conservado.",
+                "character_revision_changed"=>"La ficha cambió en el estudio. El borrador local está conservado. Abre de nuevo la ficha y compara las versiones.",
                 "drive_reauthorization_required"=>"Google requiere renovar el acceso a Drive. En Drive del estudio, elige Revisar autorización en Google.",
                 "drive_not_connected"=>"Vincula primero la cuenta oficial desde Drive del estudio.",
                 "drive_not_configured"=>"La conexión de Drive todavía no está configurada en el servidor.",

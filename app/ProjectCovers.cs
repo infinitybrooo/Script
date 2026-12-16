@@ -11,7 +11,6 @@ internal sealed partial class StudioAccount
 }
 public partial class MainWindow
 {
- void ApplySharedPicture(Guid project,string id,string? image){foreach(var session in _sessions.Where(s=>s.Project.Identity?.ProjectId==project))foreach(var c in session.Project.Characters.Where(c=>c.Id==id))c.ReferenceImageBase64=image;}
  bool syncingCovers;DateTimeOffset nextCoverSync;
  internal async Task SyncProjectCovers(Guid? edited=null)
  {
@@ -19,9 +18,9 @@ public partial class MainWindow
   try{
    var account=_apiAccountOverride??_identityAccount;var remote=await account.Projects(CancellationToken.None);var changed=false;
    foreach(var r in remote){var id=Guid.Parse(r.Id);var p=Catalog.Read().FirstOrDefault(p=>p.ProjectId==id);if(p==null)continue;
-    foreach(var c in p.Characters){var v=p.CharacterImageVersions.GetValueOrDefault(c.Id);var remoteVersion=r.Character_images?.FirstOrDefault(i=>i.Character_id==c.Id)?.Version??0;
-     if(p.CharacterImagesPending.Contains(c.Id)||c.ReferenceImageBase64!=null&&v==0&&remoteVersion==0){if(v!=remoteVersion){_apiNotice="Imagen pendiente: otra sesión la cambió";continue;}var saved=await account.PutCharacterImage(id,c.Id,c.ReferenceImageBase64,v);if(Catalog.Project(id).Characters.FirstOrDefault(x=>x.Id==c.Id)?.ReferenceImageBase64==c.ReferenceImageBase64){Catalog.AcceptCharacterImage(id,c.Id,saved.Image,saved.Version);ApplySharedPicture(id,c.Id,saved.Image);changed=true;}}
-     else if(remoteVersion>v){var saved=await account.GetCharacterImage(id,c.Id);if(Catalog.Project(id).CharacterImagesPending.Contains(c.Id))continue;Catalog.AcceptCharacterImage(id,c.Id,saved.Image,saved.Version);ApplySharedPicture(id,c.Id,saved.Image);changed=true;}
+    foreach(var c in p.Characters.Where(c=>!p.CharacterRevisions.ContainsKey(c.Id))){var v=p.CharacterImageVersions.GetValueOrDefault(c.Id);var remoteVersion=r.Character_images?.FirstOrDefault(i=>i.Character_id==c.Id)?.Version??0;
+     if(p.CharacterImagesPending.Contains(c.Id)||c.ReferenceImageBase64!=null&&v==0&&remoteVersion==0){if(v!=remoteVersion){_apiNotice="Imagen pendiente: otra sesión la cambió";continue;}var saved=await account.PutCharacterImage(id,c.Id,c.ReferenceImageBase64,v);if(Catalog.Project(id).Characters.FirstOrDefault(x=>x.Id==c.Id)?.ReferenceImageBase64==c.ReferenceImageBase64){Catalog.AcceptCharacterImage(id,c.Id,saved.Image,saved.Version);changed=true;}}
+     else if(remoteVersion>v){var saved=await account.GetCharacterImage(id,c.Id);if(Catalog.Project(id).CharacterImagesPending.Contains(c.Id))continue;Catalog.AcceptCharacterImage(id,c.Id,saved.Image,saved.Version);changed=true;}
     }
 
     if(p.CoverPending||p.CoverImageBase64!=null&&p.CoverRevision==0&&r.Cover_revision==0){

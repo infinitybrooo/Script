@@ -24,7 +24,7 @@ public partial class MainWindow
     bool SaveProductionCopy(DocumentSession session,bool deferApi=false)
     {
         closingDrive.Add(session.Project.Id);try{
-            WaitForAutomaticDrive(session);
+            WaitForAutomaticDrive(session);if(session.Project.Identity?.ProjectId!=null&&File.Exists(session.Path+".api.json")&&!DriveState(session).Pending)return true;
             var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;
             if(!(deferApi&&settings?.Mode=="api")&&!EnsureLiveConfirmed(session))return false;
             if(settings==null)return true;
@@ -35,10 +35,10 @@ public partial class MainWindow
             var editable=Path.Combine(target.Path,stem+".cgs.json");
             if(!Path.GetFullPath(editable).Equals(Path.GetFullPath(session.Path),StringComparison.OrdinalIgnoreCase)){
                 if(File.Exists(editable))throw new IOException("Ya existe otra copia de destino. Abre el guion desde su carpeta de producción.");
-                ProjectStore.Save(editable,session.Project);foreach(var suffix in new[]{".api.json",".live.json",".pending",".conflict",".drive.json",".queue.json"})if(File.Exists(session.Path+suffix))File.Copy(session.Path+suffix,editable+suffix,false);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
+                ProjectStore.Save(editable,session.Project);foreach(var suffix in new[]{".api.json",".live.json",".pending",".conflict",".drive.json",".queue.json",".workflow.json"})if(File.Exists(session.Path+suffix))File.Copy(session.Path+suffix,editable+suffix,false);session.Lock?.Dispose();session.Path=editable;session.Lock=LockFor(editable);session.DiskHash=LinkedProject.Fingerprint(editable);
             }
             var word=Path.Combine(target.Path,stem+".docx");var temporary=word+".tmp";
-            var cast=session.Project.Characters.Concat(Catalog.Project(settings.ProjectId).Characters).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
+            var cast=PublicationCast(session.Project);
             try{ScriptExport.Docx(session.Project,cast,temporary);File.Move(temporary,word,true);}finally{if(File.Exists(temporary))File.Delete(temporary);}
             Catalog.Update(session.Project,session.Path);if(settings.Mode=="api"){
                 if(deferApi){PendingDriveQueue.Track(session.Path,session.Project,_profile?.Sub);Catalog.SetSyncState(settings.ProjectId,session.Project.Id,File.Exists(session.Path+".pending")?"En cola · guardado automático en Drive":DriveState(session).Label);}
@@ -55,7 +55,8 @@ public partial class MainWindow
         var cache=Path.Combine(Catalog.Root,"api-cache",settings.ProjectId.ToString());var files=settings.Destinations.Where(t=>Directory.Exists(t.Path)).SelectMany(t=>Directory.EnumerateFiles(t.Path,"*.cgs.json")).Concat(Directory.Exists(cache)?Directory.EnumerateFiles(cache,"*.cgs.json",SearchOption.AllDirectories):[]).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach(var file in files){
             if(project.Documents.Any(d=>d.Location==file)||project.Materials.Any(m=>m.Location==file))continue;
-            try{var doc=ProjectStore.Read(file);if(doc.Identity?.ProjectId!=settings.ProjectId||!doc.Scenes.SelectMany(s=>s.Blocks).Any(b=>!string.IsNullOrWhiteSpace(b.Text)))continue;
+            try{var doc=ProjectStore.Read(file);if(doc.Identity?.ProjectId!=settings.ProjectId)continue;
+                if(!File.Exists(file+".api.json")&&!doc.Scenes.SelectMany(s=>s.Blocks).Any(b=>!string.IsNullOrWhiteSpace(b.Text)))continue;
                 if(project.Documents.Any(d=>d.DocumentId==doc.Id)||project.Materials.Any(m=>m.Location==file))continue;
                 project.Documents.Add(new(){DocumentId=doc.Id,ProjectId=settings.ProjectId,Category=doc.Identity.Category,Season=doc.Identity.Season,Episode=doc.Identity.Episode,Title=doc.Title,Location=file,SourceFormat=".cgs.json",SyncState=settings.Mode=="api"?"Caché local · pendiente de consulta":"Carpeta de Drive",Revision=doc.Revision});changed=true;
             }catch(Exception ex)when(ex is IOException or JsonException){/* Incomplete synchronized files are not registered. */}
@@ -66,7 +67,7 @@ public partial class MainWindow
     void ExportProductionPairs(string receipt)
     {
         var settings=Production()??throw new IOException("Falta la configuración de producción");var project=Catalog.Project(settings.ProjectId);var count=0;
-        foreach(var entry in project.Documents){var doc=ProjectStore.Read(entry.Location);var cast=doc.Characters.Concat(project.Characters).GroupBy(c=>c.Id).Select(g=>g.First());ScriptExport.Docx(doc,cast,entry.Location[..^9]+".docx");count++;}
+        foreach(var entry in project.Documents){var doc=ProjectStore.Read(entry.Location);var cast=CharacterReferences.ForProduction(doc,project.Characters,project.ArchivedCharacters.Values);ScriptExport.Docx(doc,cast,entry.Location[..^9]+".docx");count++;}
         File.WriteAllText(receipt,$"Exported={count}");
     }
     void VerifyProductionCopies(string root)

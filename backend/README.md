@@ -46,3 +46,21 @@ No guardar tokens ni credenciales en este repositorio. Las configuraciones local
 La preparación privada del cliente de Drive utiliza `tools/prepare-drive-secrets.py` y produce `.wrangler/drive-secrets.local.json`, excluido de Git. No mostrar su contenido. Los nombres requeridos están declarados en Wrangler; los tipos se generan con `npm run types`. La clave AES debe conservarse: sustituirla sin migración impide descifrar la conexión guardada. `observability.redact_query_string=true` protege los códigos OAuth en URLs registradas.
 
 Google Drive API está habilitada únicamente en `infinity-brothers-script`. La cuenta oficial se añadió como tester, con autorización expresa. La app OAuth sigue en Prueba: sus tokens de renovación de Drive tienen la limitación de siete días descrita por Google. No anunciar acceso permanente de producción ni sincronización completa.
+
+## Numeración de temporadas
+
+El editor de Windows y el complemento comparten el servicio de [renumeración y recuperación](EPISODE_NUMBERING.md). El despliegue requiere la migración D1 0017 antes de habilitar el nuevo Worker.
+
+## Catálogo de personajes de una producción
+
+Las migraciones aditivas `0018_project_characters.sql` y `0019_project_character_archive.sql` crean perfiles, historial y estado de archivo por proyecto e ID de personaje. Se aplican antes de habilitar el Worker que usa las tablas.
+
+- `GET /v1/projects/{projectId}/catalog/characters` lista ID, nombres y revisión. `after` continúa con el cursor `next`. `id` devuelve una ficha completa. El listado acepta `status=active|archived|all` y `classification`.
+- `PUT /v1/projects/{projectId}/catalog/characters` recibe `{expectedRevision, profile}`. REST envía la ficha completa. El MCP `put_project_character` aplica los campos enviados y conserva claves existentes de `ProfileFields`. Un editor con acceso al proyecto puede crear con revisión 0 y actualizar con la revisión vigente. Las colisiones devuelven `409 character_revision_changed`.
+- Los bloques de una producción comparten el catálogo mediante `CharacterId`. El MCP reserva las fichas confirmadas de guiones nuevos en el catálogo y conserva los perfiles históricos dentro de los CGS ya publicados.
+- Al publicar una pareja nueva, el servidor proyecta fichas explícitas de `Characters` que todavía faltan. El catálogo existente conserva sus revisiones. El reparto preinstalado de CheatGuys!, las voces incidentales y los IDs generados por el importador no se trasladan automáticamente a otra producción.
+- `create_script` materializa en la reserva las fichas del mismo proyecto referenciadas por un diálogo o subjetivo que todavía no figuren en el editable. El CGS conserva SchemaVersion 5 y se puede abrir sin consultar el catálogo. Las revisiones completas mantienen sus fichas explícitas y sus bases de edición.
+- `recover_project_characters` ofrece recuperación de fichas antiguas desde un CGS publicado. Administración verifica previamente el conjunto de fuentes con `tools/Plan-ProjectCharacterRecovery.mjs` y revisa los resultados sin aplicar. La escritura acepta hasta 100 IDs confirmados del documento y se condiciona al hash publicado. Las fichas existentes quedan intactas.
+- `manage_project_characters` organiza el catálogo con `classify`, retira una ficha con `delete` y la vuelve a activar con `restore`. Requiere la revisión vigente y permisos de edición. El borrado es un archivo reversible con historial. Los episodios publicados conservan identidad, perfiles locales y diálogos. Una publicación o recuperación no puede reactivar una ficha archivada.
+- Desde MCP 1.13, `put_project_character.dossier` y `updateCharacter.dossier` en las operaciones de un guion editan los campos nativos en forma parcial. `get_script_schema` enumera las claves. `null` retira la versión editable de una sección. `notes` actúa sobre las notas del catálogo o del episodio según la herramienta.
+- Las pruebas de integración se ejecutan con `npm run test:integration`. Para este flujo se puede seleccionar el escenario `catalog` pasando la carpeta de evidencia y el escenario después de `--`.

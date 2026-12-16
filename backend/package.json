@@ -7,13 +7,15 @@
     "dev": "wrangler dev --local --port 8791",
     "types": "wrangler types",
     "check": "tsc --noEmit",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "tsx --test tests/*.test.ts tests/preview-client.test.mjs",
     "test:integration": "node tests/run-local-integrations.mjs",
     "db:local": "wrangler d1 migrations apply infinity-script-staging --local"
   },
   "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
     "fflate": "^0.8.3",
-    "jose": "^6.2.15"
+    "jose": "^6.2.15",
+    "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261103.1",

@@ -9,6 +9,18 @@ static class PendingDriveTests
   var a=New("A");var b=New("B");var c=New("C");var attempts=new List<string>();
   await new PendingDriveQueue().RunOne([a.Path,b.Path,c.Path],p=>p==b.Path,owner,(p,j)=>{attempts.Add(p);throw new HttpRequestException("offline");},now);
   check(PendingDriveQueue.Read(a.Path)?.Attempts==1&&File.Exists(a.Path+".pending"),"Closed queue persists a failed attempt and keeps the editable pending");
+  var diagnostic=SyncDiagnostics.Inspect(a.Path,false,StudioSync.Offline,null,"sensitive-cgs","sensitive-word",now.ToUnixTimeSeconds(),PendingDriveQueue.Read(a.Path));
+  check(diagnostic is {Device:DeviceSync.Saved,Studio:StudioSync.Offline,Drive:DriveSync.Pending,Word:true,Attempts:1,RetryAt:not null},"Offline draft retains a historical pair and retry time separately");
+  var report=diagnostic.Report(new Version(1,2,3),now,Guid.NewGuid());
+  check(!report.Contains("sensitive")&&!report.Contains(owner)&&!report.Contains(root)&&!report.Contains(a.Doc.Id.ToString())&&report.Contains("studio=Offline"),"Diagnostic contains only typed codes, version and anonymous operation data");
+  check(SyncDiagnostics.Collaboration(true,true,false,false,true)==StudioSync.Rejected&&SyncDiagnostics.Collaboration(true,true,false,true,true)==StudioSync.Conflict&&SyncDiagnostics.Collaboration(false,true,false,false,false)==StudioSync.Unknown,"Rejections, conflicts and closed rooms never count as live confirmations");
+  var dirty=SyncDiagnostics.Inspect(a.Path,true,StudioSync.Confirmed,null,"cgs",null,long.MaxValue,null);
+  check(dirty is {Device:DeviceSync.Unsaved,Studio:StudioSync.Waiting,Published:null,Word:false},"Unsaved edits and malformed timestamps cannot invent confirmation");
+  check(SyncDiagnostics.Catalog(null,false,null).Contains("por descargar")&&SyncDiagnostics.Catalog(0,false,new(){RemoteCharactersLoaded=true}).Contains("vacía · 0 fichas"),"Not downloaded differs from empty production");
+  var closed=New("closed");File.Delete(closed.Path+".pending");File.WriteAllText(closed.Path+".conflict","review");
+  check(SyncDiagnostics.Inspect(closed.Path,false,StudioSync.Unknown,null,"cgs","word",1,null).Drive==DriveSync.Conflict,"Conflict without pending marker wins over a historical pair");
+  File.Delete(closed.Path+".conflict");
+  check(SyncDiagnostics.Inspect(closed.Path,false,StudioSync.Confirmed,null,"cgs",null,1,null).Drive==DriveSync.Editable,"Studio confirmation and editable receipt do not imply Word publication");
   var restarted=new PendingDriveQueue();await restarted.RunOne([a.Path,b.Path,c.Path],p=>p==b.Path,owner,(p,j)=>{attempts.Add(p);Receipt(p);return Task.FromResult(true);},now.AddSeconds(1));
   check(attempts.SequenceEqual([a.Path,c.Path])&&!File.Exists(PendingDriveQueue.StatePath(c.Path))&&File.Exists(b.Path+".pending"),"Restarted queue skips the active chapter and backoff without starving another closed chapter");
   var called=false;await restarted.RunOne([a.Path],_=>false,"other-account",(p,j)=>{called=true;return Task.FromResult(true);},now.AddMinutes(1));

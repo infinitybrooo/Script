@@ -130,7 +130,24 @@ foreach(var outcome in new[]{"forbidden","invalid","conflict"}){
  var final=await session.TakeRemote(reviewLocal,session.Review(reviewLocal));Check(final.Scenes[0].Blocks[0].Text=="Shared proposal"&&!session.Pending&&!session.Conflict,"Taking reviewed shared state preserves source identity and clears only resolved pending edits: "+outcome);
 }
 var receiptRace=new DriveSaveState();receiptRace.Observe("sent",clock);receiptRace.MarkChanged(clock.AddSeconds(1));DriveCheckpointStore.Confirm(checkpointFile,replacement,receiptRace,"sent",cpReceipt);Check(receiptRace.Pending,"Persisting a Drive receipt cannot clear typing made during publication");
+var oversizedDoc=ProjectCodec.Clone(replacement);
+oversizedDoc.Scenes[0].Blocks=Enumerable.Range(0,6).Select(_=>new ScriptBlock{Kind=BlockKind.Note,Text=new string('x',900_000)}).ToList();
+var oversizedPath=Path.Combine(root,"oversized.cgs.json");
+ProjectStore.Save(oversizedPath,oversizedDoc);
+File.WriteAllText(oversizedPath+".pending","local");
+PendingDriveQueue.Track(oversizedPath,oversizedDoc,"author");
+var sends=0;
+var sizeClient=new StudioClient(new ResponseHandler(_=>{sends++;throw new Exception("Oversized file reached HTTP");})){Session=client.Session};
+await new PendingDriveQueue().RunOne([oversizedPath],_=>false,"author",async (path,job)=>{
+ await sizeClient.Publish(ProjectStore.Read(path),null);return true;
+},DateTimeOffset.UtcNow.AddMinutes(5));
+var persistedSize=PendingDriveQueue.Read(oversizedPath);
+Check(sends==0&&persistedSize?.Status.Contains("5",StringComparison.Ordinal)==true&&persistedSize.Status.Contains("CGS")&&File.Exists(oversizedPath+".pending")&&ProjectStore.Read(oversizedPath).Scenes[0].Blocks.Count==6,
+ "Oversized native publication survives reopening with its actionable queue error and never sends the files");
+await WorkflowTests.Run(root,Check);
 await PendingDriveTests.Run(root,Check);
+SyncInventoryTests.Run(root,Check);
+await SceneReviewTests.Run(Check);
 await SelectiveResolutionTests.Run(root,Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 

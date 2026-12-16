@@ -15,10 +15,13 @@ public partial class MainWindow
     }
     private void SaveCharacter(Character character,bool shared=true)
     {
-        if(_project.Identity!=null)
+        if(!CanWriteDocument())return;
+        if(_project.Identity?.ProjectId!=null)
         {
-            if(shared&&!_verificationMode&&_project.Identity.ProjectId is Guid id&&Catalog.Read().Any(p=>p.ProjectId==id))Catalog.SaveCharacter(id,character);
-            Mutate(()=>{_project.Characters.RemoveAll(c=>c.Id==character.Id);_project.Characters.Add(character);});SaveNow();return;
+            var edit=DossierEditor()??throw new IOException("El catálogo de producción no está disponible para edición.");
+            edit(character,true);
+            RenderAll();
+            return;
         }
         var next=_library.Where(c=>c.Id!=character.Id).Append(character).ToList();
         var validation=ProjectCodec.Clone(_project);validation.Characters.RemoveAll(c=>c.Id==character.Id);validation.Characters.Add(character);ProjectCodec.Decode(ProjectCodec.Encode(validation));
@@ -28,6 +31,6 @@ public partial class MainWindow
     }
     private Brush DialogueAccent(string? id)
     {
-        return Readability.CharacterAccent(_characters.FirstOrDefault(c=>c.Id==id)?.AccentColor);
+        return Readability.CharacterAccent(CharacterFor(id)?.AccentColor);
     }
 }

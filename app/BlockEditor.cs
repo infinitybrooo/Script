@@ -13,6 +13,7 @@ public partial class MainWindow
     private void RenderBlocks()
     {
         BlocksHost.Children.Clear();_blockCards.Clear();_blockInputs.Clear();
+        var cast=_characters;
         foreach(var b in ActiveScene.Blocks)
         {
             var stack=new StackPanel();
@@ -20,7 +21,7 @@ public partial class MainWindow
             _blockCards[b.Id]=card;BlocksHost.Children.Add(card);
             var row=new DockPanel {Margin=new Thickness(0,0,0,6)};
             var tools=new Button {Content="···",Style=(Style)FindResource("QuietButton"),Padding=new Thickness(7,0,7,0),MinHeight=24,ToolTip="Mover o eliminar este bloque",FontSize=13};DockPanel.SetDock(tools,Dock.Right);row.Children.Add(tools);
-            var label=BlockPresentation.Resource(b.Kind)||b.Kind==BlockKind.Imported?BlockPresentation.Label(b,_characters):Kinds.First(k=>k.Key==b.Kind).Value.ToUpperInvariant();
+            var label=BlockPresentation.Resource(b.Kind)||b.Kind==BlockKind.Imported?BlockPresentation.Label(b,cast):Kinds.First(k=>k.Key==b.Kind).Value.ToUpperInvariant();
             if(BlockPresentation.Resource(b.Kind)){card.Background=ExteriorUi.Brush("#211D2B");card.BorderThickness=new Thickness(3,1,1,1);}
             row.Children.Add(new TextBlock {Text=label,FontSize=10,Foreground=(Brush)FindResource("Accent"),VerticalAlignment=VerticalAlignment.Center});stack.Children.Add(row);
             void Menu(object sender,RoutedEventArgs e){SelectBlock(b.Id);PopupMenu(sender,[("Subir bloque",()=>MoveBlock(b.Id,-1)),("Bajar bloque",()=>MoveBlock(b.Id,1)),("Eliminar bloque",()=>RemoveBlock(b.Id))]);}
@@ -29,8 +30,7 @@ public partial class MainWindow
             var context=new ContextMenu();foreach(var entry in new (string Label,Action Run)[]{("Subir bloque",()=>MoveBlock(b.Id,-1)),("Bajar bloque",()=>MoveBlock(b.Id,1)),("Eliminar bloque",()=>RemoveBlock(b.Id))}){var item=new MenuItem {Header=entry.Label};item.Click+=(_,_)=>{SelectBlock(b.Id);entry.Run();};context.Items.Add(item);}card.ContextMenu=context;
             if(b.Kind==BlockKind.Dialogue)
             {
-                var mode=ScriptText.ModeLabel(b.Mode);
-                stack.Children.Add(new TextBlock {Text=b.SpeakerCue??CharacterNameFor(b.CharacterId)+(mode.Length>0?" ("+mode+")":""),Foreground=DialogueAccent(b.CharacterId),FontWeight=FontWeights.SemiBold,Margin=new Thickness(56,4,0,4),FontSize=14});
+                stack.Children.Add(new TextBlock {Text=DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),Foreground=DialogueAccent(b.CharacterId),FontWeight=FontWeights.SemiBold,Margin=new Thickness(56,4,0,4),FontSize=14});
                 var parenthetical=BlockInput(b,"parenthetical",b.Parenthetical,v=>b.Parenthetical=v);
                 parenthetical.ToolTip="Acotación de interpretación · opcional";parenthetical.MinHeight=30;parenthetical.FontSize=14;parenthetical.Foreground=(Brush)FindResource("Muted");parenthetical.Margin=new Thickness(40,0,28,2);stack.Children.Add(parenthetical);
             }
@@ -56,9 +56,9 @@ public partial class MainWindow
     {
         var box=new TextBox {Text=text,Tag=new BlockField(block.Id,field),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalContentAlignment=VerticalAlignment.Top,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(3,6,3,6),FontSize=16,IsUndoEnabled=false,MinHeight=38,Margin=new Thickness(0)};
         System.Windows.Automation.AutomationProperties.SetName(box,Kinds.First(k=>k.Key==block.Kind).Value+" · "+(field=="text"?"Texto":field=="cue"?"Indicación":"Acotación"));
-        _blockInputs[(block.Id,field)]=box;
+        _blockInputs[(block.Id,field)]=box;box.IsReadOnly=!CanWriteDocument();
         box.GotKeyboardFocus+=(_,_)=>SelectBlock(block.Id);
-        box.TextChanged+=(_,_)=>{if(_rendering)return;SelectBlock(block.Id);Capture(block.Id+field);block.SourceLines=null;update(box.Text);Changed();};
+        box.TextChanged+=(_,_)=>{if(_rendering||!CanWriteDocument())return;SelectBlock(block.Id);Capture(block.Id+field);block.SourceLines=null;update(box.Text);Changed();};
         return box;
     }
     private void SyncBlockBorders()

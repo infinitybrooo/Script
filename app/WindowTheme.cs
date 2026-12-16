@@ -11,7 +11,7 @@ static class WindowTheme
     {
         window.SetResourceReference(Window.BackgroundProperty,"AppBackground");
         window.SetResourceReference(Window.ForegroundProperty,"Ink");
-        window.FontFamily=new System.Windows.Media.FontFamily("Segoe UI");
+        window.FontFamily=StudioAppearance.Font;
         window.FontSize=14;
         if(App.CheckMode)window.ShowActivated=false;
         var decoder=System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri("pack://application:,,,/Assets/infinity-script.ico"),System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);

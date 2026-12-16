@@ -1,3 +1,7 @@
+import {productionDelivery} from './production-delivery';
+import {productionBoard} from './production-board';
+import {productionWorkflow} from './workflow';
+import {serveCharacterCatalog} from './project-characters';
 import {projectCover} from './project-covers';
 import {limitAuthentication} from './auth-throttle';
 import {issueSession} from "./session";
@@ -5,7 +9,7 @@ import {mobileAuth,mobileCallback} from "./mobile-auth";
 import {documentSync} from "./document-sync";
 import {profile,nativeScript} from './profiles';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
-import { ApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
+import { ApiError, asApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
 import {administration,auditStatement,now,response,type User} from "./administration";
 import {driveAdministration,driveCallback} from "./drive";
 import {projectStorage} from "./project-storage";
@@ -66,15 +70,30 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         return await issueSession(payload,env);
       }
       const user=await userFor(request,env);
+      const numbering=/^\/v1\/projects\/([a-f0-9-]{36})\/episode-numbering\/([a-z_]+)$/.exec(path);
+      if(numbering){
+        if(request.method!=='POST')throw new ApiError(405,'method_not_allowed');
+        const args=await jsonBody(request,220000),projectId=numbering[1]!;
+        const result=await env.MCP_GATEWAYS.getByName('numbering:'+projectId).episodeNumbering(await hash(request.headers.get('Authorization')!.slice(7)),numbering[2]!,{...args,projectId});
+        return response(JSON.parse(result));
+      }
       const windowsUpdate=await windowsReleases(request,env,user,path);if(windowsUpdate)return windowsUpdate;
       const update=await androidReleases(request,env,user,path,googleFetch,env.SCRIPT_UPDATES?new R2ApkStore(env.SCRIPT_UPDATES):undefined);if(update)return update;
       const lab=/^\/v1\/collaboration\/lab\/([a-f0-9-]{36})$/.exec(path);
       if(lab){if(user.role!=='administrator')throw new ApiError(403,'administrator_required');if(request.method!=='GET')throw new ApiError(405,'method_not_allowed');const headers=new Headers({Upgrade:request.headers.get('Upgrade')??'', 'x-lab-member':JSON.stringify({sub:user.sub,name:user.display_name,sessionHash:await hash(request.headers.get('Authorization')!.slice(7))})});return await env.COLLAB_LAB.getByName(lab[1]!).fetch(new Request('https://lab/socket',{headers}));}
       if(request.method==="GET"&&path==="/v1/me")return response({...await profile(user,env),foundersReady:await readiness(env)});
+      const board=await productionBoard(request,env,user,path);if(board)return board;
+      const delivery=await productionDelivery(request,env,user,path,googleFetch);if(delivery)return delivery;
+      const workflow=await productionWorkflow(request,env,user,path);if(workflow)return workflow;
       const native=await nativeScript(request,env,user,path);if(native)return native;
       if(request.method==="POST"&&path==="/v1/logout"){
         await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(request.headers.get("Authorization")!.slice(7))).run();return response({signedOut:true});
       }
+      const characters=await serveCharacterCatalog(request,env,user,path,(project,document,digest)=>{
+        const sourcePath='/v1/projects/'+project+'/documents/'+document+'/cgs',source=new URL(sourcePath,request.url);
+        source.searchParams.set('hash',digest);
+        return documentSync(new Request(source,{headers:request.headers}),env,user,sourcePath,googleFetch);
+      });if(characters)return characters;
       const cover=await projectCover(request,env,user,path);if(cover)return cover;
       const synced=await documentSync(request,env,user,path,googleFetch);if(synced)return synced;
       const storage=await projectStorage(request,env,user,path,googleFetch);if(storage)return storage;
@@ -94,6 +113,7 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
       }
       throw new ApiError(404,"not_found");
     } catch(error) {
+      error=asApiError(error)??error;
       // Never log request bodies, identity tokens or opaque sessions.
       if(error instanceof ApiError){const result=response({error:error.code},error.status);if(error.status===429)result.headers.set("Retry-After","60");return result;}
       console.error("sync_failure",error instanceof Error?{name:error.name,frames:error.stack?.split("\n").slice(1,5)}:{type:typeof error});return response({error:"operation_failed"},500);
