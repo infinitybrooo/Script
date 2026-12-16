@@ -74,6 +74,7 @@ export function scriptLines(p:Script){
     case 'Screen':case 'ObjectText':if(b.VisualHeader!=='')add('ScreenHeader',b.VisualHeader??((b.Kind==='Screen'?'INSERTO DE PANTALLA — ':'INSERTO DE OBJETO — ')+(b.Cue?.trim()?b.Cue:'[SOPORTE POR DEFINIR]')));if(b.VisualLabel!=='')add('VisibleLabel',b.VisualLabel??'TEXTO VISIBLE:');add('VisibleText',b.Text);if(b.VisualEnd!=='')add('ScreenEnd',b.VisualEnd??'FIN DEL INSERTO');break;
     case 'Transition':add('Transition',b.Text);break;
     case 'SequenceStart':add('ScreenHeader',b.Text);break;
+    case 'SecondaryHeading':case 'Intercut':case 'Montage':case 'Flashback':case 'ReturnToPresent':case 'InsertShot':add('ScreenHeader',b.Text);break;
     case 'SequenceEnd':add('ScreenEnd',b.Text);break;
     case 'Sound':add('Action','SONIDO: '+b.Text);break;
     case 'Imported':add(b.ExportStyle??'Action',b.Text);break;

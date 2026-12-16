@@ -69,6 +69,14 @@ Al editar un bloque, el servidor actualiza las líneas de origen compatibles o v
 
 Consulta [la referencia del conector](references/conector.md) para recuperación y conflictos. Para la estructura mínima lee [ejemplo.cgs.json](references/ejemplo.cgs.json); sus textos e IDs son ficticios.
 
+## Etapas y entrega de producción
+
+`read_script` devuelve `workflow` con etapa, versión y capacidades. Para capítulos incorporados, transmite su `workflow.version` como `expectedWorkflowVersion` en edición de bloques/encabezados, importación, comentarios y `save_script`. La versión de bloque y el fingerprint no sustituyen esa versión de etapa. Ante `workflow_changed`, `workflow_protocol_required` o permiso denegado, relee y revisa; no cambies la etapa ni reasignes usuarios para conseguir editar. Solo administración decide etapas en el panel Producción.
+
+En Final, solo administración edita/comenta. El backend publica Word, PDF y Markdown con perfil limpio y devuelve `delivery` ligado a hash, revisión y versión de etapa. Conserva notas e IDs en el editable interno. `deliveryPending` o `delivery_not_current` significa que la entrega anterior no es la vigente. No anuncies una entrega oficial basándote solo en un Word existente ni borres palabras del diálogo para limpiar un documento.
+
+Si el catálogo del complemento no expone `expectedWorkflowVersion`, actualiza sus herramientas/conexión; no omitas el dato ni uses un JSON o una ruta alternativa para eludir el control. Los clientes antiguos conservan lectura y copias locales.
+
 ## Drive y entrega
 
 El Drive oficial de producción es `infinitybrooothers@gmail.com`; no uses una cuenta personal ni una carpeta local sincronizada como sustituto. CheatGuys tiene ProjectId `c4ea7001-11f1-4111-8111-000000000001`; descubre y verifica el proyecto antes de actuar, especialmente para otra producción.

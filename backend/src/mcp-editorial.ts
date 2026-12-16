@@ -45,7 +45,10 @@ export function scan(doc:Script,mode:string,query:string,person:string,skip:numb
  const hits=[];let count=0;
  for(const [index,scene] of doc.Scenes.entries()){
   for(const [i,b] of scene.Blocks.entries()){
-   const unresolved=b.Kind==='Imported'||possibleDialogue(b)||b.Kind==='Dialogue'&&known.resolveSpeaker(b).source==='missing';
+   const source=b.SourceLines;
+   const knownImportedRole=Array.isArray(source)&&source.length===1&&source[0].Text===b.Text&&
+    ['Scene','Transition','ScreenHeader','VisibleLabel','VisibleText','ScreenEnd'].includes(source[0].Style);
+   const unresolved=(b.Kind==='Imported'&&!knownImportedRole)||possibleDialogue(b)||b.Kind==='Dialogue'&&known.resolveSpeaker(b).source==='missing';
    const text=String(b.Text??'');
    const match=mode==='review_ambiguities'?unresolved:mode==='character_continuity'?b.CharacterId===person:(!person||b.CharacterId===person)&&fold(text).includes(fold(query));
    if(!match||count++<skip)continue;

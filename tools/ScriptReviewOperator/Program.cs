@@ -1,0 +1,3 @@
+using CheatGuys.Script;
+if(args.Length is <2 or >3||args[0] is not ("audit" or "apply" or "resume-publication")||args[0]=="resume-publication"&&args.Length!=3)throw new ArgumentException("audit <folder> | apply <folder> [documentId] | resume-publication <folder> <documentId>");
+try{if(args[0]=="audit")await ScriptReviewOperations.Audit(args[1]);else if(args[0]=="resume-publication")await ScriptReviewOperations.ResumePublication(args[1],args[2]);else await ScriptReviewOperations.Apply(args[1],args.Length==3?args[2]:null);}catch(Exception ex){Console.Error.WriteLine(ex.Message);Environment.ExitCode=1;}

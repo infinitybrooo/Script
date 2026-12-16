@@ -1,0 +1,27 @@
+
+# Índice de ingeniería Infinity Script
+.tools/
+.wrangler/
+node_modules/
+bin/
+obj/
+downloads/
+backups/
+artifacts/
+outputs/
+sources/
+design/diagnostics/
+*.cgs.json
+*.cgs.json.bak
+*.docx
+*.apk
+*.exe
+*.pfx
+*.p12
+*.keystore
+*.dpapi
+*.protected
+.env*
+.dev.vars*
+client_secret*.json
+credentials*.json

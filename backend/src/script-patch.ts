@@ -46,7 +46,9 @@ export function requirePatchBase(args:Record<string,unknown>,hash:string,fingerp
 
 const defaultStyles:Record<string,string>={
  Dialogue:'Dialogue', Hud:'VisibleText', Subjective:'Action', Screen:'VisibleText', ObjectText:'VisibleText',
- Transition:'Transition', SequenceStart:'ScreenHeader', SequenceEnd:'ScreenEnd'
+ Transition:'Transition', SequenceStart:'ScreenHeader', SequenceEnd:'ScreenEnd',
+ SecondaryHeading:'ScreenHeader', Intercut:'ScreenHeader', Montage:'ScreenHeader',
+ Flashback:'ScreenHeader', ReturnToPresent:'ScreenHeader', InsertShot:'ScreenHeader'
 };
 export function semanticIssues(b:any,chars:{has(id:unknown):boolean}){
  const issues:string[]=[];

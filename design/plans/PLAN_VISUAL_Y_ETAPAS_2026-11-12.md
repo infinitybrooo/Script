@@ -154,3 +154,32 @@ No prometer fechas sin medir esfuerzo. Reducir riesgo entregando política, serv
 
 ## 12. Qué queda pendiente
 Todo el sistema de etapas de este documento está **planificado**, no implementado. Hoy existen guardado, colaboración, historial, roles base, exportadores e interfaz de comparación; no existe una autorización editorial por estas cuatro etapas. La planificación no cambia las etapas de ningún episodio ni su acceso actual.
+
+
+## 13. Avance del 14/11/2026
+
+P1 y P2 están implementadas en fuente y verificadas en ensayo local. Sustituyen el estado «planificado» de esas dos fases indicado en las secciones históricas anteriores. No están desplegadas ni activadas para los capítulos del estudio. El detalle del contrato, migración explícita, políticas, outbox, barreras de publicación y pruebas está en [PRODUCCION_P1_P2_2026-11-14.md](../PRODUCCION_P1_P2_2026-11-14.md). P3–P6 siguen pendientes. La interfaz nativa y el inicio mejorado ya se entregaron por OTA en Windows 1.6.2 / Android 0.4.1.
+
+## 14. P3/P4 · 15/11/2026
+
+Interfaces Windows/Android y recuperación implementadas, con backend desplegado y migración 0015 aplicada. 89 parejas Drive verificadas sin cambios. Incorporación masiva a Borrador autorizada pero pendiente de sesión administrativa, igual que el anuncio OTA de Windows 1.7.0 / Android 0.5.0. El usuario no puede entrar ahora. Ver [informe P3/P4](../PRODUCCION_P3_P4_2026-11-15.md). P5 y piloto físico P6 siguen pendientes.
+
+## 15. P5 y avance P6 · 16/11/2026
+
+Las secciones históricas anteriores quedan superadas por el estado actual: 90 capítulos Borrador, P5 implementada y desplegada, piloto técnico real y OTA Windows1.8.0/Android0.6.0(28) verificados. P6 sigue parcial por dispositivos/cuentas físicos y copia antigua del esquema ChatGPT. Ver [informe y manual actual](../PRODUCCION_P5_P6_2026-11-16.md).
+
+## 16. Piloto físico P6 · 17/11/2026
+
+Windows 1.9.2 y el POCO X7 con Android 16 e Infinity Script 0.7.0 (29) mostraron la foto del perfil y el rol de administrador en «Mi cuenta». En el POCO se comprobó el regreso a la aplicación ya abierta y la navegación desde Inicio hasta la cuenta. Ambas instalaciones usaron la misma identidad.
+
+La copia de desarrollo en `D:\InfinityScript` compiló para Windows y Android. Pasaron 152 comprobaciones de Core, 131 del cliente, 126 del backend, 67 escenarios de integración local y 29 comprobaciones de interfaz de Windows. Entre ellas se verificó que cerrar la última pestaña conserva las ediciones y devuelve al inicio. El empaquetador produjo el instalador de Windows desde la nueva raíz.
+
+El servidor MCP 1.7.0 anuncia 18 herramientas. El esquema de ChatGPT examinado todavía omite `expectedWorkflowVersion` al editar encabezados. Quedan pendientes la prueba desde otra cuenta de ChatGPT, el recorrido simultáneo con editor y lector, las pruebas físicas en Moto G75 y Tab S6 Lite y la recuperación tras editar sin conexión y cambiar de etapa. El usuario aplazó las pruebas con otras cuentas y dispositivos.
+
+### Segunda cuenta en el POCO X7
+
+Windows confirmó la sesión administradora. En el POCO, «Infinity Brothers» entró como editor. Al principio Inicio indicaba que no tenía producciones asignadas. Administración le concedió acceso de editor a «Verificación colaborativa · técnica» y comprobó la asignación mediante una segunda lectura. El titular pidió conservar ese acceso después de la prueba.
+
+El POCO abrió «VERIFICACIÓN COLABORATIVA · NO CANON» con «Borrador · Puedes editar». En «Cambios y comentarios» mostró «Conectado al estudio». La cuenta administradora leyó el mismo capítulo por su identificador y confirmó la etapa Borrador, versión 3.
+
+Desde el teléfono, el editor añadió «POCO X6 editor» a un cambio existente. La lectura administrativa por MCP confirmó una entrada nueva de tipo comentario, firmada por «Infinity Brothers» y vinculada a ese cambio. Coincidieron las escenas y el SHA‑256 del guion antes y después. Drive confirmó el guardado. Siguen pendientes el rol de lector, los otros dos dispositivos, la recuperación sin conexión con cambio de etapa y la prueba del complemento desde una segunda cuenta de ChatGPT.

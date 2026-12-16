@@ -1,6 +1,8 @@
 # Infinity Script — continuidad técnica y plan de próximas etapas
 
-Actualizado: **12 de noviembre de 2026**, America/Mexico_City.
+Actualizado: **14 de noviembre de 2026**, America/Mexico_City.
+
+**Estado vigente:** P1 y P2 están implementadas y verificadas en fuente/ensayo local; todavía no desplegadas. Leer la sección 25 y `design/PRODUCCION_P1_P2_2026-11-14.md`. Las secciones previas conservan el contexto histórico de cada entrega.
 Este documento permite continuar en otro chat sin depender del historial de conversación. Distingue lo implementado, lo verificado y lo pendiente. No contiene credenciales ni concede nuevas autorizaciones.
 
 ## 1. Leer primero y retomar con seguridad
@@ -398,3 +400,91 @@ La auditoría, comprobaciones y el mapa de integración se documentan en `design
 
 Se preservó el logo original y se verificaron filtros, O.S., ficha breve, comparación, fusión/deshacer y el recorrido de solicitud/decisión de muestra. La simulación de teclado no es una prueba física de IME. No se cambiaron WPF/MAUI, Core/Client, backend, permisos ni guiones; no se publicó una versión remota ni paquetes. V1 tiene ahora una entrega visual revisable; V2 y P1–P6 no se consideran implementadas por este prototipo.
 
+## 20. Renovación nativa local · 13/11/2026
+
+Se trasladó el trabajo visual a WPF y MAUI: botones con jerarquía y estados, iconos coherentes, navegación con selección visible, resumen de biblioteca, tarjetas de producción, cabeceras más compactas, filas de episodios y acabado de fichas/cuenta. Android incorpora botones, tarjetas, cabeceras y navegación adaptada al ancho.
+
+El editor conserva sus columnas y distribución; se renovaron superficies y controles. Las mediciones antes/después coinciden: escenas 224 px, barra lateral 72 px, hoja máxima 840 px y herramientas 135 px a 1440 × 920.
+
+La comparación nativa se reconstruye desde dbb3a25 con los mismos fixtures aislados. El procedimiento está en design/ui-native-refresh-2026-11/README.md y el generador del paquete remoto es package-review.py. No se cambiaron Core/Client, backend, permisos, guiones ni canales de distribución. Las etapas de producción y sus controles de servidor siguen pendientes.
+
+## 21. Aplicación instalada y entrada animada · 13/11/2026
+
+Se generaron Windows 1.6.0 y Android 0.4.0 (25), incorporando el rediseño y una entrada nativa animada con el logo original. La composición tiene luz radial, aparición/acercamiento suave, título en secuencia y una salida hacia el contenido listo; respeta movimiento reducido y libera sus animaciones al retirarse.
+
+Windows se instaló sobre la versión local 1.4.7.0, se comprobó el binario y se abrió la app instalada. La huella del catálogo se mantuvo durante la instalación. Se conservó el instalador previo. Android se compiló con la firma original y se comprobó su paquete/código/arquitecturas; el arranque se grabó en QA y se repitió con animaciones de sistema desactivadas.
+
+Verificación detallada: design/INTERFAZ_INICIO_1.6.0_0.4.0.md. No se publicaron los paquetes en GitHub/R2/OTA ni se cambiaron backend, permisos o guiones existentes. Las etapas funcionales de producción siguen pendientes.
+
+## 22. Publicación OTA estable · 13/11/2026
+
+Por instrucción del usuario, se publicaron los mismos paquetes de la entrega anterior en R2 privado y en los catálogos estables, usando la API administradora normal. Windows 1.6.0 / código 1006000: f2574a2f-9d50-4875-80a9-bbb613efe848. Android 0.4.0 / código 25: 0f37a6f8-92e6-4a34-af46-6f45d0aaa25a.
+
+Ambas descargas completas autenticadas coinciden en tamaño y SHA-256 con los archivos entregados. Windows verifica el manifiesto firmado con la clave original; Android conserva el certificado original y ARM64/x86_64. Los endpoints nuevos devuelven 401 sin sesión. Se conservaron los registros y paquetes anteriores; no hubo despliegue de backend, cambios de permisos ni publicación de archivos nuevos en GitHub.
+
+Recibos sin credenciales en outputs/infinity-script-ota-1.6.0-0.4.0 del chat. El canal OTA ya está actualizado; los enlaces base de GitHub siguen en 1.5.0 / 0.3.0 y permiten actualizar posteriormente desde la aplicación.
+
+
+## 23. Fichas de personajes y entrada revisada · 13/11/2026
+
+La ficha mínima por personaje del capítulo ocultaba la referencia completa del catálogo. CharacterReferences recupera los datos por ID exacto, conservando overrides y apariencia locales sin modificar el documento al consultar. Android materializa los cambios solo al editar, dentro de Changed/deshacer. El selector WPF utiliza SelectedValuePath=Id. T1 mantiene su regla vocal específica; temporadas posteriores muestran el criterio general.
+
+Windows 1.6.2 / 1006002 y Android 0.4.1 / 26 están publicados y descargados íntegramente por OTA. Release Windows 6efb9809-ea02-45d5-9eeb-cc16c3f5c5e0; Android e6c75eb2-7899-4b4e-9e55-154451276080. Windows 1.6.1 se revocó mediante API al detectar un recorte que ocultaba el logo; 1.6.2 verifica también el recorte visible. Conservadas las firmas originales.
+
+Verificación: 136 Core, 7 sobre capítulo real, 12 de entrada WPF y 6 Android QA; arranque de APK Release y movimiento reducido en emulador. La instancia local Windows 1.6.0 del usuario permanece abierta; actualiza por OTA cuando guarde. No hubo despliegue de backend ni cambios de canon o permisos. Reporte: design/PERSONAJES_INICIO_1.6.2_0.4.1.md. Entrega del chat: outputs/infinity-script-1.6.2 y ZIP de capturas/animación. Fuentes sin commit, respaldadas en work.
+
+## 24. Instalación local recuperada · 13/11/2026
+
+El usuario informó que Windows no le permitía instalar la actualización. El paquete 1.6.2 estaba íntegro en la caché y la solicitud de las 22:47 existía sin result.json; no había procesos del editor ni del actualizador al revisar. No se aisló la causa original y no se modificó código del actualizador.
+
+Se respaldaron Library y ProductionCache antes de ejecutar el mismo actualizador almacenado con la solicitud original. Completó normalmente la instalación y reinició la aplicación: result.json PASS 1.6.2 y FileVersion 1.6.2.0 en el ejecutable instalado. Se verificó la biblioteca utilizable mediante la UI. Los 88 archivos .cgs.json conservaron exactamente sus hashes; el único cambio del catálogo fue /0/Documents/85/SyncState por la sincronización normal al abrir. La aplicación queda abierta. Recibo en outputs/infinity-script-1.6.2/instalacion-windows-reparada.json del chat; respaldo en work/windows-update-repair-2026-11-13. No hubo publicación ni cambios de versiones adicionales.
+
+## 25. P1 y P2 implementadas en ensayo local · 14/11/2026
+
+Política independiente de Status en Core y backend: Borrador/Revisión mantienen roles; Preliminar reserva edición para administración/asignados y permite comentarios a lectores autorizados; Final deja solo a administración editar/comentar. Solo administración cambia etapas y asignaciones. Solicitudes desde Final, cancelación por autor, aprobación/rechazo con historial, idempotencia y control de revisión/hash/versiones.
+
+ScriptRoom SQLite es autoridad; D1 recibe proyecciones mediante outbox durable y secuencia monotónica. Fallo de proyección devuelve pending sin abrir permisos. Guardado REST, WebSocket y MCP comprueban etapa/protocolo; publicación usa permiso temporal y una barrera D1 que vuelve a validar versión/hash/expiración/cuenta/sesión/proyecto dentro del commit. Se prueban subidas y transiciones concurrentes, sockets abiertos, imports/encabezados y atajos de guardado. Final no publica archivos oficiales hasta P5 (final_delivery_profile_pending); los cambios administrativos permanecen compartidos y conservados.
+
+Migración aditiva 0015_production_workflow.sql NO aplicada remotamente: no incorpora existentes ni interpreta palabras de Status. Activación futura de nuevas creaciones por proyecto está apagada por defecto y no desprotege capítulos al desactivarla. Las nuevas creaciones nativas/MCP activadas comienzan en Borrador; una subida inicial incompleta conserva un editable registrado recuperable. No activar el piloto antes de clientes y perfil Final.
+
+Validación: TypeScript, 115 tests backend, 152 Core, 114 Client y 55 escenarios workerd (7 Drive, 29 MCP, 19 workflow), build Windows Release y Worker dry-run. Todo local con identidades técnicas y Google/Drive simulado. Sin despliegue de Worker, migración real, cambios en guiones/permisos del estudio, OTA ni nueva instalación. P3/P4 interfaces y offline, P5 exportación limpia y P6 piloto/compatibilidad/despliegue siguen pendientes. Reporte de contrato, recuperación y operación: design/PRODUCCION_P1_P2_2026-11-14.md. Entrega en outputs/infinity-script-p1-p2-2026-11-14 del chat. Fuentes sin commit y con checkpoint recuperable; conservar los cambios anteriores de interfaz.
+
+## 26. P3/P4 implementadas y backend desplegado · 15/11/2026
+
+Windows: tablero adaptable, bandeja, detalle de etapa/permisos, solicitudes y decisiones administrativas. Android: lista/detalle en tablet, navegación de teléfono, motivo con teclado y actualización del tablero al decidir. Editor conserva disposición e incorpora indicador de etapa/acceso y bloqueos efectivos. Caché por cuenta/proyecto/documento; propuesta con versión de etapa y propietario persistidos, sin adopción automática de una base nueva al reconectar. Sala administrada vacía se inicia desde la revisión oficial, conservando la propuesta local. Ver design/PRODUCCION_P3_P4_2026-11-15.md.
+
+Backend activo d90f05bf-c973-4c3e-9e86-d73cee3d3550. D1 respaldado en work/workflow-p3-p4/d1-before-workflow.sql del chat (no distribuir: contiene datos privados). Ocho objetos 0011/0013 ya existentes comparados íntegramente y ledger reconciliado; 0015 aplicada. Tres namespaces DO conservados. 89 parejas api_documents conservan exactamente hash/cgs_id/word_id; reservas sin publicar=0, workflow_documents=0, rollouts activados=0. No se incorporó ningún capítulo todavía.
+
+Usuario autorizó explícitamente TODOS los capítulos como Borrador. La sesión administrativa nativa venció; confirmó «No puedo entrar ahora». NO volver a pedir autorización del lote; recuperar acceso cuando pueda. Operador tools/WorkflowOperator inventory/draft usa API administrativa normal, bases actuales, UUID y recibos; nunca D1 directo para etapas. Antes de incorporar verificar que las herramientas de Chat/Work incluyan expectedWorkflowVersion: servidor ya ofrece el esquema nuevo, pero el catálogo cargado en esta conversación era anterior.
+
+Windows 1.7.0 y Android 0.5.0(27) preparados y firmados para OTA; objetos por hash en R2 privado, sin anunciar nuevos catálogos. OTA estable sigue 1.6.2/0.4.1. Windows 1.7.0 instalado normalmente (exit0, FileVersion1.7.0.0), con respaldo y 185 archivos CGS/Word locales de hash idéntico; verificación desde carpeta instalada PASS 6. Nueva APK instalada SOLO en emulador. Entrega en outputs/infinity-script-p3-p4 del chat, con manifiestos finales y ZIP de capturas. Reanudar publicación autenticada, descarga/verificación OTA y después lote Borrador. Mantener rollouts de futuras creaciones apagados hasta piloto. P5 Final limpio y P6 físico siguen pendientes.
+
+Pruebas: backend115, Core152, Client128, runtime57 (7 Drive/29 MCP/21 workflow), UI Windows6, Android emulado teléfono/tablet/teclado/rotación/aprobación táctil/Release. Fuentes sin commit y con checkpoint; conservar los cambios previos de UI/P1/P2.
+
+## 27. OTA P3/P4 publicadas y cierre de sesión · 15/11/2026
+
+Autor recuperó sesión administrativa y pidió «solo sube los ota y a dormir». Se publicaron por los operadores autenticados normales: Windows1.7.0 release fe0953c1-42a0-4b87-bb41-f22a567677fd; Android0.5.0(27) release fbb5262f-602f-4d7d-90f3-d0b2b822913e. Descargas autenticadas completas PASS: Windows75021156 bytes SHA256 5fc0144b023117d4f73d8ef5ebeccba2536e524ba7795be260deb1c4e50fec6f; Android65107804 bytes SHA256 6b0c41cad7b2e64a6678a98ddccad0412fdd057d74c6a725145544ac47070ecf. Firma Windows verificada por WindowsUpdatePolicy; certificado Android original comprobado en APK descargada. Recibos en outputs/infinity-script-p3-p4 del chat.
+
+NO ejecutar el lote Borrador en este cierre: última instrucción lo aplaza. Continúan pendientes ese lote, renovación de esquema MCP antes de incorporar, P5 y piloto P6. Clip Studio fue identificado por el autor como una prueba de interfaz; no requería rescatar un dibujo. Cierre con informe Markdown local y copia verificada en Drive del estudio, seguido de apagado120seg únicamente tras las comprobaciones finales. Consultar recibo del informe para el resultado real del cierre; esta nota no afirma apagado antes de ejecutarlo.
+
+## 28. Borrador y P5 completadas, OTA y avance P6 · 16/11/2026
+
+La sesión administrativa se renovó por el autor. El lote pendiente se completó por WorkflowOperator: 90 capítulos Borrador, hashes y revisiones de contenido preservados. Tras el piloto se verifican los mismos 90 hashes originales; solo la pareja del documento técnico cambia de IDs por su entrega oficial y vuelve a Borrador v3. No repetir el lote ni interpretar Status como etapa.
+
+P5 desplegada: migración0016, Worker09bf692a-486e-47fc-9056-69864379dd57; perfil limpio compartido, Word automático Final generado por servidor, PDF con fuentes Noto y Markdown, historial inmutable, base/revisión/hash y archivos Drive comprobados. Publicación pura no aumenta la revisión del contenido. Piloto real en VERIFICACIÓN COLABORATIVA · NO CANON PASS, con Word/PDF/MD descargados y vuelta a Borrador; ficción intacta.
+
+Windows1.8.0 release96d6d722-7e77-4c8f-b4dd-60e044a71e2e, Android0.6.0(28) release3e102c46-347d-4e5f-9b7b-1c42221bf7f5: publicadas y descargas autenticadas completas, SHA256 y firmas originales comprobadas. Windows instalado1.7.0 permanece abierto; no se forzó cierre ni instalación. APK nueva instalada en emulador solamente. Evidencia y paquetes: outputs/infinity-script-p5-2026-11-16 del chat.
+
+P6 parcial: MCP directo1.5.0/lectura real y skill actualizados; la copia antigua del plugin en ChatGPT aún requiere renovar esquema expectedWorkflowVersion. Faltan cuentas/dispositivos físicos en simultáneo. No debilitar controles para el esquema antiguo. Rollouts de futuras creaciones siguen apagados. Detalle y operación en design/PRODUCCION_P5_P6_2026-11-16.md. Pruebas backend121/Core152/Client131/runtime65/WPF8. Fuentes sin commit, checkpoint completo; sin apagado en esta continuación.
+
+## 29. Texto sin clasificar resuelto · 16/11/2026
+
+Usuario pidió revisar e incorporar texto ambiguo con los identificadores existentes. Se inventariaron 89 capítulos reales de CheatGuys!, sin editar el proyecto técnico. 7,338 bloques Sin clasificar en 76 capítulos, con planes/contexto y validación de todos los párrafos/IDs. Se conservaron escenas y catálogos; se separaron 80 fragmentos sin eliminar IDs originales. Otros 13 guiones conservan exactamente el hash oficial.
+
+El autor pidió el panorama de Cheats and Dragons! T1E12 escena9 y confirmó «si, es akane». Bloque7e2aec7d-7561-40ce-bc87-d65dc7c1aad4 quedó Dialogue/akane/AKANE, con el parlamento íntegro y el encabezado duplicado corregido. Word descargado confirma una sola aparición bajo AKANE.
+
+El plan Free agotó escrituras DO: 33 publicados, CheatManager! registrado pendiente, 42 intactos. Falló incluso SELECT en el constructor. El intento de arranque sin DDL se probó localmente pero no restauró la lectura real; se revirtió a Worker09bf692a-486e-47fc-9056-69864379dd57 y fuentes originales P5. El usuario primero eligió esperar, después activó Workers Paid. Lectura y escritura recuperadas. Se publicó CheatManager! sin repetir la edición y se completaron los 42. NO queda lote pendiente ni esperar a la fecha de reinicio de cuota.
+
+Resultado final PASS: 76 parejas CGS/Word publicadas, descargadas íntegramente y verificadas; inventario final coincide con sus hashes. Cero Sin clasificar en los editables guardados. Etapa Borrador y versión de etapa conservadas en todos los modificados. MCP confirma guardadoDrive=true en los ejemplos posteriores. Informe design/REVISION_TEXTO_AMBIGUO_2026-11-16.md; entrega outputs/infinity-script-revision-ambiguos-2026-11-16 del chat. Trabajo recuperable en work/ambiguous-text-2026-11-16, pending-resume.json ahora COMPLETE.
+
+Operador tools/ScriptReviewOperator: audit <folder>; apply <folder> [documentId]; resume-publication <folder> <documentId>. Usa sesión nativa y APIs normales; los planes y bases pertenecen a esta intervención y NO se deben aplicar otra vez. Ante una futura revisión, leer bases nuevas y respetar cambios posteriores del usuario. Fuentes nuevas de operador sin commit; no se publicó nueva OTA ni se alteró el diseño del editor. P6 físico y renovación del esquema antiguo de ChatGPT siguen siendo asuntos separados del plan previo.

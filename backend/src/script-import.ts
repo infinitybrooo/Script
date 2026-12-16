@@ -3,7 +3,7 @@ import {ApiError} from './security';
 import {validateElements} from './script-model';
 import {scriptElements,type Script} from './mcp-documents';
 export const uuid=/^(?!00000000-0000-0000-0000-000000000000$)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-export const kinds=['Action','Dialogue','Hud','Subjective','Screen','ObjectText','Sound','Note','Imported','Transition','SequenceStart','SequenceEnd','Camera'];
+export const kinds=['Action','Dialogue','Hud','Subjective','Screen','ObjectText','Sound','Note','Imported','Transition','SequenceStart','SequenceEnd','Camera','SecondaryHeading','Intercut','Montage','Flashback','ReturnToPresent','InsertShot'];
 export const modes=['Spoken','VoiceOver','OffScreen','Phone','AudibleThought','Singing','Written'];
 export const styles=['Scene','Action','Character','Parenthetical','Dialogue','ScreenHeader','VisibleLabel','VisibleText','ScreenEnd','Transition'];
 function text(v:unknown,max=40000){return typeof v==='string'&&v.length<=max;}

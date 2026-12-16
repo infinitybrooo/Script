@@ -47,6 +47,16 @@ La preparación privada del cliente de Drive utiliza `tools/prepare-drive-secret
 
 Google Drive API está habilitada únicamente en `infinity-brothers-script`. La cuenta oficial se añadió como tester, con autorización expresa. La app OAuth sigue en Prueba: sus tokens de renovación de Drive tienen la limitación de siete días descrita por Google. No anunciar acceso permanente de producción ni sincronización completa.
 
+## Administración web
+
+Abre `/admin` en el navegador. El panel permite editar nombres de usuarios y proyectos, cambiar roles y estados, crear proyectos con sus carpetas en el Drive oficial, asignar y retirar permisos, administrar invitaciones y consultar la actividad y el estado de Drive. Los proyectos registrados sin Drive se pueden configurar desde su ficha. Si la creación de carpetas se interrumpe, usa **Reanudar configuración**. Las invitaciones autorizan el acceso al correo indicado durante 30 días. Se comparten manualmente.
+
+La sección **Producción** separa los capítulos, sus solicitudes y la política de Borrador automático por proyecto. El panel también permite renovar la autorización del Drive oficial. Desde Windows, abre **Administración del estudio** y elige **Abrir administración web**. En Android, abre **Mi cuenta** y elige **Administración del estudio**.
+
+En el MCP, solo un administrador con `scripts:write` puede preparar y crear un proyecto. Usa `preview_project_storage`, conserva el identificador del proyecto y llama a `create_project` con el mismo `planId` hasta que el almacenamiento indique `ready`. Si el plan vence después de iniciar el trabajo, llama a la revisión con `resume: true` y el mismo identificador. El servicio usa la plantilla de carpetas del editor.
+
+El acceso reutiliza el cliente web de Google y el retorno OAuth registrado del Worker. Para iniciar sesión con Google, abre la página en el mismo origen HTTPS que recibe ese retorno. `http://localhost:8791/admin` sirve para revisar la interfaz. Las pruebas locales usan Google simulado y una base aislada. La página carga la sesión de la pestaña del navegador y las operaciones se autorizan en el backend.
+
 ## Numeración de temporadas
 
 El editor de Windows y el complemento comparten el servicio de [renumeración y recuperación](EPISODE_NUMBERING.md). El despliegue requiere la migración D1 0017 antes de habilitar el nuevo Worker.
