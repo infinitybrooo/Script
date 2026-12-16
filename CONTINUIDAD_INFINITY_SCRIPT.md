@@ -498,3 +498,9 @@ Se corrigió que el servidor rechazaba los tipos de estructura que el editor ya 
 Las ejecuciones automáticas de Maintenance y QA quedan desactivadas; ambos flujos se inician a mano. Unificar no despliega el Worker ni publica OTA.
 
 Comprobado: 151 pruebas unitarias y 8 suites de integración del servidor, 186 comprobaciones del modelo, 154 del cliente, compilación Release de Windows con sus verificadores locales y compilación Debug de Android. No se probó en un dispositivo ni contra servicios reales.
+
+## 31. Entrega 1.10.0 preparada · 16/12/2026
+
+Preparados y sin publicar: Worker MCP 1.16.0, Windows 1.10.0 y Android 0.8.0 (37), en `artifacts/release-1.10.0/` (incluye `publicar.ps1`). Producción seguía en MCP 1.15.0, Windows 1.9.9 y Android 0.7.7. No hay migraciones de base pendientes y la publicación del Worker no retira herramientas.
+
+Comprobado: verificadores del editor empaquetado y, en emulador con Android 16, actualización desde 0.6.0 con arranque hasta la biblioteca.
