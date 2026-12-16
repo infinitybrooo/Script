@@ -24,7 +24,7 @@ export class McpGateway extends DurableObject<Env>{
   return task;
  }
  protected async handle(request:Request,http:typeof fetch=fetch):Promise<Response>{
-  if(new URL(request.url).pathname!=='/mcp')return response({error:'not_found'},404);
+  if(!['/mcp','/mcp/claude'].includes(new URL(request.url).pathname))return response({error:'not_found'},404);
   try{return await mcp(request,this.env,http);}
   catch(error){
    if(error instanceof ApiError)return response({error:error.code},error.status);
