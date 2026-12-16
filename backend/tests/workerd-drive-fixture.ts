@@ -107,6 +107,21 @@ export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:
   await env.DB.prepare('INSERT INTO mcp_grants VALUES(?,?,?,?,?,?,?,?,?,0)').bind(crypto.randomUUID(),'local-fixture-client','fixture','https://infinity-script-api-staging.ramonhern11.workers.dev/mcp','scripts:read scripts:write',digest,await hash('fixture-admin-refresh'),expires,expires).run();
   return Response.json({token});
  }
+ if(path==='/__workflow-projection-failure'){
+  const enabled=(await request.json() as {enabled:boolean}).enabled;
+  if(enabled)await env.DB.exec("CREATE TRIGGER fixture_projection_failure BEFORE INSERT ON workflow_events BEGIN SELECT RAISE(ABORT,'fixture_projection_unavailable'); END");else await env.DB.exec('DROP TRIGGER IF EXISTS fixture_projection_failure');
+  return Response.json({ok:true});
+ }
+ if(path==='/__workflow-lease'||path==='/__workflow-release'){
+  const b=await request.json() as {projectId:string;documentId:string;version:number;token:string};const room=env.SCRIPT_ROOMS.getByName(b.projectId+':'+b.documentId);const member={sub:'fixture',name:'Fixture',sessionHash:await hash('a'.repeat(64)),project:b.projectId,document:b.documentId,workflowVersion:b.version};
+  if(path==='/__workflow-release'){await room.endWorkflowPublish(member,b.token,false);return Response.json({ok:true});}
+  return Response.json(await room.beginWorkflowPublish(member,'f'.repeat(64)));
+ }
+ if(path==='/__workflow-native-tokens'){for(const [sub,token] of [['work-editor','d'.repeat(64)],['work-reader','e'.repeat(64)]])await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(await hash(token!),sub,Math.floor(Date.now()/1000)+3600).run();const token='mcp_'+'f'.repeat(64),digest=await hash(token),expires=Math.floor(Date.now()/1000)+3600;
+ await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(digest,'fixture',expires).run();
+ await env.DB.prepare('INSERT INTO mcp_grants SELECT ?,client_id,?,resource,scope,?,?,?,expires_at,0 FROM mcp_grants LIMIT 1').bind(crypto.randomUUID(),'fixture',digest,await hash('admin-refresh'),expires).run();
+ return Response.json({ok:true});}
+ if(path==='/__workflow-revoke'){const b=await request.json() as {projectId:string;sub:string};await env.DB.prepare('DELETE FROM project_permissions WHERE project_id=? AND user_sub=?').bind(b.projectId,b.sub).run();return Response.json({ok:true});}
  if(path==='/__seed-work'){
   const doc=await request.json() as any,raw=JSON.stringify(doc);await mock('https://fixture.test/seed',{method:'POST',body:raw});
   const digest=createHash('sha256').update(raw).digest('hex');
