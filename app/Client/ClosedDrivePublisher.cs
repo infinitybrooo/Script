@@ -19,7 +19,7 @@ public sealed class ClosedDrivePublisher(StudioClient api,Func<ScriptProject,IRe
   var state=new DriveSaveState();state.Observe(DriveSaveState.Content(doc),DateTimeOffset.UtcNow);
   if(DriveCheckpointStore.Restore(path+".drive.json",doc,state)){Guard();File.Delete(path+".pending");return true;}
   var incoming=Channel.CreateBounded<JsonElement>(new BoundedChannelOptions(16){SingleReader=true,SingleWriter=true});
-  using var link=new LiveSession(path+".live.json",api.ServiceEndpoint.IsLoopback?api.ServiceEndpoint:null);link.AuthenticationLost=()=>api.Invalidate(account);
+  using var link=api.OpenLiveSession(path+".live.json");link.AuthenticationLost=()=>api.Invalidate(account);
   link.Bootstrap=async()=>await api.Download((await api.Documents(job.ProjectId.ToString(),token)).Single(r=>r.Document_id==doc.Id.ToString()),token);link.Message=message=>{if(!incoming.Writer.TryWrite(message))incoming.Writer.TryComplete(new IOException("Demasiados mensajes; se reintentará"));};
   link.Disconnected=message=>incoming.Writer.TryComplete(new IOException(message));
   var workflow=await api.Workflow(job.ProjectId.ToString(),doc.Id.ToString(),token);if(!workflow.Capabilities.Edit)throw new IOException(WorkflowMessages.Describe("workflow_edit_forbidden"));link.ConfigureWorkflow(workflow,access.Projects.FirstOrDefault(p=>p.Id==job.ProjectId.ToString())?.Effective_role??access.Profile.Role,account.User.Sub);

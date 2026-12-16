@@ -1,0 +1,282 @@
+name: Infinity Script Live QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      authorize-drive:
+        description: Prepare the initial consent link for the dedicated QA Google account
+        type: boolean
+        default: false
+  # Automaticos desactivados al unificar ramas (2026-12-16). Descomentar para activarlos.
+  # schedule:
+  #   - cron: '15 11 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infinity-script-live-qa
+  cancel-in-progress: false
+
+env:
+  INFINITY_QA_ORIGIN: ${{ vars.INFINITY_QA_ORIGIN }}
+
+jobs:
+  consent:
+    name: Initial QA Drive consent
+    if: github.event_name == 'workflow_dispatch' && inputs.authorize-drive && github.ref == 'refs/heads/main' && vars.INFINITY_QA_ORIGIN != ''
+    environment: infinity-qa
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Create temporary consent link for the configured QA account
+        run: |
+          file="$RUNNER_TEMP/drive-consent"
+          node tools/maintenance/qa-cloud.mjs authorize-drive "$file"
+          printf '[Autorizar Drive de QA](%s)\n' "$(cat "$file")" >> "$GITHUB_STEP_SUMMARY"
+          rm -f -- "$file"
+
+  dependencies:
+    name: QA auth, MCP and Drive availability
+    if: github.ref == 'refs/heads/main' && vars.INFINITY_QA_ORIGIN != '' && !inputs.authorize-drive
+    environment: infinity-qa
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      drive: ${{ steps.check.outputs.drive }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - name: Check identity, permissions, logout and Drive renewal
+        id: check
+        run: node tools/maintenance/qa-cloud.mjs check "$RUNNER_TEMP/qa-status.json"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: qa-dependencies
+          path: ${{ runner.temp }}/qa-status.json
+          retention-days: 7
+
+  windows:
+    name: Windows QA login and initial publication
+    if: github.ref == 'refs/heads/main' && vars.INFINITY_QA_ORIGIN != ''
+    environment: infinity-qa
+    needs: dependencies
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish app/CheatGuys.Script.csproj -c Release -p:InfinityMaintenanceQa=true -o "$env:RUNNER_TEMP/windows-qa"
+      - name: Log in and create a fictional project if Drive is ready
+        env:
+          INFINITY_QA_DRIVE_PARENT: ${{ needs.dependencies.outputs.drive == 'ready' && vars.INFINITY_QA_DRIVE_PARENT || '' }}
+        run: |
+          $env:INFINITY_QA_SESSION_FILE = Join-Path $env:RUNNER_TEMP 'windows-qa-session.json'
+          try {
+            node tools/maintenance/qa-cloud.mjs session $env:INFINITY_QA_SESSION_FILE
+            tools/maintenance/windows-checks.ps1 -Editor "$env:RUNNER_TEMP/windows-qa/CheatGuys.Script.exe" -Evidence "$env:RUNNER_TEMP/windows-qa-evidence" -Remote
+          } finally {
+            if (Test-Path -LiteralPath $env:INFINITY_QA_SESSION_FILE) {
+              Remove-Item -LiteralPath $env:INFINITY_QA_SESSION_FILE -Force
+            }
+          }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: windows-qa
+          path: ${{ runner.temp }}/windows-qa-evidence
+          retention-days: 7
+
+  android:
+    name: Android QA login and editor
+    if: '!cancelled() && github.ref == ''refs/heads/main'' && vars.INFINITY_QA_ORIGIN != '''' && needs.dependencies.result == ''success'''
+    environment: infinity-qa
+    needs: [dependencies, windows]
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Reserve disk for the SDK image
+        run: bash tools/maintenance/android-runner-space.sh
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        if: needs.windows.result == 'success'
+        with:
+          name: windows-qa
+          path: ${{ runner.temp }}/windows-qa-evidence
+      - name: Build test APK and enable KVM
+        run: |
+          dotnet workload install maui-android
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          dotnet publish app/Mobile/InfinityScript.Mobile.csproj -c Debug -r android-x64 -p:InfinityMaintenanceQa=true -o "$RUNNER_TEMP/android-qa"
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Reclaim build caches before booting the emulator
+        run: |
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          dotnet nuget locals all --clear
+          sudo rm -rf -- /usr/local/lib/android/sdk/ndk /usr/local/lib/android/sdk/ndk-bundle
+          df -h "$RUNNER_TEMP"
+      - uses: ReactiveCircus/android-emulator-runner@b530d96654c385303d652368551fb075bc2f0b6b
+        with:
+          api-level: 36
+          arch: x86_64
+          target: google_apis
+          disk-size: 2G
+          emulator-boot-timeout: 240
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -no-metrics
+          script: bash tools/maintenance/run-android-qa.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: android-qa
+          path: ${{ runner.temp }}/android-qa-evidence
+          retention-days: 7
+
+  mcp:
+    name: MCP edit, conflict and Drive receipt
+    if: needs.dependencies.outputs.drive == 'ready' && vars.INFINITY_QA_DRIVE_PARENT != ''
+    environment: infinity-qa
+    needs: [dependencies, windows, android]
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: windows-qa
+          path: ${{ runner.temp }}/windows-qa-evidence
+      - name: Edit once, retry and verify history
+        shell: bash
+        run: node tools/maintenance/qa-cloud.mjs mcp-edit "$RUNNER_TEMP/windows-qa-evidence/verify-maintenance-qa/journey.json" | tee "$RUNNER_TEMP/mcp-qa.txt"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: mcp-qa
+          path: ${{ runner.temp }}/mcp-qa.txt
+          retention-days: 7
+
+  reopen:
+    name: Windows reopens the confirmed Drive revision
+    needs: mcp
+    environment: infinity-qa
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53
+        with:
+          name: windows-qa
+          path: ${{ runner.temp }}/windows-qa-evidence
+      - run: dotnet publish app/CheatGuys.Script.csproj -c Release -p:InfinityMaintenanceQa=true -o "$env:RUNNER_TEMP/windows-qa"
+      - name: Confirm numbering, block IDs, content and Word
+        run: |
+          $env:INFINITY_QA_JOURNEY = Join-Path $env:RUNNER_TEMP 'windows-qa-evidence/verify-maintenance-qa/journey.json'
+          $env:INFINITY_QA_SESSION_FILE = Join-Path $env:RUNNER_TEMP 'windows-reopen-session.json'
+          try {
+            node tools/maintenance/qa-cloud.mjs session $env:INFINITY_QA_SESSION_FILE
+            tools/maintenance/windows-checks.ps1 -Editor "$env:RUNNER_TEMP/windows-qa/CheatGuys.Script.exe" -Evidence "$env:RUNNER_TEMP/windows-reopen" -Remote
+          } finally {
+            if (Test-Path -LiteralPath $env:INFINITY_QA_SESSION_FILE) {
+              Remove-Item -LiteralPath $env:INFINITY_QA_SESSION_FILE -Force
+            }
+          }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: windows-reopen
+          path: ${{ runner.temp }}/windows-reopen
+          retention-days: 7
+
+  report:
+    name: Live QA report
+    if: ${{ always() && !inputs.authorize-drive }}
+    needs: [dependencies, windows, android, mcp, reopen]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          DEPS: ${{ needs.dependencies.result }}
+          DRIVE: ${{ needs.dependencies.outputs.drive }}
+          WINDOWS: ${{ needs.windows.result }}
+          ANDROID: ${{ needs.android.result }}
+          MCP: ${{ needs.mcp.result }}
+          REOPEN: ${{ needs.reopen.result }}
+        run: |
+          {
+            echo '## Live QA'
+            echo "- Federated identity: $DEPS"
+            echo "- Drive dependency: ${DRIVE:-configuration}"
+            echo "- Windows: $WINDOWS"
+            echo "- Android: $ANDROID"
+            echo "- MCP interop: $MCP"
+            echo "- Windows reopened: $REOPEN"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$REOPEN" != success ]; then
+            echo '::warning::Live interoperability remains unverified. See the dependency report.'
+          fi
+          if [ -n "$INFINITY_QA_ORIGIN" ] && [ "$REOPEN" != success ]; then
+            exit 1
+          fi

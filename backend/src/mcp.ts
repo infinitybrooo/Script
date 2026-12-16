@@ -11,7 +11,8 @@ import {ApiError,asApiError,hash,jsonBody,projectRole,canEdit,canComment} from '
 import {response,now,type User} from './administration';
 import {documentSync} from './document-sync';
 import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
-import {mcpPrincipal,MCP_ORIGIN} from './mcp-oauth';
+import {mcpPrincipal} from './mcp-oauth';
+import {serviceOrigin} from './service-origin';
 import {mergeImportMetadata,applyScript,readScenes,scriptElements,wordSnapshot,type Script} from './mcp-documents';
 import {validateImportedRevision} from './script-import';
 import {driveAdministration} from './drive';
@@ -66,7 +67,7 @@ function enforceScope(scope:string,name:string){if(!scope.split(' ').includes(sc
 async function getDocument(env:Env,user:User,token:string,project:string,document:string,http:typeof fetch){
  let row=await env.DB.prepare('SELECT d.*,pp.role assigned FROM api_documents d LEFT JOIN project_permissions pp ON pp.project_id=d.project_id AND pp.user_sub=? WHERE d.project_id=? AND d.document_id=?').bind(user.sub,project,document).first<any>();
  let creation=row?null:await pendingCreation(env,project,document);if(!row&&creation){const access=await env.DB.prepare('SELECT role FROM project_permissions WHERE project_id=? AND user_sub=?').bind(project,user.sub).first<{role:any}>();row={...pendingRow(creation),assigned:access?.role};}if(!row)throw new ApiError(404,'document_missing');const role=projectRole(user.role,row.assigned);if(!role)throw new ApiError(403,'project_not_authorized');
- const headers={Authorization:'Bearer '+token},path=`/v1/projects/${project}/documents/${document}`,r=await documentSync(new Request(MCP_ORIGIN+path+'/cgs?hash='+row.hash,{headers}),env,user,path+'/cgs',http);
+ const headers={Authorization:'Bearer '+token},path=`/v1/projects/${project}/documents/${document}`,r=await documentSync(new Request(serviceOrigin(env)+path+'/cgs?hash='+row.hash,{headers}),env,user,path+'/cgs',http);
  if(!r?.ok||!r.body)throw new ApiError(r?.status&&!r.ok?r.status:502,'document_download_failed');
  const reader=r.body!.getReader();let length=0,text='';const decoder=new TextDecoder();while(true){const next=await reader.read();if(next.done)break;length+=next.value.length;if(length>5*1024*1024){await reader.cancel();throw new ApiError(413,'file_too_large');}text+=decoder.decode(next.value,{stream:true});}text+=decoder.decode();
  if(await hash(text)!==row.hash)throw new ApiError(409,'snapshot_changed');
@@ -103,7 +104,7 @@ async function publish(env:Env,user:User,token:string,project:string,document:st
  trace?.('save_encode');const encoded=unchanged?state.raw:JSON.stringify(doc,null,2),word=wordSnapshot(scriptForRendering(doc,await projectSpeakerProfiles(env,project))),form=new FormData();
  form.set('metadata',JSON.stringify({Id:doc.Id,Identity:doc.Identity,Title:doc.Title,Season:doc.Season,Episode:doc.Episode,Scenes:[{}],sharedFingerprint:fingerprint}));
  form.set('cgs',new File([encoded],document+'.cgs.json'));form.set('word',new File([new Uint8Array(word)],document+'.docx'));form.set('baseHash',state.row.hash);
- trace?.('drive_publish');const publishHeaders=new Headers(state.headers);if(state.member.workflowVersion!==undefined)publishHeaders.set('X-Workflow-Version',String(state.member.workflowVersion));const r=await documentSync(new Request(MCP_ORIGIN+state.path,{method:'POST',headers:publishHeaders,body:form}),env,user,state.path,http);
+ trace?.('drive_publish');const publishHeaders=new Headers(state.headers);if(state.member.workflowVersion!==undefined)publishHeaders.set('X-Workflow-Version',String(state.member.workflowVersion));const r=await documentSync(new Request(serviceOrigin(env)+state.path,{method:'POST',headers:publishHeaders,body:form}),env,user,state.path,http);
  if(!r?.ok)throw new ApiError(r?.status??502,'drive_save_failed');const receipt=await r.json() as any;trace?.('save_verify');
  const verified=await env.DB.prepare('SELECT hash,cgs_id,word_id FROM api_documents WHERE project_id=? AND document_id=?').bind(project,document).first<{hash:string;cgs_id:string;word_id:string}>();
  if(!verified||verified.hash!==receipt.hash)throw new ApiError(409,'save_receipt_changed');
@@ -146,7 +147,7 @@ export async function callStudioTool(name:string,args:Record<string,unknown>,env
   const project=structuralId(args.projectId),document=structuralId(args.documentId);
   const path='/v1/projects/'+project+'/documents/'+document+'/cgs';
   return recoverCatalogCharacters(env,user,project,document,args.expectedHash,args.characterIds,args.apply,async()=>{
-   const request=new Request(MCP_ORIGIN+path+'?hash='+encodeURIComponent(String(args.expectedHash)),{headers:{Authorization:'Bearer '+token}});
+   const request=new Request(serviceOrigin(env)+path+'?hash='+encodeURIComponent(String(args.expectedHash)),{headers:{Authorization:'Bearer '+token}});
    return (await documentSync(request,env,user,path,http))!;
   });
  }
@@ -155,13 +156,13 @@ export async function callStudioTool(name:string,args:Record<string,unknown>,env
   try{return JSON.parse(await env.MCP_GATEWAYS.getByName('numbering:'+project).episodeNumbering(await hash(token),name,args));}
   catch(error){throw asApiError(error)??error;}
  }
- const api=async(path:string)=>{const r=await documentSync(new Request(MCP_ORIGIN+path,{headers:{Authorization:'Bearer '+token}}),env,user,path,http);if(!r?.ok)throw new ApiError(r?.status??404,'not_found');return r.json() as Promise<any>;};
+ const api=async(path:string)=>{const r=await documentSync(new Request(serviceOrigin(env)+path,{headers:{Authorization:'Bearer '+token}}),env,user,path,http);if(!r?.ok)throw new ApiError(r?.status??404,'not_found');return r.json() as Promise<any>;};
  if(structuralTools.some(t=>t.name===name)){
   validateToolArguments(name,args);
   return structuralTool(name,args,env,user,scope,token,http,api,trace);
  }
  if(name==='studio_status'){
-  const drive=user.role==='administrator'?await (await driveAdministration(new Request(MCP_ORIGIN+'/v1/admin/drive/status',{headers:{Authorization:'Bearer '+token}}),env,user,'/v1/admin/drive/status',http))!.json():{administratorRequired:true};
+  const drive=user.role==='administrator'?await (await driveAdministration(new Request(serviceOrigin(env)+'/v1/admin/drive/status',{headers:{Authorization:'Bearer '+token}}),env,user,'/v1/admin/drive/status',http))!.json():{administratorRequired:true};
   return {connectorVersion:STRUCTURAL_VERSION,account:{name:user.display_name,role:user.role},drive};
  }
  if(name==='studio_projects'){const rows=await api('/v1/projects');return rows.map((p:any)=>({projectId:p.id,name:p.name,role:p.effective_role}));}
@@ -437,7 +438,7 @@ export async function mcp(request:Request,env:Env,http:typeof fetch):Promise<Res
   try{return await mcpPrincipal(request,env);}
   catch(error){
    if(!(error instanceof ApiError&&error.status===401))throw error;
-   const metadata=MCP_ORIGIN+'/.well-known/oauth-protected-resource/mcp'+(claude?'/claude':'');
+   const metadata=serviceOrigin(env)+'/.well-known/oauth-protected-resource/mcp'+(claude?'/claude':'');
    return new Response(JSON.stringify({error:'authorization_required'}),{status:401,headers:{
     'Content-Type':'application/json','Cache-Control':'no-store',
     'WWW-Authenticate':`Bearer resource_metadata="${metadata}", scope="scripts:read scripts:write scripts:comment"`

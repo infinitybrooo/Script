@@ -1,5 +1,5 @@
 import {type User} from './administration';
-import {MCP_ORIGIN} from './mcp-oauth';
+import {serviceOrigin} from './service-origin';
 import {projectStorage} from './project-storage';
 import {ApiError} from './security';
 
@@ -44,7 +44,7 @@ export async function runProjectTool(name:string,args:Record<string,unknown>,env
   action='preview';body={id:identifier,name:args.name,mode:args.existingFolderId===undefined?'new':'existing',parentId:args.existingFolderId??'root',rootName:args.rootName===undefined?rootName:args.rootName};
  }
  const path='/v1/admin/project-storage/'+action;
- const result=await projectStorage(new Request(MCP_ORIGIN+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),env,user,path,http);
+ const result=await projectStorage(new Request(serviceOrigin(env)+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),env,user,path,http);
  if(!result)throw new ApiError(404,'not_found');
  return result.json();
 }

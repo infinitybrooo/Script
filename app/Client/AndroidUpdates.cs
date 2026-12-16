@@ -27,7 +27,7 @@ public static class AndroidUpdatePolicy
 public sealed class AndroidUpdateClient:IDisposable
 {
  readonly StudioClient account;readonly HttpClient http;
- public AndroidUpdateClient(StudioClient account,HttpMessageHandler? handler=null){this.account=account;http=handler==null?new(new HttpClientHandler{AllowAutoRedirect=false}):new(handler);http.BaseAddress=StudioClient.Endpoint;http.Timeout=TimeSpan.FromMinutes(10);}
+ public AndroidUpdateClient(StudioClient account,HttpMessageHandler? handler=null){this.account=account;http=handler==null?new(new HttpClientHandler{AllowAutoRedirect=false}):new(handler);http.BaseAddress=account.ServiceEndpoint;http.Timeout=TimeSpan.FromMinutes(10);}
  async Task<HttpResponseMessage> Send(string path,CancellationToken ct)
  {
   var used=account.Session;if(!account.HasSession){account.Invalidate(used);throw new StudioApiException(401,"Inicia sesión para consultar las actualizaciones privadas.");}

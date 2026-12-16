@@ -69,6 +69,14 @@ public partial class MainWindow : Window
         Loaded += async (_, _) =>
         {
             if(!_verificationMode)_ = CheckWindowsUpdates();
+#if INFINITY_MAINTENANCE_QA
+            if (args.Length == 2 && args[0] == "--verify-maintenance-qa")
+            {
+                await VerifyMaintenanceAccount(args[1]);
+                Close();
+                return;
+            }
+#endif
             if(args.Length==2&&args[0]=="--verify-project-cast"){await VerifyProjectCast(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-character-references"){await VerifyCharacterReferences(args[1],args[2]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-brand-startup"){await VerifyBrandStartup(args[1]);Close();return;}
@@ -341,6 +349,7 @@ public partial class MainWindow : Window
         if(!CanWriteDocument())return;
         var from=redo?_redo:_undo;var to=redo?_undo:_redo;if(from.Count==0)return;
         var revision=_project.Revision;to.Push(ProjectCodec.Encode(_project));_project=ProjectCodec.Decode(from.Pop());_project.Revision=revision;
+        _sceneIndex=Math.Clamp(_sceneIndex,0,_project.Scenes.Count-1);
         _lastEditKey=null;Changed(true);
     }
     private bool OpenProject(string path,bool quiet=false)
