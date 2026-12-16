@@ -29,9 +29,9 @@ function fixture(){
  env.MCP_GATEWAYS={getByName:()=>({fetch:(request:Request)=>mcp(request,env,upstream)})} as unknown as Env['MCP_GATEWAYS'];
  const api=createApi(async()=>({sub,email:sub+'@example.test',email_verified:true,nonce,name:'Verified tester'}),upstream);
  async function call(path:string,body?:any,token?:string){const headers:any={};if(body instanceof URLSearchParams)headers['Content-Type']='application/x-www-form-urlencoded';else if(body!==undefined)headers['Content-Type']='application/json';if(token)headers.Authorization='Bearer '+token;return api.fetch!(new Request(MCP_ORIGIN+path,{method:body===undefined?'GET':'POST',headers,body:body===undefined?undefined:body instanceof URLSearchParams?body:JSON.stringify(body)}) as Request<unknown,IncomingRequestCfProperties>,env,{} as ExecutionContext) as Promise<Response>;}
- async function authorize(scope='scripts:read scripts:write scripts:comment'){
-  const registered=await call('/oauth/register',{redirect_uris:['https://chatgpt.com/connector_platform_oauth_redirect'],token_endpoint_auth_method:'none',client_name:'Work <unsafe>'});assert.equal(registered.status,201);const client=await registered.json() as any;
-  const verifier='v'.repeat(64),params={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource:MCP_RESOURCE,response_type:'code',scope,state:'external-state',code_challenge:await pkce(verifier),code_challenge_method:'S256'};
+ async function authorize(scope='scripts:read scripts:write scripts:comment',resource=MCP_RESOURCE,redirect='https://chatgpt.com/connector_platform_oauth_redirect'){
+  const registered=await call('/oauth/register',{redirect_uris:[redirect],token_endpoint_auth_method:'none',client_name:'Work <unsafe>'});assert.equal(registered.status,201);const client=await registered.json() as any;
+  const verifier='v'.repeat(64),params={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource,response_type:'code',scope,state:'external-state',code_challenge:await pkce(verifier),code_challenge_method:'S256'};
   const consent=await call('/oauth/authorize?'+new URLSearchParams(params)),html=await consent.text();assert.match(html,/Work &lt;unsafe&gt;/);assert.doesNotMatch(html,/Work <unsafe>/);
   const id=/name="id" value="([^"]+)"/.exec(html)![1]!,secret=/name="consent" value="([^"]+)"/.exec(html)![1]!;
   const accepted=await call('/oauth/consent',new URLSearchParams({id,consent:secret}));
@@ -57,7 +57,7 @@ function fixture(){
  }
  return {db,env,call,authorize,setSub:(s:string)=>sub=s};
 }
-test('OAuth only allows exact ChatGPT callbacks or local Codex loopback',()=>{
+test('OAuth accepts existing ChatGPT and local loopback redirects',()=>{
  for(const u of ['https://evil.test/callback','https://chatgpt.com.evil.test/connector_platform_oauth_redirect','https://chatgpt.com/connector_platform_oauth_redirect?next=evil','http://192.168.1.4/callback','http://localhost/other','https://user:pass@chatgpt.com/connector_platform_oauth_redirect'])assert.equal(allowedRedirect(u),false,u);
  assert.equal(allowedRedirect('https://chatgpt.com/connector_platform_oauth_redirect'),true);assert.equal(allowedRedirect('http://127.0.0.1:4123/callback'),true);
 });
@@ -79,6 +79,7 @@ test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, r
  assert.equal((await f.call('/oauth/token',new URLSearchParams(base))).status,400);
  const stored=f.db.prepare('SELECT * FROM mcp_grants').get() as any;assert.notEqual(stored.access_hash,token.access_token);assert.notEqual(stored.refresh_hash,token.refresh_token);assert.equal(stored.access_hash,await hash(token.access_token));
  assert.equal((await f.call('/v1/me',undefined,token.access_token)).status,401,'connector token cannot access general API/admin');
+ assert.equal((await f.call('/mcp/claude',{jsonrpc:'2.0',id:1,method:'initialize'},token.access_token)).status,401);
  const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);assert.equal((await tools.json() as any).result.tools.length,41);
  const edit=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/call',params:{name:'edit_script_blocks',arguments:{}}},token.access_token);assert.match(JSON.stringify(await edit.json()),/insufficient_scope/);
  const refresh=new URLSearchParams({grant_type:'refresh_token',client_id:client.client_id,resource:MCP_RESOURCE,refresh_token:token.refresh_token});
@@ -153,4 +154,48 @@ test('incidental speakers survive CGS import and replace the source cue in Word'
  assert.ok(lines.some(l=>l.Style==='Dialogue'&&l.Text==='Adelante.'));
  block.SpeakerCue='';
  assert.throws(()=>validateImportedRevision(JSON.stringify(doc),doc,doc.Identity.ProjectId,doc.Id),/invalid_blocks/);
+});
+
+test('Claude discovery, DCR, consent, PKCE, refresh and audience isolation',async()=>{
+ const f=fixture(),path='/mcp/claude',resource=MCP_ORIGIN+path;
+ const redirect='https://claude.ai/api/mcp/auth_callback';
+ try{
+  assert.ok(allowedRedirect(redirect));
+  for(const invalid of [redirect+'/',redirect+'?next=x',redirect+'#x',redirect.replace('.ai/','.ai.example/'),redirect.replace('https:','http:')])
+   assert.equal(allowedRedirect(invalid),false);
+  const init={jsonrpc:'2.0',method:'initialize',id:1,params:{protocolVersion:'2025-11-25'}};
+  const metadata='/.well-known/oauth-protected-resource'+path;
+  const challenge=await f.call(path,init);
+  assert.equal(challenge.status,401);
+  assert.ok(challenge.headers.get('WWW-Authenticate')?.includes(MCP_ORIGIN+metadata));
+  assert.equal((await (await f.call(metadata)).json() as any).resource,resource);
+  const {client,verifier,url}=await f.authorize('scripts:read',resource,redirect);
+  assert.equal(url.origin+url.pathname,redirect);
+  const args={grant_type:'authorization_code',client_id:client.client_id,redirect_uri:redirect,
+   resource,code:url.searchParams.get('code')!,code_verifier:verifier};
+  const exchange=(data:Record<string,string>)=>f.call('/oauth/token',new URLSearchParams(data));
+  assert.equal((await exchange({...args,resource:MCP_RESOURCE})).status,400);
+  const issued=await exchange(args);
+  assert.equal(issued.status,200);
+  const token=await issued.json() as any;
+  assert.equal(token.resource,resource);
+  assert.equal(token.scope,'scripts:read');
+  assert.equal((await f.call(path,init,token.access_token)).status,200);
+  const list={jsonrpc:'2.0',method:'tools/list',id:2};
+  assert.equal((await f.call(path,list)).status,401);
+  const catalog=await (await f.call(path,list,token.access_token)).json() as any;
+  assert.ok(catalog.result.tools.some((t:any)=>t.name==='studio_projects'));
+  const projects=await f.call(path,{jsonrpc:'2.0',method:'tools/call',id:4,params:{name:'studio_projects',arguments:{}}},token.access_token);
+  const result=(await projects.json() as any).result;
+  assert.ok(!result.isError);
+  assert.deepEqual(JSON.parse(result.content[0].text),[]);
+  const ping={jsonrpc:'2.0',method:'ping',id:3};
+  assert.equal((await f.call('/mcp',ping,token.access_token)).status,401);
+  const refresh={grant_type:'refresh_token',client_id:args.client_id,resource,refresh_token:token.refresh_token};
+  assert.equal((await exchange({...refresh,resource:MCP_RESOURCE})).status,400);
+  const renewed=await exchange(refresh);
+  assert.equal(renewed.status,200);
+  assert.equal((await f.call(path,ping,token.access_token)).status,401);
+  assert.equal((await f.call(path,ping,(await renewed.json() as any).access_token)).status,200);
+ }finally{f.db.close();}
 });
