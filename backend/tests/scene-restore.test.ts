@@ -64,3 +64,29 @@ test('la sala conserva respaldo, autor y recibo al repetir una restauración',as
  await assert.rejects(run({...args,milestoneId:crypto.randomUUID()}),/review_request_reused/);
  db.close();
 });
+test('un bloque trasladado no desaparece al restaurar solo su escena de destino',()=>{
+ const layout=(rows:Record<string,string[]>)=>entry(JSON.stringify(Object.entries(rows).map(([Id,Blocks])=>({Id,Blocks}))));
+ const old:Elements={...fixture(['s1','s2'],'old'),layout:layout({s1:['a','b','c'],s2:['d']})},now:Elements={...fixture(['s1','s2'],'new'),layout:layout({s1:['a','c'],s2:['b','d','e']})};
+ for(const key of ['a','b','c','d'])old['block:'+key]=entry('old'+key);
+ for(const key of ['a','b','c','d','e'])now['block:'+key]=entry('new'+key);
+ const back=restoredElements(now,old,['s2']);
+ assert.deepEqual(JSON.parse(back.layout!.value),[{Id:'s1',Blocks:['a','b','c']},{Id:'s2',Blocks:['d']}]);
+ assert.equal(back['block:b']!.value,'newb');assert.equal(back['block:d']!.value,'oldd');assert.equal(back['block:e'],undefined);
+ const alone={...now,layout:layout({s2:['b','d']})};
+ assert.deepEqual(JSON.parse(restoredElements(alone,old,['s2']).layout!.value),[{Id:'s2',Blocks:['d','b']}]);
+});
+test('restaurar un hito anterior a la renumeración conserva la identidad actual',()=>{
+ const numbered=(episode:string,text:string)=>{
+  const values=fixture(['s1','s2'],text);
+  values.metadata=entry(JSON.stringify({Title:text,Season:2,Episode:episode}));
+  for(const [i,id] of ['s1','s2'].entries())values['scene:'+id]=entry(JSON.stringify({Heading:episode+'.0'+(i+1)+' · '+text,DisplayNumber:episode+'.0'+(i+1)}));
+  return values;
+ };
+ const old=numbered('5','Antes'),now=numbered('6','Ahora');
+ const full=restoredElements(now,old,null);
+ assert.deepEqual(JSON.parse(full.metadata!.value),{Title:'Antes',Season:2,Episode:'6'});
+ assert.deepEqual(JSON.parse(full['scene:s2']!.value),{Heading:'6.02 · Antes',DisplayNumber:'6.02'});
+ const part=restoredElements(now,old,['s1']);
+ assert.equal(part.metadata!.value,now.metadata!.value);
+ assert.deepEqual(JSON.parse(part['scene:s1']!.value),{Heading:'6.01 · Antes',DisplayNumber:'6.01'});
+});

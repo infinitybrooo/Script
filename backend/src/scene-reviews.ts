@@ -8,13 +8,34 @@ import type {Elements} from './script-model';
 type Actor={sessionHash:string;sub:string;name:string;project:string;document:string};
 type Scene={Id:string;Blocks:string[]};
 type Location={scene:string;index:number;block:Record<string,unknown>};
+// A milestone never renumbers a chapter: the studio locks season and episode outside the restore.
+function keepIdentity(cut:Elements,current:Elements){
+ const before=JSON.parse(cut.metadata!.value),now=JSON.parse(current.metadata!.value);
+ if(before.Season===now.Season&&before.Episode===now.Episode)return;
+ cut.metadata={value:JSON.stringify({...before,Season:now.Season,Episode:now.Episode}),revision:0};
+ if(typeof before.Episode!=='string'||!before.Episode||typeof now.Episode!=='string'||!now.Episode||before.Episode===now.Episode)return;
+ const prefix=before.Episode+'.',numbered=(v:unknown)=>typeof v==='string'&&v.trimStart().startsWith(prefix);
+ const fields=['DisplayNumber','SourceHeading','Heading'];
+ const scenes=(values:Elements)=>Object.keys(values).filter(k=>k.startsWith('scene:')).map(k=>[k,JSON.parse(values[k]!.value)] as const);
+ // Renumbering may deliberately leave the scene numbers alone.
+ if(scenes(activeElements(current)).some(([,s])=>fields.some(f=>numbered(s[f]))))return;
+ for(const [key,scene] of scenes(cut)){
+  for(const f of fields)if(numbered(scene[f]))scene[f]=scene[f].replace(prefix,now.Episode+'.');
+  cut[key]={value:JSON.stringify(scene),revision:0};
+ }
+}
 export function restoredElements(current:Elements,milestone:Elements,sceneIds:readonly string[]|null):Elements{
  const cut=activeElements(milestone),next=sceneIds===null?cut:activeElements(current);
+ keepIdentity(cut,current);
  if(sceneIds!==null){
   const scenes:Scene[]=JSON.parse(cut.layout!.value),wanted=new Set(sceneIds);
   const selected=new Map(scenes.filter(s=>wanted.has(s.Id)).map(s=>[s.Id,s]));
   if(!wanted.size||selected.size!==wanted.size)throw rpcError(422,'restore_scene_missing');
   const moved=new Set([...selected.values()].flatMap(s=>s.Blocks));
+  const origin=new Map(scenes.flatMap(s=>s.Blocks.map(b=>[b,s] as const)));
+  // Blocks moved here after the milestone belong to a scene that is not being restored.
+  const strays=(JSON.parse(next.layout!.value) as Scene[]).filter(s=>wanted.has(s.Id))
+   .flatMap(s=>s.Blocks.filter(b=>origin.has(b)&&!moved.has(b)).map(b=>({block:b,scene:s.Id})));
   const layout=(JSON.parse(next.layout!.value) as Scene[]).map(s=>selected.get(s.Id)??{...s,Blocks:s.Blocks.filter(b=>!moved.has(b))});
   let previous=-1;
   for(const scene of scenes){
@@ -23,6 +44,13 @@ export function restoredElements(current:Elements,milestone:Elements,sceneIds:re
    if(!wanted.has(scene.Id))continue;
    if(at<0)layout.splice(++previous,0,scene);
    for(const key of ['scene:'+scene.Id,...scene.Blocks.map(b=>'block:'+b)])next[key]=cut[key]!;
+  }
+  for(const {block,scene} of strays){
+   const from=origin.get(block)!,home=layout.find(s=>s.Id===from.Id);
+   if(!home){const stay=layout.find(s=>s.Id===scene)!;stay.Blocks=[...stay.Blocks,block];continue;}
+   let at=0;
+   for(const earlier of from.Blocks.slice(0,from.Blocks.indexOf(block)))at=Math.max(at,home.Blocks.indexOf(earlier)+1);
+   home.Blocks=[...home.Blocks.slice(0,at),block,...home.Blocks.slice(at)];
   }
   next.layout={value:JSON.stringify(layout),revision:0};
  }
@@ -156,10 +184,11 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
    return {id:old.target,duplicate:true};
   }
   if(args.expectedFingerprint!==fingerprint||JSON.stringify(read())!==JSON.stringify(values))throw rpcError(409,'review_base_changed');
-  if(note&&sub!==undefined&&!canComment(role))throw rpcError(403,'commenter_required');
+  if(note&&sub!=null&&!canComment(role))throw rpcError(403,'commenter_required');
   if(note&&sub!=null&&!member)throw rpcError(422,'review_assignee_invalid');
   const at=Date.now();let target=key;
-  const assignee=member?.name??(action==='add'&&sub===undefined?label(args.assignee??'',100,true):'');
+  let kept=false;
+  let assignee=member?.name??(action==='add'&&sub===undefined?label(args.assignee??'',100,true):'');
   if(plan||action==='name'){
    const backup=plan?crypto.randomUUID():key;
    const name=plan?'Antes de restaurar «'+plan.name+'»':label(args.name,100);
@@ -185,13 +214,21 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
   }else{
    target=id(args.noteId);
    if(!Number.isSafeInteger(args.expectedVersion)||Number(args.expectedVersion)<1||!['open','resolved'].includes(String(args.status))||typeof args.status!=='string')throw rpcError(400,'invalid_review_update');
-   const result=sub===undefined
+   const stored=sql.exec<{assignee:string;assignee_sub:string|null}>('SELECT assignee,assignee_sub FROM scene_notes WHERE id=?',target).toArray()[0];
+   if(!stored)throw rpcError(409,'review_version_changed');
+   // App 1.10 only knows names: resending the same one keeps the account, another one replaces it.
+   const name=sub===undefined&&args.assignee!==undefined?label(args.assignee,100,true):null;
+   const keep=sub===undefined&&(name===null||name===stored.assignee);
+   if(!keep&&stored.assignee_sub&&!canComment(role))throw rpcError(403,'commenter_required');
+   if(name!==null&&!keep)assignee=name;
+   kept=keep;
+   const result=keep
     ?sql.exec('UPDATE scene_notes SET status=?,version=version+1 WHERE id=? AND version=?',args.status,target,Number(args.expectedVersion))
     :sql.exec('UPDATE scene_notes SET status=?,assignee=?,assignee_sub=?,version=version+1 WHERE id=? AND version=?',
      args.status,assignee,member?.sub??null,target,Number(args.expectedVersion));
    if(!result.rowsWritten)throw rpcError(409,'review_version_changed');
   }
-  sql.exec('INSERT INTO review_events VALUES(?,?,?,?,?,?)',key,actor.sub,digest,target,at,JSON.stringify({action,assigneeSub:sub,assignee:action==='update'&&sub===undefined?undefined:assignee,status:args.status}));
+  sql.exec('INSERT INTO review_events VALUES(?,?,?,?,?,?)',key,actor.sub,digest,target,at,JSON.stringify({action,assigneeSub:sub,assignee:kept?undefined:assignee,status:args.status}));
   return {id:target,duplicate:false};
  });
  if(note&&'id' in result){

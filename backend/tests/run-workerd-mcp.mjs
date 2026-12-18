@@ -60,7 +60,7 @@ assert.equal((await nativeBoard({action:'list'})).notes[0].status,'resolved');
 const reopened=await nativeBoard({action:'update',requestId:randomUUID(),noteId:noteArgs.requestId,expectedVersion:2,expectedFingerprint:board.fingerprint,status:'open',assignee:'Equipo'});
 assert.equal(reopened.id,noteArgs.requestId);
 const reassigned=(await call('script_review_board',boardArgs,true)).value.notes[0];
-assert.equal(reassigned.version,3);assert.equal(reassigned.assignee,'Edición');assert.equal(reassigned.assigneeSub,null);assert.equal(reassigned.status,'open');
+assert.equal(reassigned.version,3);assert.equal(reassigned.assignee,'Equipo');assert.equal(reassigned.assigneeSub,null);assert.equal(reassigned.status,'open');
 assert.equal((await call('update_scene_note',{...updateNote,requestId:randomUUID(),expectedVersion:3},true)).value.error,'commenter_required');
 const changeOwner={action:'update',noteId:noteArgs.requestId,expectedFingerprint:board.fingerprint,status:'open'};
 await nativeBoard({...changeOwner,requestId:randomUUID(),expectedVersion:3,assigneeSub:'work-commenter'});

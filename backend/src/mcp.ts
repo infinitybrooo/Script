@@ -157,8 +157,8 @@ export async function callStudioTool(name:string,args:Record<string,unknown>,env
  if(name==='review_assignments')return reviewAssignments(env,user,token,project);
  if(name==='studio_episodes'){const rows=await api(`/v1/projects/${project}/documents`);return rows.map((d:any)=>({documentId:d.document_id,title:d.title,season:d.season,episode:d.episode,category:d.category,hash:d.hash,revisionDriveDisponible:!!(d.cgs_id&&d.word_id),guardadoDrive:null}));}
  if(['review_ambiguities','search_season','character_continuity'].includes(name)){
-  const {totalDocuments,hits,next}=await seasonScan(env,user,token,project,name,args,http);
-  return {totalDocuments,hits:hits.map(h=>h.mcp),next};
+  const {totalDocuments,hits,skipped,next}=await seasonScan(env,user,token,project,name,args,http);
+  return {totalDocuments,hits:hits.map(h=>h.mcp),skipped,next};
  }
  if(name==='batch_save_status'){
   if(!Array.isArray(args.documentIds)||!args.documentIds.length||args.documentIds.length>5||new Set(args.documentIds).size!==args.documentIds.length)throw new ApiError(400,'invalid_document_list');

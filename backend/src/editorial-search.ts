@@ -33,6 +33,8 @@ export type SeasonPage={hits:Hit[];skipped:{documentId:string;reason:string}[];n
 type Fetcher=typeof fetch;
 
 export async function seasonQuery(env:Env,user:User,token:string,project:string,args:SeasonArgs,http:Fetcher):Promise<SeasonPage>{
+ // The apps serialize absent options as null.
+ args=Object.fromEntries(Object.entries(args).filter(([,v])=>v!==null)) as SeasonArgs;
  if(Object.keys(args).some(k=>!['mode','season','query','characterId','throughEpisode','cursor'].includes(k))||
   args.mode==='search'&&(typeof args.query!=='string'||!args.query.trim())||
   args.mode==='continuity'&&(typeof args.characterId!=='string'||!args.characterId.trim()||args.throughEpisode==null))
@@ -80,9 +82,10 @@ export async function seasonScan(env:Env,user:User,token:string,project:string,n
      return response;
     });
    }catch(e){
-    const error=asApiError(e);
+    const error=e instanceof SyntaxError?new ApiError(409,'invalid_document'):asApiError(e);
     if(!error)throw e;
-    const reason=error.status===413?'document_too_large':error.status===404?'document_missing':
+    const reason=error.code==='invalid_document'?'document_invalid':error.code==='episode_number_checkpoint_pending'?'document_busy':
+     error.status===413?'document_too_large':error.status===404?'document_missing':
      ['snapshot_changed','document_conflict'].includes(error.code)?'hash_mismatch':
      error.status===502?'document_download_failed':null;
     if(!reason)throw e;

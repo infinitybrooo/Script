@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {reviewBoard} from '../src/scene-reviews';
 import {fingerprintElements} from '../src/drive-checkpoint';
 
-async function fixture(t:import('node:test').TestContext){
+async function fixture(t:import('node:test').TestContext,role:'commenter'|'reader'='commenter'){
  t.after(()=>db.close());
  const db=new DatabaseSync(':memory:');
  db.exec(readFileSync('migrations/0020_review_assignments.sql','utf8'));
@@ -22,7 +22,7 @@ async function fixture(t:import('node:test').TestContext){
  const sceneId=crypto.randomUUID(),entry=(value:string)=>({value,revision:1});
  const values={layout:entry(JSON.stringify([{Id:sceneId,Blocks:[]}])),metadata:entry('{}'),['scene:'+sceneId]:entry('{}')};
  const expectedFingerprint=await fingerprintElements(values);
- const run=(action:string,args={})=>reviewBoard(ctx as any,{state:()=>null,assert:()=>{}} as any,actor,'commenter',{action,expectedFingerprint,requestId:crypto.randomUUID(),...args},()=>values,DB as any) as Promise<any>;
+ const run=(action:string,args={})=>reviewBoard(ctx as any,{state:()=>null,assert:()=>{}} as any,actor,role,{action,expectedFingerprint,requestId:crypto.randomUUID(),...args},()=>values,DB as any) as Promise<any>;
  const owner=async()=>{
   const {assignee,assigneeSub}= (await run('list')).notes[0];
   return {assignee,assigneeSub};
@@ -34,18 +34,27 @@ test('add sin cuenta guarda el nombre libre',async t=>{
  await run('add',{sceneId,text:'x',assignee:'Equipo'});
  assert.deepEqual(await owner(),{assignee:'Equipo',assigneeSub:null});
 });
-test('update sin assigneeSub conserva el nombre de una nota antigua aunque llegue otro nombre',async t=>{
+test('la app 1.10 resuelve reenviando el mismo nombre y cambia o quita el responsable por nombre',async t=>{
  const {db,run,owner}=await fixture(t),noteId=crypto.randomUUID();
  db.prepare("UPDATE scene_notes SET id=? WHERE id='old'").run(noteId);
- await run('update',{noteId,status:'resolved',expectedVersion:1,assignee:''});
+ await run('update',{noteId,status:'resolved',expectedVersion:1,assignee:'Equipo'});
  assert.deepEqual(await owner(),{assignee:'Equipo',assigneeSub:null});
  assert.equal((await run('list')).notes[0].status,'resolved');
+ await run('update',{noteId,status:'open',expectedVersion:2,assignee:'Edición'});
+ assert.deepEqual(await owner(),{assignee:'Edición',assigneeSub:null});
+ await run('update',{noteId,status:'open',expectedVersion:3,assignee:''});
+ assert.deepEqual(await owner(),{assignee:'',assigneeSub:null});
 });
 test('update sin assigneeSub conserva cuenta y nombre',async t=>{
  const {run,sceneId,owner}=await fixture(t);
  const {id:noteId}=await run('add',{sceneId,text:'x',assigneeSub:'me'});
- await run('update',{noteId,status:'resolved',expectedVersion:1,assignee:'Otro'});
+ await run('update',{noteId,status:'resolved',expectedVersion:1});
  assert.deepEqual(await owner(),{assignee:'Ana',assigneeSub:'me'});
+ await run('update',{noteId,status:'open',expectedVersion:2,assignee:'Ana'});
+ assert.deepEqual(await owner(),{assignee:'Ana',assigneeSub:'me'});
+ await run('update',{noteId,status:'open',expectedVersion:3,assignee:'Otro'});
+ assert.deepEqual(await owner(),{assignee:'Otro',assigneeSub:null});
+ assert.equal((await run('list')).mine,0);
 });
 test('update con sub válido asigna el nombre de la cuenta',async t=>{
  const {run,sceneId,owner}=await fixture(t);
@@ -80,4 +89,10 @@ test('asignaciones, espejo D1 y notas anteriores',async t=>{
  await run('update',{noteId,status:'open',assigneeSub:null,expectedVersion:2});
  assert.equal((await run('list')).mine,0);
  assert.equal(db.prepare('SELECT assignee_sub FROM review_assignments').get()!.assignee_sub,null);
+});
+test('un lector autorizado a comentar añade sin responsable pero no asigna cuentas',async t=>{
+ const {run,sceneId,owner}=await fixture(t,'reader');
+ await run('add',{sceneId,text:'x',assigneeSub:null});
+ assert.deepEqual(await owner(),{assignee:'',assigneeSub:null});
+ await assert.rejects(run('add',{sceneId,text:'x',assigneeSub:'me'}),/commenter_required/);
 });
