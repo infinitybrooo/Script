@@ -1,4 +1,4 @@
-using CheatGuys.Script.Core;
+using CheatGuys.Script.Core;using InfinityScript.Client;
 static class PendingDriveTests
 {
  public static async Task Run(string root,Action<bool,string> check)
@@ -60,5 +60,14 @@ static class PendingDriveTests
 
   var heldDiag=SyncDiagnostics.Inspect(session.Path,false,StudioSync.Unknown,null,null,null,0,PendingDriveQueue.Read(session.Path)! with{Hold=DriveHold.Person,RetryAt=DateTimeOffset.MaxValue});
   check(heldDiag.Hold==DriveHold.Person&&heldDiag.RetryAt==null&&heldDiag.Details().Contains("requiere tu revisión"),"Diagnostics show a person hold without a misleading retry time");
+
+  check(DriveHolds.FromApi(new StudioApiException(401,"x")) is DriveHoldException{Hold:DriveHold.Session,Code:"session"}
+   &&DriveHolds.FromApi(new StudioApiException(503,"x","drive_reauthorization_required")) is DriveHoldException{Hold:DriveHold.Session,Code:"drive_admin"}
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","document_conflict")) is DriveHoldException{Hold:DriveHold.Person,Code:"conflict"}
+   &&DriveHolds.FromApi(new StudioApiException(403,"x")) is DriveHoldException{Hold:DriveHold.Person,Code:"permission"}
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","workflow_edit_forbidden")) is DriveHoldException{Hold:DriveHold.Person,Code:"permission"}
+   &&DriveHolds.FromApi(new StudioApiException(503,"x")) is StudioApiException{Status:503}
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","shared_document_changed")) is StudioApiException{Status:409},
+   "Closed-queue API errors map to session, person or transient handling");
  }
 }
