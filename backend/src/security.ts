@@ -33,7 +33,7 @@ export class ApiError extends Error { constructor(public status: number, public 
 export function rpcError(status:number,code:string){const error=new ApiError(status,code);error.message=`infinity-api:${status}:${code}`;return error;}
 export function asApiError(error:unknown):ApiError|null{
  if(error instanceof ApiError)return error;
- const parsed=error instanceof Error?/^infinity-api:(400|403|404|409|503):([a-z_]{1,80})$/.exec(error.message):null;
+ const parsed=error instanceof Error?/^infinity-api:(400|403|404|409|422|503):([a-z_]{1,80})$/.exec(error.message):null;
  return parsed?new ApiError(Number(parsed[1]),parsed[2]!):null;
 }
 export async function jsonBody(request: Request,maximum=32768): Promise<Record<string, unknown>> {

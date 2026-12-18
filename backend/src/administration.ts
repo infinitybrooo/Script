@@ -1,4 +1,4 @@
-import {ApiError, canComment, canEdit, jsonBody, normalizedEmail, projectRole, validRole, type Role} from "./security";
+import {hash,asApiError,ApiError, canComment, canEdit, jsonBody, normalizedEmail, projectRole, validRole, type Role} from "./security";
 export type User={sub:string;email:string;display_name:string;role:Role;active:number};
 export const now=()=>Math.floor(Date.now()/1000);
 export function response(value:unknown,status=200):Response {
@@ -7,17 +7,40 @@ export function response(value:unknown,status=200):Response {
 export function auditStatement(env:Env,actor:string,action:string,target:string|null):D1PreparedStatement {
   return env.DB.prepare("INSERT INTO admin_events VALUES(?,?,?,?,?)").bind(crypto.randomUUID(),actor,action,target,now());
 }
+export async function projectMembers(db:D1Database,project:string){
+ const rows=await db.prepare("SELECT u.sub,u.display_name name,u.role,pp.role assigned FROM users u LEFT JOIN project_permissions pp ON pp.user_sub=u.sub AND pp.project_id=? WHERE u.active=1 AND (pp.role IS NOT NULL OR u.role='administrator') ORDER BY u.display_name,u.sub")
+  .bind(project).all<{sub:string;name:string;role:Role;assigned:Role|null}>();
+ return rows.results.map(({sub,name,role,assigned})=>({sub,name,role:projectRole(role,assigned)!}));
+}
+export async function reviewAssignments(env:Env,user:User,token:string,project:string){
+ const actor=(await projectMembers(env.DB,project)).find(m=>m.sub===user.sub);
+ if(!actor)throw new ApiError(403,'project_not_authorized');
+ const items=[],byDocument:Record<string,number>={};
+ if(canComment(actor.role)){
+  const docs=await env.DB.prepare("SELECT DISTINCT document_id FROM review_assignments a WHERE project_id=? AND assignee_sub=? AND status='open' AND (EXISTS(SELECT 1 FROM api_documents d WHERE d.project_id=a.project_id AND d.document_id=a.document_id) OR EXISTS(SELECT 1 FROM mcp_script_creations c WHERE c.project_id=a.project_id AND c.document_id=a.document_id))").bind(project,user.sub).all<{document_id:string}>();
+  const sessionHash=await hash(token);
+  for(const {document_id:document} of docs.results){
+   try{
+    const notes=await env.SCRIPT_ROOMS.getByName(project+':'+document).assignedNotes({project,document,sessionHash,sub:user.sub,name:user.display_name});
+    if(notes.length)byDocument[document]=notes.length;
+    for(const n of notes)items.push({...n,documentId:document});
+   }catch(e){const error=asApiError(e);if(error?.code!=='episode_number_checkpoint_pending'&&![403,404].includes(error?.status??0))throw e;}
+  }
+ }
+ return {items:items.sort((a,b)=>b.updatedAt-a.updatedAt),byDocument};
+}
 // Each write and its audit record commit together. No public provisioning route.
 export async function administration(request:Request,env:Env,user:User,path:string):Promise<Response|null> {
   if(request.method==="GET"&&path==="/v1/projects") {
     const rows=(await env.DB.prepare("SELECT p.*, pp.role assigned_role FROM projects p LEFT JOIN project_permissions pp ON pp.project_id=p.id AND pp.user_sub=? WHERE ?='administrator' OR pp.user_sub IS NOT NULL ORDER BY p.name").bind(user.sub,user.role).all<{id:string;name:string;provider:string;assigned_role:Role|null}>()).results;
     return response(rows.map(p=>({id:p.id,name:p.name,provider:p.provider,role:projectRole(user.role,p.assigned_role)})));
   }
-  const access=/^\/v1\/projects\/([a-f0-9-]{36})\/access$/.exec(path);
+  const access=/^\/v1\/projects\/([a-f0-9-]{36})\/(access|members)$/.exec(path);
   if(request.method==="GET"&&access) {
     const project=await env.DB.prepare("SELECT p.id, pp.role FROM projects p LEFT JOIN project_permissions pp ON pp.project_id=p.id AND pp.user_sub=? WHERE p.id=?").bind(user.sub,access[1]).first<{id:string;role:Role|null}>();
     const role=project?projectRole(user.role,project.role):null;
     if(!role)throw new ApiError(403,"project_not_authorized");
+    if(access[2]==='members')return response(await projectMembers(env.DB,project!.id));
     return response({projectId:project!.id,role,canEdit:canEdit(role),canComment:canComment(role)});
   }
   if(!path.startsWith("/v1/admin/"))return null;

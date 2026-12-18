@@ -13,9 +13,9 @@ function tool(name:string,description:string,properties:Record<string,unknown>,r
 }
 const page={season:{type:'integer',minimum:1},documentOffset:integer,matchOffset:integer};
 export const editorialTools=[
- tool('review_ambiguities','Localiza parlamentos sin personaje válido y bloques importados por revisar. Incluye contexto contiguo. Sigue next hasta null para cubrir la temporada.',page,['season']),
- tool('search_season','Busca texto literal en una temporada, opcionalmente por personaje. Sigue next hasta null, incluso si una página llega vacía.',{...page,query:label,characterId:label},['season','query']),
- tool('character_continuity','Localiza evidencia textual por ID de personaje hasta la temporada y episodio indicados inclusive. Incluye episodios numerados de temporadas anteriores. Sigue next hasta null.',{...page,throughEpisode:integer,characterId:label},['season','throughEpisode','characterId']),
+ tool('review_ambiguities','Localiza parlamentos sin personaje válido y bloques importados por revisar. Incluye contexto contiguo. Sigue next hasta null para cubrir la temporada. skipped lista los episodios que no se pudieron leer.',page,['season']),
+ tool('search_season','Busca texto literal en una temporada, opcionalmente por personaje. Sigue next hasta null, incluso si una página llega vacía. skipped lista los episodios que no se pudieron leer.',{...page,query:label,characterId:label},['season','query']),
+ tool('character_continuity','Localiza evidencia textual por ID de personaje hasta la temporada y episodio indicados inclusive. Incluye episodios numerados de temporadas anteriores. Sigue next hasta null. skipped lista los episodios que no se pudieron leer.',{...page,throughEpisode:integer,characterId:label},['season','throughEpisode','characterId']),
  tool('assign_speaker','Asigna un hablante confirmado a un diálogo o bloque importado. Para un papel sin ficha usa characterId incidental:<identificador> y speakerCue con el rótulo visible. Usa key y base actuales y un requestId estable. En capítulos incorporados envía expectedWorkflowVersion.',{documentId:uuid,key:{type:'string',pattern:'^block:[a-f0-9-]{36}$'},base:integer,characterId:label,speakerCue:{type:'string',minLength:1,maxLength:100},requestId:uuid,expectedWorkflowVersion:integer},['documentId','key','base','characterId','requestId'],true),
  tool('preview_script_revision','Compara una revisión CGS convertida de Word con la revisión compartida por IDs. Consulta todas las páginas antes de importar. Incluye hash y fingerprint de la base.',{documentId:uuid,revisionJson:{type:'string',maxLength:1800000},offset:integer},['documentId','revisionJson']),
  tool('batch_save_status','Comprueba hasta cinco capítulos por ID. saved confirma la pareja publicada; pending indica diferencias; conflict indica bases incompatibles; unknown requiere revisar la causa. Para pending usa save_script con la versión del flujo indicada.',{documentIds:{type:'array',minItems:1,maxItems:5,uniqueItems:true,items:uuid}},['documentIds'])
@@ -40,7 +40,7 @@ function context(block:any){return block?{blockId:block.Id,kind:block.Kind,chara
 function possibleDialogue(b:any){
  return b.Kind==='Action'&&/^\s*(?:[¿¡]|[—-]\s+|\([^)]*\)\s*$)/u.test(b.Text??'');
 }
-export function scan(doc:Script,mode:string,query:string,person:string,skip:number,shared:readonly ProjectSpeaker[]=[]){
+export function scan(doc:Script,mode:string,query:string,characterId:string,skip:number,shared:readonly ProjectSpeaker[]=[]){
  const known=scriptCharacterResolver(doc,shared);
  const hits=[];let count=0;
  for(const [index,scene] of doc.Scenes.entries()){
@@ -50,7 +50,7 @@ export function scan(doc:Script,mode:string,query:string,person:string,skip:numb
     ['Scene','Transition','ScreenHeader','VisibleLabel','VisibleText','ScreenEnd'].includes(source[0].Style);
    const unresolved=(b.Kind==='Imported'&&!knownImportedRole)||possibleDialogue(b)||b.Kind==='Dialogue'&&known.resolveSpeaker(b).source==='missing';
    const text=String(b.Text??'');
-   const match=mode==='review_ambiguities'?unresolved:mode==='character_continuity'?b.CharacterId===person:(!person||b.CharacterId===person)&&fold(text).includes(fold(query));
+   const match=mode==='review_ambiguities'?unresolved:mode==='character_continuity'?b.CharacterId===characterId:(!characterId||b.CharacterId===characterId)&&fold(text).includes(fold(query));
    if(!match||count++<skip)continue;
    if(hits.length===20)return {hits,more:true};
    const at=mode==='search_season'?Math.max(0,fold(text).indexOf(fold(query))-80):0;

@@ -10,7 +10,8 @@ import {documentSync} from "./document-sync";
 import {profile,nativeScript} from './profiles';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { ApiError, asApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
-import {administration,auditStatement,now,response,type User} from "./administration";
+import {seasonQuery,type SeasonArgs} from './editorial-search';
+import {reviewAssignments,administration,auditStatement,now,response,type User} from "./administration";
 import {driveAdministration,driveCallback} from "./drive";
 import {projectStorage} from "./project-storage";
 import {windowsReleases} from './windows-releases';
@@ -70,6 +71,10 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         return await issueSession(payload,env);
       }
       const user=await userFor(request,env);
+      const search=/^\/v1\/projects\/([a-f0-9-]{36})\/season\/search$/.exec(path);
+      if(search&&request.method==='POST')return response(await seasonQuery(env,user,request.headers.get('Authorization')!.slice(7),search[1]!,await jsonBody(request,16384) as SeasonArgs,googleFetch));
+      const inbox=/^\/v1\/projects\/([a-f0-9-]{36})\/assignments$/.exec(path);
+      if(inbox&&request.method==='GET')return response(await reviewAssignments(env,user,request.headers.get('Authorization')!.slice(7),inbox[1]!));
       const numbering=/^\/v1\/projects\/([a-f0-9-]{36})\/episode-numbering\/([a-z_]+)$/.exec(path);
       if(numbering){
         if(request.method!=='POST')throw new ApiError(405,'method_not_allowed');

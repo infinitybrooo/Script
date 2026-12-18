@@ -60,10 +60,51 @@ assert.equal((await nativeBoard({action:'list'})).notes[0].status,'resolved');
 const reopened=await nativeBoard({action:'update',requestId:randomUUID(),noteId:noteArgs.requestId,expectedVersion:2,expectedFingerprint:board.fingerprint,status:'open',assignee:'Equipo'});
 assert.equal(reopened.id,noteArgs.requestId);
 const reassigned=(await call('script_review_board',boardArgs,true)).value.notes[0];
-assert.equal(reassigned.version,3);assert.equal(reassigned.assignee,'Equipo');assert.equal(reassigned.status,'open');
+assert.equal(reassigned.version,3);assert.equal(reassigned.assignee,'Equipo');assert.equal(reassigned.assigneeSub,null);assert.equal(reassigned.status,'open');
 assert.equal((await call('update_scene_note',{...updateNote,requestId:randomUUID(),expectedVersion:3},true)).value.error,'commenter_required');
-results.push('PASS native reopen and reassignment reaches the reader while write permission stays restricted');
+const changeOwner={action:'update',noteId:noteArgs.requestId,expectedFingerprint:board.fingerprint,status:'open'};
+await nativeBoard({...changeOwner,requestId:randomUUID(),expectedVersion:3,assigneeSub:'work-commenter'});
+assert.equal((await nativeBoard({action:'list'})).notes[0].assigneeSub,'work-commenter');
+await nativeBoard({...changeOwner,requestId:randomUUID(),expectedVersion:4,assigneeSub:null});
+const cleared=(await nativeBoard({action:'list'})).notes[0];
+assert.equal(cleared.assigneeSub,null);assert.equal(cleared.assignee,'');
+results.push('PASS status preserves legacy owner, explicit sub assigns and null clears');
 results.push('PASS immutable checkpoint retries, valid anchors, native visibility and optimistic scene note resolution');
+await fetch(origin+'/__reset-throttle',{method:'POST'}); // New rate-limit window for the assignment scenario.
+const assignment={...noteArgs,requestId:randomUUID(),assigneeSub:'work-commenter'};
+assert.equal((await call('add_scene_note',assignment,true)).value.error,'commenter_required');
+assert.equal((await call('add_scene_note',assignment)).value.id,assignment.requestId);
+const assignmentHeaders={Authorization:'Bearer '+'9'.repeat(64)};
+const inbox=await fetch(origin+'/v1/projects/'+projectId+'/assignments?mine=1',{headers:assignmentHeaders});
+assert.equal(inbox.status,200);const assigned=await inbox.json();
+const members=await (await fetch(origin+'/v1/projects/'+projectId+'/members',{headers:assignmentHeaders})).json();
+assert.ok(members.some(m=>m.sub==='work-commenter'&&m.role==='commenter'));assert.ok(members.every(m=>!('email' in m)));
+assert.deepEqual((await call('review_assignments',{projectId},false,'mcp_'+'9'.repeat(64))).value,assigned);
+assert.equal(assigned.byDocument[documentId],1);assert.equal(assigned.items[0].noteId,assignment.requestId);
+results.push('PASS editor assigns to commenter inbox, reader cannot assign');
+const searchArgs={season:doc.Season,query:'Cambio de Work'};
+const searchPage=body=>fetch(origin+'/v1/projects/'+projectId+'/season/search',{method:'POST',headers:{...assignmentHeaders,'Content-Type':'application/json'},body:JSON.stringify(body)});
+const searchResponse=await searchPage({...searchArgs,mode:'search'});
+assert.equal(searchResponse.status,200);
+const nativeSearch=await searchResponse.json(),mcpSearch=(await call('search_season',{...searchArgs,projectId})).value;
+assert.equal(nativeSearch.hits[0].blockId,originalId);assert.equal(nativeSearch.hits[0].text,mcpSearch.hits[0].text);
+const characterId=doc.Scenes[0].Blocks.find(b=>b.CharacterId).CharacterId;
+const filtered=await (await searchPage({...searchArgs,mode:'search',characterId})).json();
+assert.equal(filtered.hits.length,0);
+const continuity={season:doc.Season,characterId,throughEpisode:Number(doc.Episode)};
+const evidence=await (await searchPage({...continuity,mode:'continuity'})).json();
+const mcpEvidence=(await call('character_continuity',{...continuity,projectId})).value;
+assert.ok(evidence.hits.length);assert.deepEqual(evidence.hits.map(h=>h.blockId),mcpEvidence.hits.map(h=>h.key.slice(6)));
+for(const body of [{mode:'search'},{mode:'continuity',characterId},{mode:'continuity',throughEpisode:1}]){
+ const invalid=await searchPage({...body,season:doc.Season});
+ assert.equal(invalid.status,400);assert.equal((await invalid.json()).error,'invalid_arguments');
+}
+await fetch(origin+'/__fail-download',{method:'POST',body:'true'});
+try{
+ const unavailable=await (await searchPage({...searchArgs,mode:'search'})).json();
+ assert.deepEqual(unavailable.skipped,[{documentId,reason:'document_download_failed'}]);
+}finally{await fetch(origin+'/__fail-download',{method:'POST',body:'false'});}
+results.push('PASS native season search and continuity use MCP character IDs and require mode-specific arguments');
 const cgs=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});assert.equal(cgs.status,200);const raw=await cgs.text(),saved=JSON.parse(raw);assert.equal(saved.Id,documentId);assert.equal(createHash('sha256').update(raw).digest('hex'),edit.value.hash);assert.equal(saved.Scenes[0].Blocks[0].SourceLines,null);
 const word=await fetch(origin+apiPath+'/word',{headers:{Authorization:'Bearer '+'a'.repeat(64)}}),bytes=new Uint8Array(await word.arrayBuffer());assert.equal(word.status,200);const zip=unzipSync(bytes);assert.match(strFromU8(zip['word/document.xml']),/Cambio de Work verificado ñ 日本語/);results.push('PASS API downloads complete native editable and Word with updated text and matching hash');
 await fetch(origin+'/__fail',{method:'POST',body:'{}'});const updated=read.value.scenes[0].Blocks[0],retryId=randomUUID();const partial=await call('edit_script_blocks',{projectId,documentId,requestId:retryId,changes:[{key:updated.key,base:updated.base,fields:{Text:'Cambio guardado tras reintento'}}]});assert.equal(partial.value.changeRegistered,true);assert.equal(partial.value.guardadoDrive,false);const pendingRead=await call('read_script',{projectId,documentId});assert.equal(pendingRead.value.guardadoDrive,false);
@@ -76,6 +117,20 @@ const comparison=(await call('compare_script_revisions',{...boardArgs,from:first
 assert.equal(comparison.total,1);assert.ok(comparison.changes[0].changes.includes('Texto'));
 assert.equal((await nativeBoard({action:'list'})).fingerprint,pendingBoard.fingerprint);
 results.push('PASS reader compares two immutable snapshots during a Drive outage without changing the shared script');
+await fetch(origin+'/__reset-throttle',{method:'POST'}); // New rate-limit window for the restore scenario.
+const restoreArgs={...boardArgs,milestoneId:firstMilestone.requestId,requestId:randomUUID(),expectedFingerprint:pendingBoard.fingerprint};
+assert.equal((await call('restore_script_revision',restoreArgs,true)).value.error,'editor_required');
+assert.equal((await call('restore_script_revision',{...restoreArgs,expectedFingerprint:board.fingerprint})).value.error,'review_base_changed');
+assert.equal((await call('restore_script_revision',{...restoreArgs,sceneIds:[randomUUID()]})).value.error,'restore_scene_missing');
+const restored=(await call('restore_script_revision',restoreArgs)).value;
+assert.equal(restored.status,'accepted');assert.equal(restored.fingerprint,board.fingerprint);
+assert.equal((await call('restore_script_revision',restoreArgs)).value.status,'duplicate');
+assert.ok((await nativeBoard({action:'list'})).revisions.some(r=>r.id===restored.backupMilestoneId&&r.fingerprint===pendingBoard.fingerprint));
+assert.ok((await call('read_script',boardArgs)).value.history.some(h=>h.id===restoreArgs.requestId&&h.author==='work-editor'));
+assert.ok(messages.some(m=>m.type==='snapshot'&&m.history?.some(h=>h.id===restoreArgs.requestId)));
+const back=await nativeBoard({action:'restore',milestoneId:restored.backupMilestoneId,sceneIds:[noteArgs.sceneId],expectedFingerprint:board.fingerprint,requestId:randomUUID()});
+assert.equal(back.restoredScenes,1);assert.equal(back.fingerprint,pendingBoard.fingerprint);
+results.push('PASS restore permissions, stale base, retry, authored history and scene recovery from automatic backup');
 const retry=await call('save_script',{projectId,documentId});assert.equal(retry.value.guardadoDrive,true,JSON.stringify(retry));results.push('PASS save_script retries incomplete pair without repeating the edit');
 const latestNative=await fetch(origin+apiPath+'/cgs',{headers:{Authorization:'Bearer '+'a'.repeat(64)}});const replacement=await latestNative.json();
 replacement.SourceFileName='Work-approved.docx';replacement.SourceSha256='d'.repeat(64);replacement.SourceParagraphs=100;replacement.ImportWarnings=[];

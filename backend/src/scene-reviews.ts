@@ -1,5 +1,6 @@
 import {activeElements,fingerprintElements} from './drive-checkpoint';
-import {hash,rpcError,type Role} from './security';
+import {projectMembers} from './administration';
+import {canComment,hash,rpcError,type Role} from './security';
 import {capabilities} from './workflow-policy';
 import type {WorkflowStore} from './workflow-store';
 import type {Elements} from './script-model';
@@ -7,6 +8,60 @@ import type {Elements} from './script-model';
 type Actor={sessionHash:string;sub:string;name:string;project:string;document:string};
 type Scene={Id:string;Blocks:string[]};
 type Location={scene:string;index:number;block:Record<string,unknown>};
+// A milestone never renumbers a chapter: the studio locks season and episode outside the restore.
+function keepIdentity(cut:Elements,current:Elements){
+ const before=JSON.parse(cut.metadata!.value),now=JSON.parse(current.metadata!.value);
+ if(before.Season===now.Season&&before.Episode===now.Episode)return;
+ cut.metadata={value:JSON.stringify({...before,Season:now.Season,Episode:now.Episode}),revision:0};
+ if(typeof before.Episode!=='string'||!before.Episode||typeof now.Episode!=='string'||!now.Episode||before.Episode===now.Episode)return;
+ const prefix=before.Episode+'.',numbered=(v:unknown)=>typeof v==='string'&&v.trimStart().startsWith(prefix);
+ const fields=['DisplayNumber','SourceHeading','Heading'];
+ const scenes=(values:Elements)=>Object.keys(values).filter(k=>k.startsWith('scene:')).map(k=>[k,JSON.parse(values[k]!.value)] as const);
+ // Renumbering may deliberately leave the scene numbers alone.
+ if(scenes(activeElements(current)).some(([,s])=>fields.some(f=>numbered(s[f]))))return;
+ for(const [key,scene] of scenes(cut)){
+  for(const f of fields)if(numbered(scene[f]))scene[f]=scene[f].replace(prefix,now.Episode+'.');
+  cut[key]={value:JSON.stringify(scene),revision:0};
+ }
+}
+export function restoredElements(current:Elements,milestone:Elements,sceneIds:readonly string[]|null):Elements{
+ const cut=activeElements(milestone),next=sceneIds===null?cut:activeElements(current);
+ keepIdentity(cut,current);
+ if(sceneIds!==null){
+  const scenes:Scene[]=JSON.parse(cut.layout!.value),wanted=new Set(sceneIds);
+  const selected=new Map(scenes.filter(s=>wanted.has(s.Id)).map(s=>[s.Id,s]));
+  if(!wanted.size||selected.size!==wanted.size)throw rpcError(422,'restore_scene_missing');
+  const moved=new Set([...selected.values()].flatMap(s=>s.Blocks));
+  const origin=new Map(scenes.flatMap(s=>s.Blocks.map(b=>[b,s] as const)));
+  // Blocks moved here after the milestone belong to a scene that is not being restored.
+  const strays=(JSON.parse(next.layout!.value) as Scene[]).filter(s=>wanted.has(s.Id))
+   .flatMap(s=>s.Blocks.filter(b=>origin.has(b)&&!moved.has(b)).map(b=>({block:b,scene:s.Id})));
+  const layout=(JSON.parse(next.layout!.value) as Scene[]).map(s=>selected.get(s.Id)??{...s,Blocks:s.Blocks.filter(b=>!moved.has(b))});
+  let previous=-1;
+  for(const scene of scenes){
+   const at=layout.findIndex(s=>s.Id===scene.Id);
+   if(at>=0)previous=at;
+   if(!wanted.has(scene.Id))continue;
+   if(at<0)layout.splice(++previous,0,scene);
+   for(const key of ['scene:'+scene.Id,...scene.Blocks.map(b=>'block:'+b)])next[key]=cut[key]!;
+  }
+  for(const {block,scene} of strays){
+   const from=origin.get(block)!,home=layout.find(s=>s.Id===from.Id);
+   if(!home){const stay=layout.find(s=>s.Id===scene)!;stay.Blocks=[...stay.Blocks,block];continue;}
+   let at=0;
+   for(const earlier of from.Blocks.slice(0,from.Blocks.indexOf(block)))at=Math.max(at,home.Blocks.indexOf(earlier)+1);
+   home.Blocks=[...home.Blocks.slice(0,at),block,...home.Blocks.slice(at)];
+  }
+  next.layout={value:JSON.stringify(layout),revision:0};
+ }
+ const result=activeElements(next);
+ for(const [key,entry] of Object.entries(result)){
+  const old=current[key];
+  result[key]=old?.value===entry.value?old:{value:entry.value,revision:(old?.revision??0)+1};
+ }
+ return result;
+}
+
 function index(values:Elements){
  const layout=JSON.parse(values.layout!.value) as Scene[],meta=JSON.parse(values.metadata!.value);
  const scenes=new Map<string,{heading:string;number:string;index:number}>(),blocks=new Map<string,Location>();
@@ -66,7 +121,23 @@ function setup(sql:SqlStorage){
  sql.exec('CREATE TABLE IF NOT EXISTS milestones(id TEXT PRIMARY KEY,name TEXT,author TEXT,at INTEGER,fingerprint TEXT)');
  sql.exec('CREATE TABLE IF NOT EXISTS milestone_parts(id TEXT,part INTEGER,data BLOB,PRIMARY KEY(id,part))');
  sql.exec('CREATE TABLE IF NOT EXISTS scene_notes(id TEXT PRIMARY KEY,sceneId TEXT,blockId TEXT,anchor TEXT,text TEXT,assignee TEXT,author TEXT,at INTEGER,status TEXT,version INTEGER)');
+ if(!sql.exec("PRAGMA table_info(scene_notes)").toArray().some(c=>c.name==='assignee_sub'))
+  sql.exec('ALTER TABLE scene_notes ADD COLUMN assignee_sub TEXT');
+ if(!sql.exec("PRAGMA table_info(scene_notes)").toArray().some(c=>c.name==='mirrored'))
+  sql.exec('ALTER TABLE scene_notes ADD COLUMN mirrored INTEGER NOT NULL DEFAULT 0');
  sql.exec('CREATE TABLE IF NOT EXISTS review_events(id TEXT PRIMARY KEY,actor TEXT,digest TEXT,target TEXT,at INTEGER,details TEXT)');
+}
+// D1 only indexes which documents hold my notes. A failed copy stays marked here and the next board visit repairs it.
+async function mirrorAssignments(sql:SqlStorage,db:D1Database,actor:Actor){
+ const rows=sql.exec<{id:string;assignee_sub:string|null;status:string;version:number}>(
+  'SELECT id,assignee_sub,status,version FROM scene_notes WHERE mirrored<version AND (assignee_sub IS NOT NULL OR mirrored>0) LIMIT 20').toArray();
+ try{
+  for(const row of rows){
+   await db.prepare('INSERT INTO review_assignments VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,document_id,note_id) DO UPDATE SET assignee_sub=excluded.assignee_sub,status=excluded.status,version=excluded.version WHERE excluded.version>=version')
+    .bind(actor.project,actor.document,row.id,row.assignee_sub,row.status,row.version).run();
+   sql.exec('UPDATE scene_notes SET mirrored=? WHERE id=? AND mirrored<?',row.version,row.id,row.version);
+  }
+ }catch{console.warn('review_assignment_sync_pending');}
 }
 function load(sql:SqlStorage,key:string){
  const decoder=new TextDecoder();let source='';
@@ -75,7 +146,7 @@ function load(sql:SqlStorage,key:string){
  return JSON.parse(source+decoder.decode()) as Elements;
 }
 export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,actor:Actor,role:Role|null,
- args:Record<string,unknown>,read:()=>Elements){
+ args:Record<string,unknown>,read:()=>Elements,db:D1Database){
  if(!role)throw rpcError(403,'project_not_authorized');
  const sql=ctx.storage.sql;setup(sql);
  const action=args.action,offset=args.offset??0;
@@ -89,42 +160,93 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
  const active=activeElements(values),fingerprint=await fingerprintElements(active);
  const {scenes,blocks}=index(active);
  if(action==='list'){
+  await mirrorAssignments(sql,db,actor);
   const revisions=sql.exec('SELECT * FROM milestones ORDER BY rowid DESC LIMIT 41 OFFSET ?',offset).toArray();
-  const notes=sql.exec('SELECT * FROM scene_notes ORDER BY rowid DESC LIMIT 41 OFFSET ?',offset).toArray();
+  const mine=canComment(role)?sql.exec("SELECT COUNT(*) n FROM scene_notes WHERE status='open' AND assignee_sub=?",actor.sub).one().n:0;
+  const notes=sql.exec('SELECT id,sceneId,blockId,anchor,text,assignee,author,at,status,version,assignee_sub AS assigneeSub FROM scene_notes ORDER BY rowid DESC LIMIT 41 OFFSET ?',offset).toArray();
   const rights=capabilities(role,actor.sub,workflow.state());
-  return {fingerprint,workflowVersion:workflow.state()?.version??null,canName:rights.edit,canComment:rights.comment,
+  return {mine,fingerprint,workflowVersion:workflow.state()?.version??null,canName:rights.edit,canComment:rights.comment,
    revisions:revisions.slice(0,40),notes:notes.slice(0,40).map(note=>({...note,
     currentSceneId:note.blockId?blocks.get(String(note.blockId))?.scene??null:scenes.has(String(note.sceneId))?note.sceneId:null})),
    next:notes.length>40||revisions.length>40?offset+40:null};
  }
- if(action!=='name'&&action!=='add'&&action!=='update')throw rpcError(400,'invalid_review_action');
+ if(action!=='restore'&&action!=='name'&&action!=='add'&&action!=='update')throw rpcError(400,'invalid_review_action');
  const key=id(args.requestId),digest=await hash(JSON.stringify(args,Object.keys(args).sort()));
- return ctx.storage.transactionSync(()=>{
-  workflow.assert(role,actor,action==='name'?'edit':'comment',args.expectedWorkflowVersion);
-  const old=sql.exec('SELECT actor,digest,target FROM review_events WHERE id=?',key).toArray()[0];
+ const restore=action==='restore';
+ let plan:{name:string;next:Elements;fingerprint:string;count:number}|undefined;
+ if(restore){
+  const receipt=sql.exec('SELECT actor,digest,details FROM review_events WHERE id=?',key).toArray()[0];
+  if(receipt){
+   if(receipt.actor!==actor.sub||receipt.digest!==digest)throw rpcError(409,'review_request_reused');
+   return {...JSON.parse(String(receipt.details)).result,status:'duplicate'};
+  }
+  // An applied restore stays confirmable even if the stage changed before its answer arrived.
+  workflow.assert(role,actor,'edit',args.expectedWorkflowVersion);
+  const milestone=id(args.milestoneId),ids=args.sceneIds??null;
+  if(ids!==null&&!Array.isArray(ids))throw rpcError(422,'restore_scene_missing');
+  const next=restoredElements(values,load(sql,milestone),ids);
+  const name=sql.exec<{name:string}>('SELECT name FROM milestones WHERE id=?',milestone).one().name;
+  plan={name,next,fingerprint:await fingerprintElements(next),count:ids?new Set(ids).size:JSON.parse(next.layout!.value).length};
+ }
+ const note=action==='add'||action==='update';
+ const sub=args.assigneeSub;
+ const member=note&&sub!=null?(await projectMembers(db,actor.project)).find(m=>m.sub===sub&&canComment(m.role)):null;
+ const result=ctx.storage.transactionSync(()=>{
+  workflow.assert(role,actor,restore||action==='name'?'edit':'comment',args.expectedWorkflowVersion);
+  const old=sql.exec('SELECT actor,digest,target,details FROM review_events WHERE id=?',key).toArray()[0];
   if(old){
    if(old.actor!==actor.sub||old.digest!==digest)throw rpcError(409,'review_request_reused');
+   if(restore)return {...JSON.parse(String(old.details)).result,status:'duplicate'};
    return {id:old.target,duplicate:true};
   }
-  if(args.expectedFingerprint!==fingerprint||JSON.stringify(activeElements(read()))!==JSON.stringify(active))throw rpcError(409,'review_base_changed');
+  if(args.expectedFingerprint!==fingerprint||JSON.stringify(read())!==JSON.stringify(values))throw rpcError(409,'review_base_changed');
+  if(note&&sub!=null&&!canComment(role))throw rpcError(403,'commenter_required');
+  if(note&&sub!=null&&!member)throw rpcError(422,'review_assignee_invalid');
   const at=Date.now();let target=key;
-  if(action==='name'){
-   sql.exec('INSERT INTO milestones VALUES(?,?,?,?,?)',key,label(args.name,100),actor.name,at,fingerprint);
+  let kept=false;
+  let assignee=member?.name??(action==='add'&&sub===undefined?label(args.assignee??'',100,true):'');
+  if(plan||action==='name'){
+   const backup=plan?crypto.randomUUID():key;
+   const name=plan?'Antes de restaurar «'+plan.name+'»':label(args.name,100);
+   sql.exec('INSERT INTO milestones VALUES(?,?,?,?,?)',backup,name,actor.name,at,fingerprint);
    const raw=new TextEncoder().encode(JSON.stringify(active));
-   for(let i=0;i<raw.length;i+=500000)sql.exec('INSERT INTO milestone_parts VALUES(?,?,?)',key,i,raw.slice(i,i+500000).buffer);
+   for(let i=0;i<raw.length;i+=500000)sql.exec('INSERT INTO milestone_parts VALUES(?,?,?)',backup,i,raw.slice(i,i+500000).buffer);
+   if(plan){
+    for(const [k,v] of Object.entries(plan.next))if(values[k]?.value!==v.value)
+     sql.exec('INSERT OR REPLACE INTO elements VALUES(?,?,?)',k,v.value,v.revision);
+    if(!plan.next.characters&&values.characters)sql.exec("DELETE FROM elements WHERE key='characters'");
+    sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',key,at,actor.name,actor.sub,'change',args.milestoneId as string,
+     JSON.stringify([{key:'layout',before:'',after:'Restauración de «'+plan.name+'» · '+plan.count+' escenas'}]));
+    workflow.changed();
+    const result={status:'accepted',fingerprint:plan.fingerprint,backupMilestoneId:backup,restoredScenes:plan.count};
+    sql.exec('INSERT INTO review_events VALUES(?,?,?,?,?,?)',key,actor.sub,digest,backup,at,JSON.stringify({action,result}));
+    return result;
+   }
   }else if(action==='add'){
    const scene=id(args.sceneId),block=args.blockId==null?null:id(args.blockId),header=scenes.get(scene);
    if(!header||block&&blocks.get(block)?.scene!==scene)throw rpcError(409,'review_anchor_missing');
    const anchor=header.number+' · '+header.heading+(block?' · Bloque '+(blocks.get(block)!.index+1):'');
-   sql.exec('INSERT INTO scene_notes VALUES(?,?,?,?,?,?,?,?,?,?)',key,scene,block,anchor,label(args.text,1500),label(args.assignee??'',100,true),actor.name,at,'open',1);
+   sql.exec('INSERT INTO scene_notes VALUES(?,?,?,?,?,?,?,?,?,?,?,0)',key,scene,block,anchor,label(args.text,1500),assignee,actor.name,at,'open',1,member?.sub??null);
   }else{
    target=id(args.noteId);
    if(!Number.isSafeInteger(args.expectedVersion)||Number(args.expectedVersion)<1||!['open','resolved'].includes(String(args.status))||typeof args.status!=='string')throw rpcError(400,'invalid_review_update');
-   const result=sql.exec('UPDATE scene_notes SET status=?,assignee=?,version=version+1 WHERE id=? AND version=?',
-    args.status,label(args.assignee,100,true),target,Number(args.expectedVersion));
+   const stored=sql.exec<{assignee:string;assignee_sub:string|null}>('SELECT assignee,assignee_sub FROM scene_notes WHERE id=?',target).toArray()[0];
+   if(!stored)throw rpcError(409,'review_version_changed');
+   // App 1.10 only knows names: resending the same one keeps the account, another one replaces it.
+   const name=sub===undefined&&args.assignee!==undefined?label(args.assignee,100,true):null;
+   const keep=sub===undefined&&(name===null||name===stored.assignee);
+   if(!keep&&stored.assignee_sub&&!canComment(role))throw rpcError(403,'commenter_required');
+   if(name!==null&&!keep)assignee=name;
+   kept=keep;
+   const result=keep
+    ?sql.exec('UPDATE scene_notes SET status=?,version=version+1 WHERE id=? AND version=?',args.status,target,Number(args.expectedVersion))
+    :sql.exec('UPDATE scene_notes SET status=?,assignee=?,assignee_sub=?,version=version+1 WHERE id=? AND version=?',
+     args.status,assignee,member?.sub??null,target,Number(args.expectedVersion));
    if(!result.rowsWritten)throw rpcError(409,'review_version_changed');
   }
-  sql.exec('INSERT INTO review_events VALUES(?,?,?,?,?,?)',key,actor.sub,digest,target,at,JSON.stringify({action,assignee:args.assignee,status:args.status}));
+  sql.exec('INSERT INTO review_events VALUES(?,?,?,?,?,?)',key,actor.sub,digest,target,at,JSON.stringify({action,assigneeSub:sub,assignee:kept?undefined:assignee,status:args.status}));
   return {id:target,duplicate:false};
  });
+ if(note)await mirrorAssignments(sql,db,actor);
+ return result;
 }
