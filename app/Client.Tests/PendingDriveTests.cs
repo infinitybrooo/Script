@@ -69,5 +69,11 @@ static class PendingDriveTests
    &&DriveHolds.FromApi(new StudioApiException(503,"x")) is StudioApiException{Status:503}
    &&DriveHolds.FromApi(new StudioApiException(409,"x","shared_document_changed")) is StudioApiException{Status:409},
    "Closed-queue API errors map to session, person or transient handling");
+
+  var shared=new PendingDriveQueue();var job=New("worker-and-page");var pageGate=new TaskCompletionSource();int publishes=0;
+  var page=shared.RunOne([job.Path],_=>false,owner,async(p,j)=>{Interlocked.Increment(ref publishes);await pageGate.Task;Receipt(p);return true;},now);
+  var worker=await shared.RunOne([job.Path],_=>false,owner,(p,j)=>{Interlocked.Increment(ref publishes);return Task.FromResult(true);},now);
+  pageGate.SetResult();await page;
+  check(!worker&&publishes==1&&!File.Exists(job.Path+".pending"),"Background worker and page share one queue pass per process");
  }
 }

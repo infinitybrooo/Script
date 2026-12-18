@@ -7,6 +7,9 @@ public partial class WorkbenchPage
  void TrackPendingDrive(){if(workspace.Document is {} doc&&workspace.Remote(doc.Id)!=null)PendingDriveQueue.Track(workspace.PathFor(doc.Id),doc,api.Session?.User.Sub);}
  async Task StopClosedDrive(){closedDriveCancellation?.Cancel();if(closedDriveAttempt is {} task)try{await task;}catch(OperationCanceledException){} }
  string? lastQueueOwner;
+ // The editor page that a background job can ask to process the queue (one per process).
+ internal static WorkbenchPage? Running {get;private set;}
+ internal async Task BackgroundDriveSync(){if(!initialized||!api.HasSession)return;Flush();await AutoPublish();await ProcessClosedDrive(true);}
  async Task ProcessClosedDrive(bool force=false)
  {
   if(!api.HasSession)lastQueueOwner=null;
