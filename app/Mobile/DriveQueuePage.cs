@@ -80,6 +80,12 @@ public partial class WorkbenchPage
                         await Navigation.PopToRootAsync();
                         if(liveDocument==row.Key&&live?.Conflict==true)await ReviewConflict();
                     }));
+                    // A Drive conflict (not a live one) is settled by choosing a whole version, as on Windows.
+                    if(File.Exists(workspace.PathFor(row.Key)+".conflict")&&!(liveDocument==row.Key&&live?.Conflict==true))
+                        card.Add(OutsideButton("Resolver versiones",async()=>{
+                            if(!Current()||studioAccess?.Projects.Any(p=>p.Id==project.Id)!=true)return;
+                            await ResolveDriveConflict(row.Key);Render();
+                        },primary:true));
                     body.Add(OutsideCard(card));
                 }
                 if(rows.Count>limit)body.Add(OutsideButton($"Ver más guiones ({rows.Count-limit} restantes)",()=>{
