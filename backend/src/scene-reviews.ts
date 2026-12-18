@@ -143,6 +143,38 @@ type ImpactPage={
  from:string;to:string;sources:{id:string;fingerprint:string}[];
  changes:(ReturnType<typeof projectImpact>|{fragment:string;last:boolean})[];characters:string[];next:string|null;
 };
+export async function impactSummary(sql:SqlStorage,from:string,to:string,characterId?:string){
+ const before=load(sql,from),after=load(sql,to);
+ const sources=[{id:from,fingerprint:await fingerprintElements(before)},{id:to,fingerprint:await fingerprintElements(after)}];
+ const facts:Record<string,number>={},suggestions:Record<string,number>={};
+ const actors=new Map<string,number>(),affected=new Map<string,{number:string;count:number}>();
+ let total=0;
+ for(const change of impactRows(before,after,characterId)){
+  total++;
+  for(const fact of change.facts)facts[fact]=(facts[fact]??0)+1;
+  suggestions[change.suggestion]=(suggestions[change.suggestion]??0)+1;
+  for(const key of change.characters)actors.set(key,(actors.get(key)??0)+1);
+  // A transfer affects both scenes. In-place edits count only once.
+  for(const side of [change.after,change.before]){
+   if(!side||side===change.before&&side.scene===change.after?.scene)continue;
+   const row=affected.get(side.scene)??{number:side.number||String((side.sceneIndex??0)+1),count:0};
+   row.count++;affected.set(side.scene,row);
+  }
+ }
+ const characters=Array.from(actors,([characterId,count])=>({characterId,count}));
+ const scenes=[...affected.values()].sort((a,b)=>b.count-a.count);
+ const page=(n:number)=>({from,to,sources,total,facts,suggestions,characters,scenes:scenes.slice(0,n),omittedScenes:scenes.length-n,next:null});
+ const encoder=new TextEncoder();
+ const fits=(n:number)=>encoder.encode(JSON.stringify(JSON.stringify(page(n)))).length<=9900;
+ let low=0,high=scenes.length;
+ if(!fits(0))throw rpcError(413,'summary_too_large');
+ while(low<high){
+  const middle=Math.ceil((low+high)/2);
+  if(fits(middle))low=middle;
+  else high=middle-1;
+ }
+ return page(low);
+}
 export async function impactPage(sql:SqlStorage,from:string,to:string,cursor?:string,budget:ImpactBudget=500000,characterId?:string):Promise<ImpactPage>{
  const before=load(sql,from),after=load(sql,to);
  const sources=[{id:from,fingerprint:await fingerprintElements(before)},{id:to,fingerprint:await fingerprintElements(after)}];
@@ -209,6 +241,10 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
  const sql=ctx.storage.sql;setup(sql);
  const action=args.action,offset=args.offset??0;
  if(typeof offset!=='number'||!Number.isSafeInteger(offset)||offset<0)throw rpcError(400,'invalid_offset');
+ if(action==='impact'&&budget===9900&&args.summary===true){
+  if(args.cursor!==undefined)throw rpcError(400,'invalid_arguments');
+  return impactSummary(sql,id(args.from),id(args.to),args.characterId as string|undefined);
+ }
  if(action==='impact')return impactPage(sql,id(args.from),id(args.to),args.cursor==null?undefined:args.cursor as string,
   budget,budget===9900?args.characterId as string|undefined:undefined);
  if(action==='compare'){

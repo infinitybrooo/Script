@@ -33,7 +33,7 @@ public sealed record ImpactReport(NamedRevision From,NamedRevision To,List<Impac
         var rows=Ordered(characterId).ToList();
         var summary=$"{From.Name} → {To.Name} · "+(rows.Count>limit
             ?$"Se muestran {limit} de {rows.Count} cambios. Exporta el CSV para verlos todos"
-            :rows.Count==1?"1 cambio":$"{rows.Count} cambios");
+            :rows.Count==0?"Sin cambios entre estas revisiones":rows.Count==1?"1 cambio":$"{rows.Count} cambios");
         var items=rows.Take(limit).Select(c=>$"{c.Labels} · {c.Suggestion}\nAntes · {c.Before?.Describe(name)??"—"}\nDespués · {c.After?.Describe(name)??"—"}").ToList();
         return (summary,items);
     }
@@ -41,6 +41,12 @@ public sealed record ImpactReport(NamedRevision From,NamedRevision To,List<Impac
 
 public static class ProductionCsv
 {
+    public static string FileName(string kind,string title)
+    {
+        var safe=new string(title.Take(55).Select(c=>char.IsControl(c)||"<>:\"/\\|?*".Contains(c)?'-':c).ToArray()).Trim().TrimEnd('.');
+        return kind+(safe.Length==0?"":"-"+safe)+".csv";
+    }
+
     public static byte[] Impact(ImpactReport report,Func<string,string> name,string? characterId=null)
     {
         string[] header=["Desde","Hasta","Personajes","Cambio",

@@ -16,6 +16,10 @@ static class ProductionTests
     public static void Run(Action<bool,string> check)
     {
         var doc = Sample();
+        check(ProductionCsv.FileName("Impacto","A/B: Luna")=="Impacto-A-B- Luna.csv","Nombre CSV legible y seguro");
+        var revision=new NamedRevision(Guid.NewGuid(),"Inicio","Ana",1,"h");
+        check(new ImpactReport(revision,revision,[]).Preview(x=>x,null).Summary.Contains("Sin cambios"),"Impacto vacío explícito");
+        check(UsagePages.Describe(SeasonUsage.Aggregate([new(0,[],[],null)]),_=>null).Contains("Sin episodios"),"Temporada vacía explícita");
         var actor = new Character { Id = "a", Name = "Ana" };
         doc.Scenes[0].Blocks.Add(new() { Kind = BlockKind.Dialogue, CharacterId = "incidental:voz", SpeakerCue = "Voz (V.O.)", Text = "Hola" });
         var rows = ScriptStatistics.Calculate(doc, [actor]);

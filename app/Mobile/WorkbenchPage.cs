@@ -228,9 +228,11 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
   Flush();
   var snapshot=ProjectCodec.Clone(Doc);
   var cast=DisplayCast.Select(c=>new Character{Id=c.Id,Name=c.Name}).ToArray();
-  var folder=Directory.CreateDirectory(System.IO.Path.Combine(FileSystem.CacheDirectory,"Export"));
-  var path=System.IO.Path.Combine(folder.FullName,$"Estadisticas-{Guid.NewGuid():N}.csv");
+  var session=api.Session;var origin=Navigation.NavigationStack.LastOrDefault();
+  var folder=Directory.CreateDirectory(System.IO.Path.Combine(FileSystem.CacheDirectory,"Export",Guid.NewGuid().ToString("N")));
+  var path=System.IO.Path.Combine(folder.FullName,ProductionCsv.FileName("Estadísticas",snapshot.Title));
   await Task.Run(()=>File.WriteAllBytes(path,StatisticsCsv.Write(snapshot,cast)));
+  if(workspace.Document?.Id!=snapshot.Id||Doc.Identity?.ProjectId!=snapshot.Identity?.ProjectId||!ReferenceEquals(session,api.Session)||Navigation.NavigationStack.LastOrDefault()!=origin)return;
   await Share.RequestAsync(new ShareFileRequest{Title="Estadísticas CSV",File=new ShareFile(path,"text/csv")});
  }
  async Task Export(){Flush();if(documentWorkflow?.Workflow?.Stage=="final"&&Doc.Identity?.ProjectId is Guid production){await ProductionDeliveryPage(new(production.ToString(),"Producción del estudio",Doc.Id.ToString(),Doc.Title,Doc.Season,Doc.Episode,"final",documentWorkflow.Version??0,documentWorkflow.Revision,documentWorkflow.Hash??"",[]));return;}var format=await AskChoice("Exportar una copia","Cancelar",null,"Editable CGS","Word DOCX","Markdown para IA","Estadísticas CSV");if(format=="Estadísticas CSV"){await ShareStatistics();return;}if(format==null||format=="Cancelar")return;var ext=format=="Editable CGS"?".cgs.json":format=="Word DOCX"?".docx":".md";var path=System.IO.Path.Combine(FileSystem.CacheDirectory,"Export",Doc.Id+ext);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);var snapshot=ProjectCodec.Clone(Doc);var cast=DisplayCast;await Task.Run(()=>{if(ext==".docx")DocxWriter.Docx(snapshot,cast,path);else File.WriteAllText(path,ext==".md"?MarkdownExport.Write(snapshot,cast):ProjectCodec.Encode(snapshot),Encoding.UTF8);});await Share.RequestAsync(new ShareFileRequest{Title="Exportar "+Doc.Title,File=new ShareFile(path)});}

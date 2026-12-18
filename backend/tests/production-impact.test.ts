@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {performanceKey,productionImpact} from '../src/production-impact';
-import {compareScenes,impactPage} from '../src/scene-reviews';
+import {compareScenes,impactPage,impactSummary} from '../src/scene-reviews';
 import {scriptElements} from '../src/mcp-documents';
 
 const line={Kind:'Dialogue',CharacterId:'A',Text:'¿Sí?',Mode:'Spoken'};
@@ -62,6 +62,20 @@ test('impact pages preserve 41 scenes and an oversized line',async()=>{
  await assert.rejects(impactPage(sql,to,from,(await impactPage(sql,from,to,undefined,9900)).next!,9900));
 });
 
+test('resumen sin texto, mismas fuentes y escenas recortadas por bytes',async()=>{
+ const {from,to,sql}=fixture(320);
+ const summary=await impactSummary(sql,from,to);
+ assert.deepEqual(summary.sources,(await impactPage(sql,from,to,undefined,9900)).sources);
+ assert.equal(summary.total,8000);
+ assert.equal(summary.facts.modified,8000);
+ assert.equal(summary.suggestions['Regrabación sin confirmar'],8000);
+ assert.deepEqual(summary.characters[0],{characterId:'actor-0',count:1600});
+ assert.ok(summary.omittedScenes>0);
+ assert.equal(summary.scenes.length+summary.omittedScenes,320);
+ assert.ok(summary.scenes.every(s=>s.count===25&&s.number));
+ assert.ok(!JSON.stringify(summary).includes('Listos'));
+ assert.ok(Buffer.byteLength(JSON.stringify(JSON.stringify(summary)))<=9900);
+});
 function fixture(count:number){
  const from=crypto.randomUUID(),to=crypto.randomUUID();
  const scenes=Array.from({length:count},(_,i)=>({Id:crypto.randomUUID(),Blocks:Array.from({length:25},(_,j)=>

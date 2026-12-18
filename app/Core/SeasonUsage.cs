@@ -108,7 +108,8 @@ public static class SeasonUsage
             characters.Add(new(group.Key,stats,present.Count,group.Count(x=>x.Row.Spoken>0),gaps));
         }
         var sorted=characters.OrderByDescending(c=>c.Stats.Spoken)
-            .ThenBy(c=>c.Stats.Name,StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es"),true)).ToList();
+            .ThenBy(c=>ScriptStatistics.NameKey(c.Stats.Name),StringComparer.Ordinal)
+            .ThenBy(c=>c.Stats.Name,StringComparer.Ordinal).ToList();
         return new(sources,skipped,sorted,pairs,minGap);
     }
 }

@@ -19,8 +19,8 @@ public partial class MainWindow
             // Older studios without the member list keep the free-text responsible field.
             List<StudioMember>? members=null;
             try{members=(await NativeAccount.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException){}
-            if(Current())ReviewWindow(service,board,Current,members,owner).ShowDialog();
-        }catch(Exception ex){MessageBox.Show(this,ex.Message,"Revisiones");}
+            if(Current()&&IsVisible)ReviewWindow(service,board,Current,members,owner).ShowDialog();
+        }catch(Exception ex){if(Current()&&IsVisible)MessageBox.Show(this,ex.Message,"Revisiones");}
     }
 
     sealed record FormerAssignee(string Name){public override string ToString()=>Name+" (actual)";}
@@ -51,6 +51,7 @@ public partial class MainWindow
         var link=new CheckBox{Content="Vincular al bloque seleccionado",IsEnabled=block!=null,Margin=new Thickness(0,6,0,12)};
         void Check(){if(!current()||!window.IsVisible)throw new IOException("La cuenta o el guion cambió. Vuelve a abrir la bandeja.");}
         Button ActionButton(string label,Func<Task> action,bool primary=false)=>ExteriorUi.Button(label,Symbol.Document24,async()=>{
+            if(!body.IsEnabled)return;
             body.IsEnabled=false;
             try{Check();await action();}
             catch(Exception ex){if(window.IsVisible)MessageBox.Show(window,ex.Message,"Revisiones");}
@@ -83,6 +84,7 @@ public partial class MainWindow
                 }
                 var from=Choice("Desde",1);var to=Choice("Hasta",0);
                 var result=new StackPanel();
+                from.SelectionChanged+=(_,_)=>result.Children.Clear();to.SelectionChanged+=(_,_)=>result.Children.Clear();
                 body.Children.Add(ActionButton("Impacto de producción",async()=>{
                     Check();
                     if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
@@ -98,7 +100,7 @@ public partial class MainWindow
                     result.Children.Add(filter);
                     result.Children.Add(ActionButton("Exportar CSV",async()=>{
                         Check();
-                        var dialog=new Microsoft.Win32.SaveFileDialog{FileName="Impacto de producción.csv",Filter="CSV|*.csv"};
+                        var dialog=new Microsoft.Win32.SaveFileDialog{FileName=ProductionCsv.FileName("Impacto",_project.Title),Filter="CSV|*.csv"};
                         if(dialog.ShowDialog(window)==true)await File.WriteAllBytesAsync(dialog.FileName,
                             ProductionCsv.Impact(impact,Name,SelectedActor()));
                     }));

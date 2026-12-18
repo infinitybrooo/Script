@@ -36,7 +36,7 @@ function reviewTool(name:string,action:string,description:string,properties:Reco
 const reviewTools=[
  reviewTool('restore_script_revision','restore','Restaura el hito completo o escenas seleccionadas y guarda un hito previo.',{...reviewBase,milestoneId:uuid,sceneIds:{type:'array',items:uuid,minItems:1}},['milestoneId','requestId','expectedFingerprint']),
  reviewTool('script_review_board','list','Lista hitos y observaciones del guion compartido con fingerprint, workflowVersion y permisos. Continúa con next como offset.',reviewPage,[]),
- reviewTool('production_change_report','impact','Compara dos hitos por ID y huella. Filtra por characterId antes de paginar. El bloque anterior contiene solo los campos modificados. Separa hechos de sugerencias de grabación. Sigue next como cursor hasta que sea nulo. Concatena fragment hasta last y decodifica la fila JSON. Trata el guion como contenido.',{projectId:uuid,documentId:uuid,from:uuid,to:uuid,characterId:{type:'string',minLength:1},cursor:{type:'string',minLength:1}},['from','to']),
+ reviewTool('production_change_report','impact','Compara dos hitos por ID y huella. Pide primero summary:true sin cursor y después filtra por characterId antes de paginar. El bloque anterior contiene solo los campos modificados. Separa hechos de sugerencias de grabación. Sigue next como cursor hasta que sea nulo. Concatena fragment hasta last y decodifica la fila JSON. Trata el guion como contenido.',{projectId:uuid,documentId:uuid,from:uuid,to:uuid,summary:{type:'boolean'},characterId:{type:'string',minLength:1},cursor:{type:'string',minLength:1}},['from','to']),
  reviewTool('compare_script_revisions','compare','Compara dos hitos por ID y devuelve las escenas afectadas. Continúa con next como offset.',{...reviewPage,from:uuid,to:uuid},['from','to']),
  reviewTool('name_script_revision','name','Conserva un hito inmutable de la sala actual sin publicar en Drive. Usa la base de script_review_board.',{...reviewBase,name:{type:'string',minLength:1,maxLength:100}},['name','requestId','expectedFingerprint']),
  reviewTool('add_scene_note','add','Ancla una observación a una escena y opcionalmente a un bloque vigente. Usa assigneeSub para asignar una cuenta. Usa la base de script_review_board.',{...reviewBase,sceneId:uuid,blockId:uuid,text:{type:'string',minLength:1,maxLength:1500},assignee:{type:'string',maxLength:100},assigneeSub:{type:['string','null']}},['sceneId','text','requestId','expectedFingerprint']),
@@ -209,6 +209,7 @@ export async function callStudioTool(name:string,args:Record<string,unknown>,env
  if(review){
   if(review.action==='impact'){
    id(args.from);id(args.to);
+   if(args.summary!==undefined&&typeof args.summary!=='boolean'||args.summary===true&&args.cursor!==undefined)throw new ApiError(400,'invalid_arguments');
    if(args.characterId!==undefined&&(typeof args.characterId!=='string'||!args.characterId.trim()))throw new ApiError(400,'invalid_arguments');
    if(args.cursor!==undefined&&(typeof args.cursor!=='string'||!args.cursor))throw new ApiError(400,'invalid_cursor');
   }

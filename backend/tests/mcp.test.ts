@@ -73,6 +73,7 @@ test('MCP exposes discovery but requires authentication for tools',async()=>{
   assert.match(tool.description,/next/);
  }
  const impact=list.find((t:any)=>t.name==='production_change_report');
+ assert.equal(impact.inputSchema.properties.summary.type,'boolean');
  assert.equal(impact.inputSchema.properties.characterId.type,'string');
  assert.ok(!impact.inputSchema.required.includes('characterId'));
  assert.match(list.find((t:any)=>t.name==='character_usage_report').description,/incluso si la página está vacía/);
@@ -255,6 +256,8 @@ test('read_script_page por tools/call conserva contenido, rango, revisión y per
   assert.equal((await report('production_change_report',args)).status,400);
  const rooms=f.env.SCRIPT_ROOMS;
  f.env.SCRIPT_ROOMS={getByName:()=>({sceneReviews:(_:unknown,args:unknown,budget:number)=>({args,budget})})} as unknown as Env['SCRIPT_ROOMS'];
+ for(const extra of [{summary:true,cursor:'x'},{summary:1}])
+  assert.equal((await report('production_change_report',{...pair,...extra})).status,400);
  const actorReport=await report('production_change_report',{...pair,characterId:'Ana'});
  assert.equal(actorReport.budget,9900);
  assert.equal(actorReport.args.characterId,'Ana');

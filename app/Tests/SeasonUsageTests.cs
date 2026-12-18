@@ -28,6 +28,8 @@ static class SeasonUsageTests
         var unnamed=new UsageRow("","Sin asignar",1,2,1,1,1,1);
         var mixed=SeasonUsage.Aggregate([new(3,[Episode(0,b with{Name="Bea",Spoken=6},a,unnamed,
             a with{Id="C",Name="Ciro",Spoken=4}),Episode(1,a),Episode(2,unnamed with{Id=" "})],[],null)],1);
+        var tied=SeasonUsage.Aggregate([new(1,[Episode(0,a with{Name="Nube"},a with{Id="x",Name="ÑU"})],[],null)]);
+        check(tied.Characters[0].Stats.Name=="ÑU","ÑU antes de Nube");
         var sections=UsagePages.Sections(mixed,_=>null);
         check(mixed.Characters.Select(c=>c.Stats.Name).SequenceEqual(["Ana","Bea","Ciro"]),"Reparto ordenado por voz y nombre");
         check(sections.Any(s=>s.Contains("Ausencia · episodio 3")&&!s.Contains("3 a 3")),"Una ausencia de un episodio usa singular");

@@ -147,6 +147,16 @@ public static class ProjectStore
 public sealed record CharacterStats(string Id, string Name, int Spoken, int Words, int Scenes, int Thoughts, int Songs, int Written);
 public static class ScriptStatistics
 {
+    internal static string NameKey(string name)
+    {
+        var key=new System.Text.StringBuilder();
+        foreach(var rune in name.Normalize(System.Text.NormalizationForm.FormD).EnumerateRunes())
+            if(System.Text.Rune.GetUnicodeCategory(rune) is not (System.Globalization.UnicodeCategory.NonSpacingMark
+                or System.Globalization.UnicodeCategory.SpacingCombiningMark or System.Globalization.UnicodeCategory.EnclosingMark))
+                key.Append(System.Text.Rune.ToUpperInvariant(rune));
+        return key.ToString();
+    }
+
     public static CharacterStats ForCharacter(IReadOnlyList<CharacterStats> rows, Character character) =>
         rows.FirstOrDefault(row => row.Id == character.Id) ?? new(character.Id, character.Name, 0, 0, 0, 0, 0, 0);
 
@@ -161,7 +171,7 @@ public static class ScriptStatistics
                 g.Count(x => Spoken(x.Block.Mode)), g.Where(x => Spoken(x.Block.Mode)).Sum(x => WordCount(x.Block.Text)),
                 g.Where(x => Spoken(x.Block.Mode)).Select(x => x.Scene).Distinct().Count(),
                 g.Count(x => x.Block.Mode == VoiceMode.AudibleThought), g.Count(x => x.Block.Mode == VoiceMode.Singing), g.Count(x => x.Block.Mode == VoiceMode.Written)))
-            .OrderByDescending(s => s.Spoken).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
+            .OrderByDescending(s => s.Spoken).ThenBy(s => NameKey(s.Name), StringComparer.Ordinal).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
     }
 }
 

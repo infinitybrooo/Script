@@ -9,10 +9,104 @@ import {structuralChecks} from './structural-mcp-fixture.mjs';
 const origin=process.env.INFINITY_TEST_ORIGIN??'http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
 const projectId=doc.Identity.ProjectId,documentId=doc.Id,results=[],migrations=new URL('../migrations/',import.meta.url);
 const schema=readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync(new URL(f,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
+const phase=process.env.ROLLBACK_PHASE;
+if(phase)assert.equal(new URL(origin).hostname,'127.0.0.1');
+if(!phase||phase==='C-before'){
 let response=await fetch(origin+'/__seed',{method:'POST',body:JSON.stringify({schema,project:projectId,document:documentId})});assert.equal(response.status,200,await response.text());
 response=await fetch(origin+'/__seed-work',{method:'POST',body:JSON.stringify(doc)});assert.equal(response.status,200,await response.text());
+}
+if(phase){
+ await rollback(phase,join(dirname(process.argv[2]),'state.json'));
+ console.log('PASS '+phase);
+ process.exit(0);
+}
 const messages=[],socket=new WebSocket(origin.replace('http','ws')+`/v1/projects/${projectId}/documents/${documentId}/live`,{headers:{Authorization:'Bearer '+'a'.repeat(64)}});
 socket.on('message',b=>messages.push(JSON.parse(b)));await new Promise((resolve,reject)=>{socket.once('open',resolve);socket.once('error',reject);});
+async function rollback(stage,path){
+ const storage=process.env.ROLLBACK_STORAGE;
+ assert.ok(storage);
+ const state=stage==='C-before'?{storage}:JSON.parse(readFileSync(path,'utf8'));
+ assert.equal(state.storage,storage);
+ assert.equal((await call('studio_status')).value.connectorVersion,stage==='B'?'1.17.0':'1.18.0');
+ if(stage==='C-before'){
+  const script=structuredClone(doc);
+  delete script.Id;
+  script.Season=script.Identity.Season=74;
+  script.Episode=script.Identity.Episode='196';
+  const line=script.Scenes[0].Blocks.find(b=>b.Kind==='Dialogue'&&b.CharacterId);
+  script.Scenes=[{Id:randomUUID(),Heading:'INT. ENSAYO',Blocks:[{...line,Id:randomUUID(),Mode:'Spoken',Text:'Dos palabras'}]}];
+  const created=await call('create_script',{projectId,requestId:randomUUID(),scriptJson:JSON.stringify(script)});
+  assert.equal(created.value.guardadoDrive,true,JSON.stringify(created));
+  state.id=created.value.documentId;
+ }
+ const scope={projectId,documentId:state.id};
+ const run=async(name,args={})=>{
+  const result=await call(name,{...scope,...args});
+  assert.ok(!result.error,JSON.stringify(result));return result.value;
+ };
+ const read=await run('read_script'),scene=read.scenes[0],line=scene.Blocks[0];
+ const board=await run('script_review_board');
+ const base={expectedFingerprint:board.fingerprint,expectedWorkflowVersion:board.workflowVersion??undefined};
+ const mark=async name=>{
+  const requestId=randomUUID();
+  assert.equal((await run('name_script_revision',{...base,name,requestId})).id,requestId);
+  return requestId;
+ };
+ const note=async(text,assigneeSub)=>{
+  const requestId=randomUUID();
+  assert.equal((await run('add_scene_note',{...base,requestId,text,assigneeSub,sceneId:scene.Id,blockId:line.Id})).id,requestId);
+  return requestId;
+ };
+ if(stage==='C-before'){
+  state.scene=scene.Id;state.block=line.Id;state.actor=line.CharacterId;
+  state.from=await mark('C inicial');state.original=board.fingerprint;
+  state.assigned=await note('Pendiente de revisión','work-commenter');
+  const changed=await run('edit_script_blocks',{requestId:randomUUID(),changes:[{key:line.key,base:line.base,fields:{Text:'Texto cambiado para comparar'}}]});
+  assert.equal(changed.guardadoDrive,true);
+ }else{
+  assert.equal(scene.Id,state.scene);assert.equal(line.Id,state.block);
+  const assigned=board.notes.find(n=>n.id===state.assigned);
+  assert.equal(assigned.author,'work-editor');assert.equal(assigned.assigneeSub,'work-commenter');
+  assert.equal(assigned.blockId,state.block);assert.equal(assigned.sceneId,state.scene);
+  if(stage==='B'){
+   assert.notEqual(board.fingerprint,state.original);
+   state.to=await mark('B posterior');state.modified=board.fingerprint;
+   state.comment=await note('Comentario en 1.17');
+   const endpoint='/v1/projects/'+projectId;
+   for(const [route,body,status,code] of [
+    ['/season/usage',{season:74},404,'not_found'],
+    ['/documents/'+state.id+'/workflow/reviews',{action:'impact',from:state.from,to:state.to},400,'invalid_review_action']
+   ]){
+    const r=await fetch(origin+endpoint+route,{method:'POST',headers:{Authorization:'Bearer '+'a'.repeat(64),'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const data=await r.json();
+    console.log(route,r.status,data);
+    assert.equal(r.status,status);assert.equal(data.error,code);
+   }
+   state.restore=randomUUID();
+   const restored=await run('restore_script_revision',{...base,milestoneId:state.from,requestId:state.restore});
+   assert.equal(restored.status,'accepted');assert.equal(restored.fingerprint,state.original);state.backup=restored.backupMilestoneId;
+  }else{
+   assert.equal(stage,'C-after');
+   assert.equal(board.fingerprint,state.original);assert.equal(line.Text,'Dos palabras');
+   assert.equal(board.notes.find(n=>n.id===state.comment).author,'work-editor');
+   assert.ok(read.history.some(h=>h.id===state.restore));
+   for(const [key,fp] of [[state.from,state.original],[state.to,state.modified],[state.backup,state.modified]]){
+    const revision=board.revisions.find(r=>r.id===key);
+    assert.equal(revision.author,'work-editor');assert.equal(revision.fingerprint,fp);
+   }
+   const impact=await run('production_change_report',{from:state.from,to:state.to,summary:true});
+   assert.equal(impact.total,1);assert.equal(impact.facts.modified,1);
+   assert.deepEqual(impact.characters,[{characterId:state.actor,count:1}]);
+   assert.deepEqual(impact.sources.map(s=>s.fingerprint),[state.original,state.modified]);
+   const usage=(await call('character_usage_report',{projectId,season:74})).value;
+   assert.deepEqual(usage.skipped,[]);assert.equal(usage.episodes.length,1);
+   const episode=usage.episodes[0];
+   assert.equal(episode.documentId,state.id);assert.equal(episode.fingerprint,state.original);
+   assert.equal(episode.rows[0].characterId,state.actor);assert.equal(episode.rows[0].spoken,1);assert.equal(episode.rows[0].words,2);
+  }
+ }
+ writeFileSync(path,JSON.stringify(state));
+}
 async function call(name,args={},reader=false,tokenOverride){const r=await fetch(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer '+(tokenOverride??'mcp_'+(reader?'c':'b').repeat(64)),'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:args}})});assert.equal(r.status,200,await r.clone().text());assert.equal(r.headers.get('X-Fixture-Mcp-Execution'),'durable-object','MCP must execute in the DO, including script-sized requests');const rpc=await r.json();return {error:rpc.result?.isError,value:JSON.parse(rpc.result.content[0].text)};}
 try {
 const catalogResponse=await fetch(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/list'})});
@@ -286,6 +380,11 @@ async function impactMcp(args){
  impactCalls++;
  return (await call('production_change_report',args,true)).value;
 }
+const summary=await impactMcp({...pair,summary:true});
+assert.equal(summary.total,41);
+assert.equal(summary.characters[0].count,41);
+assert.equal(summary.scenes.length+summary.omittedScenes,41);
+assert.equal((await impactMcp({...pair,summary:true,cursor:'x'})).error,'invalid_arguments');
 async function collectImpact(mcp,filter={}){
  const rows=[],seen=new Set();
  let cursor,firstNext,sources,fragment='';

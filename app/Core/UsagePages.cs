@@ -25,11 +25,14 @@ public static class UsagePages
     public static IReadOnlyList<string> Sections(UsageReport report,Func<Guid,string?> title)
     {
         var episodes=report.Sources.ToDictionary(e=>e.DocumentOffset,e=>e.Episode);
+        var localEpisodes=report.Sources.ToDictionary(e=>e.DocumentId,e=>e.Episode);
         var names=report.Characters.ToDictionary(c=>c.Key,c=>c.Stats.Name+
-            (c.Key.LocalDocument is Guid id?" (local del episodio "+report.Sources.First(e=>e.DocumentId==id).Episode+")":""));
+            (c.Key.LocalDocument is Guid id?" (local del episodio "+localEpisodes[id]+")":""));
         var lines=new List<string>{report.Skipped.Count>0?"Informe parcial":"Estadísticas de temporada",report.Notice};
         foreach(var s in report.Skipped)
             lines.Add($"Omitido · {title(s.DocumentId)??"Guion sin título"} · {s.Describe()}");
+        if(report.Sources.Count==0){lines.Add("Sin episodios disponibles para calcular estadísticas.");return lines;}
+        if(report.Characters.Count==0)lines.Add("Sin personajes con diálogo.");
         var unassigned=report.UnassignedDialogs;
         if(unassigned>0)
             lines.Add((unassigned==1?"1 diálogo sin personaje asignado":$"{unassigned} diálogos sin personaje asignado")+
@@ -45,7 +48,7 @@ public static class UsagePages
                 :$"Ausencia · episodios {episodes[gap.FirstOffset]} a {episodes[gap.LastOffset]}");
             lines.Add(string.Join("\n",entry));
         }
-        lines.Add("Parejas · escenas compartidas");
+        lines.Add(report.Pairs.Count==0?"Sin parejas en escenas compartidas.":"Parejas · escenas compartidas");
         foreach(var ((a,b),count) in report.Pairs)lines.Add($"{names[a]} y {names[b]} · {count}");
         lines.Add($"Fuentes · {report.Sources.Count} episodios");
         foreach(var e in report.Sources)lines.Add($"Episodio {e.Episode} · {title(e.DocumentId)??"Sin título"}");

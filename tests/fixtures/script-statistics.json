@@ -45,19 +45,25 @@
     ]
   },
   {
-    "name":"Empates ordinales y aparición estable",
+    "name":"Empates sin diacríticos y aparición estable",
     "script":{"SchemaVersion":5,"Scenes":[{"Id":"00000000-0000-4000-8000-000000000005","Blocks":[
+      {"Kind":"Dialogue","CharacterId":"n","Text":"Nube"},
+      {"Kind":"Dialogue","CharacterId":"u","Text":"ÑU"},
+      {"Kind":"Dialogue","CharacterId":"b","Text":"Ana"},
       {"Kind":"Dialogue","CharacterId":"t","Mode":"Spoken","Text":"Uno"},
       {"Kind":"Dialogue","CharacterId":"z","Mode":"Spoken","Text":"Dos"},
       {"Kind":"Dialogue","CharacterId":"m","Mode":"Spoken","Text":"Tres"},
       {"Kind":"Dialogue","CharacterId":"a","Mode":"Spoken","Text":"Cuatro"}
     ]}]},
-    "cast":[{"Id":"a","Name":"Zeta"},{"Id":"m","Name":"ana"},{"Id":"t","Name":"Ángela"},{"Id":"z","Name":"Zeta"}],
+    "cast":[{"Id":"n","Name":"Nube"},{"Id":"u","Name":"ÑU"},{"Id":"b","Name":"Ana"},{"Id":"a","Name":"Zeta"},{"Id":"m","Name":"ana"},{"Id":"t","Name":"Ángela"},{"Id":"z","Name":"Zeta"}],
     "expectedRows":[
-      {"characterId":"z","name":"Zeta","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
-      {"characterId":"a","name":"Zeta","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"b","name":"Ana","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
       {"characterId":"m","name":"ana","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
-      {"characterId":"t","name":"Ángela","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0}
+      {"characterId":"t","name":"Ángela","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"u","name":"ÑU","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"n","name":"Nube","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"z","name":"Zeta","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"a","name":"Zeta","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0}
     ]
   }
 ]

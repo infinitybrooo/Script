@@ -36,6 +36,15 @@ function incidentalName(id: string, cue?: string | null) {
   return cue.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '') || undefined;
 }
 
+// Like Rune.ToUpperInvariant, keep dotless i and avoid multi-character expansions.
+function nameKey(name:string){
+  return Array.from(name.normalize('NFD').replace(/\p{M}/gu,''),c=>{
+    const upper=c.toUpperCase();
+    return c==='ı'||[...upper].length!==1?c:upper;
+  }).join('');
+}
+const ordinal=(a:string,b:string)=>a<b?-1:a>b?1:0;
+
 export function calculateStatistics(doc: Script, cast: readonly {Id:string, Name:string}[]): CharacterStats[] {
   const names = new Map(cast.map(c => [c.Id, c.Name]));
   const groups = new Map<string, {row: CharacterStats, scenes: Set<string>}>();
@@ -69,6 +78,6 @@ export function calculateStatistics(doc: Script, cast: readonly {Id:string, Name
     }
   }
   // Map y el sort estable conservan la primera aparición si también coincide el nombre.
-  return Array.from(groups.values(), g => g.row).sort((a,b) =>
-    b.spoken - a.spoken || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return Array.from(groups.values(), ({row}) => ({row,key:nameKey(row.name)})).sort((a,b) =>
+    b.row.spoken - a.row.spoken || ordinal(a.key,b.key) || ordinal(a.row.name,b.row.name)).map(x=>x.row);
 }

@@ -7,12 +7,13 @@ public partial class WorkbenchPage
     {
         if(workspace.Document?.Identity?.ProjectId is not Guid project)return;
         var session=api.Session;
-        var id=Doc.Id;
+        var id=Doc.Id;var origin=Navigation.NavigationStack.LastOrDefault();
         bool Current()=>api.HasSession&&ReferenceEquals(session,api.Session)&&workspace.Document?.Id==id&&Doc.Identity?.ProjectId==project;
         bool Ready()=>liveDocument==id&&live is {Ready:true,Pending:false,Conflict:false,Rejection:null};
         // Older studios without the member list keep the free-text responsible field.
         List<StudioMember>? members=null;
         try{members=(await api.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is IOException or HttpRequestException){}
+        if(!Current()||Navigation.NavigationStack.LastOrDefault()!=origin)return;
         await ReviewPage(api.Reviews(project,id),Current,Ready,members,session?.User.Sub);
     }
 
@@ -20,17 +21,20 @@ public partial class WorkbenchPage
     {
         var mineOnly=false;
         async Task<ReviewAssignee?> PickMember(){
-            var labels=new List<string>{"Sin responsable"};labels.AddRange(members!.Select(m=>m.Name+" · "+m.Role));
+            var labels=new List<string>{"Sin responsable"};labels.AddRange(members!.Select(m=>m.Name+" · "+(m.Role switch{"administrator"=>"Administración","editor"=>"Edición",_=>"Revisión"})));
             var pick=await AskChoice("Responsable","Cancelar",null,labels.ToArray());
             var index=pick==null?-1:labels.IndexOf(pick);
             return index<0?null:index==0?ReviewAssignee.Nobody:ReviewAssignee.To(members[index-1]);
         }
+        var origin=Navigation.NavigationStack.LastOrDefault();
         var page=OutsidePage("Revisiones y observaciones");
         var body=new VerticalStackLayout{Spacing=14,Padding=18};
         page.Body=Scroll(body);
         var scene=Scene.Id;
         var block=selected;
         var showResolved=false;
+        int generation=0;
+        page.Disappearing+=(_,_)=>generation++;
         void Check(){if(!current())throw new IOException("La cuenta o el guion cambió. Vuelve a abrir la bandeja.");}
         async Task Refresh(){
             Check();
@@ -39,7 +43,7 @@ public partial class WorkbenchPage
             Render(board);
         }
         void Render(ReviewBoard board){
-            body.Clear();
+            generation++;body.Clear();
             var pending=board.Pending;
             body.Add(OutsideText(Doc.Title,22,false,true));
             body.Add(OutsideText(board.Summary,15,true));
@@ -61,7 +65,9 @@ public partial class WorkbenchPage
                 body.Add(OutsideButton("Impacto de producción",async()=>{
                     Check();
                     if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
+                    var request=++generation;
                     var impact=await service.Impact(a,b);
+                    if(request!=generation||!Equals(from.SelectedItem,a)||!Equals(to.SelectedItem,b))return;
                     Check();
                     var actors=impact.Actors;
                     var cast=DisplayCast;
@@ -74,8 +80,11 @@ public partial class WorkbenchPage
                     panel.Add(filter);
                     panel.Add(OutsideButton("Exportar CSV",async()=>{
                         Check();
-                        var file=System.IO.Path.Combine(FileSystem.CacheDirectory,"impacto-"+Guid.NewGuid().ToString("N")+".csv");
-                        await File.WriteAllBytesAsync(file,ProductionCsv.Impact(impact,Name,SelectedActor()));
+                        var actor=SelectedActor();
+                        var folder=Directory.CreateDirectory(System.IO.Path.Combine(FileSystem.CacheDirectory,"Export",Guid.NewGuid().ToString("N")));
+                        var file=System.IO.Path.Combine(folder.FullName,ProductionCsv.FileName("Impacto",Doc.Title));
+                        await File.WriteAllBytesAsync(file,ProductionCsv.Impact(impact,Name,actor));
+                        if(!current()||Navigation.NavigationStack.LastOrDefault()!=output||actor!=SelectedActor())return;
                         await Share.Default.RequestAsync(new ShareFileRequest{Title="Impacto de producción",File=new ShareFile(file)});
                     }));
                     string? SelectedActor()=>filter.SelectedIndex>0?actors[filter.SelectedIndex-1]:null;
@@ -95,7 +104,10 @@ public partial class WorkbenchPage
                 body.Add(OutsideButton("Ver escenas afectadas",async()=>{
                     Check();
                     if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
-                    var report=await service.Compare(a,b);Check();
+                    var request=++generation;
+                    var report=await service.Compare(a,b);
+                    if(request!=generation||!Equals(from.SelectedItem,a)||!Equals(to.SelectedItem,b))return;
+                    Check();
                     var result=OutsidePage("Escenas afectadas");
                     var list=new VerticalStackLayout{Spacing=16,Padding=18};
                     list.Add(OutsideButton("Exportar lista",async()=>{
@@ -184,6 +196,6 @@ public partial class WorkbenchPage
             }
         }
         await Refresh();
-        await Navigation.PushAsync(page);
+        if(current()&&Navigation.NavigationStack.LastOrDefault()==origin)await Navigation.PushAsync(page);
     }
 }
