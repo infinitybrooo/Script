@@ -4,6 +4,7 @@ using CheatGuys.Script.Core;
 int checks=0;
 void Check(bool value,string name){if(!value)throw new Exception("FAILED: "+name);checks++;Console.WriteLine("PASS: "+name);}
 ProductionTests.Run(Check);
+SeasonUsageTests.Run(Check);
 StatisticsCsvTests.Run(Check);
 ScriptStatisticsTests.Run(Check);
 var cast=new[]{new Character {Id="akane",Name="AKANE"},new Character {Id="momo",Name="MOMO"}};

@@ -62,7 +62,7 @@ export function restoredElements(current:Elements,milestone:Elements,sceneIds:re
  return result;
 }
 
-function index(values:Elements){
+export function index(values:Elements){
  const layout=JSON.parse(values.layout!.value) as Scene[],meta=JSON.parse(values.metadata!.value);
  const scenes=new Map<string,{heading:string;number:string;index:number}>(),blocks=new Map<string,Location>();
  layout.forEach(({Id,Blocks},index)=>{

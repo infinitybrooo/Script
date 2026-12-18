@@ -1,4 +1,4 @@
-// Lectura paginada por bytes. Todavía no está registrada como herramienta MCP: read_script pagina por escenas.
+// read_script_page pagina por bytes. read_script conserva la paginación por escenas.
 import {ApiError} from './security';
 
 type Values = Record<string,{value:string;revision:number}>;
@@ -45,7 +45,8 @@ export function readScriptPage(values:Values, start:number, end:number, revision
     const part=row(limit);
     const size=bytes(part)+1;
     if(used+size<=pageBytes) {records.push(part);used+=size;break;}
-    limit-=Math.max(1,Math.ceil((used+size-pageBytes)/2));
+    // Even a fragment made entirely of escaped quotes must advance.
+    limit=offset+Math.floor((limit-offset)/2);
    }
    if(limit<=offset) return page([scene,block,offset]);
    if(limit<record.length) return page([scene,block,limit]);

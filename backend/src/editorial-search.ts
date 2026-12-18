@@ -51,6 +51,26 @@ export async function seasonScan(env:Env,user:User,token:string,project:string,n
   if(!season||name==='character_continuity'&&args.throughEpisode===undefined)throw new ApiError(400,'invalid_filter');
   const episode=offset(args.throughEpisode),query=name==='search_season'?validLabel(args.query):'';
   const characterId=name==='character_continuity'||args.characterId!==undefined?validLabel(args.characterId):'';
+  const hits:{native:Hit;mcp:ReturnType<typeof scan>['hits'][number]&{documentId:string;title:string;season:number;episode:string;base:number;workflowVersion?:number}}[]=[];
+  const result=await visitSeason(env,user,token,project,name,season,episode,docIndex,http,({doc,state,documentId,shared,i})=>{
+   const start=i===docIndex?skip:0;
+   const page=scan(doc,name,query,characterId,start,shared),resolver=scriptCharacterResolver(doc,shared);
+   const slice=page.hits.slice(0,20-hits.length);
+   for(const h of slice){
+    const block=JSON.parse(state.values[h.key]!.value);
+    const native:Hit={documentId,title:doc.Title,season:doc.Season,episode:String(doc.Episode),sceneId:h.sceneId,blockId:h.key.slice(6),
+     anchor:h.heading,speaker:resolver.resolveSpeaker(block).character?.Name??null,text:h.text,modality:block.Mode??null};
+    hits.push({native,mcp:{...h,documentId,title:doc.Title,season:doc.Season,episode:doc.Episode,base:state.values[h.key]!.revision,workflowVersion:state.snapshot.workflow?.version}});
+   }
+   if(page.more||slice.length<page.hits.length)return start+slice.length;
+   return hits.length>=20?'stop':undefined;
+  });
+  return {...result,hits};
+}
+
+type Visit={doc:Script;state:Awaited<ReturnType<typeof getDocument>>;documentId:string;shared:Awaited<ReturnType<typeof projectSpeakerProfiles>>;i:number};
+export async function visitSeason(env:Env,user:User,token:string,project:string,name:string,season:number,episode:number,docIndex:number,http:Fetcher,
+ visit:(item:Visit)=>number|'stop'|void|Promise<void>){
   const path='/v1/projects/'+project+'/documents';
   const response=await documentSync(new Request(serviceOrigin(env)+path,{headers:{Authorization:'Bearer '+token}}),env,user,path,http);
   if(!response?.ok)throw new ApiError(response?.status??404,'not_found');
@@ -58,7 +78,7 @@ export async function seasonScan(env:Env,user:User,token:string,project:string,n
    .sort((a,b)=>Number(a.season)-Number(b.season)||String(a.episode).localeCompare(String(b.episode),'es',{numeric:true})||a.document_id.localeCompare(b.document_id));
   const shared=await projectSpeakerProfiles(env,project);
   let driveToken:string|undefined;
-  const hits=[],skipped=[];let next:Cursor|null=null;
+  const skipped=[];let next:Cursor|null=null;
   for(let i=docIndex;i<rows.length&&i<docIndex+3;i++){
    const documentId=rows[i].document_id;
    next=i+1<rows.length?{documentOffset:i+1,matchOffset:0}:null;
@@ -92,17 +112,9 @@ export async function seasonScan(env:Env,user:User,token:string,project:string,n
     skipped.push({documentId,reason});
     continue;
    }
-   const doc=applyScript(state.source,state.values),start=i===docIndex?skip:0;
-   const page=scan(doc,name,query,characterId,start,shared),resolver=scriptCharacterResolver(doc,shared);
-   const slice=page.hits.slice(0,20-hits.length);
-   for(const h of slice){
-    const block=JSON.parse(state.values[h.key]!.value);
-    const native:Hit={documentId,title:doc.Title,season:doc.Season,episode:String(doc.Episode),sceneId:h.sceneId,blockId:h.key.slice(6),
-     anchor:h.heading,speaker:resolver.resolveSpeaker(block).character?.Name??null,text:h.text,modality:block.Mode??null};
-    hits.push({native,mcp:{...h,documentId,title:doc.Title,season:doc.Season,episode:doc.Episode,base:state.values[h.key]!.revision,workflowVersion:state.snapshot.workflow?.version}});
-   }
-   if(page.more||slice.length<page.hits.length)next={documentOffset:i,matchOffset:start+slice.length};
-   if(hits.length>=20)break;
+   const cut=await visit({doc:applyScript(state.source,state.values),state,documentId,shared,i});
+   if(typeof cut==='number')next={documentOffset:i,matchOffset:cut};
+   if(cut!==undefined)break;
   }
-  return {totalDocuments:rows.length,hits,skipped,next};
+  return {totalDocuments:rows.length,skipped,next};
 }

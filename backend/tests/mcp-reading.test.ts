@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readScriptPage} from '../src/mcp-reading';
 
 test('bounded pages reconstruct an oversized block and empty scene in order',()=>{
- const first={Heading:'INT. CABINA — DÍA'};
+ const first={Heading:'INT. CABINA — DÍA 😃'.repeat(600)};
  const second={Heading:'EXT. CABINA — NOCHE'};
  const block={Id:'huge',Kind:'Dialogue',Text:'«😀 \\ " texto»\n'.repeat(9_000)};
  const value=(input:unknown)=>({value:JSON.stringify(input),revision:3});
@@ -15,7 +15,8 @@ test('bounded pages reconstruct an oversized block and empty scene in order',()=
  do {
   assert.ok(++pages<100);
   const page=readScriptPage(values,0,2,revision,cursor);
-  assert.ok(new TextEncoder().encode(JSON.stringify(page)).length<=10000);
+  assert.ok(new TextEncoder().encode(JSON.stringify(JSON.stringify(page))).length<=10000);
+  assert.ok(page.records.length);
   for(const record of page.records){
    assert.equal(record.offset,fragment.length);
    assert.doesNotMatch(record.fragment,/[\uD800-\uDBFF]$/u);
@@ -27,4 +28,10 @@ test('bounded pages reconstruct an oversized block and empty scene in order',()=
   assert.equal(page.complete,!cursor);
  } while(cursor);
  assert.deepEqual(reconstructed,[{...first,key:'scene:one',base:3},{...block,key:'block:huge',base:3},{...second,key:'scene:two',base:3}]);
+});
+
+test('avanza incluso si todo el encabezado requiere escape doble',()=>{
+ const page=readScriptPage({layout:{value:'[{"Id":"s","Blocks":[]}]',revision:1},
+  'scene:s':{value:JSON.stringify({Heading:'"'.repeat(15000)}),revision:1}},0,1,'a'.repeat(64),undefined);
+ assert.ok(page.records.length>0);
 });

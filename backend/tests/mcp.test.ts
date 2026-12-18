@@ -64,7 +64,7 @@ test('OAuth accepts existing ChatGPT and local loopback redirects',()=>{
 test('MCP exposes discovery but requires authentication for tools',async()=>{
  const f=fixture();const meta=await f.call('/.well-known/oauth-authorization-server');assert.equal((await meta.json() as any).authorization_response_iss_parameter_supported,true);
  const init=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'initialize',params:{protocolVersion:'2025-06-18'}});assert.equal(init.status,200);assert.equal((await init.json() as any).result.serverInfo.version,'1.17.0');
- const catalog=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/list'});assert.equal(catalog.status,200);const list=(await catalog.json() as any).result.tools;assert.equal(list.length,55);
+ const catalog=await f.call('/mcp',{jsonrpc:'2.0',id:2,method:'tools/list'});assert.equal(catalog.status,200);const list=(await catalog.json() as any).result.tools;assert.equal(list.length,56);
  for(const tool of list){assert.equal(tool.securitySchemes[0].type,'oauth2');assert.deepEqual(tool._meta.securitySchemes,tool.securitySchemes);
   const denied=await f.call('/mcp',{jsonrpc:'2.0',id:3,method:'tools/call',params:{name:tool.name,arguments:{}}});assert.equal(denied.status,401,tool.name);assert.match(denied.headers.get('WWW-Authenticate')!,/oauth-protected-resource\/mcp/);
  }
@@ -81,11 +81,11 @@ test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, r
  assert.equal((await f.call('/v1/me',undefined,token.access_token)).status,401,'connector token cannot access general API/admin');
  assert.equal((await f.call('/mcp/claude',{jsonrpc:'2.0',id:1,method:'initialize'},token.access_token)).status,401);
  const tools=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/list'},token.access_token);assert.equal(tools.status,200);
- const exposed=(await tools.json() as any).result.tools;assert.equal(exposed.length,55);
+ const exposed=(await tools.json() as any).result.tools;assert.equal(exposed.length,56);
  for(const name of ['restore_script_revision','name_script_revision','preview_project_storage','create_project','add_script_incidental','put_project_character','recover_project_characters','manage_project_characters']){
   assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:write']);
  }
- for(const name of ['review_assignments','script_review_board','compare_script_revisions']){
+ for(const name of ['read_script_page','review_assignments','script_review_board','compare_script_revisions']){
   assert.deepEqual(exposed.find((tool:any)=>tool.name===name)?.securitySchemes[0].scopes,['scripts:read']);
  }
  for(const name of ['add_scene_note','update_scene_note']){
@@ -210,4 +210,50 @@ test('Claude discovery, DCR, consent, PKCE, refresh and audience isolation',asyn
   assert.equal((await f.call(path,ping,token.access_token)).status,401);
   assert.equal((await f.call(path,ping,(await renewed.json() as any).access_token)).status,200);
  }finally{f.db.close();}
+});
+
+test('read_script_page por tools/call conserva contenido, rango, revisión y permiso',async()=>{
+ const f=fixture(),{client,verifier,url}=await f.authorize('scripts:read');
+ const issued=await f.call('/oauth/token',new URLSearchParams({grant_type:'authorization_code',client_id:client.client_id,
+  redirect_uri:client.redirect_uris[0],resource:MCP_RESOURCE,code:url.searchParams.get('code')!,code_verifier:verifier}));
+ const token=(await issued.json() as any).access_token;
+ const projectId=crypto.randomUUID(),documentId=crypto.randomUUID();
+ const Heading='Cabina "😀"\n'.repeat(950),block={Id:'a',Kind:'Action',Text:'"😀\n'.repeat(900)};
+ const doc={SchemaVersion:5,Id:documentId,Identity:{ProjectId:projectId},Title:'Prueba',Season:1,Episode:'1',Characters:[],
+  Scenes:[{Id:'one',Heading,Blocks:[block]},{Id:'two',Heading:'Vacía',Blocks:[]}]};
+ const raw=JSON.stringify(doc);
+ f.db.prepare("INSERT INTO projects(id,name,provider,drive_folder_id) VALUES(?,'Ensayo','GoogleDrive','root')").run(projectId);
+ f.db.prepare('INSERT INTO mcp_script_creations(project_id,request_id,document_id,actor_sub,actor_name,request_hash,draft,draft_hash,season,category,episode_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
+  .run(projectId,crypto.randomUUID(),documentId,'tester','Ana','digest',raw,await hash(raw),1,'Episode','1',123);
+ const values=Object.fromEntries(Object.entries(scriptElements(doc)).map(([k,value])=>[k,{value,revision:7}]));
+ f.env.SCRIPT_ROOMS={getByName:()=>({connectorSnapshot:()=>({values})})} as unknown as Env['SCRIPT_ROOMS'];
+ async function read(extra:object){
+  const response=await f.call('/mcp',{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'read_script_page',arguments:{projectId,documentId,...extra}}},token);
+  const text=(await response.json() as any).result.content[0].text;
+  assert.ok(Buffer.byteLength(JSON.stringify(text))<=10000);
+  return JSON.parse(text);
+ }
+ const records=[];let cursor,first,fragment='';
+ do{
+  const page=await read({cursor});
+  assert.equal(page.error,undefined);assert.ok(page.records.length);
+  for(const row of page.records){
+   assert.equal(row.offset,fragment.length);
+   assert.doesNotMatch(row.fragment,/[\uD800-\uDBFF]$/u);
+   fragment+=row.fragment;
+   if(row.last){records.push(JSON.parse(fragment));fragment='';}
+  }
+  assert.notEqual(page.nextCursor,cursor);
+  cursor=page.nextCursor;first??=cursor;
+ }while(cursor);
+ assert.equal(cursor,null);
+ assert.deepEqual(records,[{Heading,SourceHeading:null,key:'scene:one',base:7},{...block,key:'block:a',base:7},
+  {Heading:'Vacía',SourceHeading:null,key:'scene:two',base:7}]);
+ for(const extra of [{cursor:first,sceneCount:1},{cursor:'bad'},{requestId:crypto.randomUUID()},{expectedWorkflowVersion:1},{sceneCount:6}])
+  assert.equal((await read(extra)).status,400);
+ values['block:a'].value=JSON.stringify({...block,Text:'Nuevo'});
+ const stale=await read({cursor:first});
+ assert.equal(stale.status,409);assert.equal(stale.error,'document_changed_read_again');
+ f.db.exec("INSERT INTO users VALUES('other','other@example.test','Admin','administrator',1,1); UPDATE users SET role='reader' WHERE sub='tester'");
+ assert.equal((await read({cursor:first})).status,403);
 });

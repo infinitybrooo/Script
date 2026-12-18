@@ -76,6 +76,26 @@ export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:
   await env.DB.prepare('UPDATE episode_number_previews SET expires=0 WHERE id=?').bind(previewId).run();
   return Response.json({ok:true});
  }
+ if(path==='/__usage-seed'){
+  const {docs}=await request.json() as {docs:any[]};
+  for(const [i,doc] of docs.entries()){
+   const project=doc.Identity.ProjectId,raw=JSON.stringify(doc),digest=await hash(raw);
+   const media=await mock('https://fixture.test/seed-numbering',{method:'POST',body:raw});
+   if(!media.ok)throw Error('seed Drive');
+   if(i!==1)await mock('https://www.googleapis.com/drive/v3/files',{method:'POST',body:JSON.stringify({id:'word-'+doc.Id})});
+   await env.DB.batch([
+    env.DB.prepare('INSERT INTO api_documents VALUES(?,?,?,?,?,?,?,?)').bind(project,doc.Id,digest,'cgs-'+doc.Id,i===1?'missing-'+doc.Id:'word-'+doc.Id,doc.Title,doc.Season,1),
+    env.DB.prepare('INSERT INTO document_details VALUES(?,?,?,?,?)').bind(project,doc.Id,digest,doc.Episode,doc.Identity.Category)
+   ]);
+   if(i===2){
+    const room=env.SCRIPT_ROOMS.getByName(project+':'+doc.Id);
+    const member={sub:'fixture',name:'Technical tester',project,document:doc.Id,sessionHash:await hash('a'.repeat(64))};
+    doc.Scenes[0].Blocks[0].Text='Cambio en sala';
+    await room.connectorCreate(member,crypto.randomUUID(),scriptElements(doc),'Technical tester','fixture',1);
+   }
+  }
+  return Response.json({ok:true});
+ }
  if(path==='/__numbering-seed'){
   const {docs,managed}=await request.json() as {docs:any[];managed?:string};
   const token='mcp_'+'e'.repeat(64),digest=await hash(token),expires=Math.floor(Date.now()/1000)+3600;

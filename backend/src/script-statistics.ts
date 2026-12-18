@@ -15,6 +15,10 @@ export interface CharacterStats {
 const blank = /^\p{White_Space}*$/u;
 const word = /[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*/gu;
 
+export function hasDialogue(block:Record<string,any>){
+  return block.Kind === 'Dialogue' && !!block.Text && !blank.test(block.Text);
+}
+
 function wordCount(text: string) {
   // Regex de Core clasifica unidades UTF-16. Cada sustituto separa palabras.
   return text.replace(/[\uD800-\uDFFF]/g, ' ').match(word)?.length ?? 0;
@@ -37,7 +41,7 @@ export function calculateStatistics(doc: Script, cast: readonly {Id:string, Name
   const groups = new Map<string, {row: CharacterStats, scenes: Set<string>}>();
   for (const scene of doc.Scenes) {
     for (const block of scene.Blocks) {
-      if (block.Kind !== 'Dialogue' || !block.Text || blank.test(block.Text)) continue;
+      if (!hasDialogue(block)) continue;
       const id = block.CharacterId ?? '';
       if (!names.has(id)) {
         const cue = incidentalName(id, block.SpeakerCue);

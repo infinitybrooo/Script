@@ -82,6 +82,11 @@ assert.ok(members.some(m=>m.sub==='work-commenter'&&m.role==='commenter'));asser
 assert.deepEqual((await call('review_assignments',{projectId},false,'mcp_'+'9'.repeat(64))).value,assigned);
 assert.equal(assigned.byDocument[documentId],1);assert.equal(assigned.items[0].noteId,assignment.requestId);
 results.push('PASS editor assigns to commenter inbox, reader cannot assign');
+const usageResponse=await fetch(origin+'/v1/projects/'+projectId+'/season/usage',{method:'POST',headers:{...assignmentHeaders,'Content-Type':'application/json'},body:JSON.stringify({season:doc.Season})});
+assert.equal(usageResponse.status,200);
+const usageResult=await usageResponse.json();
+assert.equal(usageResult.episodes.find(e=>e.documentId===documentId).fingerprint,read.value.fingerprint);
+assert.ok(!JSON.stringify(usageResult).includes('Cambio de Work'));
 const searchArgs={season:doc.Season,query:'Cambio de Work'};
 const searchPage=body=>fetch(origin+'/v1/projects/'+projectId+'/season/search',{method:'POST',headers:{...assignmentHeaders,'Content-Type':'application/json'},body:JSON.stringify(body)});
 const searchResponse=await searchPage({...searchArgs,mode:'search'});
@@ -236,6 +241,34 @@ results.push('PASS multi-part snapshots round trip 2160 blocks and reject a mile
 const repeatedSave=await call('save_script',{projectId,documentId:largeCreated.value.documentId});assert.equal(repeatedSave.value.hash,largeCreated.value.hash);assert.equal(repeatedSave.value.alreadySaved,true);
 results.push('PASS 40 scenes / 2160 synthetic blocks create, paginated reads and repeated save retain verified hash');
 await structuralChecks({call,origin,catalog,projectId,fresh,results,secondToken});
+await fetch(origin+'/__reset-throttle',{method:'POST'});
+const bytePage=(await call('read_script_page',{...largeScope,sceneCount:5},true)).value;
+assert.ok(bytePage.records.length&&bytePage.nextCursor);
+assert.ok(Buffer.byteLength(JSON.stringify(JSON.stringify(bytePage)))<=10000);
+const usageDocs=[1,2,3,4].map(n=>{
+ const d=structuredClone(doc);
+ d.Id=randomUUID();d.Season=d.Identity.Season=73;d.Episode=d.Identity.Episode=String(n);
+ d.Scenes=[{...d.Scenes[0],Blocks:n===4?[]:[{...template,Kind:'Dialogue',Mode:'Spoken',CharacterId:characterId,Text:'Uno',SourceLines:null}]}];
+ return d;
+});
+assert.equal((await fetch(origin+'/__usage-seed',{method:'POST',body:JSON.stringify({docs:usageDocs})})).status,200);
+const usageRequest=cursor=>fetch(origin+'/v1/projects/'+projectId+'/season/usage',{method:'POST',
+ headers:{...assignmentHeaders,'Content-Type':'application/json'},body:JSON.stringify({season:73,cursor})});
+const batch=await (await usageRequest()).json();
+assert.deepEqual(batch.episodes.map(e=>[e.documentOffset,e.rows[0].words]),[[0,1],[2,3]]);
+assert.deepEqual(batch.skipped,[{documentId:usageDocs[1].Id,reason:'document_missing'}]);
+assert.deepEqual(batch.next,{documentOffset:3,matchOffset:0});
+assert.deepEqual(await (await usageRequest()).json(),batch);
+const tailUsage=await (await usageRequest(batch.next)).json();
+assert.equal(tailUsage.next,null);assert.deepEqual(tailUsage.episodes.map(e=>e.rows),[[]]);
+await fetch(origin+'/__fail-download',{method:'POST',body:'true'});
+try{
+ const empty=await (await usageRequest()).json();
+ assert.equal(empty.skipped.length,3);assert.deepEqual(empty.next,batch.next);
+}finally{await fetch(origin+'/__fail-download',{method:'POST',body:'false'});}
+await fetch(origin+'/__workflow-revoke',{method:'POST',body:JSON.stringify({projectId,sub:'work-commenter'})});
+assert.equal((await usageRequest(batch.next)).status,403);
+results.push('PASS bounded MCP page, season usage, missing Word, live room and revoked access');
 const initialize=await fetch(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'initialize'})});
 assert.equal(initialize.status,200);
 const {serverInfo}= (await initialize.json()).result;

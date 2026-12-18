@@ -10,6 +10,7 @@ import {documentSync} from "./document-sync";
 import {profile,nativeScript} from './profiles';
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import { ApiError, asApiError, foundersReady, hash, jsonBody, randomToken, validRole, type Role } from "./security";
+import {usagePage,type UsageArgs} from './season-usage';
 import {seasonQuery,type SeasonArgs} from './editorial-search';
 import {reviewAssignments,administration,auditStatement,now,response,type User} from "./administration";
 import {driveAdministration,driveCallback} from "./drive";
@@ -71,6 +72,8 @@ export function createApi(verify:typeof verifyGoogle=verifyGoogle,googleFetch:ty
         return await issueSession(payload,env);
       }
       const user=await userFor(request,env);
+      const usage=/^\/v1\/projects\/([a-f0-9-]{36})\/season\/usage$/.exec(path);
+      if(usage&&request.method==='POST')return response(await usagePage(env,user,request.headers.get('Authorization')!.slice(7),usage[1]!,await jsonBody(request,16384) as UsageArgs,googleFetch));
       const search=/^\/v1\/projects\/([a-f0-9-]{36})\/season\/search$/.exec(path);
       if(search&&request.method==='POST')return response(await seasonQuery(env,user,request.headers.get('Authorization')!.slice(7),search[1]!,await jsonBody(request,16384) as SeasonArgs,googleFetch));
       const inbox=/^\/v1\/projects\/([a-f0-9-]{36})\/assignments$/.exec(path);
