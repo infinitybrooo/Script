@@ -556,3 +556,13 @@ Volver al Worker 1.16: las cuentas responsables se guardan en `scene_note_owners
 Comprobado: 175 pruebas unitarias y 101 de integración del servidor; seis verificadores sobre el editor empaquetado; en emulador con Android 16, actualización de 0.8.0 a 0.9.0 con un borrador local conservado. El catálogo MCP agrega `restore_script_revision` y `review_assignments`, sin retirar herramientas.
 
 Pendiente: instalar 1.11.0 sobre una 1.10.0 real en Windows y, tras publicar, refrescar el conector en ChatGPT y Claude. Si se vuelve a las aplicaciones 1.10, los guardados retenidos por persona no se reintentan solos hasta pulsar Reintentar.
+
+## 36. Entrega 1.11.0 publicada · 18/12/2026
+
+Por orden de Ramón se publicó la entrega preparada en §35. Migración `0020` aplicada en D1. Worker MCP 1.17.0 activo, versión `8d279437-ef48-486e-8c08-f9a6d07b0159` (anterior: `bf00339e`). Canal estable: Windows 1.11.0, publicación `4a204b0a-ef83-45be-975d-3768184eb8ca`, y Android 0.9.0 (38), publicación `5df5e5f3-ad67-4f82-a346-ada82ae063a6`. Las descargas por la ruta del actualizador coinciden en tamaño y SHA-256 con los paquetes preparados.
+
+`publicar.ps1` se detuvo tras desplegar el Worker porque la propagación superó su espera. Con el catálogo ya estable, `publicar-reanudar.ps1` completó los pasos 3 a 5 sin repetir el despliegue. Conviene ampliar esa espera en la próxima entrega.
+
+Pendiente: actualizar un Windows 1.10.0 y un Android 0.8.0 reales desde la propia aplicación y refrescar el conector en ChatGPT y Claude. La rama sigue sin unirse a `main` ni subirse.
+
+Fase C: plan en `design/plans/2026-12-18-fase-c-produccion.md`. Ramón aplazó la hoja de doblaje y el modo grabación (C3).
