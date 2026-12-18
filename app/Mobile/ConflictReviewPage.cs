@@ -19,7 +19,7 @@ public partial class WorkbenchPage
     var resolved=SelectiveResolution.Build(Doc,source.RemoteValues(),review,choices);var remote=SharedScript.Apply(Doc,source.RemoteValues());var folder=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery");var stamp=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+documentId;
     ProjectStore.Save(System.IO.Path.Combine(folder,stamp+"-local.cgs.json"),Doc);ProjectStore.Save(System.IO.Path.Combine(folder,stamp+"-shared.cgs.json"),remote);
     var before=ProjectCodec.Clone(Doc);workspace.ReplaceRemote(resolved);source.Resolve(before,review,choices);File.WriteAllText(workspace.PathFor(documentId)+".pending","Resolución pendiente de confirmación");MarkDriveChanged();
-    File.Delete(workspace.PathFor(documentId)+".conflict");File.Delete(PendingDriveQueue.StatePath(workspace.PathFor(documentId)));TrackPendingDrive();RefreshSaveIndicator();RenderEditor();await Navigation.PopAsync();
+    File.Delete(workspace.PathFor(documentId)+".conflict");File.Delete(PendingDriveQueue.StatePath(workspace.PathFor(documentId)));TrackPendingDrive();if(workspace.Document?.Id==documentId)DriveState(Doc).Release();RefreshSaveIndicator();RenderEditor();await Navigation.PopAsync();
    }catch(Exception ex)when(ex is IOException or InvalidDataException){message.Text=ex.Message;}finally{receiveGate.Release();publishing.Release();}}
   var actions=Stack(progress,message,Button("Aplicar selección",Choose,true),Button("Cancelar",async()=>await Navigation.PopAsync()));actions.Padding=new Thickness(20,8);actions.Spacing=4;actions.BackgroundColor=Surface;page.Footer=actions;page.Body=Scroll(body);await Navigation.PushAsync(page);
  }

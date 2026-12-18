@@ -75,7 +75,14 @@ public partial class MainWindow
    var row=await (_apiAccountOverride??_identityAccount).PublishDocument(project.Value,id,cgs,word,previous?.Hash,CancellationToken.None,sharedFingerprint:signature,workflowVersion:session.Workflow?.Version);
    LocalStateFile.Write(session.Path+".api.json",row);DriveCheckpointStore.Confirm(session.Path+".drive.json",snapshot,state,stamp,new(row.Hash,signature,row.Updated_at));
    if(!state.Pending){session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");PendingDriveQueue.Complete(session.Path);session.SaveStatus=state.Label;Catalog.SetSyncState(project.Value,id,state.Label);}
-  }catch(Exception ex){if(_live.GetValueOrDefault(id)?.Conflict==true||ex is IOException&&ex.Message.StartsWith("El guion cambió en Drive",StringComparison.Ordinal))File.WriteAllText(session.Path+".conflict","Conflicto; conserva ambas versiones");state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",DateTimeOffset.UtcNow);}
+  }catch(Exception ex){
+   var now=DateTimeOffset.UtcNow;var conflict=_live.GetValueOrDefault(id)?.Conflict==true||ex is IOException&&ex.Message.StartsWith("El guion cambió en Drive",StringComparison.Ordinal);
+   // Conflicts and permissions wait for a person; an expired sign-in waits for the account.
+   if(conflict){File.WriteAllText(session.Path+".conflict","Conflicto; conserva ambas versiones");state.Held(DriveHold.Person,"conflicto; conserva ambas versiones",now);}
+   else if(ex is WorkflowApiException)state.Held(DriveHold.Person,ex.Message,now);
+   else if(ex is StudioSessionExpiredException||ex is IOException&&ex.Message.StartsWith("Inicia sesión",StringComparison.Ordinal))state.Held(DriveHold.Session,"inicia sesión de nuevo",now);
+   else state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",now);
+  }
   finally{state.End();try{foreach(var file in Directory.Exists(folder)?Directory.EnumerateFiles(folder):[])File.Delete(file);if(Directory.Exists(folder))Directory.Delete(folder);}catch(IOException){}catch(UnauthorizedAccessException){}RefreshDriveIndicator(session);RefreshLivePanel();}
  }
  async Task ConnectOpenedStudio(DocumentSession session){try{await ConnectNativeScript(session);}catch(Exception ex){DriveState(session).Failed(ex is StudioSessionExpiredException?"inicia sesión de nuevo":"sin conexión; se reintentará",DateTimeOffset.UtcNow);RefreshDriveIndicator(session);}}

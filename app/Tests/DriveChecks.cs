@@ -48,5 +48,13 @@ static class DriveChecks
         check(await Reject<InvalidDataException>(async()=>await new DriveApi(mismatchHttp,_=>Task.FromResult("dummy")).UploadAsync(project,default)),"subida con huella incorrecta no se declara verificada");
         using var cts=new CancellationTokenSource();cts.Cancel();
         check(await Reject<OperationCanceledException>(async()=>await api.ListAsync(cts.Token)),"cancelación interrumpe una operación de Drive");
+
+        var t0=DateTimeOffset.UtcNow;
+        var held=new DriveSaveState();held.Observe("a",t0);held.Held(DriveHold.Person,"conflicto",t0);
+        check(!held.Due(t0.AddDays(2))&&held.Due(t0,force:true)&&held.Describe(t0).Contains("requiere tu revisión"),"un conflicto del documento abierto espera a una persona y deja disponible el guardado manual");
+        held.Release();check(held.Hold==DriveHold.None&&held.Due(t0.AddMinutes(1)),"liberar la retención vuelve a programar el guardado");
+        var session=new DriveSaveState();session.Observe("b",t0);session.Held(DriveHold.Session,"inicia sesión",t0);
+        check(!session.Due(t0.AddMinutes(9))&&session.Due(t0.AddMinutes(10).AddSeconds(1)),"la retención por sesión reintenta a los diez minutos");
+        session.Confirm("b",t0);check(session.Hold==DriveHold.None&&!session.Pending,"un recibo confirmado elimina cualquier retención");
     }
 }
