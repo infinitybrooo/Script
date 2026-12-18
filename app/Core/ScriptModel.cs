@@ -147,6 +147,9 @@ public static class ProjectStore
 public sealed record CharacterStats(string Id, string Name, int Spoken, int Words, int Scenes, int Thoughts, int Songs, int Written);
 public static class ScriptStatistics
 {
+    public static CharacterStats ForCharacter(IReadOnlyList<CharacterStats> rows, Character character) =>
+        rows.FirstOrDefault(row => row.Id == character.Id) ?? new(character.Id, character.Name, 0, 0, 0, 0, 0, 0);
+
     public static bool Spoken(VoiceMode mode) => mode is VoiceMode.Spoken or VoiceMode.VoiceOver or VoiceMode.OffScreen or VoiceMode.Phone;
     public static int WordCount(string text) => Regex.Matches(text, @"[\p{L}\p{N}]+(?:['’\-][\p{L}\p{N}]+)*").Count;
     public static List<CharacterStats> Calculate(ScriptProject p, IEnumerable<Character> characters)
@@ -158,7 +161,7 @@ public static class ScriptStatistics
                 g.Count(x => Spoken(x.Block.Mode)), g.Where(x => Spoken(x.Block.Mode)).Sum(x => WordCount(x.Block.Text)),
                 g.Where(x => Spoken(x.Block.Mode)).Select(x => x.Scene).Distinct().Count(),
                 g.Count(x => x.Block.Mode == VoiceMode.AudibleThought), g.Count(x => x.Block.Mode == VoiceMode.Singing), g.Count(x => x.Block.Mode == VoiceMode.Written)))
-            .OrderByDescending(s => s.Spoken).ThenBy(s => s.Name).ToList();
+            .OrderByDescending(s => s.Spoken).ThenBy(s => s.Name, StringComparer.Ordinal).ToList();
     }
 }
 

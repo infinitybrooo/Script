@@ -1,0 +1,63 @@
+[
+  {
+    "name": "Modalidades, escenas y palabras UTF-16",
+    "script": {"SchemaVersion":5,"Scenes":[
+      {"Id":"00000000-0000-4000-8000-000000000001","Blocks":[
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Spoken","Text":"l'amor d’Artagnan año-luz 東京 مرحبا 🎙️"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"VoiceOver","Text":"uno--dos nin\u0303o ١٢٣"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"AudibleThought","Text":"Pienso"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Singing","Text":"Canto"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Written","Text":"Escribo"},
+        {"Kind":"Action","CharacterId":"Ana","Text":"Camina"}
+      ]},
+      {"Id":"00000000-0000-4000-8000-000000000002","Blocks":[
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"OffScreen","Text":"𐐀"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Phone","Text":"hola🎙️mundo"},
+        {"Kind":"Dialogue","CharacterId":"ana","Mode":"Spoken","Text":"\ufeff"}
+      ]},
+      {"Id":"00000000-0000-4000-8000-000000000003","Blocks":[
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Spoken","Text":" \t\n"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Phone","Text":"\u00a0"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Spoken","Text":"\u0085"},
+        {"Kind":"Dialogue","CharacterId":"Ana","Mode":"Written","Text":"Mensaje"}
+      ]}
+    ]},
+    "cast":[{"Id":"Ana","Name":"Zoe"},{"Id":"ana","Name":"Ada"}],
+    "expectedRows":[
+      {"characterId":"Ana","name":"Zoe","spoken":4,"words":12,"scenes":2,"thoughts":1,"songs":1,"written":2},
+      {"characterId":"ana","name":"Ada","spoken":1,"words":0,"scenes":1,"thoughts":0,"songs":0,"written":0}
+    ]
+  },
+  {
+    "name":"Sin catálogo, clave vacía e incidental",
+    "script":{"SchemaVersion":5,"Scenes":[{"Id":"00000000-0000-4000-8000-000000000004","Blocks":[
+      {"Kind":"Dialogue","CharacterId":null,"Mode":"Spoken","Text":"Quién"},
+      {"Kind":"Dialogue","CharacterId":"","Mode":"Spoken","Text":"Yo"},
+      {"Kind":"Dialogue","CharacterId":"fuera","Mode":"Written","Text":"Aviso"},
+      {"Kind":"Dialogue","CharacterId":"incidental:voz","Mode":"Spoken","Text":"Hola"},
+      {"Kind":"Dialogue","CharacterId":"incidental:voz","SpeakerCue":" Voz (V.O.) ","Mode":"VoiceOver","Text":"Aquí"}
+    ]}]},
+    "cast":[],
+    "expectedRows":[
+      {"characterId":"","name":"SIN ASIGNAR","spoken":2,"words":2,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"incidental:voz","name":"Voz","spoken":2,"words":2,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"fuera","name":"SIN ASIGNAR","spoken":0,"words":0,"scenes":0,"thoughts":0,"songs":0,"written":1}
+    ]
+  },
+  {
+    "name":"Empates ordinales y aparición estable",
+    "script":{"SchemaVersion":5,"Scenes":[{"Id":"00000000-0000-4000-8000-000000000005","Blocks":[
+      {"Kind":"Dialogue","CharacterId":"t","Mode":"Spoken","Text":"Uno"},
+      {"Kind":"Dialogue","CharacterId":"z","Mode":"Spoken","Text":"Dos"},
+      {"Kind":"Dialogue","CharacterId":"m","Mode":"Spoken","Text":"Tres"},
+      {"Kind":"Dialogue","CharacterId":"a","Mode":"Spoken","Text":"Cuatro"}
+    ]}]},
+    "cast":[{"Id":"a","Name":"Zeta"},{"Id":"m","Name":"ana"},{"Id":"t","Name":"Ángela"},{"Id":"z","Name":"Zeta"}],
+    "expectedRows":[
+      {"characterId":"z","name":"Zeta","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"a","name":"Zeta","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"m","name":"ana","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0},
+      {"characterId":"t","name":"Ángela","spoken":1,"words":1,"scenes":1,"thoughts":0,"songs":0,"written":0}
+    ]
+  }
+]

@@ -37,12 +37,17 @@ public partial class WorkbenchPage
   c=DisplayCast.FirstOrDefault(item=>item.Id==c.Id)??c;
   var page=Sheet("Ficha de personaje");var body=new VerticalStackLayout{Spacing=16,Padding=20};var section="En escena";
   void Render(){
-   c=DisplayCast.FirstOrDefault(item=>item.Id==c.Id)??c;
+   var cast=DisplayCast;
+   c=cast.FirstOrDefault(item=>item.Id==c.Id)??c;
    body.Clear();var hero=new Grid{ColumnDefinitions={new(new GridLength(64)),new(GridLength.Star)},ColumnSpacing=14};
    View portrait=Text(c.Name.Length>1?c.Name[..2]:c.Name,26,Color.FromArgb(c.AccentColor),true);
    if(c.ReferenceImageBase64!=null)try{var bytes=Convert.FromBase64String(c.ReferenceImageBase64);portrait=new Image{Source=ImageSource.FromStream(()=>new MemoryStream(bytes)),HeightRequest=78,Aspect=Aspect.AspectFill};}catch(FormatException){}
    hero.Add(portrait,0,0);hero.Add(Stack(Text(CharacterHierarchy.Type(c).Name,10,Muted),Text(c.FullName,23,bold:true),Text(c.Name,12,Color.FromArgb(c.AccentColor))),1,0);body.Add(hero);
-   var scenes=CharacterDossier.Scenes(Doc,c.Id);var speeches=Doc.Scenes.SelectMany(s=>s.Blocks).Count(b=>b.Kind==BlockKind.Dialogue&&b.CharacterId==c.Id);body.Add(Text($"{speeches} parlamentos · {scenes.Count} escenas",12,Muted));
+   var stats=ScriptStatistics.ForCharacter(ScriptStatistics.Calculate(Doc,cast),c);
+   body.Add(Text($"{stats.Spoken} parlamentos hablados · {stats.Words} palabras · {stats.Scenes} escenas con voz",12,Muted));
+   body.Add(Text($"{stats.Thoughts} pensamientos audibles · {stats.Songs} cantos · {stats.Written} mensajes escritos",12,Muted));
+   body.Add(Button("Estadísticas CSV",ShareStatistics));
+   var scenes=CharacterDossier.Scenes(Doc,c.Id);
    if(production&&api.HasSession)body.Add(Button(BaseCanEdit?"Editar ficha de producción":"Ver ficha de producción",()=>OpenDocumentCastEditor(c.Id),true));
    var tabs=new HorizontalStackLayout{Spacing=6};foreach(var label in new[]{"En escena","Historia","Datos"}){var tab=Button(label,()=>{section=label;Render();return Task.CompletedTask;},section==label);tab.FontSize=12;tabs.Add(tab);}body.Add(new ScrollView{Content=tabs,Orientation=ScrollOrientation.Horizontal,HorizontalScrollBarVisibility=ScrollBarVisibility.Never});
    if(section=="Datos"){

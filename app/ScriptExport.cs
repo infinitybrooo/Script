@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
@@ -126,11 +125,5 @@ public static class ScriptExport
     public static void Markdown(ScriptProject project,IEnumerable<Character> characters,string path)
         =>Publish(path,temp=>File.WriteAllText(temp,MarkdownExport.Write(project,characters),new UTF8Encoding(false)));
     public static void Csv(ScriptProject p,IEnumerable<Character> characters,string path)
-    {
-        string Cell(string text)=>"\""+(text.Length>0&&"=+-@\t\r".Contains(text[0])?"'":"")+text.Replace("\"","\"\"")+"\"";
-        var sb=new StringBuilder("Guion,Revision,Personaje,ParlamentosHablados,Palabras,EscenasConVoz,PensamientosAudibles,Cantos,Mensajes\r\n");
-        foreach(var row in ScriptStatistics.Calculate(p,characters))
-            sb.AppendLine(string.Join(",",new[]{Cell(p.Title),p.Revision.ToString(CultureInfo.InvariantCulture),Cell(row.Name),row.Spoken.ToString(),row.Words.ToString(),row.Scenes.ToString(),row.Thoughts.ToString(),row.Songs.ToString(),row.Written.ToString()}));
-        Publish(path,temp=>File.WriteAllText(temp,sb.ToString(),new UTF8Encoding(true)));
-    }
+        =>Publish(path,temp=>File.WriteAllBytes(temp,StatisticsCsv.Write(p,characters)));
 }
