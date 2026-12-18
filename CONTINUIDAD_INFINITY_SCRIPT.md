@@ -617,3 +617,13 @@ Comprobado después por el coordinador sobre los paquetes de esta entrega:
 Sin comprobar: el paso 0 de `publicar.ps1` (compila un proyecto auxiliar que lee la sesión de administrador por reflexión; falla antes de cualquier cambio si algo no cuadra), instalar 1.12.0 sobre una 1.11.0 real en Windows, las aplicaciones nuevas contra un servidor 1.17 real, una temporada larga real y un teléfono físico. `publicar-reanudar.ps1` solo sirve si aún no se ha publicado ningún canal: su paso 0 exige que producción siga en 1.11.0 / 0.9.0 (38).
 
 `publicar.ps1` y los paquetes están en `artifacts/`, que Git ignora: no tienen copia en el repositorio. La publicación, el marcador `__COMMIT_PREPARADO__` (se sustituye tras el commit de esta entrega) y los recibos de descarga quedan pendientes de la orden expresa de Ramón.
+
+## 40. Entrega 1.12.0 publicada · 18/12/2026
+
+Por orden expresa de Ramón se publicó la entrega preparada en §39 con `artifacts/release-1.12.0/publicar.ps1`, sin detenciones ni reanudación. Sin migraciones de D1. Worker MCP 1.18.0 activo, versión `2986a510-b3a9-4bfb-ac76-f17107718f55` (anterior: `8d279437`, MCP 1.17.0). Canal estable: Windows 1.12.0, publicación `26ee8734-02a4-4be2-be8c-32408c9cd998`, y Android 0.10.0 (39), publicación `a1b7b1b7-25d5-480b-b0de-ce4b53aeb1e9`.
+
+Comprobado después de publicar: las descargas por la ruta del actualizador coinciden en tamaño y SHA-256 con los paquetes preparados (Windows 75216174 bytes, `b19172f2…f3f1`; Android 66843502 bytes, `8712273e…a8ec`), y el catálogo del Worker en producción coincide con `worker-discovery.json` (58 herramientas). El paso 0 del script, que se había quedado sin ejecutar, funcionó: la sesión de administrador era válida y producción partía de 1.11.0 / 0.9.0 (38). La espera de propagación de cinco minutos no hizo falta; el catálogo coincidió en la primera comprobación.
+
+Para volver atrás: el Worker `8d279437` (MCP 1.17.0) sigue siendo compatible con los datos de la fase C (`npm run test:rollback`). Las aplicaciones 1.12 contra un servidor 1.17 no se probaron de extremo a extremo: sus pantallas nuevas fallarían con 404 o 400 en `season/usage` e `impact`.
+
+Pendiente de Ramón: actualizar Windows y Android desde la propia aplicación a la 1.12 (sigue sin probarse una actualización real en Windows y en un teléfono físico), refrescar el conector de Infinity Script en ChatGPT y Claude para que vean las tres herramientas nuevas, y decidir si se une `feature/c-produccion` a `main` y se sube a GitHub. El código publicado solo existe en este equipo (§38 y esta entrada); `artifacts/` no se guarda en Git.
