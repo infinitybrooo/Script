@@ -13,7 +13,10 @@ public sealed class PendingDriveQueue
  public static void Track(string path,ScriptProject doc,string? owner)
  {
   if(doc.Identity?.ProjectId is not Guid project||!File.Exists(path+".pending"))return;
-  var current=Read(path);if(current?.DocumentId==doc.Id&&current.ProjectId==project)owner??=current.Owner;
+  var current=Read(path);
+  // Until the pending save is confirmed, the first author keeps it: another account
+  // flushing the same device copy must not publish that author's changes as its own.
+  if(current?.DocumentId==doc.Id&&current.ProjectId==project)owner=current.Owner??owner;
   // Track is called after a real local flush. A generation token avoids cloning
   // and hashing a long, image-heavy script on each debounce save.
   var generation=Guid.NewGuid().ToString("N");

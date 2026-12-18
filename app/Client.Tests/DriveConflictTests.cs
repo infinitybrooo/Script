@@ -47,6 +47,15 @@ static class DriveConflictTests
         var refused=false;try{await resolver.Resolve(ws,moved.Path,view,keepLocal:true,backups);}catch(IOException){refused=true;}
         check(refused&&!log.Any(c=>c.Method==HttpMethod.Post)&&File.Exists(moved.Path+".conflict"),"A local edit during the comparison stops the resolution untouched");
 
+        var inherited=Setup();log.Clear();File.Delete(PendingDriveQueue.StatePath(inherited.Path));PendingDriveQueue.Track(inherited.Path,inherited.Local,"author");api=Api(inherited.Remote,log);resolver=new DriveConflictResolver(api,d=>d.Characters);
+        view=await resolver.Inspect(inherited.Path);
+        async Task<bool> Blocked(string path,bool keepLocal){try{await resolver.Resolve(ws,path,view,keepLocal,backups);return false;}catch(DriveHoldException ex){return ex.Code=="account_changed"&&!log.Any(c=>c.Method==HttpMethod.Post)&&File.Exists(path+".conflict");}}
+        check(await Blocked(inherited.Path,true)&&await Blocked(inherited.Path,false)&&new LocalDocumentRepository().Read(inherited.Path).Project.Scenes[0].Blocks[0].Text=="local","Another account can neither publish nor discard the author's pending version");
+
+        var switched=Setup();log.Clear();api=Api(switched.Remote,log);resolver=new DriveConflictResolver(api,d=>{api.Session=api.Session! with{User=new("other","Otra","editor")};return d.Characters;});
+        view=await resolver.Inspect(switched.Path);
+        check(await Blocked(switched.Path,true),"Switching accounts while the resolution is prepared prevents publishing");
+
         var foreign=Setup();log.Clear();var other=ProjectCodec.Clone(foreign.Remote);other.Identity=new(){ProjectId=Guid.NewGuid(),Category=ScriptCategory.Episode,Season=1,Episode="1"};
         api=Api(other,log);resolver=new DriveConflictResolver(api,d=>d.Characters);
         refused=false;try{await resolver.Inspect(foreign.Path);}catch(IOException){refused=true;}

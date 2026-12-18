@@ -82,13 +82,18 @@ static class PendingDriveTests
    &&DriveHolds.FromApi(new StudioApiException(409,"x","episode_number_busy")) is StudioApiException,
    "Closed-queue API errors map to session, person or transient handling");
 
-  string Foreign(){var f=New("foreign");PendingDriveQueue.Track(f.Path,f.Doc,"someone-else");return f.Path;}
+  string Foreign(){var f=New("foreign");File.Delete(PendingDriveQueue.StatePath(f.Path));PendingDriveQueue.Track(f.Path,f.Doc,"someone-else");return f.Path;}
   var shared=new PendingDriveQueue();var job=New("worker-and-page");var pageGate=new TaskCompletionSource();int publishes=0;
   var page=shared.RunOne([job.Path],_=>false,owner,async(p,j)=>{Interlocked.Increment(ref publishes);await pageGate.Task;Receipt(p);return true;},now);
   var worker=await new PendingDriveQueue().RunOne([job.Path],_=>false,owner,(p,j)=>{Interlocked.Increment(ref publishes);return Task.FromResult(true);},now);
   pageGate.SetResult();await page;
   check(!worker&&publishes==1&&!File.Exists(job.Path+".pending"),"Background worker and a recreated page share one queue pass per process");
   check(PendingDriveQueue.BelongsTo(job.Path,owner)&&!PendingDriveQueue.BelongsTo(Foreign(),owner)&&PendingDriveQueue.BelongsTo(Path.Combine(root,"untracked.cgs.json"),owner),"Only the author's (or untracked) open documents count as theirs");
+
+  var inherited=New("inherited");var firstGeneration=PendingDriveQueue.Read(inherited.Path)!.Generation;PendingDriveQueue.Track(inherited.Path,inherited.Doc,"other");
+  check(PendingDriveQueue.Read(inherited.Path) is {} kept&&kept.Owner==owner&&kept.Generation!=firstGeneration&&!PendingDriveQueue.BelongsTo(inherited.Path,"other"),"Another account saving the same device copy does not take over its pending author");
+  File.Delete(inherited.Path+".pending");PendingDriveQueue.Complete(inherited.Path);File.WriteAllText(inherited.Path+".pending","local");PendingDriveQueue.Track(inherited.Path,inherited.Doc,"other");
+  check(PendingDriveQueue.Read(inherited.Path)?.Owner=="other","Once the author's pending save is confirmed, the next account owns its own edits");
 
   var regenerated=New("regenerated");await restarted.RunOne([regenerated.Path],_=>false,owner,(p,j)=>{PendingDriveQueue.Track(p,ProjectStore.Read(p),owner);throw new DriveHoldException(DriveHold.Person,"permission","Tu cuenta no puede editar este proyecto");},now);
   check(PendingDriveQueue.Read(regenerated.Path) is {Hold:DriveHold.Person,Code:"permission"},"A hold survives the publisher saving a newer generation during the same attempt");

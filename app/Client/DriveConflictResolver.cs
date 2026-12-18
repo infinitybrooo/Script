@@ -21,6 +21,8 @@ public sealed class DriveConflictResolver(StudioClient api,Func<ScriptProject,IR
 
     public async Task<RemoteDocument> Resolve(DocumentWorkspace workspace,string path,DriveConflictView view,bool keepLocal,string backupRoot,CancellationToken ct=default)
     {
+        var account=api.Session?.User.Sub;
+        if(account==null||!PendingDriveQueue.BelongsTo(path,account))throw new DriveHoldException(DriveHold.Session,"account_changed","La cuenta cambió; pendiente para su autor");
         var repository=new LocalDocumentRepository();
         if(repository.Read(path).Revision!=view.LocalRevision)throw new IOException("La copia local cambió durante la revisión. Vuelve a comparar.");
         var backup=Path.Combine(backupRoot,view.Local.Id.ToString(),DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff"));Directory.CreateDirectory(backup);
@@ -28,7 +30,7 @@ public sealed class DriveConflictResolver(StudioClient api,Func<ScriptProject,IR
         await File.WriteAllTextAsync(Path.Combine(backup,"drive.cgs.json"),ProjectCodec.Encode(view.Remote),ct);
         await File.WriteAllBytesAsync(Path.Combine(backup,"drive.docx"),view.RemoteWord,ct);
         RemoteDocument confirmed;
-        if(keepLocal)confirmed=await api.Publish(view.Local,view.Row.Hash,null,ct,null,cast?.Invoke(view.Local));
+        if(keepLocal)confirmed=await api.Publish(view.Local,view.Row.Hash,null,ct,null,cast?.Invoke(view.Local),account);
         else{repository.Save(path,view.Remote,view.LocalRevision);confirmed=view.Row;}
         workspace.RememberRemote(view.Local.Id,confirmed);
         foreach(var sidecar in new[]{".pending",".conflict",".drive.json"})File.Delete(path+sidecar);
