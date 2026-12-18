@@ -1,40 +1,46 @@
 # Traspaso de sesión · Infinity Script
 
-18 de diciembre de 2026. Para continuar en una sesión nueva sin el historial anterior.
+18 de diciembre de 2026, tras publicar la 1.12. Para continuar en una sesión nueva sin el historial anterior.
 
 ## 01 · El objetivo
 
 Actualizar Infinity Script en tres fases acordadas con Ramón:
 
-- **A, fiabilidad, y B, revisión y coordinación:** publicadas hoy como entrega 1.11.
-- **C, producción:** programada y comprobada, sin publicar. Incluye estadísticas por personaje y por temporada, informe de cambios entre revisiones y tres consultas nuevas para ChatGPT y Claude.
-- **C3, hoja de doblaje y modo grabación:** aplazada por Ramón («Déjala para después»).
+- **A, fiabilidad, y B, revisión y coordinación:** publicadas como entrega 1.11.
+- **C, producción:** publicada como entrega 1.12. Incluye estadísticas por personaje y por temporada, informe de cambios entre revisiones y tres consultas nuevas para ChatGPT y Claude.
+- **C3, hoja de doblaje y modo grabación:** aplazada por Ramón («Déjala para después»). No hay plan nuevo.
 
 Forma de trabajo pedida por Ramón: Codex implementa y Claude supervisa, es decir, encarga, lee el diff y repite las pruebas.
 
-**Autorización vigente:** commits locales. Para unir a `main`, hacer push, desplegar o publicar hace falta una orden expresa nueva.
+**Autorización vigente:** commits locales. Las uniones a `main`, los push y las publicaciones de la 1.11 y la 1.12 se hicieron por orden expresa y ya están hechos. Cualquier unión, push, despliegue o publicación nuevos necesitan una orden expresa nueva.
 
 ## 02 · Dónde está todo
 
 | Qué | Dónde |
 |---|---|
-| Repositorio | `D:\InfinityScript` |
-| Rama actual | `feature/c-produccion`; la fase C termina en `d6aae37` |
-| Fases A y B, código de la 1.11 | `feature/b-revision` (`26f35bf`), contenida en la rama actual |
-| `main` | `fcfd55d`, igual que en GitHub y anterior a la 1.11 |
+| Repositorio | `D:\InfinityScript`, remoto `infinitybrooo/Script` (privado) |
+| Rama de trabajo | `main` en `9f058da`, igual que `origin/main` |
+| Fases A, B y C | Unidas a `main`; `feature/b-revision` y `feature/c-produccion` quedan contenidas en ella |
+| Ramas locales sin subir | `feature/a-cola-drive`, `feature/a-worker-cpu` y `feature/b-servidor` (las dos últimas con worktree en `D:\InfinityScript-a-worker` y `D:\InfinityScript-b-servidor`); revisar si siguen siendo útiles |
 | Plan de la fase C | `design/plans/2026-12-18-fase-c-produccion.md` |
-| Historial de entregas | `CONTINUIDAD_INFINITY_SCRIPT.md`, §36 (publicación 1.11) y §38 (cierre de C) |
-| Entrega 1.11 y sus scripts | `artifacts/release-1.11.0/` |
+| Historial de entregas | `CONTINUIDAD_INFINITY_SCRIPT.md`: §36 (publicación 1.11), §38 (cierre de C), §39 (1.12 preparada) y §40 (1.12 publicada) |
+| Entregas y sus scripts | `artifacts/release-1.11.0/` y `artifacts/release-1.12.0/` |
 | Ensayo en emulador | `artifacts/qa-emulador/` |
 | Instrucciones | `AGENTS.md` y `~/.claude/migracion-codex/InfinityScript.md` |
 
-**Riesgo:** las ramas `feature/b-revision` y `feature/c-produccion` solo existen en este equipo. El código de la versión publicada todavía no está en GitHub. `artifacts/` tampoco se guarda en Git.
+**Riesgo restante:** `artifacts/` no se guarda en Git. Los paquetes, los scripts de publicación y los recibos solo existen en este equipo.
 
-En producción: Windows 1.11.0, Android 0.9.0 (38) y Worker con MCP 1.17.0.
+En producción:
 
-## 03 · Archivos que toca
+- Windows 1.12.0, publicación `26ee8734-02a4-4be2-be8c-32408c9cd998`.
+- Android 0.10.0 (39), publicación `a1b7b1b7-25d5-480b-b0de-ce4b53aeb1e9`.
+- Worker MCP 1.18.0, versión `2986a510-b3a9-4bfb-ac76-f17107718f55` y 58 herramientas.
 
-La fase C cambia 52 archivos desde `26f35bf`. Los principales:
+Para volver atrás con el servidor: el Worker `8d279437` (MCP 1.17.0). Es compatible con los datos de la fase C, pero las pantallas nuevas de las aplicaciones 1.12 fallarían con 404 y 400 en `season/usage` e `impact`.
+
+## 03 · Archivos que tocó la fase C
+
+La fase C cambió 52 archivos desde `26f35bf`. Los principales:
 
 - **Cálculo compartido:** `app/Core/ScriptModel.cs`, `SeasonUsage.cs`, `UsagePages.cs`, `ProductionCsv.cs`, `StatisticsCsv.cs`, `SceneReviews.cs`.
 - **Windows:** `app/SceneReviewWindow.cs`, `app/SeasonSearchWindow.cs`, `app/WorkflowAccount.cs`, `app/StudioAccount.cs`.
@@ -42,9 +48,9 @@ La fase C cambia 52 archivos desde `26f35bf`. Los principales:
 - **Servidor:** `backend/src/season-usage.ts`, `production-impact.ts`, `scene-reviews.ts`, `script-statistics.ts`, `mcp-reading.ts`, `mcp.ts`.
 - **Casos comunes a C# y TypeScript:** `tests/fixtures/script-statistics.json`. Si cambia el cálculo en un lado, debe cambiar en el otro.
 
-La próxima entrega tocará `app/CheatGuys.Script.csproj` (1.11.0) y `app/Mobile/InfinityScript.Mobile.csproj` (0.9.0, código 38). El MCP ya está en 1.18.0.
+Versiones actuales: `app/CheatGuys.Script.csproj` 1.12.0, `installer.iss` 1.12.0 y `app/Mobile/InfinityScript.Mobile.csproj` 0.10.0 (código 39). El MCP está en 1.18.0. La próxima entrega debe subir las tres por encima de estas.
 
-## 04 · Qué cambió
+## 04 · Qué cambió en la 1.12
 
 - Las mismas cifras por personaje en Windows, Android y servidor, con CSV en ambas aplicaciones.
 - Estadísticas de temporada con ausencias, parejas, guiones omitidos y diálogos sin personaje.
@@ -52,21 +58,21 @@ La próxima entrega tocará `app/CheatGuys.Script.csproj` (1.11.0) y `app/Mobile
 - MCP 1.18.0 con 58 herramientas. Nuevas: `read_script_page`, `character_usage_report` y `production_change_report`, que admite `summary:true`.
 - Sin migraciones, tablas ni columnas nuevas.
 
-Comprobado sobre el código actual o el commit inmediatamente anterior:
+Comprobado antes de publicar:
 
 | Prueba | Resultado |
 |---|---|
 | Núcleo / cliente | 231 / 214 correctas |
 | Servidor / integración | 191 / 102 correctas |
 | Vuelta al Worker 1.17 y regreso | Correcta, conserva los datos |
-| Verificadores de Windows Release | 6 de 6 |
-| Emulador Android 16 | Ficha, dos CSV, temporada e impacto, sin cierres |
+| Verificadores de Windows | Los seis pasan: `api-sync` 13, `sync-review` 8, `session-recovery` 22, `document-tabs` 23, `workflow` 12, `ui-refresh` 25 |
+| Emulador Android 16 | Actualización 0.9.0 → 0.10.0 con los datos conservados y arranque sin fallos |
 
-El último commit solo cambió textos en singular; después de él se repitieron núcleo, cliente, verificadores y la ficha en el emulador.
+Comprobado después de publicar: las descargas por la ruta del actualizador coinciden en tamaño y SHA-256 con los paquetes, y el catálogo del Worker en producción coincide con el preparado.
 
-Sin probar: las pantallas nuevas de Windows usadas a mano, un teléfono físico, una temporada larga real y las aplicaciones nuevas conectadas directamente a un Worker 1.17.
+Sin probar: una actualización real de Windows 1.11 a 1.12 y de Android 0.9 a 0.10 desde la propia aplicación, un teléfono físico, una temporada larga real, las pantallas nuevas de Windows usadas a mano y las aplicaciones nuevas conectadas directamente a un Worker 1.17. El ensayo del emulador no inició sesión con ninguna cuenta.
 
-## 05 · Qué falló + por qué
+## 05 · Qué falló y por qué
 
 ### No repetir
 
@@ -77,32 +83,34 @@ Sin probar: las pantallas nuevas de Windows usadas a mano, un teléfono físico,
 
 ### Tropiezos de publicación
 
-- **`publicar.ps1` se detuvo tras desplegar el Worker.** La propagación tardó más que la espera prevista. Se completó con `publicar-reanudar.ps1`. Hay que ampliar esa espera en la próxima entrega.
-- **El primer intento no publicó nada** porque la sesión de administrador había caducado. Comprobarla con `verify` antes de empezar.
+- **La 1.11 se detuvo tras desplegar el Worker** porque la propagación tardó más que la espera. En la 1.12 `publicar.ps1` espera hasta cinco minutos con reintentos cada 10 segundos, y no hizo falta: el catálogo coincidió a la primera.
+- **El primer intento de la 1.11 no publicó nada** porque la sesión de administrador había caducado. El paso 0 de `publicar.ps1` de la 1.12 la comprueba antes de cambiar nada.
+- **`publicar-reanudar.ps1` solo sirve si aún no se ha publicado ningún canal:** su paso 0 exige que producción siga en la versión anterior.
 
 ### Tropiezos del entorno
 
-- **Codex falló al cambiar de cuenta** porque su proceso compartido conservaba las credenciales antiguas. Hay que reiniciar ese proceso después de cada cambio. No cambiar de cuenta mientras trabaja.
-- **Codex no puede usar `127.0.0.1` ni `adb`.** La integración, la prueba de vuelta y el emulador los ejecuta Claude.
-- **Los verificadores de Windows se quedaron colgados** por faltar `DOTNET_ROOT=D:\InfinityScript\.tools\dotnet`. No era un fallo de la aplicación.
+- **Codex falló al cambiar de cuenta** porque su proceso compartido conservaba las credenciales antiguas. Hay que reiniciar ese proceso después de cada cambio. No cambiar de cuenta mientras trabaja. La cuenta confirmada por Ramón es `kesadara23@outlook.com`.
+- **Límites del sandbox de Codex:**
+  - No abre puertos locales: un test del servidor falla con `fetch failed` y hay que repetirlo fuera.
+  - No usa `adb`.
+  - No descifra DPAPI, así que no puede firmar el APK: `Build-AndroidPrivate.ps1` lo ejecuta Claude.
+  - No restaura NuGet sin caché.
+  - La integración, la vuelta al Worker y el emulador los ejecuta Claude.
+- **`/codex:setup` con `loggedIn:false` y `ENOENT` en el pipe** solo indica que el proceso compartido aún no ha arrancado; el primer encargo lo levanta.
+- **Los verificadores de Windows se quedan colgados** si falta `DOTNET_ROOT=D:\InfinityScript\.tools\dotnet`. No es un fallo de la aplicación.
+- **`api-sync` escribe `sync-checks.txt`**, no `checks.txt`. Los demás verificadores escriben `checks.txt`.
 - **El emulador mostró «No se completó la operación»** por usar el testigo `a` con la cuenta `work-editor`. El correcto es `d`.
 
 ## 06 · Próximo paso
 
-**Pendiente de respuesta de Ramón: ¿preparar la entrega 1.12 con la fase C, sin publicarla?**
+Sin tarea abierta. Le corresponde a Ramón:
 
-Si responde que sí:
+- Actualizar Windows y Android desde la propia aplicación a la 1.12.
+- Refrescar el conector de Infinity Script en ChatGPT y Claude para que vean las tres herramientas nuevas.
+- Decidir si se retiran o se suben las ramas locales `feature/a-cola-drive`, `feature/a-worker-cpu` y `feature/b-servidor`.
+- Decidir si se retoma C3 (hoja de doblaje y modo grabación).
 
-1. Comprobar que la rama es `feature/c-produccion` y está limpia. Leer §36 y §38 de la continuidad y usar la skill `infinity-release`.
-2. Subir las versiones de Windows y Android por encima de las publicadas.
-3. Generar paquetes nuevos con la firma existente. Nunca regenerar la clave de Android ni incluir claves en los paquetes.
-4. Repetir todas las pruebas y verificar los paquetes, incluida la actualización en el emulador.
-5. Preparar el script de publicación: primero el Worker 1.18, después las aplicaciones, con una espera de propagación más larga.
-6. Detenerse ahí y pedir la orden de publicar.
-
-Decisión aparte para Ramón: unir las ramas a `main` y subirlas a GitHub, para que el código publicado tenga respaldo.
-
-Le corresponde a Ramón: actualizar Windows y Android desde la aplicación a la 1.11 y refrescar el conector de Infinity Script en ChatGPT y Claude, si aún no lo ha hecho.
+Para una entrega nueva, seguir el patrón de `artifacts/release-1.12.0/`: subir las versiones, repetir todas las pruebas, generar paquetes con la firma existente (nunca regenerar la clave de Android ni incluir claves en los paquetes), preparar `publicar.ps1` y detenerse a pedir la orden de publicar. Usar la skill `infinity-release`.
 
 ### Comandos
 
@@ -117,7 +125,7 @@ npm --prefix backend run test:integration
 npm --prefix backend run test:rollback
 ```
 
-Verificadores de Windows: con `DOTNET_ROOT` definido, `CheatGuys.Script.exe --verify-<nombre> <carpeta nueva>` para `api-sync`, `sync-review`, `session-recovery`, `document-tabs`, `workflow` y `ui-refresh`. Leer cada `checks.txt` además del código de salida.
+Verificadores de Windows: con `DOTNET_ROOT` definido, `CheatGuys.Script.exe --verify-<nombre> <carpeta nueva>` para `api-sync`, `sync-review`, `session-recovery`, `document-tabs`, `workflow` y `ui-refresh`. Leer cada `checks.txt` (o `sync-checks.txt` en `api-sync`) además del código de salida.
 
 Ensayo en emulador (AVD `InfinityScriptAPI36`, puerto 5554):
 
@@ -126,3 +134,5 @@ Ensayo en emulador (AVD `InfinityScriptAPI36`, puerto 5554):
 3. Arrancar `node artifacts/qa-emulador/serve.mjs`, esperar `READY` y ejecutar `adb reverse tcp:8799 tcp:8799`.
 4. Abrir con `python artifacts/qa-emulador/ui.py launch d work-editor editor show`.
 5. Al terminar, cerrar el emulador y el servidor y retirar la copia.
+
+Prueba de actualización de Android: instalar el APK anterior, escribir un fichero marcado en `/data/data/studio.infinitybrothers.script/files` con `adb root`, actualizar con `adb install -r` y comprobar que la marca y `firstInstallTime` se conservan.
