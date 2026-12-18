@@ -39,6 +39,8 @@ public sealed record SceneComparison(NamedRevision From,NamedRevision To,List<Af
     }
 }
 
+public sealed record RestoreResult(string Status,string Fingerprint,Guid BackupMilestoneId,int RestoredScenes);
+
 public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
 {
     static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
@@ -80,7 +82,9 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
         }
         return new(from,to,changes);
     }
-    async Task Change(ReviewBoard board,Dictionary<string,object?> fields)
+    Task Change(ReviewBoard board,Dictionary<string,object?> fields)=>Change(board,fields,
+        result=>result.TryGetProperty("id",out var id)&&id.TryGetGuid(out _));
+    async Task<JsonElement> Change(ReviewBoard board,Dictionary<string,object?> fields,Func<JsonElement,bool> confirmed)
     {
         fields["expectedFingerprint"]=board.Fingerprint;
         fields["expectedWorkflowVersion"]=board.WorkflowVersion;
@@ -88,8 +92,17 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
         if(command!=lastCommand){request=Guid.NewGuid();lastCommand=command;}
         fields["requestId"]=request;
         var result=await send(fields);
-        if(!result.TryGetProperty("id",out var id)||!id.TryGetGuid(out _))throw new IOException("Falta la confirmación del estudio.");
+        if(!confirmed(result))throw new IOException("Falta la confirmación del estudio.");
         lastCommand=null;
+        return result;
+    }
+    // Restores a named revision (whole or chosen scenes) as a new shared revision; the studio saves a milestone first.
+    public async Task<RestoreResult> Restore(ReviewBoard board,NamedRevision milestone,IReadOnlyList<string>? sceneIds)
+    {
+        var fields=new Dictionary<string,object?>{["action"]="restore",["milestoneId"]=milestone.Id};
+        if(sceneIds is {Count:>0})fields["sceneIds"]=sceneIds;
+        var result=await Change(board,fields,r=>r.TryGetProperty("status",out var s)&&s.GetString() is "accepted" or "duplicate");
+        return result.Deserialize<RestoreResult>(Json)??throw new InvalidDataException();
     }
     public Task Name(ReviewBoard board,string name)=>Change(board,new(){["action"]="name",["name"]=name.Trim()});
     public Task Add(ReviewBoard board,Guid scene,Guid? block,string text,string assignee)=>Change(board,new(){

@@ -60,7 +60,32 @@ public partial class WorkbenchPage
                         await File.WriteAllTextAsync(file,report.Describe(true));
                         await Share.Default.RequestAsync(new ShareFileRequest{Title="Escenas afectadas",File=new ShareFile(file)});
                     }));
-                    list.Add(OutsideText(report.Describe(),15));result.Body=Scroll(list);
+                    list.Add(OutsideText(report.Describe(),15));
+                    if(board.CanName&&report.Changes.Count>0){
+                        // Restoring brings «Desde» back as a new shared revision; the studio names a milestone of the current text first.
+                        list.Add(OutsideText($"Restaurar desde «{a.Name}»",18,false,true));
+                        var picks=new List<(CheckBox Box,Guid Scene)>();
+                        foreach(var change in report.Changes){
+                            var box=new CheckBox{Color=OutsideInk};picks.Add((box,change.SceneId));
+                            list.Add(new HorizontalStackLayout{Spacing=8,Children={box,new Label{Text=change.ToString(),TextColor=OutsideInk,FontSize=14,VerticalOptions=LayoutOptions.Center,LineBreakMode=LineBreakMode.WordWrap,MaximumWidthRequest=Math.Max(200,Width-90)}}});
+                        }
+                        async Task Restore(IReadOnlyList<string>? scenes){
+                            Check();
+                            if(!ready())throw new IOException("Espera la confirmación del estudio antes de restaurar.");
+                            var what=scenes==null?$"todo el guion como estaba en «{a.Name}»":$"{scenes.Count} escena(s) como estaban en «{a.Name}»";
+                            if(!await Confirm("Restaurar revisión",$"Se restaurará {what}. Antes se guardará un hito con la versión actual.","Restaurar","Cancelar"))return;
+                            var done=await service.Restore(board,a,scenes);Check();
+                            await Confirm("Restaurar revisión",$"Restauración registrada · {done.RestoredScenes} escena(s). Se guardó un hito previo.","Aceptar","Cerrar");
+                            await Navigation.PopAsync();await Refresh();
+                        }
+                        list.Add(OutsideButton("Restaurar escenas seleccionadas",async()=>{
+                            var scenes=picks.Where(p=>p.Box.IsChecked).Select(p=>p.Scene.ToString()).ToList();
+                            if(scenes.Count==0)throw new IOException("Marca al menos una escena.");
+                            await Restore(scenes);
+                        }));
+                        list.Add(OutsideButton($"Restaurar todo «{a.Name}»",()=>Restore(null)));
+                    }
+                    result.Body=Scroll(list);
                     await Navigation.PushAsync(result);
                 }));
             }else if(board.Revisions.Count==1)body.Add(OutsideText(board.Revisions[0].ToString(),14,true));

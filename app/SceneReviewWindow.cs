@@ -74,6 +74,27 @@ public partial class MainWindow
                         var dialog=new Microsoft.Win32.SaveFileDialog{FileName="Escenas afectadas.txt",Filter="Texto UTF-8|*.txt"};
                         if(dialog.ShowDialog(window)==true)await File.WriteAllTextAsync(dialog.FileName,report.Describe(true));
                     }));
+                    if(!board.CanName||report.Changes.Count==0)return;
+                    // Restoring brings «Desde» back as a new shared revision; the studio names a milestone of the current text first.
+                    ExteriorUi.Label(result,$"Restaurar desde «{a.Name}»",17);
+                    var picks=report.Changes.Select(c=>new CheckBox{Content=c.ToString(),Tag=c.SceneId,Margin=new Thickness(0,2,0,2)}).ToList();
+                    foreach(var pick in picks)result.Children.Add(pick);
+                    async Task Restore(IReadOnlyList<string>? scenes){
+                        if(!_live.TryGetValue(_project.Id,out var room)||!room.Ready||room.Socket?.Connected!=true||
+                            room.Pending!=null||room.Bases.Count>0||room.Conflict||room.Rejection!=null)
+                            throw new IOException("Espera la confirmación del estudio antes de restaurar.");
+                        var what=scenes==null?$"todo el guion como estaba en «{a.Name}»":$"{scenes.Count} escena(s) como estaban en «{a.Name}»";
+                        if(MessageBox.Show(window,$"Se restaurará {what}. Antes se guardará un hito con la versión actual y nadie perderá el historial.","Restaurar revisión",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
+                        var done=await service.Restore(board,a,scenes);Check();
+                        MessageBox.Show(window,$"Restauración registrada · {done.RestoredScenes} escena(s). Se guardó un hito previo.","Restaurar revisión");
+                        await Refresh();
+                    }
+                    result.Children.Add(ActionButton("Restaurar escenas seleccionadas",async()=>{
+                        var scenes=picks.Where(p=>p.IsChecked==true).Select(p=>p.Tag!.ToString()!).ToList();
+                        if(scenes.Count==0)throw new IOException("Marca al menos una escena.");
+                        await Restore(scenes);
+                    }));
+                    result.Children.Add(ActionButton($"Restaurar todo «{a.Name}»",()=>Restore(null)));
                 }));
                 from.SelectionChanged+=(_,_)=>result.Children.Clear();to.SelectionChanged+=(_,_)=>result.Children.Clear();
                 body.Children.Add(result);

@@ -52,5 +52,22 @@ static class SceneReviewTests
             "Note resolution carries both concurrency bases and workflow version");
         await service.Add(board,other.Id,block.Id,"Revisar","Ana");
         check(writes.Last().GetProperty("blockId").GetGuid()==block.Id,"Native add sends the selected anchor");
+
+        var restores=new List<JsonElement>();
+        var restorer=new SceneReviews(body=>{
+            var args=JsonSerializer.SerializeToElement(body);restores.Add(args);
+            if(restores.Count==1)throw new IOException("Timeout");
+            return Task.FromResult(JsonSerializer.SerializeToElement(new{status="accepted",fingerprint="after",backupMilestoneId=Guid.NewGuid(),restoredScenes=1}));
+        });
+        try{await restorer.Restore(board,first,[scene.Id.ToString()]);}catch(IOException){}
+        var restored=await restorer.Restore(board,first,[scene.Id.ToString()]);
+        var sent=restores.Last();
+        check(sent.GetProperty("action").GetString()=="restore"&&sent.GetProperty("milestoneId").GetGuid()==first.Id&&
+            sent.GetProperty("sceneIds")[0].GetString()==scene.Id.ToString()&&sent.GetProperty("expectedFingerprint").GetString()=="basis"&&
+            sent.GetProperty("expectedWorkflowVersion").GetInt32()==4,"Scene restore sends the milestone, scenes and both concurrency bases");
+        check(restores[0].GetProperty("requestId").GetGuid()==sent.GetProperty("requestId").GetGuid()&&restored is {Status:"accepted",RestoredScenes:1,Fingerprint:"after"},
+            "A lost restore acknowledgement reuses the same request");
+        await restorer.Restore(board,first,null);
+        check(!restores.Last().TryGetProperty("sceneIds",out var none)||none.ValueKind==JsonValueKind.Null,"Full restore omits the scene list");
     }
 }
