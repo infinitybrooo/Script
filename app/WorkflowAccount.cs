@@ -4,6 +4,8 @@ using System.Text.Json;
 namespace CheatGuys.Script;
 internal sealed partial class StudioAccount
 {
+ internal Task<List<StudioMember>> Members(Guid project,CancellationToken ct=default)=>Request<List<StudioMember>>(HttpMethod.Get,$"v1/projects/{project}/members",null,ct);
+ internal Task<AssignmentPage> Assignments(Guid project,CancellationToken ct=default)=>Request<AssignmentPage>(HttpMethod.Get,$"v1/projects/{project}/assignments?mine=1",null,ct);
  public SceneReviews Reviews(Guid project,Guid document)=>new(body=>Request<JsonElement>(HttpMethod.Post,$"v1/projects/{project}/documents/{document}/workflow/reviews",body,CancellationToken.None));
  internal Task<WorkflowRollout> NewChapterPolicy(string project,CancellationToken ct)=>Request<WorkflowRollout>(HttpMethod.Get,$"v1/admin/projects/{project}/workflow-rollout",null,ct);
  internal Task<WorkflowRollout> SetNewChapterPolicy(string project,bool enabled,CancellationToken ct)=>Request<WorkflowRollout>(HttpMethod.Post,$"v1/admin/projects/{project}/workflow-rollout",new {newDocuments=enabled},ct);

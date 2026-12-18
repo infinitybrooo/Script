@@ -16,12 +16,22 @@ public partial class MainWindow
         try{
             var service=NativeAccount.Reviews(project,_project.Id);
             var board=await service.Read();
-            if(Current())ReviewWindow(service,board,Current).ShowDialog();
+            // Older studios without the member list keep the free-text responsible field.
+            List<StudioMember>? members=null;
+            try{members=await NativeAccount.Members(project);}catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException){}
+            if(Current())ReviewWindow(service,board,Current,members,owner).ShowDialog();
         }catch(Exception ex){MessageBox.Show(this,ex.Message,"Revisiones");}
     }
 
-    Window ReviewWindow(SceneReviews service,ReviewBoard board,Func<bool> current)
+    Window ReviewWindow(SceneReviews service,ReviewBoard board,Func<bool> current,List<StudioMember>? members=null,string? me=null)
     {
+        const string Nobody="Sin responsable";
+        bool mineOnly=false;
+        ComboBox MemberChoice(string? sub){
+            var items=new List<object>{Nobody};items.AddRange(members!);
+            return new ComboBox{ItemsSource=items,SelectedItem=(object?)members!.FirstOrDefault(m=>m.Sub==sub)??Nobody,MinHeight=36,Margin=new Thickness(0,0,0,10)};
+        }
+        static ReviewAssignee Chosen(ComboBox choice)=>choice.SelectedItem is StudioMember m?ReviewAssignee.To(m):ReviewAssignee.Nobody;
         var window=new Window{Title="Revisiones y observaciones",Width=760,Height=760,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         WindowTheme.Apply(window);ExteriorUi.Apply(window);
         var body=new StackPanel{Margin=new Thickness(24)};
@@ -31,6 +41,7 @@ public partial class MainWindow
         var title=ExteriorUi.Search("Nombre de la revisión");title.MaxLength=100;
         var text=ExteriorUi.Search("Observación para el equipo");text.MaxLength=1500;
         var person=ExteriorUi.Search("Responsable opcional");person.MaxLength=100;
+        var newAssignee=members==null?null:MemberChoice(null);
         var link=new CheckBox{Content="Vincular al bloque seleccionado",IsEnabled=block!=null,Margin=new Thickness(0,6,0,12)};
         void Check(){if(!current()||!window.IsVisible)throw new IOException("La cuenta o el guion cambió. Vuelve a abrir la bandeja.");}
         Button ActionButton(string label,Func<Task> action,bool primary=false)=>ExteriorUi.Button(label,Symbol.Document24,async()=>{
@@ -101,18 +112,25 @@ public partial class MainWindow
             }else if(board.Revisions.Count==1)ExteriorUi.Label(body,board.Revisions[0].ToString(),14);
             ExteriorUi.Label(body,"Observaciones por escena",19);
             if(board.CanComment){
-                body.Children.Add(text);body.Children.Add(person);body.Children.Add(link);
+                body.Children.Add(text);if(newAssignee!=null){ExteriorUi.Label(body,"Responsable",13,true);body.Children.Add(newAssignee);}else body.Children.Add(person);body.Children.Add(link);
                 body.Children.Add(ActionButton("Añadir observación",async()=>{
                     if(string.IsNullOrWhiteSpace(text.Text))throw new IOException("Escribe una observación.");
-                    await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,person.Text);
-                    text.Clear();person.Clear();await Refresh();
+                    if(newAssignee!=null)await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,newAssignee.SelectedItem as StudioMember);
+                    else await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,person.Text);
+                    text.Clear();person.Clear();if(newAssignee!=null)newAssignee.SelectedIndex=0;await Refresh();
                 }));
             }
             body.Children.Add(ActionButton(resolved?"Solo pendientes":"Incluir resueltas",()=>{
                 resolved=!resolved;Render();return Task.CompletedTask;
             }));
+            if(me!=null&&members!=null){
+                var count=board.AssignedTo(me).Count();
+                body.Children.Add(ActionButton(mineOnly?"Ver todas":$"Asignadas a mí · {count}",()=>{
+                    mineOnly=!mineOnly;Render();return Task.CompletedTask;
+                }));
+            }
             if(pending==0&&!resolved)ExteriorUi.Label(body,"Sin observaciones pendientes.",14,true);
-            foreach(var note in board.Inbox(_project).Where(n=>n.Open||resolved)){
+            foreach(var note in board.Inbox(_project).Where(n=>(n.Open||resolved)&&(!mineOnly||n.AssigneeSub==me))){
                 var card=new StackPanel();
                 ExteriorUi.Label(card,note.Reference,17);
                 ExteriorUi.Label(card,note.Caption,14,true);
@@ -127,14 +145,24 @@ public partial class MainWindow
                     return Task.CompletedTask;
                 }));
                 if(board.CanComment){
-                    var assignee=ExteriorUi.Search("Responsable");assignee.MaxLength=100;assignee.Text=note.Assignee;
-                    card.Children.Add(assignee);
-                    actions.Children.Add(ActionButton("Cambiar responsable",async()=>{
-                        await service.Update(board,note,note.Open,assignee.Text);await Refresh();
-                    }));
-                    actions.Children.Add(ActionButton(note.Open?"Resolver":"Reabrir",async()=>{
-                        await service.Update(board,note,!note.Open,note.Assignee);await Refresh();
-                    }));
+                    if(members!=null){
+                        var choice=MemberChoice(note.AssigneeSub);card.Children.Add(choice);
+                        actions.Children.Add(ActionButton("Cambiar responsable",async()=>{
+                            await service.Update(board,note,note.Open,Chosen(choice));await Refresh();
+                        }));
+                        actions.Children.Add(ActionButton(note.Open?"Resolver":"Reabrir",async()=>{
+                            await service.Update(board,note,!note.Open,ReviewAssignee.Keep);await Refresh();
+                        }));
+                    }else{
+                        var assignee=ExteriorUi.Search("Responsable");assignee.MaxLength=100;assignee.Text=note.Assignee;
+                        card.Children.Add(assignee);
+                        actions.Children.Add(ActionButton("Cambiar responsable",async()=>{
+                            await service.Update(board,note,note.Open,assignee.Text);await Refresh();
+                        }));
+                        actions.Children.Add(ActionButton(note.Open?"Resolver":"Reabrir",async()=>{
+                            await service.Update(board,note,!note.Open,note.Assignee);await Refresh();
+                        }));
+                    }
                 }
                 card.Children.Add(actions);body.Children.Add(ExteriorUi.Card(card));
             }

@@ -16,6 +16,7 @@ internal sealed partial class StudioLibraryView
     readonly DockPanel _nightProject = new();
     readonly TextBlock _nightLocation = Text("Biblioteca", 14, true);
     readonly Dictionary<Guid, string> _nightStages = [];
+    AssignmentPage? _nightAssigned;
     Action? _nightFilter;
     Guid? _nightProjectId;
     int _nightGeneration;
@@ -141,6 +142,12 @@ internal sealed partial class StudioLibraryView
 
     string ChapterStage(CatalogDocument document)
     {
+        var stage=StageOnly(document);
+        return _nightAssigned?.Label(stage,document.DocumentId)??stage;
+    }
+
+    string StageOnly(CatalogDocument document)
+    {
         if(_nightStages.TryGetValue(document.DocumentId,out var label))return label;
         var owner=(_owner as MainWindow)?.ExteriorIdentity?.Sub;
         var cached=owner==null?null:WorkflowCache.Read(document.Location+".workflow.json",owner,document.ProjectId,document.DocumentId);
@@ -203,6 +210,9 @@ internal sealed partial class StudioLibraryView
             var chapters=await main.NightLibraryStages(timeout.Token);
             if(generation!=_nightGeneration||_state.Project!=project||main.ExteriorIdentity?.Sub!=owner)return;
             foreach(var chapter in chapters.Where(c=>c.ProjectId==project.ToString()))if(Guid.TryParse(chapter.DocumentId,out var id))_nightStages[id]=WorkflowState.LabelFor(chapter.Stage);
+            // Studios without the assignment list simply show no counter.
+            try{var assigned=await main.NightAssignments(project,timeout.Token);if(generation==_nightGeneration&&_state.Project==project)_nightAssigned=assigned;}
+            catch(Exception ex)when(ex is IOException or HttpRequestException){_nightAssigned=null;}
             if(_nightFilter==refresh)refresh();
         }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}
     }
@@ -211,4 +221,5 @@ internal sealed partial class StudioLibraryView
 public partial class MainWindow
 {
     internal Task<List<WorkflowChapter>> NightLibraryStages(CancellationToken token)=>NativeAccount.Production(token);
+    internal Task<AssignmentPage> NightAssignments(Guid project,CancellationToken token)=>NativeAccount.Assignments(project,token);
 }

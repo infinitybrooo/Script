@@ -68,6 +68,13 @@ public partial class WorkbenchPage
        .ToDictionary(c=>c.DocumentId,c=>WorkflowState.LabelFor(c.Stage));
       if(stages.Count>0)rendered=null;
      }catch(Exception ex)when(ex is IOException or HttpRequestException){}
+     // Open notes assigned to me appear next to each episode's stage; older studios show none.
+     try{
+      var assigned=await api.Assignments(id);stages??=[];
+      foreach(var row in ProductionDocuments(owner).Read(id)?.Documents??[])if(Guid.TryParse(row.Document_id,out var doc)&&assigned.Count(doc)>0)
+       stages[row.Document_id]=assigned.Label(stages.GetValueOrDefault(row.Document_id)??"Etapa por consultar",doc);
+      rendered=null;
+     }catch(Exception ex)when(ex is IOException or HttpRequestException){}
     }
     Render();
    }

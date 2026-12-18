@@ -7,7 +7,7 @@ public sealed record NamedRevision(Guid Id,string Name,string Author,long At,str
     public override string ToString()=>$"{Name} · {Author} · {DateTimeOffset.FromUnixTimeMilliseconds(At).LocalDateTime:dd/MM/yyyy HH:mm:ss}";
 }
 public sealed record SceneNote(Guid Id,Guid SceneId,Guid? BlockId,Guid? CurrentSceneId,string Anchor,
-    string Text,string Assignee,string Author,long At,string Status,int Version)
+    string Text,string Assignee,string Author,long At,string Status,int Version,string? AssigneeSub=null)
 {
     public bool Open=>Status=="open";
     public string Caption=>(Open?"Pendiente":"Resuelta")+" · "+(Assignee.Length==0?"Sin asignar":Assignee);
@@ -22,6 +22,7 @@ public sealed record AffectedScene(Guid SceneId,string Heading,string? Before,st
 public sealed record ReviewBoard(string Fingerprint,long? WorkflowVersion,bool CanName,bool CanComment,
     List<NamedRevision> Revisions,List<SceneNote> Notes,int? Next)
 {
+    public IEnumerable<SceneNote> AssignedTo(string sub)=>Notes.Where(n=>n.Open&&n.AssigneeSub==sub);
     public int Pending=>Notes.Count(n=>n.Open);
     public string Summary=>(Revisions.Count==1?"1 revisión":$"{Revisions.Count} revisiones")+" · "+
         (Pending==1?"1 pendiente":$"{Pending} pendientes");
@@ -107,6 +108,15 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
     public Task Name(ReviewBoard board,string name)=>Change(board,new(){["action"]="name",["name"]=name.Trim()});
     public Task Add(ReviewBoard board,Guid scene,Guid? block,string text,string assignee)=>Change(board,new(){
         ["action"]="add",["sceneId"]=scene,["blockId"]=block,["text"]=text.Trim(),["assignee"]=assignee.Trim()});
+    public Task Add(ReviewBoard board,Guid scene,Guid? block,string text,StudioMember? assignee)=>Change(board,new(){
+        ["action"]="add",["sceneId"]=scene,["blockId"]=block,["text"]=text.Trim(),["assignee"]=assignee?.Name??"",["assigneeSub"]=assignee?.Sub});
+    public Task Update(ReviewBoard board,SceneNote note,bool open,ReviewAssignee assignee)
+    {
+        var fields=new Dictionary<string,object?>{["action"]="update",["noteId"]=note.Id,["expectedVersion"]=note.Version,["status"]=open?"open":"resolved"};
+        // Omitting assigneeSub keeps the current responsible (including 1.10 free-text names); null clears it.
+        if(!assignee.Unchanged){fields["assignee"]=assignee.Member?.Name??"";fields["assigneeSub"]=assignee.Member?.Sub;}
+        return Change(board,fields);
+    }
     public Task Update(ReviewBoard board,SceneNote note,bool open,string assignee)=>Change(board,new(){
         ["action"]="update",["noteId"]=note.Id,["expectedVersion"]=note.Version,["status"]=open?"open":"resolved",["assignee"]=assignee.Trim()});
 }

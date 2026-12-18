@@ -10,11 +10,21 @@ public partial class WorkbenchPage
         var id=Doc.Id;
         bool Current()=>api.HasSession&&ReferenceEquals(session,api.Session)&&workspace.Document?.Id==id&&Doc.Identity?.ProjectId==project;
         bool Ready()=>liveDocument==id&&live is {Ready:true,Pending:false,Conflict:false,Rejection:null};
-        await ReviewPage(api.Reviews(project,id),Current,Ready);
+        // Older studios without the member list keep the free-text responsible field.
+        List<StudioMember>? members=null;
+        try{members=await api.Members(project);}catch(Exception ex)when(ex is IOException or HttpRequestException){}
+        await ReviewPage(api.Reviews(project,id),Current,Ready,members,session?.User.Sub);
     }
 
-    async Task ReviewPage(SceneReviews service,Func<bool> current,Func<bool> ready)
+    async Task ReviewPage(SceneReviews service,Func<bool> current,Func<bool> ready,List<StudioMember>? members=null,string? me=null)
     {
+        var mineOnly=false;
+        async Task<ReviewAssignee?> PickMember(){
+            var labels=new List<string>{"Sin responsable"};labels.AddRange(members!.Select(m=>m.Name+" · "+m.Role));
+            var pick=await AskChoice("Responsable","Cancelar",null,labels.ToArray());
+            var index=pick==null?-1:labels.IndexOf(pick);
+            return index<0?null:index==0?ReviewAssignee.Nobody:ReviewAssignee.To(members[index-1]);
+        }
         var page=OutsidePage("Revisiones y observaciones");
         var body=new VerticalStackLayout{Spacing=14,Padding=18};
         page.Body=Scroll(body);
@@ -95,6 +105,10 @@ public partial class WorkbenchPage
                 if(target is not ("Escena" or "Bloque seleccionado"))return;
                 var text=await AskText("Observación","Escribe una indicación para el equipo.",maxLength:1500);
                 if(string.IsNullOrWhiteSpace(text))return;
+                if(members!=null){
+                    var chosen=await PickMember();if(chosen==null)return;
+                    Check();await service.Add(board,scene,target=="Escena"?null:block,text,chosen.Member);await Refresh();return;
+                }
                 var person=await AskText("Responsable","Nombre opcional",maxLength:100);
                 if(person==null)return;
                 Check();await service.Add(board,scene,target=="Escena"?null:block,text,person);await Refresh();
@@ -102,8 +116,11 @@ public partial class WorkbenchPage
             body.Add(OutsideButton(showResolved?"Solo pendientes":"Incluir resueltas",()=>{
                 showResolved=!showResolved;Render(board);return Task.CompletedTask;
             }));
+            if(me!=null&&members!=null)body.Add(OutsideButton(mineOnly?"Ver todas":$"Asignadas a mí · {board.AssignedTo(me).Count()}",()=>{
+                mineOnly=!mineOnly;Render(board);return Task.CompletedTask;
+            }));
             if(pending==0&&!showResolved)body.Add(OutsideText("Sin observaciones pendientes.",14,true));
-            foreach(var note in board.Inbox(Doc).Where(n=>n.Open||showResolved)){
+            foreach(var note in board.Inbox(Doc).Where(n=>(n.Open||showResolved)&&(!mineOnly||n.AssigneeSub==me))){
                 var card=new VerticalStackLayout{Spacing=9};
                 card.Add(OutsideText(note.Reference,16,false,true));
                 card.Add(OutsideText(note.Caption,14,true));
@@ -117,9 +134,13 @@ public partial class WorkbenchPage
                 }));
                 if(board.CanComment){
                     card.Add(OutsideButton(note.Open?"Resolver":"Reabrir",async()=>{
-                        Check();await service.Update(board,note,!note.Open,note.Assignee);await Refresh();
+                        Check();
+                        if(members!=null)await service.Update(board,note,!note.Open,ReviewAssignee.Keep);
+                        else await service.Update(board,note,!note.Open,note.Assignee);
+                        await Refresh();
                     }));
                     card.Add(OutsideButton("Cambiar responsable",async()=>{
+                        if(members!=null){var chosen=await PickMember();if(chosen==null)return;Check();await service.Update(board,note,note.Open,chosen);await Refresh();return;}
                         var name=await AskText("Responsable","Deja el nombre vacío para quitar la asignación.",maxLength:100,initialValue:note.Assignee);
                         if(name==null)return;
                         Check();await service.Update(board,note,note.Open,name);await Refresh();

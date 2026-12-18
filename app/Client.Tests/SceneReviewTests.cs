@@ -69,5 +69,23 @@ static class SceneReviewTests
             "A lost restore acknowledgement reuses the same request");
         await restorer.Restore(board,first,null);
         check(!restores.Last().TryGetProperty("sceneIds",out var none)||none.ValueKind==JsonValueKind.Null,"Full restore omits the scene list");
+
+        var legacy=JsonSerializer.Deserialize<SceneNote>("{\"id\":\""+Guid.NewGuid()+"\",\"sceneId\":\""+scene.Id+"\",\"anchor\":\"1\",\"text\":\"t\",\"assignee\":\"Ana\",\"author\":\"Leo\",\"at\":1,\"status\":\"open\",\"version\":1}",new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        check(legacy.AssigneeSub==null&&legacy.Caption.Contains("Ana"),"A 1.10 note without an account still shows its free-text assignee");
+        var ana=new StudioMember("sub-ana","Ana","commenter");
+        await service.Add(board,scene.Id,null,"Revisar ritmo",ana);
+        check(writes.Last().GetProperty("assigneeSub").GetString()=="sub-ana"&&writes.Last().GetProperty("assignee").GetString()=="Ana","Adding a note assigns a studio account by sub and name");
+        await service.Update(board,legacy,false,ReviewAssignee.Keep);
+        check(!writes.Last().TryGetProperty("assigneeSub",out _)&&writes.Last().GetProperty("status").GetString()=="resolved","Resolving keeps the current assignee by omitting assigneeSub");
+        await service.Update(board,legacy,true,ReviewAssignee.Nobody);
+        check(writes.Last().GetProperty("assigneeSub").ValueKind==JsonValueKind.Null&&writes.Last().GetProperty("assignee").GetString()=="","Clearing the assignee sends a null account");
+        await service.Update(board,legacy,true,ReviewAssignee.To(ana));
+        check(writes.Last().GetProperty("assigneeSub").GetString()=="sub-ana","Reassigning sends the new account");
+        var mine=board with{Notes=[note with{AssigneeSub="sub-ana"},note with{Id=Guid.NewGuid(),AssigneeSub="sub-ana",Status="resolved"},note with{Id=Guid.NewGuid(),AssigneeSub="sub-leo"}]};
+        check(mine.AssignedTo("sub-ana").Count()==1,"Assigned to me lists only my open notes");
+        var docA=Guid.NewGuid();var docB=Guid.NewGuid();
+        var page=JsonSerializer.Deserialize<AssignmentPage>(JsonSerializer.Serialize(new{items=new[]{new{documentId=docA,noteId=Guid.NewGuid(),anchor="1",text="a",status="open",updatedAt=1L},new{documentId=docA,noteId=Guid.NewGuid(),anchor="2",text="b",status="open",updatedAt=2L}},byDocument=new Dictionary<string,int>{[docA.ToString()]=2}}),new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        check(page.Count(docA)==2&&page.Count(docB)==0&&page.Items.Count==2,"Assignment inbox counts open notes per episode");
+        check(page.Label("Revisión",docA)=="Revisión · 2 asignadas a ti"&&page.Label("Revisión",docB)=="Revisión"&&AssignmentPage.Decorate("Final",1)=="Final · 1 asignada a ti","Episode rows show how many open notes are assigned to me");
     }
 }
