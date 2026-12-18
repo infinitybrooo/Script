@@ -30,8 +30,11 @@ public partial class WorkbenchPage
   var id=Doc.Id;state=DriveState(Doc);
   try{
    if(!state.Pending)return true;
-   state.Begin();RefreshSaveIndicator();Flush();
-   if(!api.HasSession){api.Invalidate(api.Session);throw new IOException("inicia sesión para continuar");}
+   state.Begin();RefreshSaveIndicator();
+   var author=PendingDriveQueue.Read(workspace.PathFor(id))?.Owner??api.Session?.User.Sub;
+   if(author!=null&&author!=api.Session?.User.Sub)throw new DriveHoldException(DriveHold.Session,"account_changed","La cuenta cambió; pendiente para su autor");
+   Flush();
+   if(author==null||!api.HasSession){api.Invalidate(api.Session);throw new IOException("inicia sesión para continuar");}
    if(studioAccess==null)await RefreshStudioAccess();
    if(!CanEdit)throw new IOException("revisa los permisos de este guion");
    var previous=workspace.Remote(id);if(previous==null)throw new IOException("elige el proyecto desde Guardar en Drive");
@@ -52,11 +55,13 @@ public partial class WorkbenchPage
      if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
     }
    }
-   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot),workflowVersion:live.WorkflowVersion,cast:PublicationCast(snapshot));
+   if(author!=api.Session?.User.Sub)throw new DriveHoldException(DriveHold.Session,"account_changed","La cuenta cambió; pendiente para su autor");
+   var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot),workflowVersion:live.WorkflowVersion,cast:PublicationCast(snapshot),expectedSub:author);
    workspace.RememberRemote(id,row);
    DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,new(row.Hash,live.Fingerprint(snapshot),row.Updated_at));if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
    PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
-  }catch(Exception ex){
+  }catch(DriveHoldException ex){state.Held(ex.Hold,ex.Message,DateTimeOffset.UtcNow,ex.Code);return false;}
+  catch(Exception ex){
    var now=DateTimeOffset.UtcNow;var message=ex is StudioApiException{Code:"drive_reauthorization_required" or "drive_not_connected"}?"el administrador debe renovar Drive del estudio":ex is StudioApiException{Status:401}?"sesión finalizada":ex is StudioApiException{Status:409,Code:"shared_document_changed"}?"hay cambios compartidos nuevos; se reintentará":ex is StudioApiException{Status:409}?"revisión remota por comprobar":ex is HttpRequestException or System.Net.WebSockets.WebSocketException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará";
    // Same hold policy as the closed queue: people resolve conflicts and permissions, a new sign-in ends session holds.
    var hold=ex switch{StudioApiException api=>DriveHoldPolicy.ForApiError(api.Status,api.Code),

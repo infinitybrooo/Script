@@ -1,6 +1,13 @@
 using CheatGuys.Script.Core;using InfinityScript.Client;
 static class PendingDriveTests
 {
+ sealed class SwitchingCast(Action switchAccount):IReadOnlyList<Character>
+ {
+  public int Count=>0;
+  public Character this[int index]=>throw new ArgumentOutOfRangeException(nameof(index));
+  public IEnumerator<Character> GetEnumerator(){switchAccount();yield break;}
+  System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator()=>GetEnumerator();
+ }
  public static async Task Run(string root,Action<bool,string> check)
  {
   root=Path.Combine(root,"closed-queue");Directory.CreateDirectory(root);var now=DateTimeOffset.UtcNow.AddMinutes(5);var owner="author";var project=Guid.NewGuid();
@@ -89,5 +96,23 @@ static class PendingDriveTests
   var openState=new DriveSaveState();openState.Observe("open",now);openState.Held(DriveHold.Person,"conflicto",now,"conflict");
   var activeDiag=SyncDiagnostics.Inspect(session.Path,false,StudioSync.Unknown,openState,null,null,0,PendingDriveQueue.Read(session.Path) with{Hold=DriveHold.None,RetryAt=default});
   check(activeDiag.Hold==DriveHold.Person&&activeDiag.RetryAt==null,"Diagnostics prefer the open document's hold over the queue entry");
+
+  var author=new StudioSession(new string('a',64),now.ToUnixTimeSeconds(),new(owner,"Autor","editor"));
+  var secondSession=author with{Session=new string('b',64),User=author.User with{Sub="other"}};
+  var row=new RemoteDocument(project.ToString(),a.Doc.Id.ToString(),new string('c',64),"A",1);
+  var calls=0;string? bearer=null;
+  var client=new StudioClient(new ResponseHandler(request=>{
+   calls++;bearer=request.Headers.Authorization?.Parameter;
+   return new(System.Net.HttpStatusCode.OK){Content=new StringContent(System.Text.Json.JsonSerializer.Serialize(row))};
+  })){Session=secondSession};
+  async Task<bool> Held(IReadOnlyList<Character>? cast=null){
+   try{await client.Publish(a.Doc,null,cast:cast,expectedSub:owner);return false;}
+   catch(DriveHoldException ex){return ex is {Hold:DriveHold.Session,Code:"account_changed",Message:"La cuenta cambió; pendiente para su autor"}&&calls==0;}
+  }
+  check(await Held(),"A different account cannot send the open document");
+  client.Session=author;
+  check(await Held(new SwitchingCast(()=>client.Session=secondSession))&&client.Session==secondSession,"Switching accounts during Word generation prevents HTTP publication");
+  client.Session=author;
+  check(await client.Publish(a.Doc,null,expectedSub:owner)==row&&calls==1&&bearer==author.Session,"The author publishes once with their own token");
  }
 }

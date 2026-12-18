@@ -60,6 +60,7 @@ public partial class MainWindow
   var state=DriveState(session);if(!state.Due(DateTimeOffset.UtcNow,force))return;
   state.Begin();RefreshDriveIndicator(session);var folder=Path.Combine(Path.GetTempPath(),"ibs-drive-"+Guid.NewGuid().ToString("N"));
   try{
+   var author=session.QueueOwner??PendingDriveQueue.Read(session.Path)?.Owner;
    if(!SaveSession(session))throw new IOException("no se pudo guardar la copia local");
    if(!_live.TryGetValue(id,out var live)||!live.Ready||live.Socket?.Connected!=true)await ConnectNativeScript(session);
    live=_live.GetValueOrDefault(id);
@@ -72,9 +73,10 @@ public partial class MainWindow
    if(live.Pending!=null||live.Bases.Count>0)throw new IOException("esperando confirmación compartida");
    var stamp=state.Current;var snapshot=ProjectCodec.Clone(session.Project);var signature=SharedScript.Fingerprint(LiveWireElements(live,snapshot));
    Directory.CreateDirectory(folder);var cgs=Path.Combine(folder,id+".cgs.json");var word=Path.Combine(folder,id+".docx");var cast=PublicationCast(snapshot);await Task.Run(()=>{ProjectStore.Save(cgs,snapshot);ScriptExport.Docx(snapshot,cast,word);});
-   if(session.QueueOwner!=null&&await NativeAccount.QueueOwner()!=session.QueueOwner)throw new IOException("La cuenta cambió; pendiente para su autor");
+   var owner=await NativeAccount.QueueOwner()??throw new IOException("Inicia sesión de nuevo");
+   if((author!=null&&owner!=author)||!PendingDriveQueue.BelongsTo(session.Path,owner))throw new DriveHoldException(DriveHold.Session,"account_changed","La cuenta cambió; pendiente para su autor");
    var previous=LocalStateFile.Read<ApiDocument>(session.Path+".api.json");
-   var row=await (_apiAccountOverride??_identityAccount).PublishDocument(project.Value,id,cgs,word,previous?.Hash,CancellationToken.None,sharedFingerprint:signature,workflowVersion:session.Workflow?.Version);
+   var row=await (_apiAccountOverride??_identityAccount).PublishDocument(project.Value,id,cgs,word,previous?.Hash,CancellationToken.None,sharedFingerprint:signature,workflowVersion:session.Workflow?.Version,expectedSub:owner);
    LocalStateFile.Write(session.Path+".api.json",row);DriveCheckpointStore.Confirm(session.Path+".drive.json",snapshot,state,stamp,new(row.Hash,signature,row.Updated_at));
    if(!state.Pending){session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");PendingDriveQueue.Complete(session.Path);session.SaveStatus=state.Label;Catalog.SetSyncState(project.Value,id,state.Label);}
   }catch(Exception ex){
@@ -82,6 +84,7 @@ public partial class MainWindow
    // Conflicts and permissions wait for a person; an expired sign-in waits for the account.
    if(conflict){File.WriteAllText(session.Path+".conflict","Conflicto; conserva ambas versiones");state.Held(DriveHold.Person,"conflicto; conserva ambas versiones",now,liveConflict?"conflict":"drive_conflict");}
    else if(ex is WorkflowApiException workflow&&DriveHoldPolicy.ForApiError(workflow.Status,workflow.Code)==DriveHold.Person)state.Held(DriveHold.Person,ex.Message,now,"permission");
+   else if(ex is DriveHoldException held)state.Held(held.Hold,held.Message,now,held.Code);
    else if(ex is StudioSessionExpiredException||ex is IOException&&ex.Message.StartsWith("Inicia sesión",StringComparison.Ordinal))state.Held(DriveHold.Session,"inicia sesión de nuevo",now);
    else state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",now);
   }
