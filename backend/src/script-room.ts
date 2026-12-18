@@ -43,7 +43,7 @@ export class ScriptRoom extends DurableObject<Env> {
   if(!role||role==='reader')return [];
   await this.numbering.requireReadable(m);
   return this.ctx.storage.sql.exec<{noteId:string;anchor:string;text:string;status:string;updatedAt:number}>(
-   "SELECT id noteId,anchor,text,status,(SELECT at FROM review_events WHERE target=scene_notes.id ORDER BY rowid DESC LIMIT 1) updatedAt FROM scene_notes WHERE assignee_sub=? AND status='open'",m.sub).toArray();
+   "SELECT id noteId,anchor,text,status,(SELECT at FROM review_events WHERE target=owned_notes.id ORDER BY rowid DESC LIMIT 1) updatedAt FROM owned_notes WHERE assignee_sub=? AND status='open'",m.sub).toArray();
  }
  async sceneReviews(m:Member,args:Record<string,unknown>):Promise<unknown>{
   const role=await this.role(m);

@@ -121,21 +121,24 @@ function setup(sql:SqlStorage){
  sql.exec('CREATE TABLE IF NOT EXISTS milestones(id TEXT PRIMARY KEY,name TEXT,author TEXT,at INTEGER,fingerprint TEXT)');
  sql.exec('CREATE TABLE IF NOT EXISTS milestone_parts(id TEXT,part INTEGER,data BLOB,PRIMARY KEY(id,part))');
  sql.exec('CREATE TABLE IF NOT EXISTS scene_notes(id TEXT PRIMARY KEY,sceneId TEXT,blockId TEXT,anchor TEXT,text TEXT,assignee TEXT,author TEXT,at INTEGER,status TEXT,version INTEGER)');
- if(!sql.exec("PRAGMA table_info(scene_notes)").toArray().some(c=>c.name==='assignee_sub'))
-  sql.exec('ALTER TABLE scene_notes ADD COLUMN assignee_sub TEXT');
- if(!sql.exec("PRAGMA table_info(scene_notes)").toArray().some(c=>c.name==='mirrored'))
-  sql.exec('ALTER TABLE scene_notes ADD COLUMN mirrored INTEGER NOT NULL DEFAULT 0');
+ // scene_notes keeps its ten columns so the 1.16 Worker can still write it after a rollback.
+ // An account only counts while its name is the one on the note: 1.16 reassigns by name.
+ sql.exec('CREATE TABLE IF NOT EXISTS scene_note_owners(id TEXT PRIMARY KEY,sub TEXT,name TEXT,mirrored INTEGER NOT NULL DEFAULT 0)');
+ sql.exec('CREATE VIEW IF NOT EXISTS owned_notes AS SELECT n.rowid AS position,n.*,CASE WHEN o.name=n.assignee THEN o.sub END AS assignee_sub,COALESCE(o.mirrored,0) AS mirrored FROM scene_notes n LEFT JOIN scene_note_owners o ON o.id=n.id');
  sql.exec('CREATE TABLE IF NOT EXISTS review_events(id TEXT PRIMARY KEY,actor TEXT,digest TEXT,target TEXT,at INTEGER,details TEXT)');
+}
+function setOwner(sql:SqlStorage,note:string,sub:string|null,name:string){
+ sql.exec('INSERT INTO scene_note_owners(id,sub,name) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET sub=excluded.sub,name=excluded.name',note,sub,name);
 }
 // D1 only indexes which documents hold my notes. A failed copy stays marked here and the next board visit repairs it.
 async function mirrorAssignments(sql:SqlStorage,db:D1Database,actor:Actor){
  const rows=sql.exec<{id:string;assignee_sub:string|null;status:string;version:number}>(
-  'SELECT id,assignee_sub,status,version FROM scene_notes WHERE mirrored<version AND (assignee_sub IS NOT NULL OR mirrored>0) LIMIT 20').toArray();
+  'SELECT id,assignee_sub,status,version FROM owned_notes WHERE mirrored<version AND (assignee_sub IS NOT NULL OR mirrored>0) LIMIT 20').toArray();
  try{
   for(const row of rows){
    await db.prepare('INSERT INTO review_assignments VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,document_id,note_id) DO UPDATE SET assignee_sub=excluded.assignee_sub,status=excluded.status,version=excluded.version WHERE excluded.version>=version')
     .bind(actor.project,actor.document,row.id,row.assignee_sub,row.status,row.version).run();
-   sql.exec('UPDATE scene_notes SET mirrored=? WHERE id=? AND mirrored<?',row.version,row.id,row.version);
+   sql.exec('UPDATE scene_note_owners SET mirrored=? WHERE id=? AND mirrored<?',row.version,row.id,row.version);
   }
  }catch{console.warn('review_assignment_sync_pending');}
 }
@@ -162,8 +165,8 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
  if(action==='list'){
   await mirrorAssignments(sql,db,actor);
   const revisions=sql.exec('SELECT * FROM milestones ORDER BY rowid DESC LIMIT 41 OFFSET ?',offset).toArray();
-  const mine=canComment(role)?sql.exec("SELECT COUNT(*) n FROM scene_notes WHERE status='open' AND assignee_sub=?",actor.sub).one().n:0;
-  const notes=sql.exec('SELECT id,sceneId,blockId,anchor,text,assignee,author,at,status,version,assignee_sub AS assigneeSub FROM scene_notes ORDER BY rowid DESC LIMIT 41 OFFSET ?',offset).toArray();
+  const mine=canComment(role)?sql.exec("SELECT COUNT(*) n FROM owned_notes WHERE status='open' AND assignee_sub=?",actor.sub).one().n:0;
+  const notes=sql.exec('SELECT id,sceneId,blockId,anchor,text,assignee,author,at,status,version,assignee_sub AS assigneeSub FROM owned_notes ORDER BY position DESC LIMIT 41 OFFSET ?',offset).toArray();
   const rights=capabilities(role,actor.sub,workflow.state());
   return {mine,fingerprint,workflowVersion:workflow.state()?.version??null,canName:rights.edit,canComment:rights.comment,
    revisions:revisions.slice(0,40),notes:notes.slice(0,40).map(note=>({...note,
@@ -226,11 +229,12 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
    const scene=id(args.sceneId),block=args.blockId==null?null:id(args.blockId),header=scenes.get(scene);
    if(!header||block&&blocks.get(block)?.scene!==scene)throw rpcError(409,'review_anchor_missing');
    const anchor=header.number+' · '+header.heading+(block?' · Bloque '+(blocks.get(block)!.index+1):'');
-   sql.exec('INSERT INTO scene_notes VALUES(?,?,?,?,?,?,?,?,?,?,?,0)',key,scene,block,anchor,label(args.text,1500),assignee,actor.name,at,'open',1,member?.sub??null);
+   sql.exec('INSERT INTO scene_notes VALUES(?,?,?,?,?,?,?,?,?,?)',key,scene,block,anchor,label(args.text,1500),assignee,actor.name,at,'open',1);
+   if(member)setOwner(sql,key,member.sub,assignee);
   }else{
    target=id(args.noteId);
    if(!Number.isSafeInteger(args.expectedVersion)||Number(args.expectedVersion)<1||!['open','resolved'].includes(String(args.status))||typeof args.status!=='string')throw rpcError(400,'invalid_review_update');
-   const stored=sql.exec<{assignee:string;assignee_sub:string|null}>('SELECT assignee,assignee_sub FROM scene_notes WHERE id=?',target).toArray()[0];
+   const stored=sql.exec<{assignee:string;assignee_sub:string|null}>('SELECT assignee,assignee_sub FROM owned_notes WHERE id=?',target).toArray()[0];
    if(!stored)throw rpcError(409,'review_version_changed');
    // App 1.10 only knows names: resending the same one keeps the account, another one replaces it.
    const name=sub===undefined&&args.assignee!==undefined?label(args.assignee,100,true):null;
@@ -240,9 +244,9 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
    kept=keep;
    const result=keep
     ?sql.exec('UPDATE scene_notes SET status=?,version=version+1 WHERE id=? AND version=?',args.status,target,Number(args.expectedVersion))
-    :sql.exec('UPDATE scene_notes SET status=?,assignee=?,assignee_sub=?,version=version+1 WHERE id=? AND version=?',
-     args.status,assignee,member?.sub??null,target,Number(args.expectedVersion));
+    :sql.exec('UPDATE scene_notes SET status=?,assignee=?,version=version+1 WHERE id=? AND version=?',args.status,assignee,target,Number(args.expectedVersion));
    if(!result.rowsWritten)throw rpcError(409,'review_version_changed');
+   if(!keep)setOwner(sql,target,member?.sub??null,assignee);
   }
   sql.exec('INSERT INTO review_events VALUES(?,?,?,?,?,?)',key,actor.sub,digest,target,at,JSON.stringify({action,assigneeSub:sub,assignee:kept?undefined:assignee,status:args.status}));
   return {id:target,duplicate:false};

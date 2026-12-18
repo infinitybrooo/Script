@@ -25,6 +25,7 @@ Comprueba en el catálogo de herramientas si está disponible `script_review_boa
 
 - Para nombrar el estado compartido usa `name_script_revision` con `name`. El hito es inmutable e independiente del guardado en Drive.
 - Para comparar llama a `compare_script_revisions` con los ID de hito `from` y `to`. Informa de las escenas afectadas y conserva los identificadores en la lista exportada.
+- Para recuperar un hito usa `restore_script_revision` con `milestoneId`; añade `sceneIds` para traer solo esas escenas. Guarda antes un hito con el estado actual y requiere una petición explícita del autor.
 - Para observar usa `add_scene_note` con `sceneId`, `text`, opcionalmente `blockId` y el nombre visible `assignee`. Comprueba las referencias con `read_script`. Si `currentSceneId` es nulo, conserva la referencia histórica y no asignes el comentario a otro bloque por similitud.
 - Para resolver, reabrir o reasignar usa `update_scene_note` con `noteId`, `expectedVersion`, `status` (`resolved` u `open`) y `assignee`. Conserva el nombre leído salvo petición de cambio. Una cadena vacía quita la asignación.
 - Para asignar a una cuenta del estudio envía `assigneeSub` (MCP 1.17.0). Omitirlo conserva al responsable y `null` lo quita. `review_assignments` lista las observaciones abiertas asignadas a tu cuenta.

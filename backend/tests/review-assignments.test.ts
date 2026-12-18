@@ -107,7 +107,18 @@ test('abrir el tablero repara el espejo que falló y una escritura tardía no lo
  assert.equal(db.prepare('SELECT assignee_sub FROM review_assignments').get()!.assignee_sub,'me');
  await run('update',{noteId,status:'resolved',expectedVersion:1});
  db.prepare("UPDATE review_assignments SET version=9,status='open'").run();
- db.prepare("UPDATE scene_notes SET mirrored=0").run();
+ db.prepare("UPDATE scene_note_owners SET mirrored=0").run();
  await run('list');
  assert.equal(db.prepare('SELECT status FROM review_assignments').get()!.status,'open');
+});
+
+test('volver al Worker 1.16 permite anotar y reasignar por nombre sin arrastrar la cuenta anterior',async t=>{
+ const {db,run,sceneId}=await fixture(t);
+ const {id:noteId}=await run('add',{sceneId,text:'x',assigneeSub:'me'});
+ // Exact statements of the 1.16 Worker over a room already opened by 1.17.
+ db.prepare('INSERT INTO scene_notes VALUES(?,?,?,?,?,?,?,?,?,?)').run('back',sceneId,null,'a','x','Equipo','A',1,'open',1);
+ db.prepare('UPDATE scene_notes SET status=?,assignee=?,version=version+1 WHERE id=? AND version=?').run('open','Otra persona',noteId,1);
+ const board=await run('list'),note=board.notes.find((n:any)=>n.id===noteId);
+ assert.equal(board.mine,0);assert.equal(note.assignee,'Otra persona');assert.equal(note.assigneeSub,null);
+ assert.equal(db.prepare('SELECT assignee_sub FROM review_assignments').get()!.assignee_sub,null);
 });
