@@ -510,3 +510,16 @@ Comprobado: verificadores del editor empaquetado y, en emulador con Android 16, 
 Publicados en el canal estable: Worker MCP 1.16.0 (versión de Cloudflare `bf00339e`), Windows 1.10.0 y Android 0.8.0 (37). Versión anterior del Worker para revertir: `734da525` (MCP 1.15.0). Sin migraciones de base.
 
 Verificado: catálogo público igual al de las pruebas locales, sin herramientas retiradas; ambas descargas del canal coinciden en SHA-256 con lo compilado. Falta comprobar la actualización desde la propia app en los equipos de uso y refrescar el conector en ChatGPT y Claude.
+
+## 33. Actualización 1.11, fase A (fiabilidad) · 17/12/2026
+
+Rama `feature/a-cola-drive`, sin publicar. Diseño en `design/PLAN_ACTUALIZACION_1.11_2026-12-17.md` y plan en `design/plans/2026-12-17-fase-a-fiabilidad.md`. Trabajo conjunto: Claude hizo las tareas 1 a 4 y Codex las tareas 5 y 6 (rama `feature/a-worker-cpu`, ya unida).
+
+- Cola de Drive con retenciones tipificadas (`DriveHold`). Requieren a una persona solo `document_conflict`, `workflow_edit_forbidden`, los errores de entrega y el 403 (`DriveHoldPolicy`). La sesión caducada se reintenta con cualquier nuevo inicio de sesión de su autor. Los avisos de ocupado, pendiente, caducado u obsoleto siguen el reintento escalonado (máximo 120 s).
+- Documento abierto en Windows y Android con la misma política. Un conflicto en vivo que el otro autor deja igualado reanuda el guardado automático; un conflicto con Drive sigue esperando revisión.
+- Android procesa la cola con WorkManager (`Xamarin.AndroidX.Work.Runtime` 2.10.2.1; la 2.12 choca con AndroidX de MAUI) solo mientras el proceso sigue vivo. Hay una sola pasada de cola por proceso.
+- Worker: la sala colaborativa serializa cada mensaje una vez y el limitador ya no borra la tabla en cada petición.
+
+Comprobado: 152 pruebas unitarias y 98 comprobaciones de integración del servidor, pruebas del modelo sin fallos, 167 comprobaciones del cliente, Windows Debug y Release sin avisos con los verificadores api-sync, sync-review, session-recovery, document-tabs y ui-refresh, y Android Release compilado. En emulador con Android 16 (APK `.qa`) se comprobaron el trabajo periódico, la espera sin red y la recreación de la ventana, sin cierres.
+
+Pendiente: publicar un capítulo real desde segundo plano con sesión y backend de pruebas; en Android, resolver conflictos con Drive y publicar el documento abierto con la cuenta de su autor (fase B). Volver a 1.10 deja las retenciones por persona sin reintento automático hasta pulsar Reintentar, lo que conviene anotar en las notas de versión.
