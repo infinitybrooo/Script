@@ -87,6 +87,7 @@ public partial class WorkbenchPage
    }finally{loading=false;}
   }
   actions.Add(OutsideButton("Personajes",()=>ProjectPeople(project)));
+  actions.Add(OutsideButton("Buscar",()=>SeasonSearch(project)));
   actions.Add(OutsideButton("Actualizar",Load,"redo"));
   page.Appearing+=(_,_)=>{refreshVisibleProduction=Load;_ = Load();};
   page.Disappearing+=(_,_)=>{if(refreshVisibleProduction==Load)refreshVisibleProduction=null;};

@@ -109,7 +109,7 @@ Codex no puede escribir el índice git del worktree ni abrir puertos locales: en
 
 **Interfaces:**
 - Produces: `export async function seasonQuery(env:Env,user:User,token:string,project:string,args:SeasonArgs,http:Fetcher):Promise<SeasonPage>` con el bucle que hoy vive en `mcp.ts:171-189` (3 documentos por llamada, 20 resultados, cursor `{documentOffset,matchOffset}`).
-- Produces: `POST /v1/projects/{p}/season/search` con `{mode:'search'|'continuity',query?:string,person?:string,season:number,throughEpisode?:number,cursor?:{documentOffset:number,matchOffset:number}}` → `{hits:[{documentId,season,episode,title,sceneId,blockId,anchor,speaker,text,modality}],skipped:[{documentId,reason}],next:cursor|null}`.
+- Produces: `POST /v1/projects/{p}/season/search` con `{mode:'search'|'continuity',query?:string,characterId?:string,season:number,throughEpisode?:number,cursor?:{documentOffset:number,matchOffset:number}}` (como las herramientas MCP: en `search` `query` es obligatorio y `characterId` filtra; en `continuity` `characterId` y `throughEpisode` son obligatorios; `skipped.reason` ∈ `document_too_large`, `document_missing`, `hash_mismatch`` → `{hits:[{documentId,season,episode,title,sceneId,blockId,anchor,speaker,text,modality}],skipped:[{documentId,reason}],next:cursor|null}`.
 - `search_season` y `character_continuity` del MCP devuelven lo mismo que antes (sus pruebas no cambian).
 
 - [ ] **Step 1: Write failing tests**: la ruta devuelve los mismos resultados que la herramienta MCP para el mismo fixture; paginación estable; un documento ausente o mayor de 5 MB aparece en `skipped` y la búsqueda sigue; sin lectura de la producción → 403.

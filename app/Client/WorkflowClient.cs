@@ -20,5 +20,6 @@ public sealed partial class StudioClient:IWorkflowService
  public Task<JsonElement> ChangeWorkflow(string project,string document,string action,WorkflowMutation command,CancellationToken ct=default)=>JsonRequest<JsonElement>(HttpMethod.Post,$"v1/projects/{project}/documents/{document}/workflow/{action}",command,ct);
  public Task<List<StudioMember>> Members(Guid project,CancellationToken ct=default)=>JsonRequest<List<StudioMember>>(HttpMethod.Get,$"v1/projects/{project}/members",ct:ct);
  public Task<AssignmentPage> Assignments(Guid project,CancellationToken ct=default)=>JsonRequest<AssignmentPage>(HttpMethod.Get,$"v1/projects/{project}/assignments?mine=1",ct:ct);
+ public Task<SeasonPage> SeasonSearch(Guid project,SeasonQuery query,SeasonCursor? cursor,CancellationToken ct=default)=>JsonRequest<SeasonPage>(HttpMethod.Post,$"v1/projects/{project}/season/search",query.Body(cursor),ct);
  public SceneReviews Reviews(Guid project,Guid document)=>new(body=>JsonRequest<JsonElement>(HttpMethod.Post,$"v1/projects/{project}/documents/{document}/workflow/reviews",body));
 }

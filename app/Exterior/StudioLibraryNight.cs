@@ -138,6 +138,10 @@ internal sealed partial class StudioLibraryView
             var tab=name;var b=Button(tab,tab=="Personajes"?Symbol.People24:Symbol.BookOpen24,()=>{_state.Tab=tab;Library(project.ProjectId);});
             b.BorderThickness=new Thickness(0);b.Background=Brush(_state.Tab==tab?"Selected":"#00000000");b.HorizontalAlignment=HorizontalAlignment.Stretch;body.Children.Add(b);
         }
+        if(project.StudioRegistered&&_owner is MainWindow searchOwner){
+            var find=Button("Buscar en la temporada",Symbol.Search24,()=>searchOwner.ShowSeasonSearch(project,Open));
+            find.BorderThickness=new Thickness(0);find.Background=Brush("#00000000");find.HorizontalAlignment=HorizontalAlignment.Stretch;body.Children.Add(find);
+        }
     }
 
     string ChapterStage(CatalogDocument document)

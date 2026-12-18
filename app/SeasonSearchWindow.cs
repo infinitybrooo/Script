@@ -1,0 +1,89 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using CheatGuys.Script.Core;
+using Symbol=Wpf.Ui.Controls.SymbolRegular;
+
+namespace CheatGuys.Script;
+public partial class MainWindow
+{
+    // Season-wide text search and character continuity, served by the studio (same rules as the MCP tools).
+    internal void ShowSeasonSearch(StudioProject project,Action<string> open)
+    {
+        var window=new Window{Title="Buscar en la temporada",Width=760,Height=780,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        WindowTheme.Apply(window);ExteriorUi.Apply(window);
+        var body=new StackPanel{Margin=new Thickness(24)};
+        window.Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        const string AllCharacters="Todos los personajes";
+        var seasons=project.Documents.Where(d=>d.Season!=null).Select(d=>d.Season!.Value).Distinct().Order().ToList();
+        ExteriorUi.Label(body,project.Name,23);
+        var mode=new ComboBox{ItemsSource=new[]{"Buscar texto","Continuidad del personaje"},SelectedIndex=0,MinHeight=36,Margin=new Thickness(0,0,0,10)};
+        var season=new ComboBox{ItemsSource=seasons.Select(s=>"Temporada "+s).ToList(),SelectedIndex=seasons.Count-1,MinHeight=36,Margin=new Thickness(0,0,0,10)};
+        var characters=new List<object>{AllCharacters};characters.AddRange(project.Characters.OrderBy(c=>c.FullName.Length>0?c.FullName:c.Name).Select(c=>new CharacterChoice(c)));
+        var character=new ComboBox{ItemsSource=characters,SelectedIndex=0,MinHeight=36,Margin=new Thickness(0,0,0,10)};
+        var text=ExteriorUi.Search("Texto literal");text.MaxLength=200;
+        var through=ExteriorUi.Search("Hasta el episodio (número)");through.MaxLength=4;
+        var status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,8,0,8)};
+        var results=new StackPanel();
+        ExteriorUi.Label(body,"Modo",13,true);body.Children.Add(mode);
+        ExteriorUi.Label(body,"Temporada",13,true);body.Children.Add(season);
+        ExteriorUi.Label(body,"Personaje",13,true);body.Children.Add(character);
+        body.Children.Add(text);body.Children.Add(through);
+        void Mode(){var continuity=mode.SelectedIndex==1;text.Visibility=continuity?Visibility.Collapsed:Visibility.Visible;through.Visibility=continuity?Visibility.Visible:Visibility.Collapsed;}
+        mode.SelectionChanged+=(_,_)=>Mode();Mode();
+        SeasonQuery? query=null;
+        async Task Page(SeasonCursor? cursor){
+            body.IsEnabled=false;
+            try{
+                var page=await NativeAccount.SeasonSearch(project.ProjectId,query!,cursor);
+                if(!window.IsVisible)return;
+                if(cursor==null)results.Children.Clear();
+                if(results.Children.Count>0&&results.Children[^1] is Button{Tag:"more"} more)results.Children.Remove(more);
+                foreach(var skipped in page.Skipped){
+                    var title=project.Documents.FirstOrDefault(d=>d.DocumentId==skipped.DocumentId)?.Title??skipped.DocumentId.ToString();
+                    ExteriorUi.Label(results,$"Omitido · {title} · {skipped.Describe()}",13,true);
+                }
+                foreach(var hit in page.Hits){
+                    var card=new StackPanel();
+                    ExteriorUi.Label(card,hit.Caption,14,true);ExteriorUi.Label(card,hit.Line,15);
+                    card.Children.Add(ExteriorUi.Button("Abrir aquí",Symbol.Open24,()=>{
+                        var doc=project.Documents.FirstOrDefault(d=>d.DocumentId==hit.DocumentId);
+                        if(doc==null||!File.Exists(doc.Location)){MessageBox.Show(window,"Descarga primero este guion desde la biblioteca.","Buscar en la temporada");return;}
+                        window.Close();open(doc.Location);
+                        if(string.Equals(_session?.Path,doc.Location,StringComparison.OrdinalIgnoreCase))GoToSeasonHit(hit);
+                    }));
+                    results.Children.Add(ExteriorUi.Card(card));
+                }
+                status.Text=results.Children.Count==0&&page.Next==null?"Sin resultados.":"";
+                if(page.Next is {} next){
+                    var nextButton=ExteriorUi.Button("Más resultados",Symbol.ArrowDown24,async()=>await Page(next));nextButton.Tag="more";results.Children.Add(nextButton);
+                }
+            }catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException or ArgumentException){if(window.IsVisible)MessageBox.Show(window,ex.Message,"Buscar en la temporada");}
+            finally{body.IsEnabled=true;}
+        }
+        body.Children.Add(ExteriorUi.Button("Buscar",Symbol.Search24,async()=>{
+            if(season.SelectedIndex<0){MessageBox.Show(window,"Esta producción no tiene temporadas numeradas.","Buscar en la temporada");return;}
+            var number=seasons[season.SelectedIndex];var id=(character.SelectedItem as CharacterChoice)?.Character.Id;
+            try{
+                if(mode.SelectedIndex==0)query=SeasonQuery.Search(text.Text,number,id);
+                else{
+                    if(!int.TryParse(through.Text,out var episode)||episode<1)throw new ArgumentException("Indica hasta qué episodio revisar.");
+                    query=SeasonQuery.Continuity(id??"",number,episode);
+                }
+            }catch(ArgumentException ex){MessageBox.Show(window,ex.Message,"Buscar en la temporada");return;}
+            await Page(null);
+        },true));
+        body.Children.Add(status);body.Children.Add(results);
+        window.ShowDialog();
+    }
+
+    void GoToSeasonHit(SeasonHit hit)
+    {
+        if(!Guid.TryParse(hit.SceneId,out var scene))return;
+        var index=_project.Scenes.FindIndex(s=>s.Id==scene);if(index<0)return;
+        _sceneIndex=index;_selected=Guid.TryParse(hit.BlockId,out var block)&&_project.Scenes[index].Blocks.Any(b=>b.Id==block)?block:_project.Scenes[index].Blocks.FirstOrDefault()?.Id;
+        RenderAll();if(_selected is Guid target)FocusBlock(target);
+    }
+
+    sealed record CharacterChoice(Character Character){public override string ToString()=>Character.FullName.Length>0?Character.FullName:Character.Name;}
+}

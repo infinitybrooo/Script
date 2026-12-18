@@ -148,6 +148,7 @@ await WorkflowTests.Run(root,Check);
 await PendingDriveTests.Run(root,Check);
 SyncInventoryTests.Run(root,Check);
 await SceneReviewTests.Run(Check);
+SeasonSearchTests.Run(Check);
 await SelectiveResolutionTests.Run(root,Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 
