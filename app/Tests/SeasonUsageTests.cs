@@ -35,6 +35,8 @@ static class SeasonUsageTests
         check(sections.Any(s=>s.Contains("Ausencia · episodio 3")&&!s.Contains("3 a 3")),"Una ausencia de un episodio usa singular");
         check(sections.Any(s=>s.Contains("8 diálogos sin personaje asignado")),"Aviso de diálogos sin personaje de todas las modalidades");
         check(sections.Count(s=>s.Contains("réplicas habladas"))==3,"Un elemento por personaje");
+        var single=UsagePages.Sections(SeasonUsage.Aggregate([new(1,[Episode(0,new UsageRow("U","Uno",1,1,1,1,1,1))],[],null)]),_=>null);
+        check(single.Any(s=>s.StartsWith("Uno · 1 episodio (1 con voz hablada)")&&s.EndsWith("1 réplica hablada · 1 palabra · 1 escena hablada · 1 pensamiento · 1 canto · 1 escrito"))&&single.Contains("Fuentes · 1 episodio"),"Las cifras de una unidad usan singular");
         foreach(var conflict in new[]{last with {TotalDocuments=6},last with {Episodes=[four with {Fingerprint="otro"},five]},
             last with {Episodes=[four with {DocumentOffset=4},five]}})
         {

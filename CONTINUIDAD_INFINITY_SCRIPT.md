@@ -581,3 +581,15 @@ Para retomar:
 4. `production_change_report` sin filtro ocupa 84 páginas en ese capítulo y supera las 30 llamadas por minuto; con `characterId`, 17. Decidir si basta o conviene un resumen previo.
 5. Los nombres con acento inicial quedan después de la Z en los empates de las estadísticas.
 6. Numeración y preparación de la siguiente entrega.
+
+## 38. Fase C terminada en desarrollo · 18/12/2026
+
+Cierra los pendientes 1–5 de §37. Rama local `feature/c-produccion`, sin unir, subir ni publicar. Producción sigue en 1.11.0 y MCP 1.17.0 (§36). C3 (cabina) aplazada.
+
+Añadido sobre §37: respuestas tardías descartadas al cambiar de cuenta, guion, filtro o pantalla; CSV de Android con nombre legible; estadísticas en lotes de 50; empates por nombre sin diacríticos, iguales en Core y servidor; `production_change_report` con `summary:true`, que resume el informe en una sola consulta para después filtrar por `characterId`; singulares en las cifras nuevas.
+
+Comprobado: Core 231, cliente 214, servidor 191, integración 102 y `npm run test:rollback` (C → Worker 1.17, commit 2775661 → C sobre el mismo almacenamiento) con identificadores, autoría, responsable, hitos, restauración, impacto y estadísticas. El Worker 1.17 responde 404 `not_found` a `season/usage` y 400 `invalid_review_action` a `impact`. Seis verificadores WPF Release sin fallos; requieren `DOTNET_ROOT` apuntando a `.tools/dotnet`. Emulador Android 16 con estudio local de ensayo: ficha, ambos CSV, estadísticas de temporada parciales e impacto con filtro, sin cierres.
+
+Sin comprobar: aplicaciones nuevas conectadas de extremo a extremo a un servidor 1.17 (sus respuestas y su interpretación se probaron por separado); pantallas con temporadas largas reales; teléfono físico; interacción manual de las pantallas nuevas de Windows.
+
+Siguiente paso, solo con orden expresa: numerar y preparar la entrega. No hay migraciones de D1. El Worker 1.18 debe publicarse antes que las aplicaciones.

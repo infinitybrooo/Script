@@ -44,8 +44,8 @@ public partial class WorkbenchPage
    if(c.ReferenceImageBase64!=null)try{var bytes=Convert.FromBase64String(c.ReferenceImageBase64);portrait=new Image{Source=ImageSource.FromStream(()=>new MemoryStream(bytes)),HeightRequest=78,Aspect=Aspect.AspectFill};}catch(FormatException){}
    hero.Add(portrait,0,0);hero.Add(Stack(Text(CharacterHierarchy.Type(c).Name,10,Muted),Text(c.FullName,23,bold:true),Text(c.Name,12,Color.FromArgb(c.AccentColor))),1,0);body.Add(hero);
    var stats=ScriptStatistics.ForCharacter(ScriptStatistics.Calculate(Doc,cast),c);
-   body.Add(Text($"{stats.Spoken} parlamentos hablados · {stats.Words} palabras · {stats.Scenes} escenas con voz",12,Muted));
-   body.Add(Text($"{stats.Thoughts} pensamientos audibles · {stats.Songs} cantos · {stats.Written} mensajes escritos",12,Muted));
+   body.Add(Text(string.Join(" · ",UsagePages.Count(stats.Spoken,"parlamento hablado","parlamentos hablados"),UsagePages.Count(stats.Words,"palabra","palabras"),UsagePages.Count(stats.Scenes,"escena con voz","escenas con voz")),12,Muted));
+   body.Add(Text(string.Join(" · ",UsagePages.Count(stats.Thoughts,"pensamiento audible","pensamientos audibles"),UsagePages.Count(stats.Songs,"canto","cantos"),UsagePages.Count(stats.Written,"mensaje escrito","mensajes escritos")),12,Muted));
    body.Add(Button("Estadísticas CSV",ShareStatistics));
    var scenes=CharacterDossier.Scenes(Doc,c.Id);
    if(production&&api.HasSession)body.Add(Button(BaseCanEdit?"Editar ficha de producción":"Ver ficha de producción",()=>OpenDocumentCastEditor(c.Id),true));

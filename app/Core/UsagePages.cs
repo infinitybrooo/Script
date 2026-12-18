@@ -22,6 +22,8 @@ public static class UsagePages
 
     public static string Describe(UsageReport report,Func<Guid,string?> title)=>string.Join("\n",Sections(report,title));
 
+    public static string Count(int value,string one,string many)=>value+" "+(value==1?one:many);
+
     public static IReadOnlyList<string> Sections(UsageReport report,Func<Guid,string?> title)
     {
         var episodes=report.Sources.ToDictionary(e=>e.DocumentOffset,e=>e.Episode);
@@ -41,8 +43,9 @@ public static class UsagePages
         foreach(var c in report.Characters){
             var r=c.Stats;
             var entry=new List<string>{
-                $"{names[c.Key]} · {c.Episodes} episodios ({c.SpokenEpisodes} con voz hablada)",
-                $"{r.Spoken} réplicas habladas · {r.Words} palabras · {r.Scenes} escenas habladas · {r.Thoughts} pensamientos · {r.Songs} cantos · {r.Written} escritos"};
+                $"{names[c.Key]} · {Count(c.Episodes,"episodio","episodios")} ({c.SpokenEpisodes} con voz hablada)",
+                string.Join(" · ",Count(r.Spoken,"réplica hablada","réplicas habladas"),Count(r.Words,"palabra","palabras"),Count(r.Scenes,"escena hablada","escenas habladas"),
+                    Count(r.Thoughts,"pensamiento","pensamientos"),Count(r.Songs,"canto","cantos"),Count(r.Written,"escrito","escritos"))};
             foreach(var gap in c.Gaps)entry.Add(gap.FirstOffset==gap.LastOffset
                 ?$"Ausencia · episodio {episodes[gap.FirstOffset]}"
                 :$"Ausencia · episodios {episodes[gap.FirstOffset]} a {episodes[gap.LastOffset]}");
@@ -50,7 +53,7 @@ public static class UsagePages
         }
         lines.Add(report.Pairs.Count==0?"Sin parejas en escenas compartidas.":"Parejas · escenas compartidas");
         foreach(var ((a,b),count) in report.Pairs)lines.Add($"{names[a]} y {names[b]} · {count}");
-        lines.Add($"Fuentes · {report.Sources.Count} episodios");
+        lines.Add("Fuentes · "+Count(report.Sources.Count,"episodio","episodios"));
         foreach(var e in report.Sources)lines.Add($"Episodio {e.Episode} · {title(e.DocumentId)??"Sin título"}");
         return lines;
     }
