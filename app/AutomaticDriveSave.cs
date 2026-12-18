@@ -26,6 +26,8 @@ public partial class MainWindow
   }
   return state;
  }
+ // When the other author settles a live conflict (both versions match again) autosave resumes; Drive conflicts still wait.
+ void ReleaseSettledLiveConflict(DocumentSession session){if(session.DriveSave is {HoldCode:"conflict"} state&&_live.TryGetValue(session.Project.Id,out var l)&&l.Ready&&!l.Conflict){state.ReleaseResolvedConflict(false);File.Delete(session.Path+".conflict");RefreshDriveIndicator(session);}}
  void MarkDriveChanged(DocumentSession session){if(session.Project.Identity?.ProjectId!=null)DriveState(session).MarkChanged(DateTimeOffset.UtcNow);}
  void ApplyNativeDriveReceipt(DocumentSession session){if(DriveState(session).Pending&&_live.TryGetValue(session.Project.Id,out var l)&&l.DriveReceipt is {} receipt&&l.Pending==null&&l.Bases.Count==0&&!l.Conflict&&!File.Exists(session.Path+".pending")&&receipt.Fingerprint==SharedScript.Fingerprint(LiveWireElements(l,session.Project)))DriveState(session).Confirm(DriveState(session).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
  string DriveLabel(DocumentSession session)=>session.Project.Identity?.ProjectId!=null&&Production(session.Project.Identity.ProjectId)?.Mode=="api"?session.Dirty?"Guardando en este equipo… · "+DriveState(session).Label:DriveState(session).Label:session.SaveStatus;
@@ -39,7 +41,7 @@ public partial class MainWindow
   if(_verificationMode)return;
   driveTimer.Tick+=async(_,_)=>{
    if(driveTickBusy||_isClosing)return;driveTickBusy=true;
-   try{if(_profile!=null&&DateTimeOffset.UtcNow>=nextCoverSync){await SyncProjectCovers();_ = ReconcileApiProduction();}foreach(var session in _sessions.ToArray())if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);await ProcessClosedDrive();}
+   try{if(_profile!=null&&DateTimeOffset.UtcNow>=nextCoverSync){await SyncProjectCovers();_ = ReconcileApiProduction();}foreach(var session in _sessions.ToArray()){ReleaseSettledLiveConflict(session);if(session.Project.Identity?.ProjectId!=null&&!closingDrive.Contains(session.Project.Id)&&DriveState(session).Due(DateTimeOffset.UtcNow))await QueueDriveSave(session);}await ProcessClosedDrive();}
    catch(Exception ex)when(ex is IOException or System.Text.Json.JsonException or OperationCanceledException or System.Net.Http.HttpRequestException){/* Pending sidecars remain authoritative for the next attempt. */}
    finally{driveTickBusy=false;}
   };driveTimer.Start();Closed+=(_,_)=>driveTimer.Stop();
@@ -76,10 +78,10 @@ public partial class MainWindow
    LocalStateFile.Write(session.Path+".api.json",row);DriveCheckpointStore.Confirm(session.Path+".drive.json",snapshot,state,stamp,new(row.Hash,signature,row.Updated_at));
    if(!state.Pending){session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");PendingDriveQueue.Complete(session.Path);session.SaveStatus=state.Label;Catalog.SetSyncState(project.Value,id,state.Label);}
   }catch(Exception ex){
-   var now=DateTimeOffset.UtcNow;var conflict=_live.GetValueOrDefault(id)?.Conflict==true||ex is IOException&&ex.Message.StartsWith("El guion cambió en Drive",StringComparison.Ordinal);
+   var now=DateTimeOffset.UtcNow;var liveConflict=_live.GetValueOrDefault(id)?.Conflict==true;var conflict=liveConflict||ex is IOException&&ex.Message.StartsWith("El guion cambió en Drive",StringComparison.Ordinal);
    // Conflicts and permissions wait for a person; an expired sign-in waits for the account.
-   if(conflict){File.WriteAllText(session.Path+".conflict","Conflicto; conserva ambas versiones");state.Held(DriveHold.Person,"conflicto; conserva ambas versiones",now);}
-   else if(ex is WorkflowApiException)state.Held(DriveHold.Person,ex.Message,now);
+   if(conflict){File.WriteAllText(session.Path+".conflict","Conflicto; conserva ambas versiones");state.Held(DriveHold.Person,"conflicto; conserva ambas versiones",now,liveConflict?"conflict":"drive_conflict");}
+   else if(ex is WorkflowApiException workflow&&DriveHoldPolicy.ForApiError(workflow.Status,workflow.Code)==DriveHold.Person)state.Held(DriveHold.Person,ex.Message,now,"permission");
    else if(ex is StudioSessionExpiredException||ex is IOException&&ex.Message.StartsWith("Inicia sesión",StringComparison.Ordinal))state.Held(DriveHold.Session,"inicia sesión de nuevo",now);
    else state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",now);
   }

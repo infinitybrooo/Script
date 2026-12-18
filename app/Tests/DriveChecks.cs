@@ -56,5 +56,11 @@ static class DriveChecks
         var session=new DriveSaveState();session.Observe("b",t0);session.Held(DriveHold.Session,"inicia sesión",t0);
         check(!session.Due(t0.AddMinutes(9))&&session.Due(t0.AddMinutes(10).AddSeconds(1)),"la retención por sesión reintenta a los diez minutos");
         session.Confirm("b",t0);check(session.Hold==DriveHold.None&&!session.Pending,"un recibo confirmado elimina cualquier retención");
+        var live=new DriveSaveState();live.Observe("c",t0);live.Held(DriveHold.Person,"conflicto",t0,"conflict");live.ReleaseResolvedConflict(conflictOpen:true);
+        check(live.Hold==DriveHold.Person,"un conflicto aún abierto mantiene la retención");
+        live.ReleaseResolvedConflict(conflictOpen:false);check(live.Hold==DriveHold.None&&live.Due(t0.AddMinutes(1)),"un conflicto en vivo resuelto por el otro autor libera la retención");
+        var permission=new DriveSaveState();permission.Observe("d",t0);permission.Held(DriveHold.Person,"sin permiso",t0,"permission");permission.ReleaseResolvedConflict(conflictOpen:false);
+        check(permission.Hold==DriveHold.Person,"una retención por permisos no se libera al cerrar un conflicto");
+        check(DriveHoldPolicy.ForApiError(409,"workflow_publication_busy")==DriveHold.None&&DriveHoldPolicy.ForApiError(409,"document_conflict")==DriveHold.Person&&DriveHoldPolicy.ForApiError(409,"workflow_edit_forbidden")==DriveHold.Person&&DriveHoldPolicy.ForApiError(401,null)==DriveHold.Session&&DriveHoldPolicy.ForApiError(503,"drive_not_connected")==DriveHold.Session&&DriveHoldPolicy.ForApiError(503,"workflow_projection_pending")==DriveHold.None,"solo los códigos explícitos requieren a una persona");
     }
 }

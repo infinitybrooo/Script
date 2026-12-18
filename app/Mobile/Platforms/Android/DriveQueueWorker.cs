@@ -22,21 +22,21 @@ public sealed class DriveQueueWorker(Context context,WorkerParameters parameters
     using var limit=new CancellationTokenSource(TimeSpan.FromMinutes(9));
     MainThread.InvokeOnMainThreadAsync(page.BackgroundDriveSync).WaitAsync(limit.Token).GetAwaiter().GetResult();
    }
-  }catch(Exception ex)when(ex is OperationCanceledException or IOException or HttpRequestException or InvalidOperationException){/* The queue keeps its own record of the attempt. */}
+  }catch(Exception ex){/* The queue keeps its own record; an exception must never cross into Java. */System.Diagnostics.Debug.WriteLine("DriveQueueWorker: "+ex.GetType().Name);}
   return Result.InvokeSuccess();
  }
 
- static Constraints Network()=>new Constraints.Builder().SetRequiredNetworkType(NetworkType.Connected!).Build();
+ static Constraints NetworkConstraints()=>new Constraints.Builder().SetRequiredNetworkType(NetworkType.Connected!).Build();
 
  public static void Schedule(Context context)
  {
-  var request=new PeriodicWorkRequest.Builder(typeof(DriveQueueWorker),TimeSpan.FromMinutes(15)).SetConstraints(Network()).Build();
+  var request=new PeriodicWorkRequest.Builder(typeof(DriveQueueWorker),TimeSpan.FromMinutes(15)).SetConstraints(NetworkConstraints()).Build();
   WorkManager.GetInstance(context).EnqueueUniquePeriodicWork(Periodic,ExistingPeriodicWorkPolicy.Keep!,(PeriodicWorkRequest)request);
  }
 
  public static void RunSoon(Context context)
  {
-  var request=new OneTimeWorkRequest.Builder(typeof(DriveQueueWorker)).SetConstraints(Network()).Build();
+  var request=new OneTimeWorkRequest.Builder(typeof(DriveQueueWorker)).SetConstraints(NetworkConstraints()).Build();
   WorkManager.GetInstance(context).EnqueueUniqueWork(Soon,ExistingWorkPolicy.Replace!,(OneTimeWorkRequest)request);
  }
 }

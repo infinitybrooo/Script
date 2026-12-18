@@ -5,13 +5,10 @@ namespace InfinityScript.Client;
 // a later attempt can fix on its own are returned unchanged and keep the backoff.
 public static class DriveHolds
 {
- public static Exception FromApi(StudioApiException ex)=>ex switch
+ public static Exception FromApi(StudioApiException ex)=>DriveHoldPolicy.ForApiError(ex.Status,ex.Code) switch
  {
-  {Status:401}=>new DriveHoldException(DriveHold.Session,"session",ex.Message),
-  {Code:"drive_reauthorization_required" or "drive_not_connected"}=>new DriveHoldException(DriveHold.Session,"drive_admin",ex.Message),
-  {Status:409,Code:"document_conflict"}=>new DriveHoldException(DriveHold.Person,"conflict",ex.Message),
-  {Status:403}=>new DriveHoldException(DriveHold.Person,"permission",ex.Message),
-  _ when WorkflowMessages.IsWorkflow(ex.Code)=>new DriveHoldException(DriveHold.Person,"permission",ex.Message),
+  DriveHold.Session=>new DriveHoldException(DriveHold.Session,ex.Status==401?"session":"drive_admin",ex.Message),
+  DriveHold.Person=>new DriveHoldException(DriveHold.Person,ex.Code=="document_conflict"?"conflict":"permission",ex.Message),
   _=>ex
  };
 }

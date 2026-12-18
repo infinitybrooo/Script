@@ -53,7 +53,7 @@ static class PendingDriveTests
   PendingDriveQueue.ReleaseSessionHolds([session.Path],"other-account");check(PendingDriveQueue.Read(session.Path)!.Hold==DriveHold.Session,"Another account cannot release a held job");
   PendingDriveQueue.ReleaseSessionHolds([session.Path],owner);check(PendingDriveQueue.Read(session.Path) is {Hold:DriveHold.None} r&&r.RetryAt==default,"Signing in again releases session holds immediately");
 
-  check(PendingDriveQueue.Backoff(1,1)==TimeSpan.FromSeconds(5)&&PendingDriveQueue.Backoff(10,1)==TimeSpan.FromSeconds(120)&&PendingDriveQueue.Backoff(3,0.8)==TimeSpan.FromSeconds(16)&&PendingDriveQueue.Backoff(3,1.2)==TimeSpan.FromSeconds(24),"Transient backoff is exponential, capped at 120 s and jittered within ±20%");
+  check(PendingDriveQueue.Backoff(1,1)==TimeSpan.FromSeconds(5)&&PendingDriveQueue.Backoff(10,1)==TimeSpan.FromSeconds(120)&&PendingDriveQueue.Backoff(3,0.8)==TimeSpan.FromSeconds(16)&&PendingDriveQueue.Backoff(3,1.2)==TimeSpan.FromSeconds(24)&&PendingDriveQueue.Backoff(10,1.2)==TimeSpan.FromSeconds(120),"Transient backoff is exponential, capped at 120 s and jittered within ±20%");
 
   var legacy=New("legacy");File.WriteAllText(PendingDriveQueue.StatePath(legacy.Path),$$"""{"DocumentId":"{{legacy.Doc.Id}}","ProjectId":"{{project}}","Owner":"{{owner}}","Generation":"g","Attempts":2,"RetryAt":"0001-01-01T00:00:00+00:00","Status":"En cola para Drive"}""");
   check(PendingDriveQueue.Read(legacy.Path) is {Hold:DriveHold.None,Code:null,Attempts:2},"Queue entries written by 1.10 load without the new fields");
@@ -67,13 +67,27 @@ static class PendingDriveTests
    &&DriveHolds.FromApi(new StudioApiException(403,"x")) is DriveHoldException{Hold:DriveHold.Person,Code:"permission"}
    &&DriveHolds.FromApi(new StudioApiException(409,"x","workflow_edit_forbidden")) is DriveHoldException{Hold:DriveHold.Person,Code:"permission"}
    &&DriveHolds.FromApi(new StudioApiException(503,"x")) is StudioApiException{Status:503}
-   &&DriveHolds.FromApi(new StudioApiException(409,"x","shared_document_changed")) is StudioApiException{Status:409},
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","shared_document_changed")) is StudioApiException{Status:409}
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","workflow_publication_busy")) is StudioApiException
+   &&DriveHolds.FromApi(new StudioApiException(503,"x","workflow_projection_pending")) is StudioApiException
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","workflow_publication_expired")) is StudioApiException
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","workflow_request_stale")) is StudioApiException
+   &&DriveHolds.FromApi(new StudioApiException(409,"x","episode_number_busy")) is StudioApiException,
    "Closed-queue API errors map to session, person or transient handling");
 
+  string Foreign(){var f=New("foreign");PendingDriveQueue.Track(f.Path,f.Doc,"someone-else");return f.Path;}
   var shared=new PendingDriveQueue();var job=New("worker-and-page");var pageGate=new TaskCompletionSource();int publishes=0;
   var page=shared.RunOne([job.Path],_=>false,owner,async(p,j)=>{Interlocked.Increment(ref publishes);await pageGate.Task;Receipt(p);return true;},now);
-  var worker=await shared.RunOne([job.Path],_=>false,owner,(p,j)=>{Interlocked.Increment(ref publishes);return Task.FromResult(true);},now);
+  var worker=await new PendingDriveQueue().RunOne([job.Path],_=>false,owner,(p,j)=>{Interlocked.Increment(ref publishes);return Task.FromResult(true);},now);
   pageGate.SetResult();await page;
-  check(!worker&&publishes==1&&!File.Exists(job.Path+".pending"),"Background worker and page share one queue pass per process");
+  check(!worker&&publishes==1&&!File.Exists(job.Path+".pending"),"Background worker and a recreated page share one queue pass per process");
+  check(PendingDriveQueue.BelongsTo(job.Path,owner)&&!PendingDriveQueue.BelongsTo(Foreign(),owner)&&PendingDriveQueue.BelongsTo(Path.Combine(root,"untracked.cgs.json"),owner),"Only the author's (or untracked) open documents count as theirs");
+
+  var regenerated=New("regenerated");await restarted.RunOne([regenerated.Path],_=>false,owner,(p,j)=>{PendingDriveQueue.Track(p,ProjectStore.Read(p),owner);throw new DriveHoldException(DriveHold.Person,"permission","Tu cuenta no puede editar este proyecto");},now);
+  check(PendingDriveQueue.Read(regenerated.Path) is {Hold:DriveHold.Person,Code:"permission"},"A hold survives the publisher saving a newer generation during the same attempt");
+
+  var openState=new DriveSaveState();openState.Observe("open",now);openState.Held(DriveHold.Person,"conflicto",now,"conflict");
+  var activeDiag=SyncDiagnostics.Inspect(session.Path,false,StudioSync.Unknown,openState,null,null,0,PendingDriveQueue.Read(session.Path) with{Hold=DriveHold.None,RetryAt=default});
+  check(activeDiag.Hold==DriveHold.Person&&activeDiag.RetryAt==null,"Diagnostics prefer the open document's hold over the queue entry");
  }
 }

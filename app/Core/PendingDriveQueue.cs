@@ -5,7 +5,9 @@ namespace CheatGuys.Script.Core;
 public sealed record PendingDriveJob(Guid DocumentId,Guid ProjectId,string? Owner,string Generation,int Attempts,DateTimeOffset RetryAt,string Status,DriveHold Hold=DriveHold.None,string? Code=null,DateTimeOffset? LastAttempt=null);
 public sealed class PendingDriveQueue
 {
- readonly SemaphoreSlim processing=new(1,1);
+ // One pass per process: a recreated page or a background job gets its own instance.
+ static readonly SemaphoreSlim processing=new(1,1);
+ public static bool BelongsTo(string path,string owner)=>Read(path)?.Owner is not {} author||author==owner;
  public static string StatePath(string path)=>path+".queue.json";
  public static PendingDriveJob? Read(string path)=>LocalStateFile.Read<PendingDriveJob>(StatePath(path),16384);
  public static void Track(string path,ScriptProject doc,string? owner)
@@ -21,7 +23,7 @@ public sealed class PendingDriveQueue
  public static void Retry(string path){if(Read(path) is {} job)LocalStateFile.Write(StatePath(path),job with{RetryAt=default,Hold=DriveHold.None,Code=null});}
  // A new sign-in by the same author ends a session hold; other accounts never release it.
  public static void ReleaseSessionHolds(IEnumerable<string> paths,string owner){foreach(var path in paths)if(Read(path) is {Hold:DriveHold.Session} job&&job.Owner==owner)LocalStateFile.Write(StatePath(path),job with{RetryAt=default,Hold=DriveHold.None,Code=null});}
- public static TimeSpan Backoff(int attempts,double jitter)=>TimeSpan.FromSeconds(Math.Round(Math.Min(120,5*(1<<Math.Min(Math.Max(attempts,1)-1,5)))*Math.Clamp(jitter,0.8,1.2)));
+ public static TimeSpan Backoff(int attempts,double jitter)=>TimeSpan.FromSeconds(Math.Min(120,Math.Round(5*(1<<Math.Min(Math.Max(attempts,1)-1,5))*Math.Clamp(jitter,0.8,1.2))));
  public async Task<bool> RunOne(IEnumerable<string> paths,Func<string,bool> active,string? owner,Func<string,PendingDriveJob,Task<bool>> publish,DateTimeOffset now)
  {
   if(owner==null||!await processing.WaitAsync(0))return false;
@@ -42,8 +44,10 @@ public sealed class PendingDriveQueue
      throw new IOException("Pendiente; se volverá a intentar");
     }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException){
      // A newer local generation must not inherit the previous attempt's result.
-     if(Read(path) is {} latest&&latest.Generation==job.Generation){
-      var attempts=Math.Min(job.Attempts+1,100);var finished=DateTimeOffset.UtcNow>now?DateTimeOffset.UtcNow:now;var hold=(ex as DriveHoldException)?.Hold??DriveHold.None;
+     // A hold (conflict, permission, session) still applies to the newer generation the publisher itself saved.
+     var hold=(ex as DriveHoldException)?.Hold??DriveHold.None;
+     if(Read(path) is {} latest&&(latest.Generation==job.Generation||hold!=DriveHold.None&&latest.DocumentId==job.DocumentId&&latest.Owner==job.Owner)){
+      job=latest;var attempts=Math.Min(job.Attempts+1,100);var finished=DateTimeOffset.UtcNow>now?DateTimeOffset.UtcNow:now;
       var retry=hold switch{DriveHold.Person=>DateTimeOffset.MaxValue,DriveHold.Session=>finished.AddMinutes(10),_=>finished+Backoff(attempts,Random.Shared.NextDouble()*0.4+0.8)};
       LocalStateFile.Write(StatePath(path),job with{Attempts=attempts,RetryAt=retry,Hold=hold,Code=(ex as DriveHoldException)?.Code,LastAttempt=finished,Status=ex is IOException?ex.Message:"Sin conexión o sesión; copia conservada"});
      }

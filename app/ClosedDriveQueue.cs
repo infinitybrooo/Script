@@ -4,20 +4,21 @@ namespace CheatGuys.Script;
 internal sealed partial class StudioAccount
 {
  internal async Task<string?> QueueOwner()=> (await Session())?.User.Sub;
+ internal async Task<(string Owner,string Token)?> QueueIdentity()=>await Session() is {} s?(s.User.Sub,s.Session):null;
 }
 public partial class MainWindow
 {
  readonly PendingDriveQueue closedDriveQueue=new();DocumentSession? backgroundDriveSession;Task? closedDriveAttempt;DateTimeOffset nextClosedDriveScan;
  void WaitForClosedDrive(){if(closedDriveAttempt is {IsCompleted:false} attempt)SourceProgressWindow.Run(this,async token=>{await attempt.WaitAsync(token);return true;},"Terminando la transferencia del guion cerrado…");}
- string? lastQueueOwner;
+ string? lastQueueSession;
  async Task ProcessClosedDrive(bool force=false)
  {
   if(closedDriveAttempt is {IsCompleted:false})return;
   if(!force&&DateTimeOffset.UtcNow<nextClosedDriveScan)return;nextClosedDriveScan=DateTimeOffset.UtcNow.AddSeconds(10);
-  var owner=await NativeAccount.QueueOwner();if(owner==null){lastQueueOwner=null;return;}
+  var identity=await NativeAccount.QueueIdentity();if(identity==null){lastQueueSession=null;return;}var owner=identity.Value.Owner;
   var documents=Catalog.Read().Where(p=>Production(p.ProjectId)?.Mode=="api").SelectMany(p=>p.Documents).ToArray();
-  // A new valid sign-in (or a different account) ends this author's session holds at once.
-  if(owner!=lastQueueOwner){PendingDriveQueue.ReleaseSessionHolds(documents.Select(d=>d.Location),owner);foreach(var open in _sessions)if(open.DriveSave?.Hold==DriveHold.Session)open.DriveSave.Release();lastQueueOwner=owner;}
+  // Any new sign-in (same or different account) ends this author's session holds at once; other authors' holds stay.
+  if(identity.Value.Token!=lastQueueSession){PendingDriveQueue.ReleaseSessionHolds(documents.Select(d=>d.Location),owner);foreach(var open in _sessions)if(open.DriveSave?.Hold==DriveHold.Session&&PendingDriveQueue.BelongsTo(open.Path,owner))open.DriveSave.Release();lastQueueSession=identity.Value.Token;}
   foreach(var entry in documents.Where(d=>File.Exists(d.Location+".pending")&&!File.Exists(PendingDriveQueue.StatePath(d.Location))))try{PendingDriveQueue.Track(entry.Location,ProjectStore.Read(entry.Location),null);}catch(Exception ex)when(ex is IOException or System.Text.Json.JsonException){/* Preserve damaged files for explicit recovery. */}
   closedDriveAttempt=closedDriveQueue.RunOne(documents.Select(d=>d.Location),path=>_sessions.Any(s=>string.Equals(s.Path,path,StringComparison.OrdinalIgnoreCase)),owner,async(path,job)=>{
    using var lease=LockFor(path);var read=_documentRepository.Read(path);var session=new DocumentSession{Path=path,Project=read.Project,DiskHash=read.Revision,QueueOwner=owner};backgroundDriveSession=session;

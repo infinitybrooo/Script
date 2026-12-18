@@ -24,7 +24,7 @@ public partial class WorkbenchPage
  public async Task<bool> AutoPublish(bool force=false)
  {
   if(workspace.Document?.Identity?.ProjectId==null)return true;ApplyDriveReceipt();
-  var state=DriveState(Doc);if(!state.Pending){RefreshSaveIndicator();return true;}
+  var state=DriveState(Doc);if(liveDocument==Doc.Id&&live?.Ready==true)state.ReleaseResolvedConflict(live.Conflict);if(!state.Pending){RefreshSaveIndicator();return true;}
   if(!force&&!state.Due(DateTimeOffset.UtcNow))return false;
   if(force)await publishing.WaitAsync();else if(!await publishing.WaitAsync(0))return false;
   var id=Doc.Id;state=DriveState(Doc);
@@ -59,10 +59,11 @@ public partial class WorkbenchPage
   }catch(Exception ex){
    var now=DateTimeOffset.UtcNow;var message=ex is StudioApiException{Code:"drive_reauthorization_required" or "drive_not_connected"}?"el administrador debe renovar Drive del estudio":ex is StudioApiException{Status:401}?"sesión finalizada":ex is StudioApiException{Status:409,Code:"shared_document_changed"}?"hay cambios compartidos nuevos; se reintentará":ex is StudioApiException{Status:409}?"revisión remota por comprobar":ex is HttpRequestException or System.Net.WebSockets.WebSocketException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará";
    // Same hold policy as the closed queue: people resolve conflicts and permissions, a new sign-in ends session holds.
-   var hold=ex switch{StudioApiException{Status:409,Code:"shared_document_changed"}=>DriveHold.None,StudioApiException{Status:409}=>DriveHold.Person,StudioApiException api=>(DriveHolds.FromApi(api) as DriveHoldException)?.Hold??DriveHold.None,
+   var hold=ex switch{StudioApiException api=>DriveHoldPolicy.ForApiError(api.Status,api.Code),
     IOException io when io.Message.StartsWith("conflicto",StringComparison.Ordinal)||io.Message.StartsWith("revisa los permisos",StringComparison.Ordinal)=>DriveHold.Person,
     IOException io when io.Message.StartsWith("inicia sesión",StringComparison.Ordinal)=>DriveHold.Session,_=>DriveHold.None};
-   state.Held(hold,message,now);return false;}
+   var code=ex is IOException io2&&io2.Message.StartsWith("conflicto",StringComparison.Ordinal)?"conflict":ex is StudioApiException{Code:"document_conflict"}?"drive_conflict":null;
+   state.Held(hold,message,now,code);return false;}
   finally{state.End();publishing.Release();if(workspace.Document?.Id==id)RefreshSaveIndicator();}
  }
  async Task ReturnHome()

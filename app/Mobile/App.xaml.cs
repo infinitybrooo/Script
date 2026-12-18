@@ -5,5 +5,5 @@ public partial class App : Application {
 #if ANDROID
  DriveQueueWorker.RunSoon(Android.App.Application.Context);
 #endif
- await page.AutoPublish(true);};window.Resumed+=async(_,_)=>await page.ResumeSync();window.Destroying+=(_,_)=>page.Flush();return window;}
+ await page.AutoPublish(true);};window.Resumed+=async(_,_)=>await page.ResumeSync();window.Destroying+=(_,_)=>page.Retire();return window;}
 }

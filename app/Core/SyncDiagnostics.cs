@@ -28,10 +28,10 @@ public sealed record SyncDiagnostics(DeviceSync Device, StudioSync Studio, Drive
         var drive=File.Exists(path+".conflict")?DriveSync.Conflict:
             active?.Busy==true?DriveSync.Uploading:pending?DriveSync.Pending:
             pair?DriveSync.Pair:editable?DriveSync.Editable:DriveSync.Unknown;
-        var retry=active?.RetryAt??job?.RetryAt??default;
+        var retry=active?.RetryAt??job?.RetryAt??default;var hold=active is {Hold:not DriveHold.None} open?open.Hold:job?.Hold??DriveHold.None;
         return new(device,studio,drive,exists?File.GetLastWriteTimeUtc(path):null,published,editable,pair,
-            pending?job?.Attempts??0:0,drive==DriveSync.Pending&&retry>DateTimeOffset.UtcNow&&job?.Hold!=DriveHold.Person?retry:null,
-            pending?job?.Hold??DriveHold.None:DriveHold.None);
+            pending?job?.Attempts??0:0,drive==DriveSync.Pending&&retry>DateTimeOffset.UtcNow&&hold!=DriveHold.Person?retry:null,
+            pending?hold:DriveHold.None);
     }
 
     public bool NeedsReview=>Device!=DeviceSync.Saved || Studio is StudioSync.Conflict or StudioSync.Rejected or StudioSync.Waiting ||

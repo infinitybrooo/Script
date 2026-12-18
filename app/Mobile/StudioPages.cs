@@ -14,7 +14,7 @@ public partial class WorkbenchPage
 
  CancellationTokenSource? login;
 
- readonly SemaphoreSlim publishing=new(1);
+ static readonly SemaphoreSlim publishing=new(1);
 
  readonly SemaphoreSlim resumingSync=new(1);
  public async Task ResumeSync(){if(!await resumingSync.WaitAsync(0))return;try{if(api.HasSession){await RefreshStudioAccess();await SyncCharacterImages();if(await RefreshDocumentCast()&&route=="editor"&&!IsFocusedEditor())RenderEditor();}if(workspace.Document?.Identity?.ProjectId!=null&&api.HasSession&&workspace.Remote(Doc.Id)!=null){if(live?.Ready!=true)await ConnectLive();for(var i=0;i<50&&live?.Ready!=true;i++)await Task.Delay(100);await AutoPublish(true);}}catch(StudioApiException ex)when(ex.Status==401){SessionEnded();}catch{saveLabel.Text="Sin conexión · copia local conservada";}finally{resumingSync.Release();}}
