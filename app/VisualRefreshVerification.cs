@@ -147,6 +147,12 @@ public partial class MainWindow
             ShowToolbox();await Frame();Check(ToolContent.Children.Count>0,"Existing editor toolbox still opens");Capture((FrameworkElement)ToolsPopup.Child,"07-herramientas");ToolsPopup.IsOpen=false;
             var account=new ExteriorAccountWindow(new StudioAccount(Path.Combine(folder,"empty-account")),()=>{}){Owner=this};
             account.Show();await Frame();Capture(account,"08-cuenta");Check(Children<Button>(account).Any(b=>AutomationProperties.GetName(b)=="Iniciar con Google"),"Account still exposes Google sign-in");account.Close();
+            await VerifyProductionVisuals(production,identity,Frame,Capture,Children<FrameworkElement>,Check,checks);
+            Check(File.Exists(Path.Combine(folder,"13-texto-normal.png")),"Season search normal capture exists");
+            // Keep the reference catalog isolated from both the stress test and the user's library.
+            var officialCatalog=new StudioCatalog(Path.Combine(folder,"fixture-reference"));
+            Directory.CreateDirectory(officialCatalog.Root);
+            File.Copy(Path.Combine(Catalog.Root,"studio-catalog.json"),Path.Combine(officialCatalog.Root,"studio-catalog.json"));
             // A large catalog must keep native row recycling and search.
             production.Documents=Enumerable.Range(1,1000).Select(n=>new CatalogDocument{DocumentId=Guid.NewGuid(),ProjectId=production.ProjectId,Title=$"Guion de ensayo {n:0000} · prueba de catálogo extenso",Category=ScriptCategory.Episode,Season=1,Episode=n.ToString(),Location=Path.Combine(Catalog.Root,$"stress-{n}.cgs.json")}).ToList();
             File.WriteAllText(Path.Combine(Catalog.Root,"studio-catalog.json"),JsonSerializer.Serialize(new[]{production},ProjectCodec.Options));
@@ -154,8 +160,7 @@ public partial class MainWindow
             list=Children<ListBox>(HomeSurface).Single();Check(list.Items.Count==1000&&Children<ListBoxItem>(list).Count()<100,"Large library recycles row containers");
             search=Children<TextBox>(HomeSurface).Single(t=>AutomationProperties.GetName(t)=="Buscar título o capítulo");search.Text="0999";await Frame();Check(Children<ListBox>(HomeSurface).Single().Items.Count==1,"Search finds a specific episode among 1000 rows");
             // Representative appearance capture: metadata/cover only, no official scripts are opened or saved.
-            var officialCatalog=new StudioCatalog(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Library"));
-            var official=officialCatalog.Read().FirstOrDefault(p=>p.SystemKey=="cheatguys"||p.Name=="CheatGuys!");
+            var official=officialCatalog.Read().Single(p=>p.ProjectId==production.ProjectId);
             if(official!=null){
                 production.Name=official.Name;production.CoverImageBase64=official.CoverImageBase64;
                 production.Documents=official.Documents.Select(d=>new CatalogDocument{DocumentId=Guid.NewGuid(),ProjectId=production.ProjectId,Title=d.Title,Category=d.Category,Season=d.Season,Episode=d.Episode,Location=Path.Combine(Catalog.Root,"appearance-"+Guid.NewGuid().ToString("N")+".cgs.json")}).ToList();
