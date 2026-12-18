@@ -541,3 +541,18 @@ Comprobado sobre la rama unida: 174 pruebas unitarias y 101 comprobaciones de in
 Recorrido en emulador (Android 16, 720 × 1280, APK `.qa`, workerd local y Drive simulado): búsqueda, asignación, restauración de una escena retirada, guardado pendiente con cambio de cuenta y conflicto por bloques. Sin cierres. Capturas locales en `outputs/fase-b-emulador/`.
 
 Pendiente: probar en el emulador la resolución por versión completa, la búsqueda con resultados en varios episodios y los capítulos con etapa; medir la búsqueda con una temporada real. La biblioteca de Android actualiza el contador solo al reabrir la página, y en Windows «Publicar la versión de este equipo» aún no envía la versión de etapa. Los pendientes sin autor registrado los adopta la siguiente cuenta que entra.
+
+## 35. Entrega 1.11.0 preparada · 18/12/2026
+
+Preparados y sin publicar, con las fases A y B: Worker MCP 1.17.0, Windows 1.11.0 y Android 0.9.0 (38), en `artifacts/release-1.11.0/`. Producción sigue en MCP 1.16.0, Windows 1.10.0 y Android 0.8.0 (37). La rama `feature/b-revision` no se ha unido a `main` ni se ha subido.
+
+`publicar.ps1` aplica la migración D1 `0020_review_assignments.sql`, despliega el Worker, comprueba su catálogo, sube los paquetes a R2, publica el canal y verifica ambas descargas. Se detiene si el servidor no coincide con el commit preparado `2775661` o si hay otra migración pendiente. Requiere sesión de administrador en el editor.
+
+- Windows: 75199626 bytes, SHA-256 `676be0fd00a6d91e184dc06b67c5ba055825bd47935ffac77f243edeee2f62ad`.
+- Android: 66794350 bytes, SHA-256 `e0a8b142a1f4ddaa334ef537dfd1a96a24b799325a64eb908c78af91dc8424ba`, certificado original.
+
+Volver al Worker 1.16: las cuentas responsables se guardan en `scene_note_owners`, aparte de `scene_notes`, para que la versión anterior pueda seguir escribiendo observaciones. La migración no se deshace ni hace falta.
+
+Comprobado: 175 pruebas unitarias y 101 de integración del servidor; seis verificadores sobre el editor empaquetado; en emulador con Android 16, actualización de 0.8.0 a 0.9.0 con un borrador local conservado. El catálogo MCP agrega `restore_script_revision` y `review_assignments`, sin retirar herramientas.
+
+Pendiente: instalar 1.11.0 sobre una 1.10.0 real en Windows y, tras publicar, refrescar el conector en ChatGPT y Claude. Si se vuelve a las aplicaciones 1.10, los guardados retenidos por persona no se reintentan solos hasta pulsar Reintentar.
