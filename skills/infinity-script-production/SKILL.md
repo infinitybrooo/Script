@@ -27,6 +27,8 @@ Comprueba en el catálogo de herramientas si está disponible `script_review_boa
 - Para comparar llama a `compare_script_revisions` con los ID de hito `from` y `to`. Informa de las escenas afectadas y conserva los identificadores en la lista exportada.
 - Para observar usa `add_scene_note` con `sceneId`, `text`, opcionalmente `blockId` y el nombre visible `assignee`. Comprueba las referencias con `read_script`. Si `currentSceneId` es nulo, conserva la referencia histórica y no asignes el comentario a otro bloque por similitud.
 - Para resolver, reabrir o reasignar usa `update_scene_note` con `noteId`, `expectedVersion`, `status` (`resolved` u `open`) y `assignee`. Conserva el nombre leído salvo petición de cambio. Una cadena vacía quita la asignación.
+- Para asignar a una cuenta del estudio envía `assigneeSub` (MCP 1.17.0). Omitirlo conserva al responsable y `null` lo quita. `review_assignments` lista las observaciones abiertas asignadas a tu cuenta.
+- Para buscar en una temporada usa `search_season` y, para seguir a un personaje, `character_continuity`. Sigue `next` hasta que sea nulo, aunque una página llegue vacía, e informa siempre de los episodios de `skipped`: no se pudieron leer.
 - Cada escritura requiere un UUID `requestId`, el `fingerprint` de la bandeja como `expectedFingerprint` y, si existe, `workflowVersion` como `expectedWorkflowVersion`. Ante un timeout repite exactamente la solicitud. Ante un conflicto, vuelve a leer y compara. Resolver una observación no modifica el texto literario.
 
 ## Edición estructural

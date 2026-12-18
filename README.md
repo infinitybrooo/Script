@@ -4,7 +4,7 @@ Editor de guiones de **Infinity Brothers Studios** para Windows y Android. Organ
 
 ## Descargar
 
-El código de `main` corresponde a **Windows 1.10.0** y **Android 0.8.0 (37)**. Los instaladores guardados en el repositorio sirven para la primera instalación; después, el actualizador de la aplicación entrega la versión vigente del canal estable.
+El código de `main` corresponde a **Windows 1.11.0** y **Android 0.9.0 (38)**. Los instaladores guardados en el repositorio sirven para la primera instalación; después, el actualizador de la aplicación entrega la versión vigente del canal estable.
 
 | Plataforma | Instalador del repositorio | Descarga |
 | --- | --- | --- |
