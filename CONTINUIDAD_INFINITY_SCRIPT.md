@@ -593,3 +593,27 @@ Comprobado: Core 231, cliente 214, servidor 191, integración 102 y `npm run tes
 Sin comprobar: aplicaciones nuevas conectadas de extremo a extremo a un servidor 1.17 (sus respuestas y su interpretación se probaron por separado); pantallas con temporadas largas reales; teléfono físico; interacción manual de las pantallas nuevas de Windows.
 
 Siguiente paso, solo con orden expresa: numerar y preparar la entrega. No hay migraciones de D1. El Worker 1.18 debe publicarse antes que las aplicaciones.
+
+## 39. Entrega 1.12.0 preparada · 18/12/2026
+
+Paquetes de la fase C preparados en `artifacts/release-1.12.0/`. La entrega **NO está publicada** y la rama `feature/c-produccion` **NO se ha unido a `main`**. Producción sigue en Windows 1.11.0, Android 0.9.0 (38) y Worker MCP 1.17.0 según §36.
+
+Windows y Android incorporan estadísticas por personaje y temporada, comparación de impacto entre hitos y exportación CSV. El catálogo local MCP 1.18.0 contiene 58 herramientas y coincide con el de integración.
+
+- Windows 1.12.0 x64, 75216174 bytes, SHA-256 `b19172f234c1b75023f4859f1467df2374a1f295e17f7a7c8943f68edaa2f3f1`.
+- Android 0.10.0 (39), 66843502 bytes, SHA-256 `8712273e92069def10cad547f38e5f3bd89a3a53657ef79948e3488bc6cca8ec`. El coordinador firmó el APK y confirmó el certificado original, SHA-256 `5d9424b2da05cf51f12c4ad050b74524e72d0236fc5697fa7e86b0a572c4c218`.
+
+Comprobado por Codex en el entorno aislado. Core 231 y cliente 214 correctas, sin fallos. TypeScript sin errores. Servidor 190 correctas y 1 fallida por la restricción de red en la prueba 123. Fuera del entorno aislado, el coordinador confirmó servidor 191 de 191, integración 102 correctas y 0 fallidas, y vuelta C → Worker 1.17 → C correcta.
+
+`publicar.ps1` comprueba la sesión de administrador, las versiones estables de partida y los paquetes. Aborta si hay migraciones pendientes. Despliega primero el Worker y espera hasta cinco minutos por el catálogo antes de subir los paquetes a R2, publicar ambos canales y comprobar las descargas. Si la propagación tarda más, `publicar-reanudar.ps1` repite las comprobaciones y continúa desde R2 sin desplegar de nuevo. Solo se ha analizado la sintaxis de ambos scripts.
+
+Comprobado después por el coordinador sobre los paquetes de esta entrega:
+
+- Manifiesto de Windows firmado con la clave original (`windows-manifest.signed.json`): el contenido firmado es 1.12.0, código 1012000, con el SHA-256 y el tamaño de arriba.
+- APK: paquete `studio.infinitybrothers.script`, versionCode 39, versionName 0.10.0, alineado a 16 KB y con el certificado original.
+- Seis verificadores WPF sobre el editor 1.12.0 empaquetado, con `DOTNET_ROOT` definido: `api-sync` 13, `sync-review` 8, `session-recovery` 22, `document-tabs` 23, `workflow` 12 y `ui-refresh` 25 comprobaciones, todas correctas. `api-sync` escribe `sync-checks.txt` en lugar de `checks.txt`.
+- Emulador Android 16 (`InfinityScriptAPI36`): actualización de 0.9.0 (38) a 0.10.0 (39) con `install -r` y la firma original. Se conservaron `firstInstallTime` y un fichero marcado en los datos privados; la app arrancó hasta su pantalla de carga sin fallos en el buffer de errores. No se inició sesión con ninguna cuenta, así que las pantallas nuevas no se recorrieron en este ensayo.
+
+Sin comprobar: el paso 0 de `publicar.ps1` (compila un proyecto auxiliar que lee la sesión de administrador por reflexión; falla antes de cualquier cambio si algo no cuadra), instalar 1.12.0 sobre una 1.11.0 real en Windows, las aplicaciones nuevas contra un servidor 1.17 real, una temporada larga real y un teléfono físico. `publicar-reanudar.ps1` solo sirve si aún no se ha publicado ningún canal: su paso 0 exige que producción siga en 1.11.0 / 0.9.0 (38).
+
+`publicar.ps1` y los paquetes están en `artifacts/`, que Git ignora: no tienen copia en el repositorio. La publicación, el marcador `__COMMIT_PREPARADO__` (se sustituye tras el commit de esta entrega) y los recibos de descarga quedan pendientes de la orden expresa de Ramón.
