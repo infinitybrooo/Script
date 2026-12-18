@@ -40,6 +40,38 @@ static class SceneReviewTests
         });
         var board=await service.Read();
         check(board.Summary=="2 revisiones · 1 pendiente"&&board.Revisions[1].Id==first.Id,"Board loads all pages and counts open notes");
+        var change=JsonSerializer.Serialize(new{blockId="block",facts=new[]{"modified"},characters=new[]{"A","B"},
+            before=new{scene="old",number="3A",sceneIndex=2,block=new{Kind="Dialogue",Mode="VoiceOver",CharacterId="A",Text="=\"uno\"\ndos"}},
+            after=new{scene="new",number="12",sceneIndex=11,block=new{Kind="Dialogue",Mode="Phone",CharacterId="B",Text="+tres"}},source="milestones",suggestion="Grabar"});
+        int part=0;
+        var impact=await new SceneReviews(body=>{
+            bool end=part++==1;
+            return Task.FromResult(JsonSerializer.SerializeToElement(new{from=first.Id,to=second.Id,sources=new[]{first,second}.Select(r=>new{id=r.Id,fingerprint=r.Fingerprint}),
+                changes=new[]{new{fragment=end?change[15..]:change[..15],last=end}},characters=new[]{"A","B"},next=end?null:"more"}));
+        }).Impact(first,second);
+        string ActorName(string key)=>key=="A"?"Alicia":"Betina";
+        string Csv(string actor)=>System.Text.Encoding.UTF8.GetString(ProductionCsv.Impact(impact,ActorName,actor));
+        check(part==2&&Csv("A")==Csv("B")&&Csv("A").Contains("'=\"\"uno\"\"\ndos")&&Csv("A").Contains("'+tres")&&
+            Csv("A").Contains("Grabar")&&!Csv("C").Contains("Grabar"),"Impact CSV protects both sides and filters either actor");
+        var csv=Csv("A");
+        check(csv.Contains("\"3A\",\"Alicia\"")&&csv.Contains("\"12\",\"Betina\"")&&csv.Contains("Voz superpuesta")&&
+            csv.Contains("Teléfono")&&csv.Contains("Comparación de revisiones")&&!csv.Contains("milestones")&&
+            !csv.Contains("Evidencia")&&!csv.Contains("\"old\"")&&!csv.Contains("\"new\"")&&
+            csv.EndsWith("\"block\",\"A\",\"B\"\r\n"),"Readable impact CSV keeps technical references last");
+        var sample=impact.Changes.Single();
+        var many=Enumerable.Range(0,101).Reverse().Select(i=>sample with{
+            BlockId=$"fila-{i}",After=sample.After! with{Index=i}
+        }).ToList();
+        many.Add(sample with{BlockId="baja",After=null,Characters=["A"],Facts=["removed"]});
+        var complete=new ImpactReport(first,second,many);
+        var preview=complete.Preview(ActorName,"B");
+        check(preview.Items.Count==100&&preview.Items[0].Contains("Bloque 1 · Betina")&&
+            preview.Items[^1].Contains("Bloque 100 · Betina")&&preview.Items[0].Contains("Teléfono")&&
+            preview.Summary.Contains("Se muestran 100 de 101 cambios. Exporta el CSV para verlos todos")&&
+            complete.Preview(ActorName,"A").Items[0].StartsWith("Baja")&&complete.Preview(ActorName,"C").Items.Count==0,
+            "Impact preview filters before limiting, orders removals and sorts blocks");
+        check(System.Text.Encoding.UTF8.GetString(ProductionCsv.Impact(complete,ActorName,"B")).Contains("\"fila-100\""),
+            "Filtered impact CSV includes changes beyond the preview");
         var report=await service.Compare(first,second);
         check(report.Changes.Count==2&&report.Describe(true).Contains(other.Id.ToString())&&!report.Describe().Contains(other.Id.ToString()),"Export keeps scene IDs across pages without cluttering the reader");
         try{await service.Name(board,"Corte");}catch(IOException){}

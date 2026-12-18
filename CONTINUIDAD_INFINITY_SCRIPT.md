@@ -566,3 +566,18 @@ Por orden de Ramón se publicó la entrega preparada en §35. Migración `0020` 
 Pendiente: actualizar un Windows 1.10.0 y un Android 0.8.0 reales desde la propia aplicación y refrescar el conector en ChatGPT y Claude. La rama sigue sin unirse a `main` ni subirse.
 
 Fase C: plan en `design/plans/2026-12-18-fase-c-produccion.md`. Ramón aplazó la hoja de doblaje y el modo grabación (C3).
+
+## 37. Fase C en pausa · 18/12/2026
+
+Rama local `feature/c-produccion`, sin unir, subir ni publicar. Producción sigue en la entrega 1.11.0 (§36). Implementadas por Codex y revisadas las tareas 1–10 del plan `design/plans/2026-12-18-fase-c-produccion.md`: estadísticas iguales en Windows, Android y servidor, CSV en Android, estadísticas de temporada, impacto entre hitos con CSV y MCP 1.18.0 con 58 herramientas. Sin migraciones ni tablas nuevas. C3 (cabina) aplazada.
+
+Comprobado: Core 226, cliente 214, servidor 190 e integración 102, sin fallos. WPF compila; Android Release compiló en el entorno de Codex. Un capítulo con 1.000 diálogos modificados ocupa 2 páginas en las aplicaciones.
+
+Para retomar:
+
+1. Leer el diff de las correcciones de pantalla del último bloque (`SceneReviewWindow.cs`, `SceneReviewPage.cs`, `SeasonSearchWindow.cs`, `SeasonSearchPage.cs`); solo se han pasado sus pruebas.
+2. Recorrer en emulador la ficha de personaje, el CSV, las estadísticas de temporada y el impacto, y los verificadores WPF en Release.
+3. Tarea 15: ida y vuelta C → Worker 1.17 → C sobre el mismo almacenamiento, y aplicaciones nuevas contra un servidor 1.17 real.
+4. `production_change_report` sin filtro ocupa 84 páginas en ese capítulo y supera las 30 llamadas por minuto; con `characterId`, 17. Decidir si basta o conviene un resumen previo.
+5. Los nombres con acento inicial quedan después de la Z en los empates de las estadísticas.
+6. Numeración y preparación de la siguiente entrega.

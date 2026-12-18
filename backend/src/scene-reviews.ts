@@ -6,8 +6,9 @@ import type {WorkflowStore} from './workflow-store';
 import type {Elements} from './script-model';
 
 type Actor={sessionHash:string;sub:string;name:string;project:string;document:string};
-type Scene={Id:string;Blocks:string[]};
-type Location={scene:string;index:number;block:Record<string,unknown>};
+import {index,type Scene} from './scene-index';
+import {impactRows,projectImpact} from './production-impact';
+export {index};
 // A milestone never renumbers a chapter: the studio locks season and episode outside the restore.
 function keepIdentity(cut:Elements,current:Elements){
  const before=JSON.parse(cut.metadata!.value),now=JSON.parse(current.metadata!.value);
@@ -60,17 +61,6 @@ export function restoredElements(current:Elements,milestone:Elements,sceneIds:re
   result[key]=old?.value===entry.value?old:{value:entry.value,revision:(old?.revision??0)+1};
  }
  return result;
-}
-
-export function index(values:Elements){
- const layout=JSON.parse(values.layout!.value) as Scene[],meta=JSON.parse(values.metadata!.value);
- const scenes=new Map<string,{heading:string;number:string;index:number}>(),blocks=new Map<string,Location>();
- layout.forEach(({Id,Blocks},index)=>{
-  const scene=JSON.parse(values['scene:'+Id]!.value);
-  scenes.set(Id,{heading:scene.Heading,number:String(scene.DisplayNumber??(index+1+(meta.SceneNumberOffset??0))),index});
-  Blocks.forEach((key,i)=>blocks.set(key,{scene:Id,index:i,block:JSON.parse(values['block:'+key]!.value)}));
- });
- return {scenes,blocks};
 }
 
 export function compareScenes(before:Elements,after:Elements){
@@ -148,12 +138,79 @@ function load(sql:SqlStorage,key:string){
  if(!source)throw rpcError(404,'milestone_missing');
  return JSON.parse(source+decoder.decode()) as Elements;
 }
+export type ImpactBudget=500000|9900;
+type ImpactPage={
+ from:string;to:string;sources:{id:string;fingerprint:string}[];
+ changes:(ReturnType<typeof projectImpact>|{fragment:string;last:boolean})[];characters:string[];next:string|null;
+};
+export async function impactPage(sql:SqlStorage,from:string,to:string,cursor?:string,budget:ImpactBudget=500000,characterId?:string):Promise<ImpactPage>{
+ const before=load(sql,from),after=load(sql,to);
+ const sources=[{id:from,fingerprint:await fingerprintElements(before)},{id:to,fingerprint:await fingerprintElements(after)}];
+ const binding=await hash(JSON.stringify([sources,budget,characterId]));
+ const parts=typeof cursor==='string'?cursor.split(':'):[];
+ let row=cursor===undefined?0:Number(parts[1]),start=cursor===undefined?0:Number(parts[2]);
+ const invalid=()=>rpcError(400,'invalid_cursor');
+ if(cursor!==undefined&&(cursor!==binding+':'+row+':'+start||!Number.isSafeInteger(row)||row<0||!Number.isSafeInteger(start)||start<0))throw invalid();
+ const rows=impactRows(before,after,characterId);
+ for(let i=0;i<row;i++)if(rows.next().done)throw invalid();
+ let item=rows.next();
+ if(item.done&&cursor!==undefined)throw invalid();
+ const compact=budget===9900,encoder=new TextEncoder();
+ const page:ImpactPage={from,to,sources,changes:[],characters:[],next:null};
+ // La envoltura incluye los corchetes de ambas listas. Contar las comillas
+ // exteriores del segundo JSON una sola vez y reservar espacio para next.
+ function bytes(value:unknown){
+  const json=JSON.stringify(value);
+  return compact?encoder.encode(JSON.stringify(json)).length-2:encoder.encode(json).length;
+ }
+ let used=bytes(page)+(compact?2:0)-bytes(null)+bytes(binding+':9999999999:9999999999');
+ const seen=new Set<string>();
+ while(!item.done){
+  const change=projectImpact(item.value,compact);
+  const added=change.characters.filter(id=>!seen.has(id));
+  let size=used+(page.changes.length?1:0);
+  for(const [i,id] of added.entries())size+=bytes(id)+(seen.size+i?1:0);
+  const whole=start?Infinity:size+bytes(change);
+  if(whole>budget&&page.changes.length){
+   page.next=binding+':'+row+':0';
+   break;
+  }
+  for(const id of added){seen.add(id);page.characters.push(id);}
+  if(whole<=budget){
+   page.changes.push(change);
+   used=whole;
+   row++;
+   item=rows.next();
+   continue;
+  }
+  const raw=JSON.stringify(change);
+  if(start>=raw.length||/[\uDC00-\uDFFF]/.test(raw[start]!))throw invalid();
+  let end=Math.min(raw.length,start+budget-size);
+  for(;;){
+   if(end<raw.length&&/[\uDC00-\uDFFF]/.test(raw[end]!))end--;
+   if(end<=start)throw invalid();
+   const fragment={fragment:raw.slice(start,end),last:end===raw.length};
+   const length=bytes(fragment);
+   if(size+length<=budget){
+    page.changes.push(fragment);
+    if(!fragment.last)page.next=binding+':'+row+':'+end;
+    else if(!rows.next().done)page.next=binding+':'+(row+1)+':0';
+    break;
+   }
+   end=start+Math.floor((end-start)*(budget-size)/length);
+  }
+  break;
+ }
+ return page;
+}
 export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,actor:Actor,role:Role|null,
- args:Record<string,unknown>,read:()=>Elements,db:D1Database){
+ args:Record<string,unknown>,read:()=>Elements,db:D1Database,budget:ImpactBudget=500000){
  if(!role)throw rpcError(403,'project_not_authorized');
  const sql=ctx.storage.sql;setup(sql);
  const action=args.action,offset=args.offset??0;
  if(typeof offset!=='number'||!Number.isSafeInteger(offset)||offset<0)throw rpcError(400,'invalid_offset');
+ if(action==='impact')return impactPage(sql,id(args.from),id(args.to),args.cursor==null?undefined:args.cursor as string,
+  budget,budget===9900?args.characterId as string|undefined:undefined);
  if(action==='compare'){
   const rows=compareScenes(load(sql,id(args.from)),load(sql,id(args.to)));
   return {changes:rows.slice(offset,offset+40),total:rows.length,next:offset+40<rows.length?offset+40:null};

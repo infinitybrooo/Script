@@ -1,4 +1,4 @@
-import {reviewBoard} from './scene-reviews';
+import {reviewBoard,type ImpactBudget} from './scene-reviews';
 import {projectSpeakerProfiles} from './project-characters';
 import {scriptForRendering} from './script-characters';
 import {EpisodeRoom} from './episode-room';
@@ -45,7 +45,7 @@ export class ScriptRoom extends DurableObject<Env> {
   return this.ctx.storage.sql.exec<{noteId:string;anchor:string;text:string;status:string;updatedAt:number}>(
    "SELECT id noteId,anchor,text,status,(SELECT at FROM review_events WHERE target=owned_notes.id ORDER BY rowid DESC LIMIT 1) updatedAt FROM owned_notes WHERE assignee_sub=? AND status='open'",m.sub).toArray();
  }
- async sceneReviews(m:Member,args:Record<string,unknown>):Promise<unknown>{
+ async sceneReviews(m:Member,args:Record<string,unknown>,budget:ImpactBudget=500000):Promise<unknown>{
   const role=await this.role(m);
   if(!role)throw rpcError(403,'project_not_authorized');
   await this.numbering.requireReadable(m);
@@ -53,7 +53,7 @@ export class ScriptRoom extends DurableObject<Env> {
    const values:Elements={};
    for(const row of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[row.key]={value:row.value,revision:row.revision};
    return values;
-  },this.env.DB);
+  },this.env.DB,budget);
   if('status' in result&&result.status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});
   return result;
  }

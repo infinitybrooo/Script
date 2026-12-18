@@ -16,7 +16,7 @@ public sealed record SkippedDocument(Guid DocumentId,string Reason)
         "document_download_failed"=>"No se pudo descargar el guion de Drive; vuelve a intentarlo.",
         "document_invalid"=>"La copia de Drive está dañada o no corresponde a este guion.",
         "document_busy"=>"El episodio tiene una renumeración en curso; vuelve a intentarlo.",
-        _=>"No se pudo leer este guion ("+Reason+")."};
+        _=>"No se pudo leer este guion."};
 }
 public sealed record SeasonPage(List<SeasonHit> Hits,List<SkippedDocument> Skipped,SeasonCursor? Next);
 

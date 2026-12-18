@@ -25,6 +25,14 @@ static class SeasonUsageTests
         check(SeasonUsage.Aggregate([first with {Episodes=[one,other]},last]).Pairs.Single().Value==4,"Escenas por documento");
         var local=a with {LocalOnly=true};
         check(SeasonUsage.Aggregate([new(2,[Episode(0,local),Episode(1,local)],[],null)]).Characters.Count==2,"Incidentales locales");
+        var unnamed=new UsageRow("","Sin asignar",1,2,1,1,1,1);
+        var mixed=SeasonUsage.Aggregate([new(3,[Episode(0,b with{Name="Bea",Spoken=6},a,unnamed,
+            a with{Id="C",Name="Ciro",Spoken=4}),Episode(1,a),Episode(2,unnamed with{Id=" "})],[],null)],1);
+        var sections=UsagePages.Sections(mixed,_=>null);
+        check(mixed.Characters.Select(c=>c.Stats.Name).SequenceEqual(["Ana","Bea","Ciro"]),"Reparto ordenado por voz y nombre");
+        check(sections.Any(s=>s.Contains("Ausencia · episodio 3")&&!s.Contains("3 a 3")),"Una ausencia de un episodio usa singular");
+        check(sections.Any(s=>s.Contains("8 diálogos sin personaje asignado")),"Aviso de diálogos sin personaje de todas las modalidades");
+        check(sections.Count(s=>s.Contains("réplicas habladas"))==3,"Un elemento por personaje");
         foreach(var conflict in new[]{last with {TotalDocuments=6},last with {Episodes=[four with {Fingerprint="otro"},five]},
             last with {Episodes=[four with {DocumentOffset=4},five]}})
         {

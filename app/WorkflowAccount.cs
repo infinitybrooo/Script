@@ -6,8 +6,20 @@ internal sealed partial class StudioAccount
 {
  internal Task<List<StudioMember>> Members(Guid project,CancellationToken ct=default)=>Request<List<StudioMember>>(HttpMethod.Get,$"v1/projects/{project}/members",null,ct);
  internal Task<AssignmentPage> Assignments(Guid project,CancellationToken ct=default)=>Request<AssignmentPage>(HttpMethod.Get,$"v1/projects/{project}/assignments?mine=1",null,ct);
+ internal async Task<UsagePage> Usage(Guid project,int season,SeasonCursor? cursor,CancellationToken ct)
+ {
+  try{return await Request<UsagePage>(HttpMethod.Post,$"v1/projects/{project}/season/usage",new{season,cursor},ct);}
+  catch(WorkflowApiException ex) when(ex.Status==404&&ex.Code=="not_found"){throw new System.IO.IOException("Estadísticas de temporada no disponibles.");}
+  catch(WorkflowApiException ex) when(ex.Status==403){throw new System.IO.IOException("Acceso denegado a esta producción.");}
+ }
  internal Task<SeasonPage> SeasonSearch(Guid project,SeasonQuery query,SeasonCursor? cursor,CancellationToken ct=default)=>Request<SeasonPage>(HttpMethod.Post,$"v1/projects/{project}/season/search",query.Body(cursor),ct);
- public SceneReviews Reviews(Guid project,Guid document)=>new(body=>Request<JsonElement>(HttpMethod.Post,$"v1/projects/{project}/documents/{document}/workflow/reviews",body,CancellationToken.None));
+ public SceneReviews Reviews(Guid project,Guid document)=>new(async body=>{
+  try{return await Request<JsonElement>(HttpMethod.Post,$"v1/projects/{project}/documents/{document}/workflow/reviews",body,CancellationToken.None);}
+  catch(WorkflowApiException ex) when(ex.Status==400&&ex.Code=="invalid_review_action"&&
+   JsonSerializer.SerializeToElement(body).GetProperty("action").GetString()=="impact"){
+   throw new System.IO.IOException("Impacto de producción no disponible en este servidor.");
+  }
+ });
  internal Task<WorkflowRollout> NewChapterPolicy(string project,CancellationToken ct)=>Request<WorkflowRollout>(HttpMethod.Get,$"v1/admin/projects/{project}/workflow-rollout",null,ct);
  internal Task<WorkflowRollout> SetNewChapterPolicy(string project,bool enabled,CancellationToken ct)=>Request<WorkflowRollout>(HttpMethod.Post,$"v1/admin/projects/{project}/workflow-rollout",new {newDocuments=enabled},ct);
  internal Task<DeliveryReviewSource> ReviewDelivery(string project,string document,CancellationToken ct)=>Request<DeliveryReviewSource>(HttpMethod.Get,$"v1/projects/{project}/documents/{document}/delivery/review",null,ct);

@@ -70,6 +70,40 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
             offset=page.Next.Value;
         }
     }
+    public async Task<ImpactReport> Impact(NamedRevision from,NamedRevision to)
+    {
+        if(from.Id==to.Id)throw new IOException("Elige dos revisiones distintas.");
+        var changes=new List<ImpactChange>();
+        var seen=new HashSet<string>();
+        var buffer=new System.Text.StringBuilder();
+        string? cursor=null;
+        do{
+            var page=await send(new{action="impact",from=from.Id,to=to.Id,cursor});
+            var sources=page.GetProperty("sources").EnumerateArray().ToArray();
+            if(page.GetProperty("from").GetGuid()!=from.Id||page.GetProperty("to").GetGuid()!=to.Id||
+                sources.Length!=2||!Matches(sources[0],from)||!Matches(sources[1],to))
+                throw new IOException("Las revisiones cambiaron. Vuelve a comparar.");
+            foreach(var row in page.GetProperty("changes").EnumerateArray()){
+                if(row.TryGetProperty("fragment",out var fragment)){
+                    buffer.Append(fragment.GetString());
+                    if(!row.GetProperty("last").GetBoolean())continue;
+                    changes.Add(JsonSerializer.Deserialize<ImpactChange>(buffer.ToString(),Json)!);
+                    buffer.Clear();
+                }else{
+                    if(buffer.Length>0)throw new InvalidDataException();
+                    changes.Add(row.Deserialize<ImpactChange>(Json)!);
+                }
+            }
+            cursor=page.GetProperty("next").GetString();
+            if(cursor!=null&&!seen.Add(cursor))throw new IOException("El informe no avanzó.");
+        }while(cursor!=null);
+        if(buffer.Length>0)throw new IOException("Informe incompleto.");
+        return new(from,to,changes);
+
+        static bool Matches(JsonElement source,NamedRevision revision)=>
+            source.GetProperty("id").GetGuid()==revision.Id&&source.GetProperty("fingerprint").GetString()==revision.Fingerprint;
+    }
+
     public async Task<SceneComparison> Compare(NamedRevision from,NamedRevision to)
     {
         if(from.Id==to.Id)throw new IOException("Elige dos revisiones distintas.");

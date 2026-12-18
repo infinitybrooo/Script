@@ -17,7 +17,7 @@ public partial class WorkbenchPage
         var page=OutsidePage("Buscar en la temporada");
         var body=new VerticalStackLayout{Spacing=12,Padding=18};page.Body=Scroll(body);
         Picker Choice(string title,IList<string> items,int index)=>new(){Title=title,ItemsSource=items.ToList(),SelectedIndex=index,TextColor=OutsideInk,BackgroundColor=OutsideSurface,FontSize=15};
-        var mode=Choice("Modo",["Buscar texto","Continuidad del personaje"],0);
+        var mode=Choice("Modo",["Buscar texto","Continuidad del personaje","Estadísticas de temporada"],0);
         var season=Choice("Temporada",seasons.Select(s=>"Temporada "+s).ToList(),seasons.Count-1);
         var people=new List<string>{"Todos los personajes"};people.AddRange(cast.Select(c=>c.FullName.Length>0?c.FullName:c.Name));
         var character=Choice("Personaje",people,0);
@@ -25,7 +25,13 @@ public partial class WorkbenchPage
         var through=new Entry{Placeholder="Hasta el episodio (número)",MaxLength=4,Keyboard=Keyboard.Numeric,TextColor=OutsideInk,PlaceholderColor=OutsideMuted,BackgroundColor=OutsideSurface};
         var status=OutsideText("",14,true);var results=new VerticalStackLayout{Spacing=12};
         body.Add(OutsideText(project.Name,22,false,true));body.Add(mode);body.Add(season);body.Add(character);body.Add(text);body.Add(through);
-        void Mode(){text.IsVisible=mode.SelectedIndex==0;through.IsVisible=mode.SelectedIndex==1;}
+        CancellationTokenSource? pending=null;
+        var gap=new Entry{Placeholder="Ausencia mínima en episodios",Text="2",Keyboard=Keyboard.Numeric,TextColor=OutsideInk};
+        var gapLabel=OutsideText("Ausencia mínima en episodios",13,true);
+        body.Add(gapLabel);body.Add(gap);
+        page.Disappearing+=(_,_)=>pending?.Cancel();
+        season.SelectedIndexChanged+=(_,_)=>{pending?.Cancel();results.Clear();status.Text="";};
+        void Mode(){pending?.Cancel();results.Clear();status.Text="";gapLabel.IsVisible=gap.IsVisible=mode.SelectedIndex==2;character.IsVisible=!gap.IsVisible;text.IsVisible=mode.SelectedIndex==0;through.IsVisible=mode.SelectedIndex==1;}
         mode.SelectedIndexChanged+=(_,_)=>Mode();Mode();
         SeasonQuery? query=null;
         async Task Page(SeasonCursor? cursor){
@@ -58,6 +64,24 @@ public partial class WorkbenchPage
         body.Add(OutsideButton("Buscar",async()=>{
             if(season.SelectedIndex<0)throw new IOException("Esta producción no tiene temporadas numeradas.");
             var number=seasons[season.SelectedIndex];var characterId=character.SelectedIndex>0?cast[character.SelectedIndex-1].Id:null;
+            if(mode.SelectedIndex==2){
+                if(!int.TryParse(gap.Text,out var minimum)||minimum<1){status.Text="Indica la ausencia mínima en episodios.";return;}
+                pending?.Cancel();
+                using var operation=pending=new CancellationTokenSource();
+                results.Clear();
+                status.Text="Leyendo episodios…";
+                try{
+                    var report=await UsagePages.ReadAll((cursor,ct)=>api.Usage(id,number,cursor,ct),operation.Token,minimum);
+                    if(!operation.IsCancellationRequested&&Current()){
+                        status.Text="";
+                        foreach(var section in UsagePages.Sections(report,key=>rows.FirstOrDefault(r=>r.Document_id==key.ToString())?.Title))
+                            results.Add(OutsideText(section,15));
+                    }
+                }catch(OperationCanceledException){if(!operation.IsCancellationRequested)status.Text="Consulta interrumpida.";}
+                catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException){if(!operation.IsCancellationRequested)status.Text=ex.Message;}
+                finally{if(pending==operation)pending=null;}
+                return;
+            }
             try{
                 if(mode.SelectedIndex==0)query=SeasonQuery.Search(text.Text??"",number,characterId);
                 else{

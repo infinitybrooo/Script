@@ -17,6 +17,8 @@ public sealed record UsageReport(IReadOnlyList<EpisodeUsage> Sources,IReadOnlyLi
     IReadOnlyList<CharacterUsage> Characters,IReadOnlyDictionary<(UsageId,UsageId),int> Pairs,int MinGap)
 {
     public string Notice=>"Cada fuente refleja el momento en que se leyó.";
+    public int UnassignedDialogs=>Sources.SelectMany(e=>e.Rows).Where(r=>string.IsNullOrWhiteSpace(r.Id))
+        .Sum(r=>r.Spoken+r.Thoughts+r.Songs+r.Written);
 }
 
 public static class SeasonUsage
@@ -105,6 +107,8 @@ public static class SeasonUsage
             }
             characters.Add(new(group.Key,stats,present.Count,group.Count(x=>x.Row.Spoken>0),gaps));
         }
-        return new(sources,skipped,characters,pairs,minGap);
+        var sorted=characters.OrderByDescending(c=>c.Stats.Spoken)
+            .ThenBy(c=>c.Stats.Name,StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("es"),true)).ToList();
+        return new(sources,skipped,sorted,pairs,minGap);
     }
 }

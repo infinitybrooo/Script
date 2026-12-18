@@ -58,6 +58,40 @@ public partial class WorkbenchPage
                 body.Add(OutsideText("Comparar revisiones",18,false,true));
                 body.Add(OutsideText("Desde",13,true));body.Add(from);
                 body.Add(OutsideText("Hasta",13,true));body.Add(to);
+                body.Add(OutsideButton("Impacto de producción",async()=>{
+                    Check();
+                    if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
+                    var impact=await service.Impact(a,b);
+                    Check();
+                    var actors=impact.Actors;
+                    var cast=DisplayCast;
+                    string Name(string key)=>cast.FirstOrDefault(c=>c.Id==key)?.Name??"Personaje "+(Array.IndexOf(actors,key)+1);
+                    var labels=new List<string>{"Todo el reparto"};
+                    labels.AddRange(actors.Select(Name));
+                    var output=OutsidePage("Impacto de producción");
+                    var panel=new VerticalStackLayout{Spacing=12,Padding=18};
+                    var filter=new Picker{Title="Filtrar por personaje",ItemsSource=labels,SelectedIndex=0,TextColor=OutsideInk};
+                    panel.Add(filter);
+                    panel.Add(OutsideButton("Exportar CSV",async()=>{
+                        Check();
+                        var file=System.IO.Path.Combine(FileSystem.CacheDirectory,"impacto-"+Guid.NewGuid().ToString("N")+".csv");
+                        await File.WriteAllBytesAsync(file,ProductionCsv.Impact(impact,Name,SelectedActor()));
+                        await Share.Default.RequestAsync(new ShareFileRequest{Title="Impacto de producción",File=new ShareFile(file)});
+                    }));
+                    string? SelectedActor()=>filter.SelectedIndex>0?actors[filter.SelectedIndex-1]:null;
+                    var rows=new VerticalStackLayout{Spacing=12};
+                    panel.Add(rows);
+                    void RefreshImpact(){
+                        var preview=impact.Preview(Name,SelectedActor());
+                        rows.Clear();
+                        rows.Add(OutsideText(preview.Summary,15));
+                        foreach(var item in preview.Items)rows.Add(OutsideText(item,15));
+                    }
+                    filter.SelectedIndexChanged+=(_,_)=>RefreshImpact();
+                    RefreshImpact();
+                    output.Body=Scroll(panel);
+                    await Navigation.PushAsync(output);
+                }));
                 body.Add(OutsideButton("Ver escenas afectadas",async()=>{
                     Check();
                     if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;

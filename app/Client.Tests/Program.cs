@@ -147,6 +147,7 @@ Check(sends==0&&persistedSize?.Status.Contains("5",StringComparison.Ordinal)==tr
 await WorkflowTests.Run(root,Check);
 await PendingDriveTests.Run(root,Check);
 SyncInventoryTests.Run(root,Check);
+await UsageTests.Run(Check);
 await SceneReviewTests.Run(Check);
 SeasonSearchTests.Run(Check);
 await DriveConflictTests.Run(Check,root);

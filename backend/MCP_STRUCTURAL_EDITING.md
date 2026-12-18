@@ -2,6 +2,14 @@
 
 El servidor presenta el catálogo nuevo en `initialize` y `tools/list`. La edición usa la sala colaborativa del documento y publica la pareja oficial `.cgs.json` y `.docx` con el mecanismo de Drive existente.
 
+## Lectura e informes en MCP 1.18.0
+
+El catálogo de 58 herramientas incorpora tres consultas de solo lectura con `scripts:read`.
+
+- `read_script_page(projectId, documentId, startScene?, sceneCount?, cursor?)` lee de una a cinco escenas. Conserva el rango y pasa `nextCursor` como `cursor` hasta recibir nulo. Concatena los fragmentos de cada registro hasta `last` y decodifica el JSON. Si cambia la revisión, reinicia la lectura.
+- `character_usage_report(projectId, season, cursor?)` devuelve cifras y fuentes por episodio. Sigue `next` como `cursor` hasta que sea nulo, incluso con páginas vacías. Suma por `characterId` exacto, separa los personajes locales por documento e informa de cada omisión de `skipped` y su motivo. Los totales con omisiones son parciales.
+- `production_change_report(projectId, documentId, from, to, characterId?, cursor?)` compara dos hitos. Usa `characterId` para limitar el informe a un personaje de cualquiera de las dos revisiones. El bloque posterior contiene los campos de interpretación y el anterior solo los que cambiaron. Una baja conserva todos los campos anteriores. Mantén el mismo filtro, conserva el orden de los hitos y sigue `next` como `cursor` hasta recibir nulo. Si una fila viene en fragmentos, concatena `fragment` hasta `last` y decodifica el JSON. Cita los ID y huellas de las fuentes. Distingue los cambios observados de las sugerencias. «Regrabación sin confirmar» no acredita una toma.
+
 ## Revisiones y observaciones del guion compartido
 
 El candidato MCP 1.16.0 agrega cinco operaciones. Comprueba la disponibilidad con `tools/list`. El servidor nativo expone las mismas acciones mediante POST en `/v1/projects/{projectId}/documents/{documentId}/workflow/reviews`. La sala almacena hitos, fragmentos de instantánea, observaciones y eventos de forma aislada por documento. Estas acciones no publican archivos ni modifican el historial literario.

@@ -83,6 +83,37 @@ public partial class MainWindow
                 }
                 var from=Choice("Desde",1);var to=Choice("Hasta",0);
                 var result=new StackPanel();
+                body.Children.Add(ActionButton("Impacto de producción",async()=>{
+                    Check();
+                    if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
+                    var impact=await service.Impact(a,b);
+                    Check();
+                    var actors=impact.Actors;
+                    var cast=_characters;
+                    string Name(string key)=>cast.FirstOrDefault(c=>c.Id==key)?.Name??"Personaje "+(Array.IndexOf(actors,key)+1);
+                    var labels=new List<string>{"Todo el reparto"};
+                    labels.AddRange(actors.Select(Name));
+                    result.Children.Clear();
+                    var filter=new ComboBox{ItemsSource=labels,SelectedIndex=0,MinHeight=36};
+                    result.Children.Add(filter);
+                    result.Children.Add(ActionButton("Exportar CSV",async()=>{
+                        Check();
+                        var dialog=new Microsoft.Win32.SaveFileDialog{FileName="Impacto de producción.csv",Filter="CSV|*.csv"};
+                        if(dialog.ShowDialog(window)==true)await File.WriteAllBytesAsync(dialog.FileName,
+                            ProductionCsv.Impact(impact,Name,SelectedActor()));
+                    }));
+                    string? SelectedActor()=>filter.SelectedIndex>0?actors[filter.SelectedIndex-1]:null;
+                    var rows=new StackPanel();
+                    result.Children.Add(rows);
+                    void RefreshImpact(){
+                        var preview=impact.Preview(Name,SelectedActor());
+                        rows.Children.Clear();
+                        ExteriorUi.Label(rows,preview.Summary,15);
+                        foreach(var item in preview.Items)ExteriorUi.Label(rows,item,14);
+                    }
+                    filter.SelectionChanged+=(_,_)=>RefreshImpact();
+                    RefreshImpact();
+                }));
                 body.Children.Add(ActionButton("Ver escenas afectadas",async()=>{
                     if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
                     var report=await service.Compare(a,b);Check();result.Children.Clear();
