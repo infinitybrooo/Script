@@ -45,7 +45,7 @@
 
 ---
 
-### Tarea 1: retenciones tipificadas en la cola (Core)
+### Task 1: retenciones tipificadas en la cola (Core)
 
 **Archivos:**
 - Crear: `app/Core/DriveHold.cs`
@@ -114,7 +114,7 @@ check(heldDiag.Hold==DriveHold.Person&&heldDiag.RetryAt==null,"Diagnostics show 
 
 - [ ] **Paso 5: commit** — `git commit -m "Retener en la cola de Drive los casos que requieren a una persona o una sesión"`
 
-### Tarea 2: errores de API → retenciones en la cola cerrada (Client)
+### Task 2: errores de API → retenciones en la cola cerrada (Client)
 
 **Archivos:**
 - Crear: `app/Client/DriveHolds.cs`
@@ -157,7 +157,7 @@ check(DriveHolds.FromApi(new StudioApiException(401,"x")) is DriveHoldException{
 - [ ] **Paso 4: comprobar que pasa** — mismo comando, todas las líneas `PASS`.
 - [ ] **Paso 5: commit** — `git commit -m "Traducir los errores del estudio a retenciones en la cola cerrada"`
 
-### Tarea 3: retenciones en el documento abierto (Windows y Android)
+### Task 3: retenciones en el documento abierto (Windows y Android)
 
 **Archivos:**
 - Modificar: `app/Core/DriveSaveState.cs`, `app/AutomaticDriveSave.cs`, `app/Mobile/DriveAutosave.cs`
@@ -213,7 +213,7 @@ session.Confirm("b",t0);check(session.Hold==DriveHold.None&&!session.Pending,"A 
   - `.\.tools\dotnet\dotnet.exe build app/Mobile -f net10.0-android -c Debug` → 0 errores.
 - [ ] **Paso 5: commit** — `git commit -m "Retener el guardado del documento abierto ante conflicto o sesion caducada"`
 
-### Tarea 4: cola de Drive en segundo plano en Android (WorkManager)
+### Task 4: cola de Drive en segundo plano en Android (WorkManager)
 
 **Archivos:**
 - Crear: `app/Mobile/ClosedDriveRunner.cs` (lógica independiente de la página), `app/Mobile/Platforms/Android/DriveQueueWorker.cs`
@@ -255,7 +255,7 @@ check(!worker&&publishes==1&&!File.Exists(job.Path+".pending"),"Background worke
   - Anotar el dispositivo, la versión de Android y las capturas.
 - [ ] **Paso 5: commit** — `git commit -m "Procesar la cola de Drive en segundo plano en Android con WorkManager"`
 
-### Tarea 5 (Codex): serializar una sola vez en `sendAll`
+### Task 5 (Codex): serializar una sola vez en `sendAll`
 
 **Archivos:**
 - Modificar: `backend/src/script-room.ts` (`sendAll`, línea 393)
@@ -269,7 +269,7 @@ check(!worker&&publishes==1&&!File.Exists(job.Path+".pending"),"Background worke
 - [ ] **Paso 4:** `npm run check`, `npm test` y `npm run test:integration` → 0 fallos.
 - [ ] **Paso 5: commit** — `git commit -m "Serializar una sola vez los mensajes de la sala colaborativa"`
 
-### Tarea 6 (Codex): limitador sin un DELETE global por petición
+### Task 6 (Codex): limitador sin un DELETE global por petición
 
 **Archivos:**
 - Modificar: `backend/src/auth-throttle.ts`
@@ -293,7 +293,7 @@ async function limitBucket(env:Env,key:string,code:string,random:()=>number=Math
 - [ ] **Paso 4:** `npm run check`, `npm test` y `npm run test:integration` → 0 fallos.
 - [ ] **Paso 5: commit** — `git commit -m "Reiniciar la ventana del limitador sin borrar toda la tabla en cada peticion"`
 
-### Tarea 7: verificación conjunta y revisión
+### Task 7: verificación conjunta y revisión
 
 - [ ] Fusionar `feature/a-worker-cpu` en `feature/a-cola-drive`, **solo con el permiso del autor**.
 - [ ] Backend: `npm run check`, `npm test` y `npm run test:integration` → 0 fallos.

@@ -39,5 +39,26 @@ static class PendingDriveTests
   var damaged=New("damaged");File.WriteAllText(PendingDriveQueue.StatePath(damaged.Path),"{");check(PendingDriveQueue.Read(damaged.Path)==null&&Directory.GetFiles(root,"*.queue.json.damaged-*").Length==1&&ProjectStore.Read(damaged.Path).Id==damaged.Doc.Id,"Damaged queue metadata is quarantined without altering the script");
   var missing=New("missing");File.Delete(missing.Path);called=false;await restarted.RunOne([missing.Path],_=>false,owner,(p,j)=>{called=true;return Task.FromResult(true);},now);
   check(!called&&File.Exists(PendingDriveQueue.StatePath(missing.Path)),"A missing local document retains its recovery record");
+
+  var held=New("held");File.WriteAllText(held.Path+".conflict","review");called=false;
+  await restarted.RunOne([held.Path],_=>false,owner,(p,j)=>{called=true;return Task.FromResult(true);},now);
+  await restarted.RunOne([held.Path],_=>false,owner,(p,j)=>{called=true;return Task.FromResult(true);},now.AddDays(3));
+  check(!called&&PendingDriveQueue.Read(held.Path) is {Hold:DriveHold.Person,Code:"conflict"} h&&h.RetryAt==DateTimeOffset.MaxValue,"A conflict is held for a person and never retried by time");
+  File.Delete(held.Path+".conflict");PendingDriveQueue.Retry(held.Path);
+  await restarted.RunOne([held.Path],_=>false,owner,(p,j)=>{Receipt(p);return Task.FromResult(true);},now);
+  check(!File.Exists(held.Path+".pending")&&PendingDriveQueue.Read(held.Path)==null,"Resolving the conflict and retrying releases the hold and publishes");
+
+  var session=New("session");await restarted.RunOne([session.Path],_=>false,owner,(p,j)=>throw new DriveHoldException(DriveHold.Session,"session","Inicia sesión de nuevo"),now);
+  check(PendingDriveQueue.Read(session.Path) is {Hold:DriveHold.Session} s&&s.RetryAt>=now.AddMinutes(10)&&s.LastAttempt!=null,"A session hold waits ten minutes instead of the short backoff");
+  PendingDriveQueue.ReleaseSessionHolds([session.Path],"other-account");check(PendingDriveQueue.Read(session.Path)!.Hold==DriveHold.Session,"Another account cannot release a held job");
+  PendingDriveQueue.ReleaseSessionHolds([session.Path],owner);check(PendingDriveQueue.Read(session.Path) is {Hold:DriveHold.None} r&&r.RetryAt==default,"Signing in again releases session holds immediately");
+
+  check(PendingDriveQueue.Backoff(1,1)==TimeSpan.FromSeconds(5)&&PendingDriveQueue.Backoff(10,1)==TimeSpan.FromSeconds(120)&&PendingDriveQueue.Backoff(3,0.8)==TimeSpan.FromSeconds(16)&&PendingDriveQueue.Backoff(3,1.2)==TimeSpan.FromSeconds(24),"Transient backoff is exponential, capped at 120 s and jittered within ±20%");
+
+  var legacy=New("legacy");File.WriteAllText(PendingDriveQueue.StatePath(legacy.Path),$$"""{"DocumentId":"{{legacy.Doc.Id}}","ProjectId":"{{project}}","Owner":"{{owner}}","Generation":"g","Attempts":2,"RetryAt":"0001-01-01T00:00:00+00:00","Status":"En cola para Drive"}""");
+  check(PendingDriveQueue.Read(legacy.Path) is {Hold:DriveHold.None,Code:null,Attempts:2},"Queue entries written by 1.10 load without the new fields");
+
+  var heldDiag=SyncDiagnostics.Inspect(session.Path,false,StudioSync.Unknown,null,null,null,0,PendingDriveQueue.Read(session.Path)! with{Hold=DriveHold.Person,RetryAt=DateTimeOffset.MaxValue});
+  check(heldDiag.Hold==DriveHold.Person&&heldDiag.RetryAt==null&&heldDiag.Details().Contains("requiere tu revisión"),"Diagnostics show a person hold without a misleading retry time");
  }
 }

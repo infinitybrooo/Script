@@ -8,7 +8,7 @@ public enum DeviceSync { Missing, Saved, Unsaved }
 // has reached either the collaboration room or Drive.
 public sealed record SyncDiagnostics(DeviceSync Device, StudioSync Studio, DriveSync Drive,
     DateTimeOffset? LocalWrite, DateTimeOffset? Published, bool Editable, bool Word,
-    int Attempts, DateTimeOffset? RetryAt)
+    int Attempts, DateTimeOffset? RetryAt, DriveHold Hold = DriveHold.None)
 {
     public static StudioSync Collaboration(bool open,bool ready,bool pending,bool conflict,bool rejected)=>
         !open?StudioSync.Unknown:conflict?StudioSync.Conflict:rejected?StudioSync.Rejected:
@@ -30,7 +30,8 @@ public sealed record SyncDiagnostics(DeviceSync Device, StudioSync Studio, Drive
             pair?DriveSync.Pair:editable?DriveSync.Editable:DriveSync.Unknown;
         var retry=active?.RetryAt??job?.RetryAt??default;
         return new(device,studio,drive,exists?File.GetLastWriteTimeUtc(path):null,published,editable,pair,
-            pending?job?.Attempts??0:0,drive==DriveSync.Pending&&retry>DateTimeOffset.UtcNow?retry:null);
+            pending?job?.Attempts??0:0,drive==DriveSync.Pending&&retry>DateTimeOffset.UtcNow&&job?.Hold!=DriveHold.Person?retry:null,
+            pending?job?.Hold??DriveHold.None:DriveHold.None);
     }
 
     public bool NeedsReview=>Device!=DeviceSync.Saved || Studio is StudioSync.Conflict or StudioSync.Rejected or StudioSync.Waiting ||
@@ -48,6 +49,7 @@ public sealed record SyncDiagnostics(DeviceSync Device, StudioSync Studio, Drive
             DriveSync.Uploading=>"publicando…",_=>""};
         return $"En este dispositivo · {local}{Time(LocalWrite)}\nEstudio · {shared}\n"+
             (status==""?"":$"Drive · {status}\n")+$"Último registro en Drive · {published}{Time(Published)}"+
+            (Hold==DriveHold.Person?"\nDrive · requiere tu revisión":Hold==DriveHold.Session?"\nDrive · esperando inicio de sesión":"")+
             (RetryAt==null?"":"\nPróximo reintento"+Time(RetryAt));
     }
 
