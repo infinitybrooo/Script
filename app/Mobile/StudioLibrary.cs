@@ -74,7 +74,7 @@ public partial class WorkbenchPage
       foreach(var row in ProductionDocuments(owner).Read(id)?.Documents??[])if(Guid.TryParse(row.Document_id,out var doc)&&assigned.Count(doc)>0)
        stages[row.Document_id]=assigned.Label(stages.GetValueOrDefault(row.Document_id)??"Etapa por consultar",doc);
       rendered=null;
-     }catch(Exception ex)when(ex is IOException or HttpRequestException){}
+     }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException){}
     }
     Render();
    }

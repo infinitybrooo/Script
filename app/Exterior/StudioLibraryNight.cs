@@ -210,9 +210,10 @@ internal sealed partial class StudioLibraryView
             var chapters=await main.NightLibraryStages(timeout.Token);
             if(generation!=_nightGeneration||_state.Project!=project||main.ExteriorIdentity?.Sub!=owner)return;
             foreach(var chapter in chapters.Where(c=>c.ProjectId==project.ToString()))if(Guid.TryParse(chapter.DocumentId,out var id))_nightStages[id]=WorkflowState.LabelFor(chapter.Stage);
-            // Studios without the assignment list simply show no counter.
-            try{var assigned=await main.NightAssignments(project,timeout.Token);if(generation==_nightGeneration&&_state.Project==project)_nightAssigned=assigned;}
-            catch(Exception ex)when(ex is IOException or HttpRequestException){_nightAssigned=null;}
+            if(_nightFilter==refresh)refresh();
+            // Stages are shown first; studios without the assignment list simply show no counter.
+            try{var assigned=await main.NightAssignments(project,timeout.Token);if(generation!=_nightGeneration||_state.Project!=project)return;_nightAssigned=assigned;}
+            catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException){_nightAssigned=null;return;}
             if(_nightFilter==refresh)refresh();
         }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}
     }
