@@ -96,3 +96,18 @@ test('un lector autorizado a comentar añade sin responsable pero no asigna cuen
  assert.deepEqual(await owner(),{assignee:'',assigneeSub:null});
  await assert.rejects(run('add',{sceneId,text:'x',assigneeSub:'me'}),/commenter_required/);
 });
+
+test('abrir el tablero repara el espejo que falló y una escritura tardía no lo retrocede',async t=>{
+ const {db,run,sceneId}=await fixture(t);
+ db.exec("CREATE TRIGGER offline BEFORE INSERT ON review_assignments BEGIN SELECT RAISE(ABORT,'offline'); END");
+ const {id:noteId}=await run('add',{sceneId,text:'x',assigneeSub:'me'});
+ assert.equal(db.prepare('SELECT * FROM review_assignments').get(),undefined);
+ db.exec('DROP TRIGGER offline');
+ await run('list');
+ assert.equal(db.prepare('SELECT assignee_sub FROM review_assignments').get()!.assignee_sub,'me');
+ await run('update',{noteId,status:'resolved',expectedVersion:1});
+ db.prepare("UPDATE review_assignments SET version=9,status='open'").run();
+ db.prepare("UPDATE scene_notes SET mirrored=0").run();
+ await run('list');
+ assert.equal(db.prepare('SELECT status FROM review_assignments').get()!.status,'open');
+});

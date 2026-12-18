@@ -45,7 +45,8 @@ test('la sala conserva respaldo, autor y recibo al repetir una restauración',as
  }};
  const ctx={storage:{sql,transactionSync:(fn:()=>unknown)=>fn()}};
  let changes=0;
- const workflow={assert:()=>{},state:()=>null,changed:()=>changes++};
+ let stage='';
+ const workflow={assert:()=>{if(stage)throw Error(stage);},state:()=>null,changed:()=>changes++};
  const actor={sessionHash:'',name:'Ana',sub:'u',project:'p',document:'d'};
  const values=fixture(ids,'');
  for(const id of ids)values['scene:'+id]=values['block:b'+id]=entry('{}');
@@ -61,6 +62,9 @@ test('la sala conserva respaldo, autor y recibo al repetir una restauración',as
  assert.equal(db.prepare('SELECT sub FROM history').get()!.sub,'u');
  assert.equal(db.prepare('SELECT fingerprint FROM milestones WHERE id=?').get(result.backupMilestoneId)!.fingerprint,args.expectedFingerprint);
  assert.deepEqual(await run(args),{...result,status:'duplicate'});assert.equal(changes,1);
+ stage='workflow_changed';
+ assert.deepEqual(await run(args),{...result,status:'duplicate'},'la etapa cambió después de aplicarla');
+ await assert.rejects(run({...args,requestId:crypto.randomUUID()}),/workflow_changed/);stage='';
  await assert.rejects(run({...args,milestoneId:crypto.randomUUID()}),/review_request_reused/);
  db.close();
 });
