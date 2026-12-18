@@ -40,7 +40,7 @@ function context(block:any){return block?{blockId:block.Id,kind:block.Kind,chara
 function possibleDialogue(b:any){
  return b.Kind==='Action'&&/^\s*(?:[¿¡]|[—-]\s+|\([^)]*\)\s*$)/u.test(b.Text??'');
 }
-export function scan(doc:Script,mode:string,query:string,person:string,skip:number,shared:readonly ProjectSpeaker[]=[]){
+export function scan(doc:Script,mode:string,query:string,characterId:string,skip:number,shared:readonly ProjectSpeaker[]=[]){
  const known=scriptCharacterResolver(doc,shared);
  const hits=[];let count=0;
  for(const [index,scene] of doc.Scenes.entries()){
@@ -50,7 +50,7 @@ export function scan(doc:Script,mode:string,query:string,person:string,skip:numb
     ['Scene','Transition','ScreenHeader','VisibleLabel','VisibleText','ScreenEnd'].includes(source[0].Style);
    const unresolved=(b.Kind==='Imported'&&!knownImportedRole)||possibleDialogue(b)||b.Kind==='Dialogue'&&known.resolveSpeaker(b).source==='missing';
    const text=String(b.Text??'');
-   const match=mode==='review_ambiguities'?unresolved:mode==='character_continuity'?b.CharacterId===person:(!person||b.CharacterId===person)&&fold(text).includes(fold(query));
+   const match=mode==='review_ambiguities'?unresolved:mode==='character_continuity'?b.CharacterId===characterId:(!characterId||b.CharacterId===characterId)&&fold(text).includes(fold(query));
    if(!match||count++<skip)continue;
    if(hits.length===20)return {hits,more:true};
    const at=mode==='search_season'?Math.max(0,fold(text).indexOf(fold(query))-80):0;

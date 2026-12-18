@@ -4,11 +4,12 @@ import {catalogCharacters,manageCatalogCharacter,projectCharacterClassifications
 import {availableProjectSpeakers,scriptCharacterResolver,scriptForRendering} from './script-characters';
 import {episodeNumberActions,episodeNumberTools,mutatesNumbering} from './episode-numbering';
 import {limitToolInvocation} from './auth-throttle';
-import {editorialTools,eligible,scan,compareRevision,offset,validLabel} from './mcp-editorial';
+import {getDocument,seasonScan} from './editorial-search';
+import {editorialTools,compareRevision,offset,validLabel} from './mcp-editorial';
 import {currentDelivery,deliveryReceipt} from './production-delivery';
-import {reserveCreation,pendingCreation,pendingRow} from './script-create';
+import {reserveCreation,pendingCreation} from './script-create';
 import {ApiError,asApiError,hash,jsonBody,projectRole,canEdit,canComment} from './security';
-import {response,now,type User} from './administration';
+import {reviewAssignments,response,now,type User} from './administration';
 import {documentSync} from './document-sync';
 import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
 import {mcpPrincipal} from './mcp-oauth';
@@ -21,23 +22,25 @@ import {patchLimits,schemaDescription} from './script-patch';
 import {blockToolOperations,findingsPage,fragmentPage,pageOffset,recordPageIndex,structuralId,structuralTools,STRUCTURAL_VERSION,validateToolArguments} from './mcp-structural-tools';
 import {isProjectTool,projectTools,runProjectTool} from './mcp-project-tools';
 
-const legacyWriteTools=['name_script_revision','manage_project_characters','put_project_character','recover_project_characters','create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
+const legacyWriteTools=['restore_script_revision','name_script_revision','manage_project_characters','put_project_character','recover_project_characters','create_script','edit_script_blocks','save_script','import_script_revision','edit_scene_heading','assign_speaker'];
 const scopeFor=(name:string)=>mutatesNumbering(name)||isProjectTool(name)?'scripts:write':structuralTools.find(t=>t.name===name)?.scope??(legacyWriteTools.includes(name)?'scripts:write':['comment_script_change','add_scene_note','update_scene_note'].includes(name)?'scripts:comment':'scripts:read');
 const uuid={type:'string',pattern:'^[a-f0-9-]{36}$'},shared={projectId:uuid,documentId:uuid,expectedWorkflowVersion:{type:'integer',minimum:1}};
 const reviewBase={...shared,requestId:uuid,expectedFingerprint:{type:'string',pattern:'^[a-f0-9]{64}$'}};
 const reviewPage={projectId:uuid,documentId:uuid,offset:{type:'integer',minimum:0}};
 function reviewTool(name:string,action:string,description:string,properties:Record<string,unknown>,required:string[]){
  return {action,name,description,inputSchema:{type:'object',properties,required:['projectId','documentId',...required],additionalProperties:false},
-  annotations:{readOnlyHint:action==='list'||action==='compare',destructiveHint:false}};
+  annotations:{readOnlyHint:action==='list'||action==='compare',destructiveHint:action==='restore'}};
 }
 const reviewTools=[
+ reviewTool('restore_script_revision','restore','Restaura el hito completo o escenas seleccionadas y guarda un hito previo.',{...reviewBase,milestoneId:uuid,sceneIds:{type:'array',items:uuid,minItems:1}},['milestoneId','requestId','expectedFingerprint']),
  reviewTool('script_review_board','list','Lista hitos y observaciones del guion compartido con fingerprint, workflowVersion y permisos. Continúa con next como offset.',reviewPage,[]),
  reviewTool('compare_script_revisions','compare','Compara dos hitos por ID y devuelve las escenas afectadas. Continúa con next como offset.',{...reviewPage,from:uuid,to:uuid},['from','to']),
  reviewTool('name_script_revision','name','Conserva un hito inmutable de la sala actual sin publicar en Drive. Usa la base de script_review_board.',{...reviewBase,name:{type:'string',minLength:1,maxLength:100}},['name','requestId','expectedFingerprint']),
- reviewTool('add_scene_note','add','Ancla una observación a una escena y opcionalmente a un bloque vigente. assignee es un nombre visible. Usa la base de script_review_board.',{...reviewBase,sceneId:uuid,blockId:uuid,text:{type:'string',minLength:1,maxLength:1500},assignee:{type:'string',maxLength:100}},['sceneId','text','requestId','expectedFingerprint']),
- reviewTool('update_scene_note','update','Asigna, resuelve o reabre una observación por ID y versión. Conserva assignee o envía una cadena vacía para quitarlo.',{...reviewBase,noteId:uuid,expectedVersion:{type:'integer',minimum:1},status:{type:'string',enum:['open','resolved']},assignee:{type:'string',maxLength:100}},['noteId','expectedVersion','status','assignee','requestId','expectedFingerprint'])
+ reviewTool('add_scene_note','add','Ancla una observación a una escena y opcionalmente a un bloque vigente. Usa assigneeSub para asignar una cuenta. Usa la base de script_review_board.',{...reviewBase,sceneId:uuid,blockId:uuid,text:{type:'string',minLength:1,maxLength:1500},assignee:{type:'string',maxLength:100},assigneeSub:{type:['string','null']}},['sceneId','text','requestId','expectedFingerprint']),
+ reviewTool('update_scene_note','update','Asigna, resuelve o reabre una observación por ID y versión. Omite assigneeSub para conservar el responsable, envía null para quitarlo o un sub para cambiarlo.',{...reviewBase,noteId:uuid,expectedVersion:{type:'integer',minimum:1},status:{type:'string',enum:['open','resolved']},assignee:{type:'string',maxLength:100},assigneeSub:{type:['string','null']}},['noteId','expectedVersion','status','requestId','expectedFingerprint'])
 ];
 const tools=[
+ {name:'review_assignments',description:'Lista mis observaciones abiertas por documento.',inputSchema:{type:'object',properties:{projectId:uuid},required:['projectId'],additionalProperties:false},annotations:{readOnlyHint:true}},
  ...editorialTools,
  {name:'project_characters',description:'Lista las fichas activas por ID y revisión. Filtra por classification o status, y usa next como after para continuar. Con characterId devuelve la ficha completa, incluso archivada. Funciona sin episodios.',inputSchema:{type:'object',properties:{projectId:uuid,characterId:{type:'string',maxLength:100},after:{type:'string',maxLength:100},status:{type:'string',enum:['active','archived','all']},classification:{type:'string',enum:projectCharacterClassifications}},required:['projectId'],additionalProperties:false},annotations:{readOnlyHint:true}},
  {name:'put_project_character',description:'Crea una ficha explícita con expectedRevision=0 o actualiza los campos enviados con la revisión leída. profile.Id es permanente; para crear envía también Name. Usa dossier para editar Cómo habla, personalidad, motivación, actuación, vulnerabilidad, humor, límites, relaciones, apariencia, continuidad y notas. Los campos omitidos se conservan. Para notas de un episodio usa manage_script_characters. Si cambia la revisión, consulta y compara antes de reintentar.',inputSchema:{type:'object',properties:{projectId:uuid,expectedRevision:{type:'integer',minimum:0},profile:{type:'object',properties:{Id:{type:'string',minLength:1,maxLength:100},Name:{type:'string',minLength:1,maxLength:100},FullName:{type:'string',maxLength:250},VoiceT1:{type:'string'},SourceUrl:{type:'string'},BibleProfile:{type:'string'},WorkingProfile:{type:'string'},Notes:{type:'string'},ProfileFields:{type:'object',additionalProperties:{type:'string'}},ReferenceImageBase64:{type:['string','null']},Favorite:{type:'boolean'},AccentColor:{type:'string'}},required:['Id'],additionalProperties:true},dossier:dossierSchema},required:['projectId','expectedRevision','profile'],additionalProperties:false},annotations:{readOnlyHint:false,destructiveHint:false}},
@@ -64,22 +67,6 @@ const tools=[
 const catalog=[...tools,...reviewTools.map(({action,...tool})=>tool),...projectTools,...episodeNumberTools,...structuralTools.map(({scope,...tool})=>tool)];
 function id(value:unknown){if(typeof value!=='string'||!/^[a-f0-9-]{36}$/.test(value))throw new ApiError(400,'invalid_identifier');return value;}
 function enforceScope(scope:string,name:string){if(!scope.split(' ').includes(scopeFor(name)))throw new ApiError(403,'insufficient_scope');}
-async function getDocument(env:Env,user:User,token:string,project:string,document:string,http:typeof fetch){
- let row=await env.DB.prepare('SELECT d.*,pp.role assigned FROM api_documents d LEFT JOIN project_permissions pp ON pp.project_id=d.project_id AND pp.user_sub=? WHERE d.project_id=? AND d.document_id=?').bind(user.sub,project,document).first<any>();
- let creation=row?null:await pendingCreation(env,project,document);if(!row&&creation){const access=await env.DB.prepare('SELECT role FROM project_permissions WHERE project_id=? AND user_sub=?').bind(project,user.sub).first<{role:any}>();row={...pendingRow(creation),assigned:access?.role};}if(!row)throw new ApiError(404,'document_missing');const role=projectRole(user.role,row.assigned);if(!role)throw new ApiError(403,'project_not_authorized');
- const headers={Authorization:'Bearer '+token},path=`/v1/projects/${project}/documents/${document}`,r=await documentSync(new Request(serviceOrigin(env)+path+'/cgs?hash='+row.hash,{headers}),env,user,path+'/cgs',http);
- if(!r?.ok||!r.body)throw new ApiError(r?.status&&!r.ok?r.status:502,'document_download_failed');
- const reader=r.body!.getReader();let length=0,text='';const decoder=new TextDecoder();while(true){const next=await reader.read();if(next.done)break;length+=next.value.length;if(length>5*1024*1024){await reader.cancel();throw new ApiError(413,'file_too_large');}text+=decoder.decode(next.value,{stream:true});}text+=decoder.decode();
- if(await hash(text)!==row.hash)throw new ApiError(409,'snapshot_changed');
- const source=JSON.parse(text) as Script;if(source.Id!==document||source.Identity?.ProjectId!==project||!Array.isArray(source.Scenes)||!source.Characters)throw new ApiError(409,'invalid_document');
- const member:{sub:string;name:string;sessionHash:string;project:string;document:string;workflowVersion?:number}={sub:user.sub,name:user.display_name,sessionHash:await hash(token),project,document};
- const room=env.SCRIPT_ROOMS.getByName(project+':'+document);let snapshot=await room.connectorSnapshot(member);
- if(!Object.keys(snapshot.values).length){creation??=await pendingCreation(env,project,document);if(creation){await room.connectorCreate(member,creation.request_id,scriptElements(JSON.parse(creation.draft)),creation.actor_name,creation.actor_sub,creation.created_at,creation.workflow_generation===1);snapshot=await room.connectorSnapshot(member);}}
- const sourceSha256=source.SourceSha256;
- if(snapshot.importMetadata)mergeImportMetadata(source,JSON.parse(snapshot.importMetadata));
- const values=Object.keys(snapshot.values).length?snapshot.values:Object.fromEntries(Object.entries(scriptElements(source)).map(([key,value])=>[key,{value,revision:0}]));
- return {row,role,source,raw:text,sourceSha256,member,room,snapshot,values,headers,path};
-}
 type DocumentState=Awaited<ReturnType<typeof getDocument>>;
 type PublishState=Omit<DocumentState,'snapshot'>&{snapshot:Pick<DocumentState['snapshot'],'values'|'importMetadata'|'drive'|'history'|'workflow'|'workflowRevision'>};
 type ToolTrace=(stage:string)=>void;
@@ -167,26 +154,11 @@ export async function callStudioTool(name:string,args:Record<string,unknown>,env
  }
  if(name==='studio_projects'){const rows=await api('/v1/projects');return rows.map((p:any)=>({projectId:p.id,name:p.name,role:p.effective_role}));}
  const project=id(args.projectId);
+ if(name==='review_assignments')return reviewAssignments(env,user,token,project);
  if(name==='studio_episodes'){const rows=await api(`/v1/projects/${project}/documents`);return rows.map((d:any)=>({documentId:d.document_id,title:d.title,season:d.season,episode:d.episode,category:d.category,hash:d.hash,revisionDriveDisponible:!!(d.cgs_id&&d.word_id),guardadoDrive:null}));}
  if(['review_ambiguities','search_season','character_continuity'].includes(name)){
-  const season=offset(args.season),docIndex=offset(args.documentOffset),skip=offset(args.matchOffset);
-  if(!season||name==='character_continuity'&&args.throughEpisode===undefined)throw new ApiError(400,'invalid_filter');
-  const episode=offset(args.throughEpisode),query=name==='search_season'?validLabel(args.query):'';
-  const person=name==='character_continuity'||args.characterId!==undefined?validLabel(args.characterId):'';
-  const rows=(await api('/v1/projects/'+project+'/documents')).filter((r:any)=>eligible(r,name,season,episode))
-   .sort((a:any,b:any)=>Number(a.season)-Number(b.season)||String(a.episode).localeCompare(String(b.episode),'es',{numeric:true})||a.document_id.localeCompare(b.document_id));
-  const shared=await projectSpeakerProfiles(env,project);
-  const hits=[];let next:{documentOffset:number;matchOffset:number}|null=null;
-  for(let i=docIndex;i<rows.length&&i<docIndex+3;i++){
-   const row=rows[i],state=await getDocument(env,user,token,project,row.document_id,http);
-   const doc=applyScript(state.source,state.values),skipped=i===docIndex?skip:0;
-   const page=scan(doc,name,query,person,skipped,shared);
-   hits.push(...page.hits.map(h=>({...h,documentId:row.document_id,title:doc.Title,season:doc.Season,episode:doc.Episode,
-    base:state.values[h.key]!.revision,workflowVersion:state.snapshot.workflow?.version})));
-   next=page.more?{documentOffset:i,matchOffset:skipped+page.hits.length}:i+1<rows.length?{documentOffset:i+1,matchOffset:0}:null;
-   if(page.more||hits.length>=20)break;
-  }
-  return {totalDocuments:rows.length,hits,next};
+  const {totalDocuments,hits,next}=await seasonScan(env,user,token,project,name,args,http);
+  return {totalDocuments,hits:hits.map(h=>h.mcp),next};
  }
  if(name==='batch_save_status'){
   if(!Array.isArray(args.documentIds)||!args.documentIds.length||args.documentIds.length>5||new Set(args.documentIds).size!==args.documentIds.length)throw new ApiError(400,'invalid_document_list');

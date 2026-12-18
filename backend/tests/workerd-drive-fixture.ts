@@ -129,13 +129,14 @@ export default {async fetch(request:Request,env:Env&{LOCAL_FIXTURE?:string},ctx:
    env.DB.prepare('UPDATE api_documents SET hash=? WHERE project_id=? AND document_id=?').bind(digest,doc.Identity.ProjectId,doc.Id),
    env.DB.prepare('INSERT OR REPLACE INTO document_details VALUES(?,?,?,?,?)').bind(doc.Identity.ProjectId,doc.Id,digest,doc.Episode,doc.Identity.Category)
   ]);
-  for(const [sub,role,token,scope] of [['work-editor','editor','mcp_'+('b'.repeat(64)),'scripts:read scripts:write scripts:comment'],['work-reader','reader','mcp_'+('c'.repeat(64)),'scripts:read scripts:write scripts:comment']]){
+  for(const [sub,role,token,scope] of [['work-editor','editor','mcp_'+('b'.repeat(64)),'scripts:read scripts:write scripts:comment'],['work-reader','reader','mcp_'+('c'.repeat(64)),'scripts:read scripts:write scripts:comment'],['work-commenter','commenter','mcp_'+('9'.repeat(64)),'scripts:read scripts:comment']]){
    await env.DB.prepare('INSERT INTO users VALUES(?,?,?,?,1,1)').bind(sub,sub+'@example.test',sub,role).run();
    await env.DB.prepare('INSERT INTO project_permissions VALUES(?,?,?)').bind(doc.Identity.ProjectId,sub,role).run();
    await env.DB.prepare('INSERT OR IGNORE INTO mcp_clients VALUES(?,?,?,1)').bind('local-fixture-client','Work local test','[]').run();
    const digest=await hash(token!);await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(digest,sub,Math.floor(Date.now()/1000)+3600).run();
    await env.DB.prepare('INSERT INTO mcp_grants VALUES(?,?,?,?,?,?,?,?,?,0)').bind(crypto.randomUUID(),'local-fixture-client',sub,'https://infinity-script-api-staging.ramonhern11.workers.dev/mcp',scope,digest,await hash('refresh-'+sub),Math.floor(Date.now()/1000)+3600,Math.floor(Date.now()/1000)+86400).run();
   }
+  await env.DB.prepare('INSERT INTO sessions VALUES(?,?,?)').bind(await hash('9'.repeat(64)),'work-commenter',Math.floor(Date.now()/1000)+3600).run();
   return Response.json({ok:true});
  }
  return api.fetch!(request as Request<unknown,IncomingRequestCfProperties>,env,ctx);
