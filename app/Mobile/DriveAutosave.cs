@@ -52,13 +52,13 @@ public partial class WorkbenchPage
     var latest=(await api.Documents(snapshot.Identity!.ProjectId!.Value.ToString())).SingleOrDefault(r=>r.Document_id==id.ToString());
     if(latest!=null&&latest.Hash==confirmed.Hash&&ProjectEquivalence.SameContent(snapshot,await api.Download(latest))){
      workspace.RememberRemote(id,latest);DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,confirmed);
-     if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
+     if(!state.Pending){File.Delete(workspace.PathFor(id)+".pending");File.Delete(workspace.PathFor(id)+".conflict");}PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
     }
    }
    if(author!=api.Session?.User.Sub)throw new DriveHoldException(DriveHold.Session,"account_changed","La cuenta cambió; pendiente para su autor");
    var row=await api.Publish(snapshot,workspace.Remote(id)?.Hash,live.Fingerprint(snapshot),workflowVersion:live.WorkflowVersion,cast:PublicationCast(snapshot),expectedSub:author);
    workspace.RememberRemote(id,row);
-   DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,new(row.Hash,live.Fingerprint(snapshot),row.Updated_at));if(!state.Pending)File.Delete(workspace.PathFor(id)+".pending");
+   DriveCheckpointStore.Confirm(workspace.PathFor(id)+".drive.json",snapshot,state,signature,new(row.Hash,live.Fingerprint(snapshot),row.Updated_at));if(!state.Pending){File.Delete(workspace.PathFor(id)+".pending");File.Delete(workspace.PathFor(id)+".conflict");}
    PendingDriveQueue.Complete(workspace.PathFor(id));return !state.Pending;
   }catch(DriveHoldException ex){state.Held(ex.Hold,ex.Message,DateTimeOffset.UtcNow,ex.Code);return false;}
   catch(Exception ex){

@@ -12,7 +12,7 @@ public partial class WorkbenchPage
         bool Ready()=>liveDocument==id&&live is {Ready:true,Pending:false,Conflict:false,Rejection:null};
         // Older studios without the member list keep the free-text responsible field.
         List<StudioMember>? members=null;
-        try{members=await api.Members(project);}catch(Exception ex)when(ex is IOException or HttpRequestException){}
+        try{members=(await api.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is IOException or HttpRequestException){}
         await ReviewPage(api.Reviews(project,id),Current,Ready,members,session?.User.Sub);
     }
 
@@ -71,11 +71,11 @@ public partial class WorkbenchPage
                         await Share.Default.RequestAsync(new ShareFileRequest{Title="Escenas afectadas",File=new ShareFile(file)});
                     }));
                     list.Add(OutsideText(report.Describe(),15));
-                    if(board.CanName&&report.Changes.Count>0){
+                    if(board.CanName){
                         // Restoring brings «Desde» back as a new shared revision; the studio names a milestone of the current text first.
                         list.Add(OutsideText($"Restaurar desde «{a.Name}»",18,false,true));
                         var picks=new List<(CheckBox Box,Guid Scene)>();
-                        foreach(var change in report.Changes){
+                        foreach(var change in report.Changes.Where(c=>c.Restorable)){
                             var box=new CheckBox{Color=OutsideInk};picks.Add((box,change.SceneId));
                             list.Add(new HorizontalStackLayout{Spacing=8,Children={box,new Label{Text=change.ToString(),TextColor=OutsideInk,FontSize=14,VerticalOptions=LayoutOptions.Center,LineBreakMode=LineBreakMode.WordWrap,MaximumWidthRequest=Math.Max(200,Width-90)}}});
                         }
@@ -88,7 +88,7 @@ public partial class WorkbenchPage
                             await Confirm("Restaurar revisión",$"Restauración registrada · {done.RestoredScenes} escena(s). Se guardó un hito previo.","Aceptar","Cerrar");
                             await Navigation.PopAsync();await Refresh();
                         }
-                        list.Add(OutsideButton("Restaurar escenas seleccionadas",async()=>{
+                        if(picks.Count>0)list.Add(OutsideButton("Restaurar escenas seleccionadas",async()=>{
                             var scenes=picks.Where(p=>p.Box.IsChecked).Select(p=>p.Scene.ToString()).ToList();
                             if(scenes.Count==0)throw new IOException("Marca al menos una escena.");
                             await Restore(scenes);
@@ -116,7 +116,7 @@ public partial class WorkbenchPage
             body.Add(OutsideButton(showResolved?"Solo pendientes":"Incluir resueltas",()=>{
                 showResolved=!showResolved;Render(board);return Task.CompletedTask;
             }));
-            if(me!=null&&members!=null)body.Add(OutsideButton(mineOnly?"Ver todas":$"Asignadas a mí · {board.AssignedTo(me).Count()}",()=>{
+            if(members?.Any(m=>m.Sub==me)==true)body.Add(OutsideButton(mineOnly?"Ver todas":$"Asignadas a mí · {board.AssignedTo(me!).Count()}",()=>{
                 mineOnly=!mineOnly;Render(board);return Task.CompletedTask;
             }));
             if(pending==0&&!showResolved)body.Add(OutsideText("Sin observaciones pendientes.",14,true));

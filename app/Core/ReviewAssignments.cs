@@ -3,6 +3,8 @@ namespace CheatGuys.Script.Core;
 // A studio account that can be responsible for a scene note (same roles as project_permissions).
 public sealed record StudioMember(string Sub,string Name,string Role)
 {
+    // The studio only accepts as responsible an account that can comment.
+    public bool CanReview=>Role!="reader";
     public override string ToString()=>Name;
 }
 

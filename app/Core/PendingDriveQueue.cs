@@ -8,6 +8,8 @@ public sealed class PendingDriveQueue
  // One pass per process: a recreated page or a background job gets its own instance.
  static readonly SemaphoreSlim processing=new(1,1);
  public static bool BelongsTo(string path,string owner)=>Read(path)?.Owner is not {} author||author==owner;
+ // Every publication of a device copy, automatic or by hand, belongs to the account that left it pending.
+ public static string RequireAuthor(string path,string account)=>BelongsTo(path,account)?account:throw new DriveHoldException(DriveHold.Session,"account_changed","La cuenta cambió; pendiente para su autor");
  public static string StatePath(string path)=>path+".queue.json";
  public static PendingDriveJob? Read(string path)=>LocalStateFile.Read<PendingDriveJob>(StatePath(path),16384);
  public static void Track(string path,ScriptProject doc,string? owner)

@@ -18,20 +18,26 @@ public partial class MainWindow
             var board=await service.Read();
             // Older studios without the member list keep the free-text responsible field.
             List<StudioMember>? members=null;
-            try{members=await NativeAccount.Members(project);}catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException){}
+            try{members=(await NativeAccount.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException){}
             if(Current())ReviewWindow(service,board,Current,members,owner).ShowDialog();
         }catch(Exception ex){MessageBox.Show(this,ex.Message,"Revisiones");}
     }
+
+    sealed record FormerAssignee(string Name){public override string ToString()=>Name+" (actual)";}
 
     Window ReviewWindow(SceneReviews service,ReviewBoard board,Func<bool> current,List<StudioMember>? members=null,string? me=null)
     {
         const string Nobody="Sin responsable";
         bool mineOnly=false;
-        ComboBox MemberChoice(string? sub){
+        ComboBox MemberChoice(string? sub,string name=""){
             var items=new List<object>{Nobody};items.AddRange(members!);
-            return new ComboBox{ItemsSource=items,SelectedItem=(object?)members!.FirstOrDefault(m=>m.Sub==sub)??Nobody,MinHeight=36,Margin=new Thickness(0,0,0,10)};
+            object? selected=members!.FirstOrDefault(m=>m.Sub==sub);
+            // Someone without access, or a 1.10 free-text name: show it, and keep it unless another choice is made.
+            if(selected==null&&name.Length>0){selected=new FormerAssignee(name);items.Insert(0,selected);}
+            return new ComboBox{ItemsSource=items,SelectedItem=selected??Nobody,MinHeight=36,Margin=new Thickness(0,0,0,10)};
         }
-        static ReviewAssignee Chosen(ComboBox choice)=>choice.SelectedItem is StudioMember m?ReviewAssignee.To(m):ReviewAssignee.Nobody;
+        static ReviewAssignee Chosen(ComboBox choice)=>choice.SelectedItem switch{
+            StudioMember m=>ReviewAssignee.To(m),FormerAssignee=>throw new IOException("Elige a otra persona o «Sin responsable»."),_=>ReviewAssignee.Nobody};
         var window=new Window{Title="Revisiones y observaciones",Width=760,Height=760,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         WindowTheme.Apply(window);ExteriorUi.Apply(window);
         var body=new StackPanel{Margin=new Thickness(24)};
@@ -85,10 +91,10 @@ public partial class MainWindow
                         var dialog=new Microsoft.Win32.SaveFileDialog{FileName="Escenas afectadas.txt",Filter="Texto UTF-8|*.txt"};
                         if(dialog.ShowDialog(window)==true)await File.WriteAllTextAsync(dialog.FileName,report.Describe(true));
                     }));
-                    if(!board.CanName||report.Changes.Count==0)return;
+                    if(!board.CanName)return;
                     // Restoring brings «Desde» back as a new shared revision; the studio names a milestone of the current text first.
                     ExteriorUi.Label(result,$"Restaurar desde «{a.Name}»",17);
-                    var picks=report.Changes.Select(c=>new CheckBox{Content=c.ToString(),Tag=c.SceneId,Margin=new Thickness(0,2,0,2)}).ToList();
+                    var picks=report.Changes.Where(c=>c.Restorable).Select(c=>new CheckBox{Content=c.ToString(),Tag=c.SceneId,Margin=new Thickness(0,2,0,2)}).ToList();
                     foreach(var pick in picks)result.Children.Add(pick);
                     async Task Restore(IReadOnlyList<string>? scenes){
                         if(!_live.TryGetValue(_project.Id,out var room)||!room.Ready||room.Socket?.Connected!=true||
@@ -100,7 +106,7 @@ public partial class MainWindow
                         MessageBox.Show(window,$"Restauración registrada · {done.RestoredScenes} escena(s). Se guardó un hito previo.","Restaurar revisión");
                         await Refresh();
                     }
-                    result.Children.Add(ActionButton("Restaurar escenas seleccionadas",async()=>{
+                    if(picks.Count>0)result.Children.Add(ActionButton("Restaurar escenas seleccionadas",async()=>{
                         var scenes=picks.Where(p=>p.IsChecked==true).Select(p=>p.Tag!.ToString()!).ToList();
                         if(scenes.Count==0)throw new IOException("Marca al menos una escena.");
                         await Restore(scenes);
@@ -123,7 +129,7 @@ public partial class MainWindow
             body.Children.Add(ActionButton(resolved?"Solo pendientes":"Incluir resueltas",()=>{
                 resolved=!resolved;Render();return Task.CompletedTask;
             }));
-            if(me!=null&&members!=null){
+            if(me!=null&&members?.Any(m=>m.Sub==me)==true){
                 var count=board.AssignedTo(me).Count();
                 body.Children.Add(ActionButton(mineOnly?"Ver todas":$"Asignadas a mí · {count}",()=>{
                     mineOnly=!mineOnly;Render();return Task.CompletedTask;
@@ -146,7 +152,7 @@ public partial class MainWindow
                 }));
                 if(board.CanComment){
                     if(members!=null){
-                        var choice=MemberChoice(note.AssigneeSub);card.Children.Add(choice);
+                        var choice=MemberChoice(note.AssigneeSub,note.Assignee);card.Children.Add(choice);
                         actions.Children.Add(ActionButton("Cambiar responsable",async()=>{
                             await service.Update(board,note,note.Open,Chosen(choice));await Refresh();
                         }));

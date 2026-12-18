@@ -4,6 +4,27 @@ namespace InfinityScript.Mobile;
 
 public partial class WorkbenchPage
 {
+    // The conflict came from the shared room: open the chapter, let the room answer, and compare by blocks.
+    async Task CompareSharedConflict(Guid key,Guid project)
+    {
+        if(workspace.Document?.Id!=key){
+            var doc=workspace.Read(key);
+            if(doc?.Identity?.ProjectId!=project||doc.Id!=key||!await Open(doc,true))return;
+        }else RenderEditor();
+        await Navigation.PopToRootAsync();
+        await ConnectLive();
+        for(var i=0;i<100&&live?.Ready!=true;i++)await Task.Delay(100);
+        if(workspace.Document?.Id!=key)return;
+        if(live?.Ready!=true||liveDocument!=key)throw new IOException("Sin conexión con la sala del estudio. Tu copia local se conserva; vuelve a intentarlo.");
+        if(!live.Conflict&&live.Rejection==null)await FlushLive();
+        if(workspace.Document?.Id!=key||live==null)return;
+        if(live.Conflict||live.Rejection!=null){await ReviewConflict();return;}
+        if(live.Pending)throw new IOException("Esperando la confirmación del estudio. Tu copia local se conserva.");
+        // The room already matches this copy: nothing left to choose, only the Drive save.
+        File.Delete(workspace.PathFor(key)+".conflict");PendingDriveQueue.Retry(workspace.PathFor(key));DriveState(Doc).Release();
+        await Notice("Resolver versiones",await AutoPublish(true)?"Las versiones ya coinciden · guardado en Drive.":"Las versiones ya coinciden. El guardado en Drive se reintentará.","Aceptar");
+    }
+
     // Drive revision changed under a pending local copy: compare, back up both, then let a person choose.
     async Task ResolveDriveConflict(Guid key)
     {

@@ -92,6 +92,8 @@ static class PendingDriveTests
 
   var inherited=New("inherited");var firstGeneration=PendingDriveQueue.Read(inherited.Path)!.Generation;PendingDriveQueue.Track(inherited.Path,inherited.Doc,"other");
   check(PendingDriveQueue.Read(inherited.Path) is {} kept&&kept.Owner==owner&&kept.Generation!=firstGeneration&&!PendingDriveQueue.BelongsTo(inherited.Path,"other"),"Another account saving the same device copy does not take over its pending author");
+  var foreignAuthor=false;try{PendingDriveQueue.RequireAuthor(inherited.Path,"other");}catch(DriveHoldException ex){foreignAuthor=ex is {Hold:DriveHold.Session,Code:"account_changed"};}
+  check(foreignAuthor&&PendingDriveQueue.RequireAuthor(inherited.Path,owner)==owner&&PendingDriveQueue.RequireAuthor(Path.Combine(root,"none.cgs.json"),"other")=="other","Saving by hand requires the pending author too");
   File.Delete(inherited.Path+".pending");PendingDriveQueue.Complete(inherited.Path);File.WriteAllText(inherited.Path+".pending","local");PendingDriveQueue.Track(inherited.Path,inherited.Doc,"other");
   check(PendingDriveQueue.Read(inherited.Path)?.Owner=="other","Once the author's pending save is confirmed, the next account owns its own edits");
 

@@ -23,6 +23,8 @@ public partial class MainWindow
     }
     bool SaveProductionCopy(DocumentSession session,bool deferApi=false)
     {
+        // Another account's pending save stays queued for its author instead of going out (or blocking the close) as this one.
+        deferApi|=_profile?.Sub is string account&&!PendingDriveQueue.BelongsTo(session.Path,account);
         closingDrive.Add(session.Project.Id);try{
             WaitForAutomaticDrive(session);if(session.Project.Identity?.ProjectId!=null&&File.Exists(session.Path+".api.json")&&!DriveState(session).Pending)return true;
             var settings=session.Project.Identity?.ProjectId is Guid id?Production(id):null;

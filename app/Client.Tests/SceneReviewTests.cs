@@ -75,6 +75,11 @@ static class SceneReviewTests
         var ana=new StudioMember("sub-ana","Ana","commenter");
         await service.Add(board,scene.Id,null,"Revisar ritmo",ana);
         check(writes.Last().GetProperty("assigneeSub").GetString()=="sub-ana"&&writes.Last().GetProperty("assignee").GetString()=="Ana","Adding a note assigns a studio account by sub and name");
+        await service.Add(board,scene.Id,null,"Sin dueño",(StudioMember?)null);
+        check(!writes.Last().TryGetProperty("assigneeSub",out _),"A note without a responsible account omits the field, so readers allowed to comment can add it");
+        check(ana.CanReview&&!(ana with{Role="reader"}).CanReview,"Readers are not offered as responsible");
+        check(new AffectedScene(scene.Id,"A","1",null,[]).Restorable&&!new AffectedScene(scene.Id,"A",null,"1",[]).Restorable,"Only scenes present in the older revision can be restored one by one");
+        check(new[]{"restore_scene_missing","review_assignee_invalid","milestone_missing"}.All(c=>WorkflowMessages.Describe(c)!=WorkflowMessages.Describe("other")),"Restore and assignment refusals explain themselves");
         await service.Update(board,legacy,false,ReviewAssignee.Keep);
         check(!writes.Last().TryGetProperty("assigneeSub",out _)&&writes.Last().GetProperty("status").GetString()=="resolved","Resolving keeps the current assignee by omitting assigneeSub");
         await service.Update(board,legacy,true,ReviewAssignee.Nobody);

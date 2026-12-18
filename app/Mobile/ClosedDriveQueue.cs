@@ -4,7 +4,7 @@ namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {
  readonly PendingDriveQueue closedDriveQueue=new();CancellationTokenSource? closedDriveCancellation;Task? closedDriveAttempt;DateTimeOffset nextClosedDriveScan;
- void TrackPendingDrive(){if(workspace.Document is {} doc&&workspace.Remote(doc.Id)!=null)PendingDriveQueue.Track(workspace.PathFor(doc.Id),doc,api.Session?.User.Sub);}
+ void TrackPendingDrive(){if(workspace.Document is {} doc&&workspace.Remote(doc.Id)!=null)PendingDriveQueue.Track(workspace.PathFor(doc.Id),doc,api.Session?.User.Sub??profile?.Sub);} // An expired session still names its author.
  async Task StopClosedDrive(){closedDriveCancellation?.Cancel();if(closedDriveAttempt is {} task)try{await task;}catch(OperationCanceledException){} }
  string? lastQueueSession;
  // The editor page that a background job can ask to process the queue (one per process).

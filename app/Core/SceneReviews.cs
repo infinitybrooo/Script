@@ -17,6 +17,7 @@ public sealed record SceneNote(Guid Id,Guid SceneId,Guid? BlockId,Guid? CurrentS
 }
 public sealed record AffectedScene(Guid SceneId,string Heading,string? Before,string? After,string[] Changes)
 {
+    public bool Restorable=>Before!=null;
     public override string ToString()=>$"{Before??"—"} → {After??"—"} · {Heading} · {string.Join(", ",Changes)}";
 }
 public sealed record ReviewBoard(string Fingerprint,long? WorkflowVersion,bool CanName,bool CanComment,
@@ -108,8 +109,12 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
     public Task Name(ReviewBoard board,string name)=>Change(board,new(){["action"]="name",["name"]=name.Trim()});
     public Task Add(ReviewBoard board,Guid scene,Guid? block,string text,string assignee)=>Change(board,new(){
         ["action"]="add",["sceneId"]=scene,["blockId"]=block,["text"]=text.Trim(),["assignee"]=assignee.Trim()});
-    public Task Add(ReviewBoard board,Guid scene,Guid? block,string text,StudioMember? assignee)=>Change(board,new(){
-        ["action"]="add",["sceneId"]=scene,["blockId"]=block,["text"]=text.Trim(),["assignee"]=assignee?.Name??"",["assigneeSub"]=assignee?.Sub});
+    public Task Add(ReviewBoard board,Guid scene,Guid? block,string text,StudioMember? assignee)
+    {
+        var fields=new Dictionary<string,object?>{["action"]="add",["sceneId"]=scene,["blockId"]=block,["text"]=text.Trim(),["assignee"]=assignee?.Name??""};
+        if(assignee!=null)fields["assigneeSub"]=assignee.Sub;
+        return Change(board,fields);
+    }
     public Task Update(ReviewBoard board,SceneNote note,bool open,ReviewAssignee assignee)
     {
         var fields=new Dictionary<string,object?>{["action"]="update",["noteId"]=note.Id,["expectedVersion"]=note.Version,["status"]=open?"open":"resolved"};

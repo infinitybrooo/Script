@@ -84,7 +84,8 @@ public partial class WorkbenchPage
                     if(File.Exists(workspace.PathFor(row.Key)+".conflict")&&!(liveDocument==row.Key&&live?.Conflict==true))
                         card.Add(OutsideButton("Resolver versiones",async()=>{
                             if(!Current()||studioAccess?.Projects.Any(p=>p.Id==project.Id)!=true)return;
-                            await ResolveDriveConflict(row.Key);Render();
+                            if(DriveConflictResolver.NeedsComparison(workspace.PathFor(row.Key)))await CompareSharedConflict(row.Key,id);
+                            else{await ResolveDriveConflict(row.Key);Render();}
                         },primary:true));
                     body.Add(OutsideCard(card));
                 }

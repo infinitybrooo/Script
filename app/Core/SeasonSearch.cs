@@ -14,6 +14,8 @@ public sealed record SkippedDocument(Guid DocumentId,string Reason)
         "document_missing" or "drive_missing"=>"Falta la copia del guion en Drive.",
         "hash_mismatch" or "document_changed"=>"La copia de Drive cambió durante la búsqueda.",
         "document_download_failed"=>"No se pudo descargar el guion de Drive; vuelve a intentarlo.",
+        "document_invalid"=>"La copia de Drive está dañada o no corresponde a este guion.",
+        "document_busy"=>"El episodio tiene una renumeración en curso; vuelve a intentarlo.",
         _=>"No se pudo leer este guion ("+Reason+")."};
 }
 public sealed record SeasonPage(List<SeasonHit> Hits,List<SkippedDocument> Skipped,SeasonCursor? Next);
@@ -26,5 +28,14 @@ public sealed record SeasonQuery(string Mode,string? Query,string? CharacterId,i
         ?throw new ArgumentException("Escribe qué buscar."):new("search",query.Trim(),string.IsNullOrWhiteSpace(characterId)?null:characterId,season,null);
     public static SeasonQuery Continuity(string characterId,int season,int throughEpisode)=>string.IsNullOrWhiteSpace(characterId)
         ?throw new ArgumentException("Elige un personaje."):new("continuity",null,characterId,season,throughEpisode);
-    public object Body(SeasonCursor? cursor)=>new{mode=Mode,query=Query,characterId=CharacterId,season=Season,throughEpisode=ThroughEpisode,cursor};
+    // Absent filters are omitted: the studio rejects them as null.
+    public Dictionary<string,object> Body(SeasonCursor? cursor)
+    {
+        var body=new Dictionary<string,object>{["mode"]=Mode,["season"]=Season};
+        if(Query!=null)body["query"]=Query;
+        if(CharacterId!=null)body["characterId"]=CharacterId;
+        if(ThroughEpisode is int episode)body["throughEpisode"]=episode;
+        if(cursor!=null)body["cursor"]=cursor;
+        return body;
+    }
 }

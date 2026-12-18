@@ -56,6 +56,10 @@ static class DriveConflictTests
         view=await resolver.Inspect(switched.Path);
         check(await Blocked(switched.Path,true),"Switching accounts while the resolution is prepared prevents publishing");
 
+        var shared=Setup();log.Clear();File.WriteAllText(shared.Path+".live.json","{}");api=Api(shared.Remote,log);resolver=new DriveConflictResolver(api,d=>d.Characters);
+        refused=false;try{await resolver.Inspect(shared.Path);}catch(IOException ex){refused=ex.Message.Contains("Compara");}
+        check(refused&&DriveConflictResolver.NeedsComparison(shared.Path)&&log.Count==0,"A conflict in the shared room is resolved block by block, never by replacing Drive");
+
         var foreign=Setup();log.Clear();var other=ProjectCodec.Clone(foreign.Remote);other.Identity=new(){ProjectId=Guid.NewGuid(),Category=ScriptCategory.Episode,Season=1,Episode="1"};
         api=Api(other,log);resolver=new DriveConflictResolver(api,d=>d.Characters);
         refused=false;try{await resolver.Inspect(foreign.Path);}catch(IOException){refused=true;}

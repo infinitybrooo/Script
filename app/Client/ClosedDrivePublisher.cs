@@ -42,7 +42,7 @@ public sealed class ClosedDrivePublisher(StudioClient api,Func<ScriptProject,IRe
    var latest=(await api.Documents(job.ProjectId.ToString(),token)).SingleOrDefault(r=>r.Document_id==doc.Id.ToString());
    if(latest?.Hash==receipt.Hash&&ProjectEquivalence.SameContent(doc,await api.Download(latest,token)))row=latest;
   }
-  Guard();try{row??=await api.Publish(doc,previous.Hash,fingerprint,token,link.WorkflowVersion,cast?.Invoke(doc));}catch(StudioApiException ex)when(ex.Status==409&&ex.Code=="document_conflict"){File.WriteAllText(path+".conflict","La revisión de Drive cambió; compara antes de publicar");throw DriveHolds.FromApi(ex);}Guard();
+  Guard();try{row??=await api.Publish(doc,previous.Hash,fingerprint,token,link.WorkflowVersion,cast?.Invoke(doc),account.User.Sub);}catch(StudioApiException ex)when(ex.Status==409&&ex.Code=="document_conflict"){File.WriteAllText(path+".conflict","La revisión de Drive cambió; compara antes de publicar");throw DriveHolds.FromApi(ex);}Guard();
   // Another process must not have replaced this local file during the upload.
   if(repository.Read(path).Revision!=diskHash)throw new IOException("La copia local cambió durante el envío; pendiente conservado");
   workspace.RememberRemote(doc.Id,row);DriveCheckpointStore.Confirm(path+".drive.json",doc,state,stamp,new(row.Hash,fingerprint,row.Updated_at));
