@@ -23,7 +23,34 @@ test('native callback returns no session in URI and proof-bound delivery survive
  }finally{f.db.close();}
 });
 
-test('authentication throttling is atomic, scoped and expires without storing raw IP',async()=>{const f=await setup();try{for(let i=0;i<30;i++)assert.equal((await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)})).status,200);const denied=await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)});assert.equal(denied.status,429);assert.equal(denied.headers.get('Retry-After'),'60');assert.equal(String(f.db.prepare('SELECT bucket FROM auth_throttle').get()!.bucket).length,64);f.db.exec('UPDATE auth_throttle SET expires_at=0');assert.equal((await f.call('/v1/mobile/start',{proofHash:await hash(f.proof)})).status,200);}finally{f.db.close();}});
+test('authentication throttling is atomic, scoped and expires without storing raw IP',async t=>{
+ const f=await setup();
+ try{
+  const now=Date.now();
+  const clock=t.mock.method(Date,'now',()=>now);
+  const random=t.mock.method(Math,'random',()=>0.5);
+  const run=t.mock.method(Statement.prototype,'run');
+  const deletes=()=>run.mock.calls.filter(call=>call.this instanceof Statement&&/^DELETE FROM auth_throttle/i.test(call.this.sql)).length;
+  const proofHash=await hash(f.proof);
+  const start=()=>f.call('/v1/mobile/start',{proofHash});
+  for(let i=0;i<30;i++)assert.equal((await start()).status,200);
+  const denied=await start();
+  assert.equal(denied.status,429);
+  assert.equal(denied.headers.get('Retry-After'),'60');
+  const bucket=await hash('mobile-start:local');
+  const row=()=>f.db.prepare('SELECT attempts,expires_at FROM auth_throttle WHERE bucket=?').get(bucket)!;
+  assert.equal(row().attempts,30);
+  clock.mock.mockImplementation(()=>now+61000);
+  assert.equal((await start()).status,200);
+  assert.equal(row().attempts,1);
+  assert.equal(row().expires_at,Math.floor(now/1000)+121);
+  assert.equal(deletes(),0);
+  random.mock.mockImplementation(()=>0);
+  assert.equal((await start()).status,200);
+  assert.equal(deletes(),1);
+  assert.equal(row().attempts,2);
+ }finally{f.db.close();}
+});
 
 test('the web admin return requires an administrator and sends the session only to the proof-bound poll', async () => {
  const f = await setup();
