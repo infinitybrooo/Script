@@ -523,3 +523,21 @@ Rama `feature/a-cola-drive`, sin publicar. Diseño en `design/PLAN_ACTUALIZACION
 Comprobado: 152 pruebas unitarias y 98 comprobaciones de integración del servidor, pruebas del modelo sin fallos, 167 comprobaciones del cliente, Windows Debug y Release sin avisos con los verificadores api-sync, sync-review, session-recovery, document-tabs y ui-refresh, y Android Release compilado. En emulador con Android 16 (APK `.qa`) se comprobaron el trabajo periódico, la espera sin red y la recreación de la ventana, sin cierres.
 
 Pendiente: publicar un capítulo real desde segundo plano con sesión y backend de pruebas; en Android, resolver conflictos con Drive y publicar el documento abierto con la cuenta de su autor (fase B). Volver a 1.10 deja las retenciones por persona sin reintento automático hasta pulsar Reintentar, lo que conviene anotar en las notas de versión.
+
+## 34. Actualización 1.11, fase B (revisión y coordinación) · 18/12/2026
+
+Rama local `feature/b-revision`, con el servidor de `feature/b-servidor` ya unido. Sin publicar ni desplegar. Plan en `design/plans/2026-12-17-fase-b-revision.md`. Claude hizo las tareas de Windows y Android; Codex, las del servidor.
+
+- Restaurar desde la comparación de revisiones: escenas elegidas o el guion completo. Antes se guarda un hito con la versión actual. Nunca cambia temporada ni episodio, y un bloque trasladado después del hito no se pierde.
+- Observaciones asignadas a cuentas del estudio, filtro «Asignadas a mí» y contador por episodio. Los lectores no aparecen como responsables. El índice de D1 se repara al volver a abrir la bandeja.
+- Búsqueda en la temporada y continuidad de personaje. Los episodios que no se pueden leer se enumeran con su motivo, también en el MCP (`skipped`).
+- Android resuelve conflictos: por bloques si el capítulo tiene sala y por versión completa si no la tiene. Ambas versiones quedan respaldadas.
+- Un guardado pendiente conserva a su autor. Ninguna vía de Windows o Android lo publica con otra cuenta conocida.
+
+Orden de publicación: primero la migración `0020_review_assignments.sql`, después el Worker y al final las aplicaciones. La versión MCP sigue en 1.16.0 hasta la entrega.
+
+Comprobado sobre la rama unida: 174 pruebas unitarias y 101 comprobaciones de integración del servidor, pruebas del modelo sin fallos, 204 comprobaciones del cliente, Windows Debug y Release sin avisos con los seis verificadores (api-sync, sync-review, session-recovery, document-tabs, workflow y ui-refresh) y Android Release compilado. Dos revisiones independientes de solo lectura; sus hallazgos importantes quedaron corregidos.
+
+Recorrido en emulador (Android 16, 720 × 1280, APK `.qa`, workerd local y Drive simulado): búsqueda, asignación, restauración de una escena retirada, guardado pendiente con cambio de cuenta y conflicto por bloques. Sin cierres. Capturas locales en `outputs/fase-b-emulador/`.
+
+Pendiente: probar en el emulador la resolución por versión completa, la búsqueda con resultados en varios episodios y los capítulos con etapa; medir la búsqueda con una temporada real. La biblioteca de Android actualiza el contador solo al reabrir la página, y en Windows «Publicar la versión de este equipo» aún no envía la versión de etapa. Los pendientes sin autor registrado los adopta la siguiente cuenta que entra.
