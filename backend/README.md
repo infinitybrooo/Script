@@ -75,7 +75,7 @@ Las migraciones aditivas `0018_project_characters.sql` y `0019_project_character
 - Desde MCP 1.13, `put_project_character.dossier` y `updateCharacter.dossier` en las operaciones de un guion editan los campos nativos en forma parcial. `get_script_schema` enumera las claves. `null` retira la versión editable de una sección. `notes` actúa sobre las notas del catálogo o del episodio según la herramienta.
 - Las pruebas de integración se ejecutan con `npm run test:integration`. Para este flujo se puede seleccionar el escenario `catalog` pasando la carpeta de evidencia y el escenario después de `--`.
 
-## Herramientas MCP 1.19.0
+## Herramientas MCP 1.20.0
 
 El catálogo incluye 59 herramientas. Para un maestro Markdown aprobado de un capítulo existente usa `script_outline` con `includeMetadata: true` y luego `import_script_markdown`. La lectura devuelve la identidad y la base de concurrencia. `read_script` admite la misma opción. Ejemplo con los valores de la lectura y un UUID nuevo para la solicitud en el cliente JavaScript.
 
@@ -90,8 +90,16 @@ const args = {
 };
 ```
 
-La simulación no reserva el UUID. Tras revisar la simulación y confirmar los hablantes, usa los mismos argumentos con dryRun desactivado. El servidor admite hasta 900 000 caracteres de entrada, sujeto a los límites de la revisión expandida. Ante ambigüedades, confirma las fichas y completa `speakerMap`. El valor `"incidental"` fuerza un rótulo incidental. Si changeRegistered es verdadero y guardadoDrive es falso, usa `save_script`.
+La simulación convencional no reserva el UUID. Para evitar una segunda transmisión activa también `reusePreview` y sigue el flujo de confirmación por ID. El servidor admite hasta 900 000 caracteres de entrada, sujeto a los límites de la revisión expandida. Ante ambigüedades, confirma las fichas y completa `speakerMap`. El valor `"incidental"` fuerza un rótulo incidental. Si changeRegistered es verdadero y guardadoDrive es falso, usa `save_script`.
 
 Para JSON, `preview_script_revision` e `import_script_revision` rellenan solo campos omitidos. Conserva SourceFileName, SourceSha256 e IDs conocidos. Para parches, `preview_script_patch` admite `format: "summary"` sin cursor ni offset. Revisa los conteos y advertencias y envía el reviewReceipt con el mismo previewId a `apply_script_patch`. La auditoría detallada con entries permanece disponible hasta la caducidad.
 
 Desde backend ejecuta `npm run check`, `npm test` y `npm run test:integration`. Los ensayos de Markdown usan material sintético y Drive simulado.
+
+### Simulación reutilizable de Markdown
+
+1. Consulta `script_outline` con `includeMetadata: true`. Para simular en `import_script_markdown`, envía el maestro aprobado una sola vez junto con las bases vigentes, `dryRun: true` y `reusePreview: true`. Conserva el `previewId` y revisa conteos, advertencias y hablantes. Esta opción guarda temporalmente el maestro y la conversión en la sala privada durante 30 minutos. Admite cuatro previas activas por cuenta y capítulo.
+2. Si hay ambigüedades, confirma las fichas con el autor. Envía a la misma herramienta solo projectId, documentId, previewId, un requestId nuevo, `dryRun: true` y speakerMap. La nueva previa sustituye a la anterior. Revisa su resultado.
+3. Con autorización y `readyToImport: true`, confirma enviando solo projectId, documentId, el último previewId y otro requestId UUID. No repitas el Markdown. Si se pierde una respuesta reintenta esa operación con los mismos argumentos y UUID. Ante una previa vencida o cambios del catálogo, documento o workflow, relee y vuelve a simular. Si el registro se completó y falta Drive, usa `save_script`.
+
+Desde backend, la prueba `npm run test:integration -- ../artifacts/mcp-120-markdown-preview` genera la captura sintética de El laboratorio de cobre. Para medir los argumentos y respuestas JSON sin incluir el contexto ni la facturación del modelo ejecuta `uv run --no-project --with tiktoken==0.14.0 python scripts/measure-markdown-tokens.py ../artifacts/mcp-120-markdown-preview/markdown-measure.json`.

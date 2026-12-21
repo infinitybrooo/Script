@@ -33,10 +33,16 @@ Para activar la ruta, el responsable del despliegue debe publicar esa revisión 
 
 [Referencia de autenticación de Anthropic](https://claude.com/docs/connectors/building/authentication)
 
-## Importación de episodios con MCP 1.19.0
+## Importación de episodios con MCP 1.20.0
 
 Para sustituir un capítulo existente desde un maestro Markdown aprobado, pide `script_outline` con `includeMetadata: true`. Comprueba título, autores e identidad. Envía el texto del maestro en `import_script_markdown` con projectId, documentId, un requestId UUID, expectedHash, expectedFingerprint y, si corresponde, expectedWorkflowVersion. El servidor calcula la huella del texto. No envíes una URL de Drive.
 
-Usa `dryRun: true` si necesitas simular la conversión. Un alias compartido devuelve candidatos en `speakers.ambiguous`. Al escribir, `ambiguous_speakers` impide el registro. Confirma la ficha y reintenta con el mismo requestId y un mapa como `{"ECO":"ensayo-luz"}` en speakerMap. Si ya se registró y falta el guardado, usa `save_script`.
+Usa `dryRun: true` si necesitas simular la conversión. Un alias compartido devuelve candidatos en `speakers.ambiguous`. Al escribir, `ambiguous_speakers` impide el registro. Confirma la ficha y actualiza la previa con otro requestId y un mapa como `{"ECO":"ensayo-luz"}` en speakerMap. Si ya se registró y falta el guardado, usa `save_script`.
 
 Para Word, `import_script_revision` y su previa admiten JSON reducido con procedencia obligatoria. Para parches, revisa el resumen con `format: "summary"` y usa su reviewReceipt para aplicar. Puedes auditar la misma previa con `format: "entries"`.
+
+### Simulación reutilizable de Markdown
+
+1. Consulta `script_outline` con `includeMetadata: true`. Para simular en `import_script_markdown`, envía el maestro aprobado una sola vez junto con las bases vigentes, `dryRun: true` y `reusePreview: true`. Conserva el `previewId` y revisa conteos, advertencias y hablantes. Esta opción guarda temporalmente el maestro y la conversión en la sala privada durante 30 minutos. Admite cuatro previas activas por cuenta y capítulo.
+2. Si hay ambigüedades, confirma las fichas con el autor. Envía a la misma herramienta solo projectId, documentId, previewId, un requestId nuevo, `dryRun: true` y speakerMap. La nueva previa sustituye a la anterior. Revisa su resultado.
+3. Con autorización y `readyToImport: true`, confirma enviando solo projectId, documentId, el último previewId y otro requestId UUID. No repitas el Markdown. Si se pierde una respuesta reintenta esa operación con los mismos argumentos y UUID. Ante una previa vencida o cambios del catálogo, documento o workflow, relee y vuelve a simular. Si el registro se completó y falta Drive, usa `save_script`.

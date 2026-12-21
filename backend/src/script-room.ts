@@ -1,3 +1,4 @@
+import {consumeMarkdown,consumedBy,expireMarkdown,replayMarkdown,type PreviewRequest,lifetime,loadMarkdown,saveMarkdown,setupMarkdown,type PreviewData} from './markdown-preview';
 import {reviewBoard,type ImpactBudget} from './scene-reviews';
 import {projectSpeakerProfiles} from './project-characters';
 import {scriptForRendering} from './script-characters';
@@ -122,7 +123,37 @@ export class ScriptRoom extends DurableObject<Env> {
    this.workflow.changed();this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
   });if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status};
  }
- async connectorImport(m:Member,opId:string,expected:string,values:Record<string,string>,metadata:Record<string,unknown>,initial:Record<string,string>,source="ChatGPT Work · importación Word"){
+ async alarm(){
+  const storage=this.ctx.storage;
+  const next=storage.transactionSync(()=>expireMarkdown(storage.sql));
+  if(next)await storage.setAlarm(next);
+ }
+ async markdownStore(m:Member,raw:string,replace?:string,key?:PreviewRequest){
+  const data:PreviewData=JSON.parse(raw);
+  return this.patchResponse(async()=>{
+   const role=await this.patchEditor(m),storage=this.ctx.storage;
+   if(await storage.getAlarm()===null)await storage.setAlarm(Date.now()+lifetime);
+   return storage.transactionSync(()=>{
+    this.workflow.assert(role,m,'edit',data.workflowVersion??undefined);
+    return saveMarkdown(storage.sql,m,data,replace,key);
+   });
+  });
+ }
+ async markdownLoad(m:Member,id:string,operation:string,key?:PreviewRequest){
+  return this.patchResponse(async()=>{
+   const role=await this.patchEditor(m);
+   const sql=this.ctx.storage.sql,prior=consumedBy(sql,m,id);
+   if(prior){
+    if(prior!==operation)throw new ApiError(409,'preview_already_applied');
+    const latest=sql.exec<{id:string}>("SELECT id FROM history WHERE kind='change' ORDER BY at DESC,rowid DESC LIMIT 1").toArray()[0];
+    return {duplicate:true as const,current:latest?.id===operation};
+   }
+   const stored=loadMarkdown(sql,m,replayMarkdown(sql,m,key)?.id??id);
+   this.workflow.assert(role,m,'edit',stored.data.workflowVersion??undefined);
+   return {duplicate:false as const,digest:stored.digest,raw:JSON.stringify(stored.data)};
+  });
+ }
+ async connectorImport(m:Member,opId:string,expected:string,values:Record<string,string>,metadata:Record<string,unknown>,initial:Record<string,string>,source="ChatGPT Work · importación Word",previewRef?:{id:string;digest:string}){
   const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
   if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(values)||!validateElements(initial)||!(/^[a-f0-9]{64}$/.test(expected)))throw rpcError(400,'invalid_revision');
   const digest=await hash(JSON.stringify({values,metadata})),receipt=m.sub+':work-import:'+opId;
@@ -131,11 +162,15 @@ export class ScriptRoom extends DurableObject<Env> {
   this.ctx.storage.transactionSync(()=>{
    this.workflow.assert(role,m,'edit',m.workflowVersion);
    const seen=this.ctx.storage.sql.exec<{result:string}>('SELECT result FROM receipts WHERE id=?',receipt).toArray()[0];
-   if(seen){status=seen.result===digest?'duplicate':'invalid';return;}
+   if(seen){status=seen.result===digest&&(!previewRef||consumedBy(this.ctx.storage.sql,m,previewRef.id)===opId)?'duplicate':'invalid';return;}
    const latest=this.snapshot().values;if(Object.keys(latest).length&&JSON.stringify(activeElements(latest))!==basis){status='conflict';return;}
    if(this.ctx.storage.sql.exec('SELECT id FROM history WHERE id=? UNION SELECT id FROM patch_attempts WHERE id=?',opId,opId).toArray().length){status='invalid';return;}
    if(fingerprint!==expected){status='conflict';return;}
    this.numbering.assertIdentity(values.metadata);
+   if(previewRef){
+    try{consumeMarkdown(this.ctx.storage.sql,m,previewRef.id,previewRef.digest,opId);}
+    catch(error){if(error instanceof ApiError)throw rpcError(error.status,error.code);throw error;}
+   }
    // Preserve unreferenced elements for native clients and history, but replace layout atomically.
    for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
    const changes=[];for(const [key,value] of Object.entries(values))if(current[key]?.value!==value){
@@ -393,7 +428,7 @@ export class ScriptRoom extends DurableObject<Env> {
   if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});
   return {status,patchWorkflowVersion:row.workflow_version,...this.snapshot()};
  }
- constructor(ctx:DurableObjectState,env:Env){super(ctx,env);this.workflow=new WorkflowStore(ctx,env);this.numbering=new EpisodeRoom(ctx,env,this.workflow);setupPatchStorage(ctx.storage.sql);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS import_metadata(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
+ constructor(ctx:DurableObjectState,env:Env){super(ctx,env);this.workflow=new WorkflowStore(ctx,env);this.numbering=new EpisodeRoom(ctx,env,this.workflow);setupPatchStorage(ctx.storage.sql);setupMarkdown(ctx.storage.sql);ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS import_metadata(slot INTEGER PRIMARY KEY,value TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS drive_checkpoint(slot INTEGER PRIMARY KEY,hash TEXT NOT NULL,fingerprint TEXT NOT NULL,at INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS elements(key TEXT PRIMARY KEY,value TEXT NOT NULL,revision INTEGER NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY,at INTEGER NOT NULL,author TEXT NOT NULL,sub TEXT NOT NULL,kind TEXT NOT NULL,target TEXT,text TEXT NOT NULL)');ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY,result TEXT NOT NULL)');}
  async structuralFingerprintRequired(m:Member){
   if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
   return !!this.ctx.storage.sql.exec('SELECT request FROM patch_plans WHERE request IS NOT NULL LIMIT 1').toArray().length;

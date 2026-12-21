@@ -28,7 +28,7 @@ async function rollback(stage,path){
  assert.ok(storage);
  const state=stage==='C-before'?{storage}:JSON.parse(readFileSync(path,'utf8'));
  assert.equal(state.storage,storage);
- assert.equal((await call('studio_status')).value.connectorVersion,stage==='B'?'1.17.0':'1.19.0');
+ assert.equal((await call('studio_status')).value.connectorVersion,stage==='B'?'1.17.0':'1.20.0');
  if(stage==='C-before'){
   const script=structuredClone(doc);
   delete script.Id;
@@ -116,7 +116,7 @@ const catalog=(await catalogResponse.json()).result.tools,headingTool=catalog.fi
 assert.ok(headingTool);assert.deepEqual(headingTool.securitySchemes[0].scopes,['scripts:write']);
 for(const property of ['sceneId','base','expectedHash','expectedFingerprint','heading','requestId'])assert.ok(headingTool.inputSchema.required.includes(property));
 assert.equal(catalog.length,59);assert.equal(new Set(catalog.map(t=>t.name)).size,59);
-assert.equal((await call('studio_status')).value.connectorVersion,'1.19.0');
+assert.equal((await call('studio_status')).value.connectorVersion,'1.20.0');
 const invalidJson=await fetch(origin+'/mcp',{method:'POST',body:'not json'});assert.equal(invalidJson.status,400);assert.equal((await invalidJson.json()).error,'invalid_json');
 const invalidOrigin=await fetch(origin+'/mcp',{method:'POST',headers:{Origin:'https://invalid.example'},body:'{}'});assert.equal(invalidOrigin.status,403);
 const tooLarge=await fetch(origin+'/mcp',{method:'POST',body:'x'.repeat(2*1024*1024+1)});assert.equal(tooLarge.status,413);
@@ -562,6 +562,94 @@ results.push('PASS bounded MCP page, season usage, missing Word, live room and r
  const repeated=await md({...base(large),markdown:longText,dryRun:true,requestId:randomUUID()});
  assert.equal(repeated.wouldChange,0,JSON.stringify(repeated));assert.equal(repeated.ids.blocksKept,921);
  results.push('PASS Markdown synthetic 25 scenes, 921 blocks, 0 differences, '+compact+' response bytes');
+ await resetReportThrottle();
+ const request=(a,reader=false)=>run('import_script_markdown',a,reader);
+ const confirm=previewId=>({previewId,requestId:randomUUID()});
+ const simulate=async fields=>request({...args,...base(await outline()),requestId:randomUUID(),dryRun:true,reusePreview:true,...fields});
+ // Rebuild the exact technical document in the isolated local database, never on the hosted service.
+ assert.ok(['localhost','127.0.0.1'].includes(new URL(origin).hostname));
+ const episode={Id:'236a0067-f3ca-4944-8d0b-800da1bcab23',SchemaVersion:5,Title:'MCP 1.19 · El laboratorio de cobre · NO CANON',
+  Authors:'Codex · Pruebas técnicas',Season:1,Episode:'MCP119',Identity:{ProjectId:projectId,Category:'Unnumbered',Season:1,Episode:'MCP119'},
+  Scenes:[{Heading:'INT. LABORATORIO 1 - DÍA',Blocks:[{Kind:'Action',Text:'Inicio del ensayo.'}]}]};
+ const technical=await call('create_script',{projectId,requestId:randomUUID(),scriptJson:JSON.stringify(episode)});
+ assert.equal(technical.value.documentId,episode.Id,JSON.stringify(technical));
+ scope.documentId=episode.Id;
+ const attempt={...args,...base(await outline()),requestId:randomUUID(),dryRun:true,reusePreview:true};
+ const amb=await request(attempt);
+ assert.equal((await request(attempt)).previewId,amb.previewId);
+ assert.equal((await request({...attempt,markdown:attempt.markdown+'!'})).error,'operation_id_reused');
+ assert.equal(amb.readyToImport,false,JSON.stringify(amb));
+ assert.equal((await request(confirm(amb.previewId))).error,'ambiguous_speakers');
+ const correction={...confirm(amb.previewId),dryRun:true,speakerMap};
+ const fixed=await request(correction);
+ assert.equal((await request(correction)).previewId,fixed.previewId);
+ results.push('PASS retry after lost preview or speakerMap correction returns same preview');
+ assert.equal(fixed.readyToImport,true,JSON.stringify(fixed));assert.notEqual(fixed.previewId,amb.previewId);
+ assert.equal((await request(confirm(amb.previewId))).error,'preview_missing_or_expired');
+ assert.equal((await request(confirm(fixed.previewId),true)).error,'editor_required');
+ for(const bad of [{markdown:'bad'},{expectedHash:large.hash},{speakerMap},{dryRun:true},{reusePreview:true}])
+  assert.equal((await request({...confirm(fixed.previewId),...bad})).error,'invalid_arguments');
+ assert.equal((await request({...args,reusePreview:true})).error,'invalid_arguments');
+ const stale=await simulate({speakerMap});
+ const race=await Promise.all([request(confirm(fixed.previewId)),request(confirm(fixed.previewId))]);
+ assert.equal(race.filter(r=>r.changeRegistered&&r.guardadoDrive).length,1,JSON.stringify(race));
+ assert.ok(race.some(r=>r.error));assert.equal((await request(confirm(stale.previewId))).error,'document_changed_read_again');
+ results.push('PASS reusable Markdown ambiguities, replacement, invalid inputs, reader, race and stale hash');
+ await resetReportThrottle(); // Separate the catalog/Drive scenario from the concurrency window.
+ const catalogPreview=await simulate({speakerMap});
+ const renamed=await call('put_project_character',{projectId,expectedRevision:1,profile:{Id:'ensayo-luz',Name:'Luz del ensayo'}});
+ assert.ok(renamed.value.profile,JSON.stringify(renamed));
+ assert.equal((await request(confirm(catalogPreview.previewId))).error,'preview_catalog_changed');
+ const offlinePreview=await simulate({speakerMap,markdown:args.markdown.replace('brújula','lámpara')});
+ const offlineRequest=confirm(offlinePreview.previewId);
+ await fetch(origin+'/__fail',{method:'POST',body:'{}'});
+ const partial=await request(offlineRequest);assert.equal(partial.changeRegistered,true,JSON.stringify(partial));assert.equal(partial.guardadoDrive,false);
+ const again=await request(offlineRequest);assert.equal(again.duplicate,true);assert.equal(again.nextAction,'save_script');
+ assert.equal((await run('save_script',base(await outline()).expectedWorkflowVersion?{expectedWorkflowVersion:offlinePreview.workflowVersion}:{})).guardadoDrive,true);
+ assert.equal((await run('read_script')).history.filter(h=>h.id===offlineRequest.requestId).length,1);
+ results.push('PASS reusable Markdown catalog change, Drive recovery and durable replay');
+ await resetReportThrottle();
+ const master=Array.from({length:25},(_,i)=>['INT. LABORATORIO '+(i+1)+' - DÍA',...Array.from({length:i<21?37:36},(_,j)=>j===1?'EN PANTALLA (TELÉFONO)\nSensor '+(i+1)+' listo.\nREGRESO A LA ESCENA':j===2?'TÉCNICA DE ENSAYO (V.O.)\n(en voz baja)\nComienza la prueba '+(i+1)+'.':'El indicador '+(j+1)+' del módulo '+(i+1)+' se ilumina.')].join('\n\n')).join('\n\n');
+ assert.equal(createHash('sha256').update(master).digest('hex'),'cbc88e0c51ca2bcd8ae4bd1079ca28af957ad90760c55bd7b8bcb221579130f5');
+ const masterArgs={markdown:master,sourceFileName:'laboratorio.md',speakerMap:{'TÉCNICA DE ENSAYO':'incidental'}};
+ const initialIndex=await outline(),initialConfirmation={...scope,requestId:randomUUID(),previewId:null};
+ const initialArgs={...scope,...base(initialIndex),...masterArgs,dryRun:true,reusePreview:true,requestId:randomUUID()};
+ const firstPreview=await request(initialArgs);assert.equal(firstPreview.readyToImport,true,JSON.stringify(firstPreview));
+ initialConfirmation.previewId=firstPreview.previewId;
+ const first=await request(initialConfirmation);assert.equal(first.guardadoDrive,true,JSON.stringify(first));
+ // All new IDs must come from the simulation, including on a different confirmation requestId.
+ function expectedId(i,j){
+  const h=createHash('sha256').update([initialArgs.requestId,scope.documentId,i,j].join(':')).digest('hex');
+  return h.slice(0,8)+'-'+h.slice(8,12)+'-4'+h.slice(13,16)+'-'+(8|(parseInt(h[16],16)&3)).toString(16)+h.slice(17,20)+'-'+h.slice(20,32);
+ }
+ for(let startScene=0;startScene<25;startScene+=5){
+  const page=await run('read_script',{startScene,sceneCount:5});
+  assert.equal(page.scenes.length,5);
+  page.scenes.forEach((scene,k)=>{
+   assert.equal(scene.Id,expectedId(startScene+k,-1));
+   scene.Blocks.forEach((b,j)=>assert.equal(b.Id,expectedId(startScene+k,j)));
+  });
+ }
+ results.push('PASS all 946 new element IDs derive from the original simulation');
+ const indexArgs={...scope,includeMetadata:true,startScene:0},index=await run('script_outline',indexArgs);
+ const dryArgs={...scope,...base(index),...masterArgs,dryRun:true,reusePreview:true,requestId:randomUUID()};
+ const reusable=await request(dryArgs);assert.equal(reusable.ids.blocksKept,921);assert.equal(reusable.wouldChange,0);
+ assert.equal((await outline()).hash,index.hash);
+ assert.equal((await run('script_request_status',{requestId:dryArgs.requestId})).changeRegistered,false);
+ const confirmation={...scope,...confirm(reusable.previewId)};
+ const receipt=await request(confirmation);assert.equal(receipt.guardadoDrive,true,JSON.stringify(receipt));
+ assert.equal(receipt.blocks,921);assert.equal(receipt.scenes,25);
+ await fetch(origin+'/__history',{method:'POST',body:JSON.stringify(scope)});
+ const replayAfterNotes=await request(confirmation);
+ assert.equal(replayAfterNotes.duplicate,true);assert.equal(replayAfterNotes.guardadoDrive,true);
+ results.push('PASS confirmed Markdown receipt after 110 subsequent notes');
+ assert.equal((await request(confirm(reusable.previewId))).error,'preview_already_applied');
+ const finalIndex=await outline();assert.equal(index.fingerprint,finalIndex.fingerprint);
+ for(const v of [receipt,reusable])assert.ok(Buffer.byteLength(JSON.stringify(v))<2048);
+ assert.equal(index.metadata.title,episode.Title);assert.equal(index.metadata.authors,episode.Authors);
+ writeFileSync(join(dirname(process.argv[2]??'mcp-results.txt'),'markdown-first.json'),JSON.stringify({indexArgs:{...scope,includeMetadata:true},index:initialIndex,dryArgs:initialArgs,reusable:firstPreview,confirmation:initialConfirmation,receipt:first}));
+ writeFileSync(join(dirname(process.argv[2]??'mcp-results.txt'),'markdown-measure.json'),JSON.stringify({indexArgs,index,dryArgs,reusable,confirmation,receipt}));
+ results.push('PASS El laboratorio de cobre 25 scenes 921 blocks single Markdown transmission, replay and stable IDs');
  results.push('PASS Markdown Drive recovery and minimal JSON preview, import and replay');
 }
 const initialize=await fetch(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'initialize'})});

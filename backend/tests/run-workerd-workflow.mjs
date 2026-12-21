@@ -38,14 +38,27 @@ try{
  assert.equal((await command('approve',{request:request.requestId,stage:'review'},editor)).status,403);
  results.push('PASS requests are idempotent, actor-private and cannot be approved by an editor');
  read=await mcp('read_script',{});block=read.scenes[0].Blocks[0];
+ const concurrentPreview=await mcp('import_script_markdown',{requestId:randomUUID(),expectedHash:read.hash,expectedFingerprint:read.fingerprint,expectedWorkflowVersion:1,markdown:'INT. ENSAYO\nPrueba.',dryRun:true,reusePreview:true});
+ assert.ok(concurrentPreview.previewId,JSON.stringify(concurrentPreview));
  const wsEdit=await send({type:'edit',workflowVersion:1,changes:[{key:block.key,base:block.base,value:JSON.stringify({...block,Text:'Concurrent shared proposal',key:undefined,base:undefined})}]});assert.equal(wsEdit.status,'accepted',JSON.stringify(wsEdit));
+ assert.equal((await mcp('import_script_markdown',{previewId:concurrentPreview.previewId,requestId:randomUUID()})).error,'revision_conflict_read_again');
+ results.push('PASS concurrent WebSocket edit invalidates Markdown preview before Drive save');
  const stale=await command('approve',{request:request.requestId,stage:'review'});assert.equal(stale.value.error,'workflow_request_stale',JSON.stringify(stale));
  assert.equal((await command('reject',{request:request.requestId,reason:'Revisar la nueva versión'})).status,200);
  results.push('PASS concurrent WebSocket edits make an approval stale without losing the shared proposal');
  assert.equal((await command('transition',{stage:'preliminary',editors:['work-reader']})).status,400);
  const proposed=await command('request',{stage:'preliminary',reason:'Ready for assigned review'},editor);assert.equal(proposed.status,200);
+ const previewBase=await mcp('read_script',{});
+ const pendingMarkdown=await mcp('import_script_markdown',{requestId:randomUUID(),expectedHash:previewBase.hash,expectedFingerprint:previewBase.fingerprint,expectedWorkflowVersion:1,markdown:'INT. ENSAYO\nPrueba.',dryRun:true,reusePreview:true});
+ assert.ok(pendingMarkdown.previewId,JSON.stringify(pendingMarkdown));
+ const adminPreview=await mcp('import_script_markdown',{requestId:randomUUID(),expectedHash:previewBase.hash,expectedFingerprint:previewBase.fingerprint,expectedWorkflowVersion:1,markdown:'INT. ENSAYO\nPrueba.',dryRun:true,reusePreview:true},'mcp_'+'f'.repeat(64));
+ assert.ok(adminPreview.previewId,JSON.stringify(adminPreview));
  const approvalView=await view(),approval={requestId:randomUUID(),request:proposed.value.id,expectedWorkflowVersion:approvalView.workflow.version,expectedRevision:approvalView.revision,expectedHash:approvalView.hash,stage:'preliminary',editors:[]};
  const toPreliminary=await api(flow+'/approve',approval);assert.equal(toPreliminary.status,200,JSON.stringify(toPreliminary));assert.equal((await api(flow+'/approve',approval)).status,200);assert.equal((await view()).workflow.version,2);
+ assert.equal((await mcp('import_script_markdown',{previewId:pendingMarkdown.previewId,requestId:randomUUID()})).error,'workflow_edit_forbidden');
+ assert.equal((await mcp('import_script_markdown',{previewId:adminPreview.previewId,requestId:randomUUID()},'mcp_'+'f'.repeat(64))).error,'workflow_changed');
+ results.push('PASS reusable Markdown preview rejects outdated workflow even for admin');
+ results.push('PASS reusable Markdown preview cannot survive loss of editing permission');
  results.push('PASS administrative approval advances once and an identical retry preserves the version and audit');
  read=await mcp('read_script',{});block=read.scenes[0].Blocks[0];
  const denied=await mcp('edit_script_blocks',{...fields,requestId:randomUUID(),expectedWorkflowVersion:2});assert.equal(denied.error,'workflow_edit_forbidden');
@@ -59,6 +72,14 @@ try{
  read=await mcp('read_script',{});block=read.scenes[0].Blocks[0];
  const assignedWrite=await mcp('edit_script_blocks',{requestId:randomUUID(),expectedWorkflowVersion:3,changes:[{key:block.key,base:block.base,fields:{Text:'Assigned editor permitted'}}]});assert.equal(assignedWrite.guardadoDrive,true,JSON.stringify(assignedWrite));
  results.push('PASS explicitly assigned editor edits Preliminary; assignments grant no administrative privilege');
+ await api('/__reset-throttle',{});
+ const adminToken='mcp_'+'f'.repeat(64);
+ const preFinal=await mcp('import_script_markdown',{requestId:randomUUID(),expectedHash:assignedWrite.hash,expectedFingerprint:assignedWrite.fingerprint,
+  expectedWorkflowVersion:3,markdown:'INT. ENSAYO - DÍA\n\nEl indicador se enciende.',dryRun:true,reusePreview:true},adminToken);
+ assert.ok(preFinal.readyToImport,JSON.stringify(preFinal));
+ const finalReceipt={previewId:preFinal.previewId,requestId:randomUUID()};
+ const preFinalSave=await mcp('import_script_markdown',finalReceipt,adminToken);
+ assert.equal(preFinalSave.guardadoDrive,true,JSON.stringify(preFinalSave));
  const final=await command('transition',{stage:'final'});assert.equal(final.status,200,JSON.stringify(final));
  assert.equal((await mcp('save_script',{expectedWorkflowVersion:4})).error,'workflow_edit_forbidden');
  assert.equal((await mcp('comment_script_change',{requestId:randomUUID(),target:commentTarget,text:'Denied Final comment',kind:'note',expectedWorkflowVersion:4},reader)).error,'workflow_comment_forbidden');
@@ -66,7 +87,9 @@ try{
  assert.equal((await command('request',{stage:'review',reason:'Solicitar retorno desde Final'},editor)).status,200);
  results.push('PASS Final is read-only for nonadmins, including comments and save shortcuts, while editors can request a return');
  // Admin edits and publishes Final through the verified server production profile.
- const adminToken='mcp_'+'f'.repeat(64);
+ const pendingFinal=await mcp('import_script_markdown',finalReceipt,adminToken);
+ assert.equal(pendingFinal.duplicate,true,JSON.stringify(pendingFinal));assert.equal(pendingFinal.guardadoDrive,false);
+ results.push('PASS Markdown replay in Final requires the current delivery receipt');
  const adminSave=await mcp('save_script',{expectedWorkflowVersion:4},adminToken);assert.equal(adminSave.guardadoDrive,true,JSON.stringify(adminSave));assert.equal(adminSave.delivery.profile,'production-clean-v1');
  read=await mcp('read_script',{});block=read.scenes[0].Blocks[0];
  const adminEdited=await mcp('edit_script_blocks',{requestId:randomUUID(),expectedWorkflowVersion:4,changes:[{key:block.key,base:block.base,fields:{Text:'Administrative Final proposal'}}]},adminToken);assert.equal(adminEdited.changeRegistered,true);assert.equal(adminEdited.guardadoDrive,true,JSON.stringify(adminEdited));assert.equal(adminEdited.delivery.profile,'production-clean-v1');
