@@ -83,6 +83,10 @@ export const errors = {
   invalid_email: 'Escribe un correo válido.',
   invalid_project: 'Revisa el identificador y el nombre del proyecto.',
   invalid_user_update: 'Revisa los datos del usuario.',
+  invalid_user_profile: 'Revisa el nombre de la cuenta.',
+  invalid_role: 'Elige un rol válido.',
+  invalid_permission: 'Revisa el proyecto, la cuenta y el rol del permiso.',
+  decision_reason_required: 'Escribe el motivo de la decisión.',
   network: 'No se pudo conectar con Infinity Script. Vuelve a intentarlo.',
 };
 export const sessionKey = 'infinity-admin-session';

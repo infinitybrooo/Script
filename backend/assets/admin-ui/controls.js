@@ -44,6 +44,8 @@ export function choiceGroup({ name, label, options, value, onChange, className =
     const keys = [...buttons.keys()];
     pick(keys[(keys.indexOf(hidden.value) + step + keys.length) % keys.length], true);
   });
+  // Vuelve a una opción sin avisar (cuando la persona decide no descartar cambios).
+  group.set = key => { hidden.value = key; mark(); };
   group.counts = counts => {
     for (const [key, item] of buttons) item.querySelector('.choice-count')?.replaceChildren(String(counts[key] ?? 0));
   };

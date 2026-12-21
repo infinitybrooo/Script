@@ -505,6 +505,129 @@ async function layout(browser) {
       assert.equal(await page.getByRole('dialog').count(), 0, 'sin cambios no se pregunta');
     } finally { await page.close(); }
   });
+  await check('P4b-a tocar la fila ya abierta con la ficha sucia no la reconstruye (también en móvil)', async () => {
+    const { page } = await open({ width: 390, height: 844 }, 'users');
+    try {
+      await page.locator('#records button').filter({ hasText: 'Luz Díaz' }).click();
+      const name = page.locator('#content input[name=name]');
+      await name.fill('Nombre a medias');
+      await page.getByRole('button', { name: 'Volver a la lista' }).click();
+      await page.locator('#records button').filter({ hasText: 'Luz Díaz' }).click();
+      await page.waitForTimeout(300);
+      assert.equal(await page.getByRole('dialog').count(), 0);
+      assert.equal(await page.locator('#content').isVisible(), true);
+      assert.equal(await name.inputValue(), 'Nombre a medias');
+    } finally { await page.close(); }
+  });
+  await check('P4b-b Actualizar con la ficha de Producción sucia no deja lecturas colgadas', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
+    try {
+      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+      await page.waitForSelector('[name=draft]:enabled');
+      await page.locator('[name=draft]').click();
+      fixture.faults['GET /v1/projects/orbita/documents/cap1/workflow'] = { delayMs: 700 };
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.click('#refresh');
+      await page.locator('[name=editor]').first().waitFor({ timeout: 8000 });
+      await page.waitForSelector('[name=draft]:enabled');
+      assert.equal(await page.locator('#content .negative').count(), 0);
+      assert.equal(await page.getByText('Consultando etapa y solicitudes…').count(), 0);
+    } finally { await page.close(); }
+  });
+  await check('P4b-c Esc cierra el diálogo aunque se haya hecho clic en el fondo, y el foco vuelve al diálogo', async () => {
+    const { page } = await open({ width: 1440, height: 900 }, 'production');
+    try {
+      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+      await page.waitForSelector('[name=draft]:enabled');
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.getByRole('button', { name: 'Rechazar con motivo' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await page.mouse.click(5, 5);
+      assert.equal(await page.evaluate(() => document.activeElement.closest('section.dialog') !== null), true);
+      await page.evaluate(() => document.body.focus());
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+    } finally { await page.close(); }
+  });
+  await check('P4b-d el motivo de rechazo en blanco no pasa y se envía recortado; hay textos para los códigos nuevos', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
+    try {
+      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+      await page.waitForSelector('[name=draft]:enabled');
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.getByRole('button', { name: 'Rechazar con motivo' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.waitFor();
+      await dialog.getByLabel('Motivo del rechazo').fill('    ');
+      const before = fixture.requests.length;
+      await dialog.getByRole('button', { name: 'Rechazar solicitud' }).click();
+      assert.equal(await dialog.count(), 1);
+      assert.equal(fixture.requests.length, before);
+      await dialog.getByLabel('Motivo del rechazo').fill('  No procede.  ');
+      await dialog.getByRole('button', { name: 'Rechazar solicitud' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      await page.waitForTimeout(300);
+      const sent = fixture.requests.filter(r => r.method === 'POST' && r.path.endsWith('/reject'));
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].body.reason, 'No procede.');
+      const source = readFileSync(new URL('../assets/admin-ui/core.js', import.meta.url), 'utf8');
+      for (const code of ['decision_reason_required', 'invalid_role', 'invalid_permission', 'invalid_user_profile']) assert.match(source, new RegExp(code + ": '"));
+    } finally { await page.close(); }
+  });
+  await scenario(browser, 'decision_reason_required se explica', { 'POST /v1/projects/orbita/documents/cap1/workflow/reject': { status: 400, error: 'decision_reason_required' } }, async page => {
+    await section(page, 'production');
+    await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+    await page.selectOption('[name=chapter]', 'cap1');
+    await page.getByRole('button', { name: 'Rechazar con motivo' }).click();
+    await page.getByRole('dialog').getByLabel('Motivo del rechazo').fill('Motivo.');
+    await page.getByRole('dialog').getByRole('button', { name: 'Rechazar solicitud' }).click();
+    await page.locator('#status').getByText('Escribe el motivo de la decisión.').waitFor();
+  });
+  await check('P4b-e cambiar capítulo o filtro con editores sin guardar pide descartar', async () => {
+    const { page } = await open({ width: 1440, height: 900 }, 'production');
+    try {
+      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+      await page.waitForSelector('[name=draft]:enabled');
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('[name=editor]').first().waitFor();
+      await pickEditors(page, ['ana']);
+      const dialog = page.getByRole('dialog', { name: /Descartar/ });
+      await page.selectOption('[name=chapter]', '');
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: 'Seguir editando' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      assert.equal(await page.inputValue('[name=chapter]'), 'cap1');
+      assert.deepEqual(await checkedEditors(page), ['Ana Peña']);
+      await filterChip(page, 'Final').click();
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: 'Seguir editando' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      assert.equal(await filterChip(page, 'Todas').getAttribute('aria-checked'), 'true');
+      assert.equal(await page.inputValue('[name=stageFilter]'), '');
+      await page.selectOption('[name=chapter]', '');
+      await dialog.getByRole('button', { name: 'Descartar cambios' }).click();
+      await page.waitForFunction(() => !document.querySelector('[name=editor]'));
+    } finally { await page.close(); }
+  });
+  await check('P4b-f el panel sigue funcionando si theme-boot.js no carga', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', locale: 'es-MX' });
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    try {
+      await installAdmin(page, { empty: false, errors, faults: {} });
+      await page.route('**/admin-ui/theme-boot.js', route => route.abort());
+      await page.goto(origin + '/admin');
+      await page.locator('#account-name').waitFor();
+      await page.click('#account-menu');
+      await page.locator('#account-panel').waitFor();
+      await page.getByRole('radio', { name: 'Claro' }).click();
+      assert.equal(await page.getByRole('radio', { name: 'Claro' }).getAttribute('aria-checked'), 'true');
+      await page.keyboard.press('Escape');
+      await page.locator('#account-panel').waitFor({ state: 'hidden' });
+      assert.deepEqual(errors.filter(error => !/theme-boot|Failed to load/.test(error)), []);
+    } finally { await page.close(); }
+  });
   await check('P-07 sesión caducada al abrir: aviso persistente y foco en Google', async () => {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', locale: 'es-MX' });
     page.setDefaultTimeout(5000);

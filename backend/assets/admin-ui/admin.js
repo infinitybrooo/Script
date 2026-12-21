@@ -1,6 +1,6 @@
 import './apariencia.js';
 import { actionName, api, button, cancelReads, clearLoginNotice, date, element, endSession, errors, failureBlock, failureText, fetchPaths, find, hasLoginNotice, hooks, icon, invitationStates, loginKey, message, navigate, paper, retryPaths, roles, sectionFromUrl, sections, sessionKey, showLogin, showWorkspace, state, status } from './core.js';
-import { confirmDialog } from './dialog.js';
+import { confirmDiscard, hasUnsaved } from './unsaved.js';
 import { overview } from './overview.js';
 import { userDetails } from './users.js';
 import { projectDetails, projectForm, providerName } from './projects.js';
@@ -22,20 +22,7 @@ const resources = {
   invitations: ['invitations'],
   events: ['events', 'users', 'projects'],
 };
-// Cambios sin guardar: los formularios que la persona tocó desde que se dibujaron. Los datos nuevos no los reemplazan sin avisar.
-const hasUnsaved = () => {
-  for (const node of state.dirty) if (!node.isConnected) state.dirty.delete(node);
-  return state.dirty.size > 0;
-};
-async function confirmDiscard() {
-  if (!hasUnsaved()) return true;
-  const answer = await confirmDialog({
-    title: '¿Descartar los cambios sin guardar?', lines: ['Lo que escribiste en esta ficha todavía no se guardó.'],
-    confirm: 'Descartar cambios', cancel: 'Seguir editando', tone: 'danger', mark: 'alert',
-  });
-  if (answer) state.dirty.clear();
-  return Boolean(answer);
-}
+// Los datos nuevos no reemplazan una ficha con cambios sin guardar sin avisar (unsaved.js).
 function markEdited(event) {
   const node = event.target.closest?.('form');
   if (node && find('content').contains(node)) state.dirty.add(node);
@@ -102,9 +89,9 @@ function selectSection() {
 
 async function refresh(success = '') {
   const request = ++state.latestLoad;
-  cancelReads();
-  // Una actualización manual con una edición abierta trae los datos pero no reconstruye la ficha.
+  // Una actualización manual con una edición abierta trae los datos pero no reconstruye la ficha ni cancela sus lecturas.
   const keepForm = !success && hasUnsaved();
+  if (!keepForm) cancelReads();
   state.loading = true;
   status('Consultando el estudio…');
   if (!Object.keys(state.data).length && !Object.keys(state.failures).length) render();
@@ -202,7 +189,14 @@ const rowRecords = new WeakMap();
 find('records').addEventListener('click', async event => {
   const record = rowRecords.get(event.target.closest('button'));
   if (!record) return;
-  if ((record.key !== state.selected || state.creating) && !await confirmDiscard()) return;
+  // Tocar la fila ya abierta solo vuelve a mostrar su ficha: no se reconstruye ni se pierde lo escrito.
+  if (record.key === state.selected && !state.creating) {
+    state.detailOpen = true;
+    syncView();
+    if (matchMedia('(max-width: 790px)').matches) find('content').focus();
+    return;
+  }
+  if (!await confirmDiscard()) return;
   state.creating = false;
   state.selected = record.key;
   state.detailOpen = true;

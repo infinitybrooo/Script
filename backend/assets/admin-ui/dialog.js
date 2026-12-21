@@ -36,7 +36,11 @@ export function confirmDialog({ title, lines = [], warning = [], confirm, cancel
     const actions = element('div', undefined, 'dialog-actions');
     const cancel = button(cancelLabel, () => finish(null), 'secondary');
     const accept = button(confirm, () => {
-      if (area && !area.reportValidity()) return;
+      if (area) {
+        area.value = area.value.trim();
+        area.setCustomValidity(area.value ? '' : 'Escribe el motivo.');
+        if (!area.reportValidity()) return;
+      }
       finish({ reason: area?.value });
     }, tone);
     actions.append(accept, cancel);
@@ -46,6 +50,7 @@ export function confirmDialog({ title, lines = [], warning = [], confirm, cancel
     const others = [...document.body.children].filter(node => node.tagName !== 'SCRIPT').map(node => [node, node.inert]);
     function finish(result) {
       document.removeEventListener('focusin', keep, true);
+      document.removeEventListener('keydown', escape, true);
       backdrop.remove();
       for (const [node, value] of others) node.inert = value;
       setTimeout(() => { if (opener?.isConnected && !opener.disabled) opener.focus(); }, 0);
@@ -55,8 +60,15 @@ export function confirmDialog({ title, lines = [], warning = [], confirm, cancel
     function keep(event) {
       if (!box.contains(event.target)) (area ?? cancel).focus();
     }
+    // Esc se escucha en todo el documento: sigue cancelando aunque el foco haya caído al fondo.
+    function escape(event) {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(null); }
+    }
+    document.addEventListener('keydown', escape, true);
+    backdrop.addEventListener('mousedown', event => {
+      if (event.target === backdrop) { event.preventDefault(); (area ?? cancel).focus(); }
+    });
     box.addEventListener('keydown', event => {
-      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(null); return; }
       if (event.key !== 'Tab') return;
       const items = [...box.querySelectorAll(focusable)];
       const first = items[0], last = items.at(-1);

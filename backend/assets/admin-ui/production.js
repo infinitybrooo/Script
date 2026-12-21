@@ -2,6 +2,7 @@ import { api, element, field, form, group, icon, input, message, notice, paper, 
 import { choiceGroup } from './controls.js';
 import { confirmDialog } from './dialog.js';
 import { editorChoices, listNames } from './labels.js';
+import { confirmDiscard } from './unsaved.js';
 
 // Orden de las etapas en pantalla (vocabulario único): de Borrador a Final.
 const stageOrder = ['draft', 'preliminary', 'review', 'final'];
@@ -19,10 +20,15 @@ export function productionDetails(project) {
   });
   const save = policyForm.querySelector('button');
   save.disabled = enabled.disabled = true;
-  api(policyPath).then(value => {
+  // Si una lectura se cancela mientras la ficha sigue en pantalla, se repite una vez en vez de dejar el control bloqueado.
+  const loadPolicy = (again = true) => api(policyPath).then(value => {
     enabled.checked = value.newDocuments;
     save.disabled = enabled.disabled = false;
-  }).catch(error => { if (policy.isConnected) policy.append(element('p', message(error), 'negative')); });
+  }).catch(error => {
+    if (error.code === 'aborted' && again && policy.isConnected) return loadPolicy(false);
+    if (error.code !== 'aborted' && policy.isConnected) policy.append(element('p', message(error), 'negative'));
+  });
+  loadPolicy();
 
   let chapters, pending;
   function readBoard() {
@@ -51,8 +57,15 @@ export function productionDetails(project) {
     options: [{ value: '', label: 'Todas' },
       ...stageOrder.map(key => ({ value: key, label: stages[key], icon: key, stage: key })),
       { value: 'unmanaged', label: 'Sin incorporar', icon: 'none' }].map(option => ({ ...option, count: stageCounts()[option.value] || 0 })),
-    onChange: () => { listChapters(); showChapter(); },
+    onChange: async key => {
+      if (!await confirmDiscard(detail)) { filter.set(shownFilter); return; }
+      shownFilter = key;
+      listChapters();
+      shownChapter = '';
+      showChapter();
+    },
   });
+  let shownFilter = '', shownChapter = '';
   const filterBox = element('div', undefined, 'field');
   filterBox.append(element('span', 'Filtrar etapa'), filter);
   const detail = element('div');
@@ -92,7 +105,7 @@ export function productionDetails(project) {
       (control.tagName !== 'BUTTON' || control.textContent === focus.text);
     ([...detail.querySelectorAll('button, select, textarea, input')].find(same) ?? chapter).focus();
   }
-  async function showChapter() {
+  async function showChapter(again = true) {
     const load = ++loadNumber;
     detail.replaceChildren();
     if (!chapter.value) return;
@@ -106,12 +119,20 @@ export function productionDetails(project) {
       detail.replaceChildren();
       renderChapterWorkflow(detail, path, basis, requests, editors, reloadBoard, project);
     } catch (error) {
-      if (error.code === 'aborted') return;
+      if (error.code === 'aborted') {
+        if (again && load === loadNumber && detail.isConnected) showChapter(false);
+        else if (load === loadNumber && detail.isConnected) detail.replaceChildren(element('p', 'La consulta se interrumpió. Vuelve a elegir el capítulo.', 'negative'));
+        return;
+      }
       if (load === loadNumber && detail.isConnected) detail.replaceChildren(element('p', message(error), 'negative'));
     }
   }
   listChapters();
-  chapter.addEventListener('change', showChapter);
+  chapter.addEventListener('change', async () => {
+    if (!await confirmDiscard(detail)) { chapter.value = shownChapter; return; }
+    shownChapter = chapter.value;
+    showChapter();
+  });
 }
 
 // Los editores del proyecto se piden una vez por proyecto y se vuelven a pedir al actualizar o cambiar de acceso.

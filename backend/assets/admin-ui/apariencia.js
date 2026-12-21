@@ -1,5 +1,9 @@
 // Menú de cuenta: preferencia de tema y énfasis. La lógica de aplicar vive en theme-boot.js.
-const appearance = window.infinityAppearance;
+// Si theme-boot.js no cargó (bloqueado), el panel sigue funcionando con el tema por defecto en esta visita.
+const appearance = window.infinityAppearance ?? (() => {
+  const choice = { mode: 'sistema', accent: 'lavanda' };
+  return { modes: ['sistema', 'oscuro', 'claro'], accents: ['lavanda', 'orquidea', 'turquesa', 'coral', 'grafito'], current: () => ({ ...choice }), save: change => Object.assign(choice, change) };
+})();
 const trigger = document.getElementById('account-menu');
 const panel = document.getElementById('account-panel');
 const modeGroup = document.getElementById('theme-modes');
