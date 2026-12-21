@@ -8,6 +8,20 @@ if (!process.argv[2]) throw new Error('Uso: npm run test:admin-ui -- CARPETA');
 const output = resolve(process.argv[2]);
 mkdirSync(output, { recursive: true });
 const checks = [];
+// Peticiones a la API en orden, sin los archivos estáticos ni los UUID aleatorios, para compararlas entre versiones.
+const baseline = process.env.ADMIN_UI_BASELINE && resolve(process.env.ADMIN_UI_BASELINE);
+function requestLog(name, requests) {
+  const text = requests.filter(r => !r.path.startsWith('/admin')).map(r =>
+    r.method + ' ' + r.path + ' ' + JSON.stringify(r.body ?? null).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>')).join('\n') + '\n';
+  const file = 'requests-' + name.replace(/[^\w-]+/g, '_') + '.log';
+  writeFileSync(join(output, file), text);
+  if (baseline) {
+    let before = '';
+    try { before = readFileSync(join(baseline, file), 'utf8'); } catch { /* sin línea base */ }
+    if (before === text) report('PASS', 'mismas peticiones y orden que la línea base · ' + file);
+    else report('FAILED', 'peticiones distintas de la línea base · ' + file);
+  }
+}
 function report(result, message) {
   if (result === 'FAILED') process.exitCode = 1;
   const line = result + ' ' + message.replace(/\s+/g, ' ');
@@ -208,9 +222,9 @@ async function production(page, fixture) {
     assert.match(await page.textContent('#content .paper'), /Preliminar/);
   });
   await check('Paridad de etiquetas con app/Core/DistinctLabels.cs', () => {
-    const source = readFileSync(new URL('../assets/admin-ui/admin.js', import.meta.url), 'utf8');
-    const start = source.indexOf('const safeLabel'), end = source.indexOf('// Equipo de editores');
-    const { distinctLabels, idSuffixes } = new Function(source.slice(start, end) + '; return { distinctLabels, idSuffixes };')();
+    const source = readFileSync(new URL('../assets/admin-ui/labels.js', import.meta.url), 'utf8');
+    const start = source.indexOf('export const safeLabel'), end = source.indexOf('// Equipo de editores');
+    const { distinctLabels, idSuffixes } = new Function(source.slice(start, end).replaceAll('export ', '') + '; return { distinctLabels, idSuffixes };')();
     // Esperados calculados a mano siguiendo DistinctLabels.For y Suffixes (no se ejecutó la implementación C#).
     const rows = [['a@b.com', 'u1'], ['', 'u2'], ['Sin nombre', 'u3'], ['Ana', 'xx-aaaa1234'], ['Ana', 'yy-bbbb1234'],
       ['Eva', 'dup1'], ['Eva', 'dup1'], ['Luz', 'luz1']].map(([name, id]) => ({ name, id }));
@@ -288,8 +302,9 @@ async function scenario(browser, name, faults, test, { slow = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', timezoneId: 'America/Mexico_City', locale: 'es-MX' });
   page.setDefaultTimeout(5000);
   const errors = [];
+  let fixture;
   try {
-    const fixture = await installAdmin(page, { errors, faults: { ...faults } });
+    fixture = await installAdmin(page, { errors, faults: { ...faults } });
     await page.goto(origin + '/admin');
     await test(page, fixture);
     assert.deepEqual(errors, [], 'errores inesperados');
@@ -298,6 +313,7 @@ async function scenario(browser, name, faults, test, { slow = false } = {}) {
   } catch (error) {
     report('FAILED', 'fallo ' + name + ' · ' + error.message.split('\n')[0]);
   } finally {
+    if (fixture) requestLog('fallo-' + name.slice(0, 12), fixture.requests);
     await page.close();
   }
 }
@@ -378,9 +394,10 @@ async function run(browser, viewport, empty) {
   page.setDefaultTimeout(5000);
   let current = label;
   const errors = [];
+  let fixture;
   try {
     const missing = process.env.ADMIN_UI_MISSING;
-    const fixture = await installAdmin(page, { empty, errors, faults: missing ? { [missing]: { status: 404 } } : {} });
+    fixture = await installAdmin(page, { empty, errors, faults: missing ? { [missing]: { status: 404 } } : {} });
     const response = await page.goto(origin + '/admin');
     assert.match(response.headers()['content-security-policy'], /default-src 'none'/);
     const capture = async name => {
@@ -415,6 +432,7 @@ async function run(browser, viewport, empty) {
   } catch (error) {
     report('FAILED', current + ' ' + error.message);
   } finally {
+    if (fixture) requestLog(label, fixture.requests);
     await page.close();
     for (const error of new Set(errors)) report('FAILED', label + ' ' + error);
   }
