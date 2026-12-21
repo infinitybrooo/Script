@@ -101,6 +101,7 @@ internal sealed partial class StudioLibraryView
             Type("Todos los guiones",null);foreach(var category in Enum.GetValues<ScriptCategory>())Type(LibraryMetadataWindow.Label(category),category);
         }
         if(_owner is MainWindow m){
+            Add("Apariencia",m.ShowAppearance);
             Add("Sincronización",m.ShowApiSync);
             if(m.ExteriorIdentity?.Role=="administrator")Add("Administración",_account);
         }

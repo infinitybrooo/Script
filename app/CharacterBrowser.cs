@@ -101,7 +101,7 @@ internal sealed class CharacterPanel:UserControl
     }
     public CharacterPanel(IReadOnlyList<Character> catalog,int season,IReadOnlyList<CharacterStats> stats,Action<Character> assign,Func<bool> canAssign,string? selectedId,Action<Character,bool>? save,ScriptProject? project=null,Action<int,Guid>? navigate=null)
     {
-        foreach(var key in new[]{"AppBackground","Panel","Input","Ink","Muted","Accent","Line"})Resources[key]=ExteriorUi.Brush(key);FontFamily=StudioAppearance.Font;
+        foreach(var key in new[]{"AppBackground","Panel","Input","Ink","Muted","Accent","Line"})Resources[key]=ExteriorUi.Brush(key).CloneCurrentValue();FontFamily=StudioAppearance.Font;
         _people=catalog.Where(CharacterHierarchy.HasDossier).ToList();_season=season;_stats=stats;_assign=assign;_canAssign=canAssign;_save=save;_project=project;_navigate=navigate;
         var root=new Grid {Background=R("AppBackground")};root.ColumnDefinitions.Add(new(){Width=new GridLength(286)});root.ColumnDefinitions.Add(new());Content=root;
         var library=new DockPanel {Margin=new Thickness(18,22,18,14)};root.Children.Add(new Border {Child=library,Background=R("Panel"),BorderBrush=R("Line"),BorderThickness=new Thickness(0,0,1,0)});

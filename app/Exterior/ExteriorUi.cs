@@ -13,7 +13,9 @@ namespace CheatGuys.Script;
 internal static class ExteriorUi
 {
     static readonly Dictionary<string,string> Colors=new(){["AppBackground"]=StudioVisualTokens.Background,["Panel"]=StudioVisualTokens.Surface,["Input"]=StudioVisualTokens.Raised,["Ink"]=StudioVisualTokens.Ink,["Muted"]=StudioVisualTokens.Muted,["Accent"]=StudioVisualTokens.Accent,["Line"]=StudioVisualTokens.Line,["ControlBorder"]="#696370",["Selected"]=StudioVisualTokens.Selected};
-    internal static Brush Brush(string key)=>new SolidColorBrush((Color)ColorConverter.ConvertFromString(Colors.GetValueOrDefault(key,key)));
+    // Palette keys return a live brush that StudioThemeService updates in place; anything else is a fixed color.
+    internal static Brush Brush(string key)=>Array.IndexOf(StudioThemeService.Keys,key)>=0&&Application.Current?.Resources[key] is SolidColorBrush?StudioThemeService.Held(key):
+        new SolidColorBrush((Color)ColorConverter.ConvertFromString(Colors.GetValueOrDefault(key,key)));
     internal static void Apply(FrameworkElement view){if(view is Control c){c.Background=Brush("AppBackground");c.Foreground=Brush("Ink");c.FontFamily=StudioAppearance.Font;c.FontSize=14;}if(view is UserControl)UiMotion.Attach(view); }
     internal static TextBlock Text(string value,int size=14,bool muted=false)=>new(){Text=value,FontSize=size,FontFamily=StudioAppearance.Font,FontWeight=size>=26?FontWeights.Bold:size>=16?FontWeights.SemiBold:FontWeights.Normal,Foreground=Brush(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)};
     internal static void Label(Panel parent,string value,int size=14,bool muted=false)=>parent.Children.Add(Text(value,size,muted));
@@ -23,7 +25,7 @@ internal static class ExteriorUi
     internal static Border Card(UIElement content)=>new(){Child=content,Background=StudioAppearance.Surface(),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(10),Padding=new Thickness(22),Margin=new Thickness(0,0,0,18)};
     internal static Button Button(string title,Symbol symbol,Action action,bool primary=false)
     {
-        var row=new StackPanel{Orientation=Orientation.Horizontal};var icon=Icon(symbol,19);((Wpf.Ui.Controls.SymbolIcon)icon).Foreground=Brush(primary?"#211333":"#C5B3EA");row.Children.Add(icon);if(title.Length>0)row.Children.Add(new TextBlock{Text=title,Margin=new Thickness(9,0,0,0),VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
+        var row=new StackPanel{Orientation=Orientation.Horizontal};var icon=Icon(symbol,19);((Wpf.Ui.Controls.SymbolIcon)icon).Foreground=Brush(primary?"OnAccent":"Accent");row.Children.Add(icon);if(title.Length>0)row.Children.Add(new TextBlock{Text=title,Margin=new Thickness(9,0,0,0),VerticalAlignment=VerticalAlignment.Center,TextWrapping=TextWrapping.Wrap});
         var b=new Button{Content=row,Style=StudioAppearance.ButtonStyle(primary),MinHeight=42,Padding=new Thickness(title.Length>0?14:10,10,14,10),Margin=new Thickness(0,0,8,6),HorizontalContentAlignment=HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center};
         AutomationProperties.SetName(b,title);b.Click+=(_,_)=>{try{action();}catch(Exception ex){MessageBox.Show(Window.GetWindow(b),ex.Message,"No se completó la operación");}};return b;
     }

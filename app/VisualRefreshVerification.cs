@@ -172,6 +172,49 @@ public partial class MainWindow
             account.Show();await Frame();Capture(account,"08-cuenta");Check(Children<Button>(account).Any(b=>AutomationProperties.GetName(b)=="Iniciar con Google"),"Account still exposes Google sign-in");account.Close();
             await VerifyProductionVisuals(production,identity,Frame,Capture,Children<FrameworkElement>,Check,checks);
             Check(File.Exists(Path.Combine(folder,"13-texto-normal.png")),"Season search normal capture exists");
+            // Tema y énfasis: infraestructura viva, preferencia tolerante, ventana Apariencia y capturas en dos combinaciones.
+            {
+                var palette=(StudioThemeMode mode,StudioAccent accent)=>StudioThemeService.PaletteFor(mode,accent);
+                Color Back(Window w)=>((SolidColorBrush)w.Background).Color;
+                Color Hex(string hex)=>(Color)ColorConverter.ConvertFromString(hex);
+                StudioThemeService.Set(StudioThemeMode.Dark,StudioAccent.Lavender);
+                var live=new ProductionWindow(new InfinityScript.Verification.WorkflowFixtureService(),_=>{}){Owner=this};
+                try{
+                    live.Show();await Frame();
+                    var darkBefore=Back(live);
+                    Check(darkBefore==Hex(palette(StudioThemeMode.Dark,StudioAccent.Lavender).Background),"Dark theme paints an open window with the dark background");
+                    StudioThemeService.Set(StudioThemeMode.Light,StudioAccent.Coral);await Frame();
+                    Check(Back(live)==Hex(palette(StudioThemeMode.Light,StudioAccent.Coral).Background)&&Back(live)!=darkBefore&&Back(this)==Back(live),"Changing the theme repaints windows that are already open");
+                    Check(StudioThemeService.Frozen.Count==0&&StudioThemeService.Keys.All(key=>!StudioThemeService.Held(key).IsFrozen),"Brushes held by the helpers are never frozen by any screen");
+                    Check(ExteriorUi.Brush("Accent") is SolidColorBrush accentBrush&&accentBrush.Color==Hex(palette(StudioThemeMode.Light,StudioAccent.Coral).Accent),"ExteriorUi helpers follow the palette");
+                    Check(Children<TextBlock>(live).Any(t=>t.Foreground is SolidColorBrush s&&s.Color==Hex(palette(StudioThemeMode.Light,StudioAccent.Coral).Ink)),"Text created through ExteriorUi changes with the theme");
+                }finally{live.Close();StudioThemeService.Set(StudioThemeMode.Dark,StudioAccent.Lavender);}
+                // Un desktop.json con valores raros conserva el resto de las preferencias y vuelve a Sistema y Lavanda.
+                var odd=JsonSerializer.Deserialize<DesktopPreferences>("{\"Zoom\":120,\"Theme\":42,\"Accent\":{\"x\":[1,2]}}")!;
+                var unknown=JsonSerializer.Deserialize<DesktopPreferences>("{\"Zoom\":130,\"Theme\":\"neon\",\"Accent\":\"verde\"}")!;
+                var plain=JsonSerializer.Deserialize<DesktopPreferences>("{\"Zoom\":90}")!;
+                Check(odd.Zoom==120&&StudioThemeService.ParseMode(odd.Theme)==StudioThemeMode.System&&StudioThemeService.ParseAccent(odd.Accent)==StudioAccent.Lavender,"desktop.json with non-text values keeps the other preferences");
+                Check(unknown.Zoom==130&&StudioThemeService.ParseMode(unknown.Theme)==StudioThemeMode.System&&StudioThemeService.ParseAccent(unknown.Accent)==StudioAccent.Lavender,"Unknown theme and accent names fall back to the defaults");
+                Check(plain.Theme=="system"&&plain.Accent=="lavender"&&StudioThemeService.ParseMode("LIGHT")==StudioThemeMode.Light&&StudioThemeService.ParseAccent("Coral")==StudioAccent.Coral,"Missing keys default to System and Lavender and valid names are read");
+                // La ventana Apariencia cambia el tema al instante y lo guarda en la preferencia.
+                ShowAppearance();await Frame();var settings=OwnedWindows.OfType<AppearanceWindow>().Single();
+                Check(Children<RadioButton>(settings).Count(r=>AutomationProperties.GetName(r).StartsWith("Tema "))==3&&Children<RadioButton>(settings).Count(r=>AutomationProperties.GetName(r).StartsWith("Énfasis "))==5,"Appearance offers three themes and five named accents");
+                Children<RadioButton>(settings).Single(r=>AutomationProperties.GetName(r)=="Tema Claro").IsChecked=true;await Frame();
+                Check(StudioThemeService.Mode==StudioThemeMode.Light&&_preferences.Theme=="light"&&Back(settings)==Hex(palette(StudioThemeMode.Light,StudioAccent.Lavender).Background),"Choosing Light applies and stores the theme at once");
+                Children<RadioButton>(settings).Single(r=>AutomationProperties.GetName(r)=="Énfasis Coral").IsChecked=true;await Frame();
+                Check(StudioThemeService.Accent==StudioAccent.Coral&&_preferences.Accent=="coral"&&Children<RadioButton>(settings).Single(r=>AutomationProperties.GetName(r)=="Énfasis Coral").IsChecked==true,"Choosing an accent applies and stores it");
+                Capture(settings,"31-apariencia-claro");settings.Close();
+                _preferences.Theme="system";_preferences.Accent="lavender";
+                foreach(var (mode,accent,label) in new[]{(StudioThemeMode.Dark,StudioAccent.Lavender,"oscuro-lavanda"),(StudioThemeMode.Light,StudioAccent.Coral,"claro-coral")})
+                {
+                    StudioThemeService.Set(mode,accent);
+                    ExteriorNavigation.Project=production.ProjectId;ExteriorNavigation.Tab="Guiones";ShowStudioHome();await Frame();Capture(this,"32-biblioteca-"+label);
+                    HideHome();await Frame();Capture(this,"33-editor-"+label);
+                    var board=new ProductionWindow(new InfinityScript.Verification.WorkflowFixtureService(),_=>{}){Owner=this};
+                    try{board.Show();await Frame();Capture(board,"34-produccion-"+label);}finally{board.Close();}
+                }
+                StudioThemeService.Set(StudioThemeMode.Dark,StudioAccent.Lavender);ExteriorNavigation.Project=null;
+            }
             // Keep the reference catalog isolated from both the stress test and the user's library.
             var officialCatalog=new StudioCatalog(Path.Combine(folder,"fixture-reference"));
             Directory.CreateDirectory(officialCatalog.Root);

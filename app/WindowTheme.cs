@@ -18,11 +18,9 @@ static class WindowTheme
         void Icon(){var target=64*System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;window.Icon=decoder.Frames.OrderBy(f=>f.PixelWidth).FirstOrDefault(f=>f.PixelWidth>=target)??decoder.Frames.OrderByDescending(f=>f.PixelWidth).First();}
         Icon();window.DpiChanged+=(_,_)=>Icon();
         if(window is not MainWindow)window.ContentRendered+=(_,_)=>UiMotion.Enter(window.Content as FrameworkElement);
-        window.SourceInitialized+=(_,_)=>
-    {
-        // Per-window appearance only; never changes the user's Windows theme.
-        var enabled=1;
-        _=DwmSetWindowAttribute(new WindowInteropHelper(window).Handle,20,ref enabled,sizeof(int));
-    };
+        // Per-window appearance only; never changes the user's Windows theme. Follows the studio theme live.
+        void TitleBar(){var handle=new WindowInteropHelper(window).Handle;if(handle==0)return;var enabled=StudioThemeService.Palette.IsDark?1:0;_=DwmSetWindowAttribute(handle,20,ref enabled,sizeof(int));}
+        window.SourceInitialized+=(_,_)=>{TitleBar();StudioThemeService.Changed+=TitleBar;};
+        window.Closed+=(_,_)=>StudioThemeService.Changed-=TitleBar;
     }
 }
