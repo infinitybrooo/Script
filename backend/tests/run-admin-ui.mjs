@@ -51,7 +51,11 @@ async function keyboard(page) {
 
 async function visit(page, key, empty, capture) {
   const nav = '[data-section="' + key + '"]';
-  if (key !== 'overview') await page.click(nav);
+  if (key !== 'overview') {
+    await page.click(nav);
+    // Si la ficha anterior tenía cambios sin guardar, se descartan en el aviso (P-06).
+    await page.locator('section.dialog').waitFor({ timeout: 300 }).then(() => page.locator('section.dialog .dialog-actions button').first().click()).catch(() => {});
+  }
   await page.waitForSelector(nav + '[aria-current="page"]');
   await page.locator('#status').getByText('Datos actualizados', { exact: true }).waitFor();
   if (key === 'overview') {
@@ -196,6 +200,10 @@ async function production(page, fixture) {
     fixture.data.users.push({ sub: 'ana2', display_name: 'Ana Peña', email: 'ana2@example.test', active: true, role: 'editor', verified_at: 1797500000 });
     requests.push({ id: 'sol2', status: 'pending', target: 'preliminary', reason: 'Siguiente etapa.', actorName: 'Luz Díaz',
       version: basis.workflow.version, revision: basis.revision, hash: basis.hash });
+    // El equipo cambió fuera de esta pantalla: Actualizar vuelve a pedir los editores del proyecto (P-08).
+    await page.click('#refresh');
+    await page.waitForTimeout(500);
+    await page.waitForSelector('[name=draft]:enabled');
     await resetChapter(page);
     const labels = await page.locator('.editor-item .editor-name').allTextContents();
     assert.deepEqual(labels, ['Luz Díaz', 'Ana Peña · cuenta …ana', 'Ana Peña · cuenta …ana2', 'Cuenta no disponible …9999', 'Rosa Gil · ya no es editor']);
@@ -463,6 +471,97 @@ async function layout(browser) {
     await page.locator('#status').getByText('Datos actualizados', { exact: true }).waitFor();
     return { page, fixture };
   };
+  await check('P-06 cambios sin guardar: navegar, elegir otra ficha y actualizar no los pierden sin avisar', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'users');
+    try {
+      await page.locator('#records button').filter({ hasText: 'Luz Díaz' }).click();
+      const name = page.locator('#content input[name=name]');
+      await name.fill('Nombre a medias');
+      await page.click('[data-section=projects]');
+      const dialog = page.getByRole('dialog', { name: /Descartar/ });
+      await dialog.waitFor();
+      await dialog.getByRole('button', { name: 'Seguir editando' }).click();
+      await dialog.waitFor({ state: 'detached' });
+      assert.equal(await page.locator('[data-section=users][aria-current=page]').count(), 1);
+      assert.equal(await page.evaluate(() => location.hash), '#users');
+      assert.equal(await name.inputValue(), 'Nombre a medias');
+      const before = fixture.requests.length;
+      await page.click('#refresh');
+      await page.locator('#status').getByText('sigue sin guardar').waitFor();
+      assert.equal(await name.inputValue(), 'Nombre a medias');
+      assert.ok(fixture.requests.slice(before).some(r => r.path === '/v1/admin/users'), 'actualizar debe consultar los datos');
+      await page.locator('#records button').filter({ hasText: 'Ana Peña' }).click();
+      await dialog.waitFor();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      assert.equal(await name.inputValue(), 'Nombre a medias');
+      const sent = fixture.requests.length;
+      await page.locator('#records button').filter({ hasText: 'Ana Peña' }).click();
+      await dialog.getByRole('button', { name: 'Descartar cambios' }).click();
+      await page.waitForFunction(() => document.querySelector('#content input[name=name]')?.value === 'Ana Peña');
+      assert.equal(fixture.requests.slice(sent).filter(r => r.method !== 'GET').length, 0, 'descartar no escribe nada');
+      await page.click('[data-section=projects]');
+      await page.waitForSelector('[data-section=projects][aria-current=page]');
+      assert.equal(await page.getByRole('dialog').count(), 0, 'sin cambios no se pregunta');
+    } finally { await page.close(); }
+  });
+  await check('P-07 sesión caducada al abrir: aviso persistente y foco en Google', async () => {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', locale: 'es-MX' });
+    page.setDefaultTimeout(5000);
+    try {
+      await installAdmin(page, { empty: false, errors: [], faults: {} });
+      await page.addInitScript(() => sessionStorage.setItem('infinity-admin-session', JSON.stringify({ token: 'viejo', sub: 'admin', name: 'Cuenta de ensayo', expiresAt: 1000 })));
+      await page.goto(origin + '/admin');
+      await page.locator('#login').waitFor({ state: 'visible' });
+      await page.getByText('La sesión caducó. Inicia sesión de nuevo con Google.').waitFor();
+      await page.waitForFunction(() => document.activeElement?.id === 'google-login');
+      await page.waitForTimeout(400);
+      assert.match(await page.textContent('#login-message'), /La sesión caducó/);
+    } finally { await page.close(); }
+  });
+  await check('P-08 los editores del proyecto se piden una vez y de nuevo al actualizar; actualizar repetido no rompe la pantalla', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
+    try {
+      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+      await page.waitForSelector('[name=draft]:enabled');
+      const editorReads = () => fixture.requests.filter(r => r.path.endsWith('/workflow-editors')).length;
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('[name=editor]').first().waitFor();
+      await page.selectOption('[name=chapter]', '');
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('[name=editor]').first().waitFor();
+      assert.equal(editorReads(), 1);
+      await page.click('#refresh');
+      await page.click('#refresh');
+      await page.locator('#status').getByText('Datos actualizados', { exact: true }).waitFor();
+      await page.waitForSelector('[name=draft]:enabled');
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('[name=editor]').first().waitFor();
+      assert.equal(editorReads(), 2);
+    } finally { await page.close(); }
+  });
+  await check('P-14 Actividad: acciones y referencias en español, últimos 100 eventos y búsqueda por responsable y proyecto', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'events');
+    try {
+      fixture.data.events.push({ id: 'evt2', action: 'project.permission.updated', actor_sub: 'luz', target_sub: 'orbita:ana', at: 1797500100 },
+        { id: 'evt3', action: 'algo.nuevo.sin.traducir', actor_sub: 'luz', target_sub: 'desconocido:otro:mas', at: 1797500200 });
+      await page.click('#refresh');
+      await page.locator('#records button').nth(2).waitFor();
+      assert.match(await page.locator('#records').innerText(), /Últimos 100 eventos/);
+      assert.equal(await page.locator('#records').getByText('algo.nuevo').count(), 0);
+      await page.fill('#filter', 'Luz Díaz');
+      assert.equal(await page.locator('#records button').count(), 2);
+      await page.fill('#filter', 'Órbita');
+      assert.equal(await page.locator('#records button').count(), 2);
+      await page.fill('#filter', '');
+      await page.locator('#records button').filter({ hasText: 'Permiso de proyecto actualizado' }).click();
+      assert.match(await page.locator('#content').innerText(), /Órbita · Ana Peña/);
+      assert.equal(await page.locator('#content').getByText('orbita:ana').count(), 0);
+      await page.locator('#records button').filter({ hasText: 'Otra acción del estudio' }).click();
+      assert.match(await page.locator('#content').innerText(), /Ya no está disponible/);
+      assert.equal(await page.locator('#content').getByText('desconocido').count(), 0);
+    } finally { await page.close(); }
+  });
   await check('P-10 PC: lista y ficha se desplazan por separado y el pie queda a la vista', async () => {
     const { page } = await open({ width: 1440, height: 500 }, 'users');
     try {
@@ -511,6 +610,7 @@ async function failures(browser) {
   await scenario(browser, '401 sesión vencida lleva al inicio de sesión', { '/v1/admin/users': { status: 401 } }, async page => {
     await page.locator('#login').waitFor({ state: 'visible' });
     await page.getByText('Inicia sesión para continuar.').waitFor();
+    await page.waitForFunction(() => document.activeElement?.id === 'google-login');
   });
   await scenario(browser, '403 sin rol de administrador lleva al inicio de sesión', { '/v1/admin/users': { status: 403 } }, async page => {
     await page.locator('#login').waitFor({ state: 'visible' });

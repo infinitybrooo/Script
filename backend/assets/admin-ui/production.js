@@ -100,17 +100,27 @@ export function productionDetails(project) {
     detail.append(element('p', 'Consultando etapa y solicitudes…', 'note'));
     try {
       const [basis, requests, editors] = await Promise.all([
-        api(path), api(path + '/requests'), api('/v1/projects/' + project.id + '/workflow-editors'),
+        api(path), api(path + '/requests'), projectEditors(project.id),
       ]);
       if (load !== loadNumber || !detail.isConnected) return;
       detail.replaceChildren();
       renderChapterWorkflow(detail, path, basis, requests, editors, reloadBoard, project);
     } catch (error) {
+      if (error.code === 'aborted') return;
       if (load === loadNumber && detail.isConnected) detail.replaceChildren(element('p', message(error), 'negative'));
     }
   }
   listChapters();
   chapter.addEventListener('change', showChapter);
+}
+
+// Los editores del proyecto se piden una vez por proyecto y se vuelven a pedir al actualizar o cambiar de acceso.
+function projectEditors(id) {
+  if (!state.editors.has(id)) {
+    const request = api('/v1/projects/' + id + '/workflow-editors').catch(error => { state.editors.delete(id); throw error; });
+    state.editors.set(id, request);
+  }
+  return state.editors.get(id);
 }
 
 // Tras aprobar o decidir, la ficha recargada destella la sección de etapa una vez.

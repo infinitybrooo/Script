@@ -1,12 +1,13 @@
 import './apariencia.js';
-import { actions, api, button, date, element, failureBlock, failureText, fetchPaths, find, hooks, icon, invitationStates, loginKey, message, navigate, paper, retryPaths, roles, sectionFromUrl, sections, sessionKey, showLogin, showWorkspace, state, status } from './core.js';
+import { actionName, api, button, cancelReads, clearLoginNotice, date, element, endSession, errors, failureBlock, failureText, fetchPaths, find, hasLoginNotice, hooks, icon, invitationStates, loginKey, message, navigate, paper, retryPaths, roles, sectionFromUrl, sections, sessionKey, showLogin, showWorkspace, state, status } from './core.js';
+import { confirmDialog } from './dialog.js';
 import { overview } from './overview.js';
 import { userDetails } from './users.js';
 import { projectDetails, projectForm, providerName } from './projects.js';
 import { productionDetails } from './production.js';
 import { permissionForm } from './permissions.js';
 import { invitationDetails, invitationForm } from './invitations.js';
-import { eventDetails } from './events.js';
+import { actorName, eventDetails, referenceName } from './events.js';
 
 const required = {
   overview: [], users: ['users'], projects: ['projects'], permissions: ['permissions', 'users', 'projects'],
@@ -21,8 +22,33 @@ const resources = {
   invitations: ['invitations'],
   events: ['events', 'users', 'projects'],
 };
+// Cambios sin guardar: los formularios que la persona tocó desde que se dibujaron. Los datos nuevos no los reemplazan sin avisar.
+const hasUnsaved = () => {
+  for (const node of state.dirty) if (!node.isConnected) state.dirty.delete(node);
+  return state.dirty.size > 0;
+};
+async function confirmDiscard() {
+  if (!hasUnsaved()) return true;
+  const answer = await confirmDialog({
+    title: '¿Descartar los cambios sin guardar?', lines: ['Lo que escribiste en esta ficha todavía no se guardó.'],
+    confirm: 'Descartar cambios', cancel: 'Seguir editando', tone: 'danger', mark: 'alert',
+  });
+  if (answer) state.dirty.clear();
+  return Boolean(answer);
+}
+function markEdited(event) {
+  const node = event.target.closest?.('form');
+  if (node && find('content').contains(node)) state.dirty.add(node);
+}
+find('content').addEventListener('input', markEdited);
+find('content').addEventListener('change', markEdited);
+window.addEventListener('beforeunload', event => {
+  if (state.session && hasUnsaved()) { event.preventDefault(); event.returnValue = ''; }
+});
+
 async function beginLogin() {
   try {
+    clearLoginNotice();
     sessionStorage.removeItem(loginKey);
     const hex = bytes => Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
     const proof = hex(crypto.getRandomValues(new Uint8Array(32)));
@@ -53,6 +79,7 @@ async function finishLogin() {
 function selectSection() {
   if (!state.session) return;
   state.currentSection = sectionFromUrl();
+  cancelReads();
   state.data = {};
   state.failures = {};
   state.selected = null;
@@ -75,6 +102,9 @@ function selectSection() {
 
 async function refresh(success = '') {
   const request = ++state.latestLoad;
+  cancelReads();
+  // Una actualización manual con una edición abierta trae los datos pero no reconstruye la ficha.
+  const keepForm = !success && hasUnsaved();
   state.loading = true;
   status('Consultando el estudio…');
   if (!Object.keys(state.data).length && !Object.keys(state.failures).length) render();
@@ -89,9 +119,9 @@ async function refresh(success = '') {
     if (result.error) state.failures[result.path] = result.error;
     else state.data[result.path] = result.value;
   }
-  render();
+  render(keepForm && !failed.length);
   if (!failed.length) {
-    status(success || state.driveReturn || 'Datos actualizados', success ? 'positive' : '');
+    status(success || state.driveReturn || (keepForm ? 'Datos actualizados. Lo que escribiste en la ficha sigue sin guardar.' : 'Datos actualizados'), success ? 'positive' : '');
     state.driveReturn = '';
   } else {
     status((success ? success + ' ' : '') + (failed.length === results.length ? failureText(failed[0].error) : 'Algunos datos no se pudieron consultar.'), 'negative');
@@ -106,7 +136,10 @@ function recordData() {
     case 'production': return records.map(r => ({ key: r.id, name: r.name, caption: providerName(r.provider), value: r }));
     case 'permissions': return records.map(r => ({ key: JSON.stringify([r.project_id, r.user_sub]), name: r.display_name, caption: r.project_name + ' · ' + roles[r.role], value: r }));
     case 'invitations': return records.map(r => ({ key: r.email, name: r.email, caption: invitationStates[r.status], value: r }));
-    case 'events': return records.map(r => ({ key: r.id, name: actions[r.action] || r.action, caption: date(r.at), value: r }));
+    case 'events': return records.map(r => {
+      const who = actorName(r);
+      return { key: r.id, name: actionName(r.action), caption: date(r.at) + ' · ' + who, search: who + ' ' + referenceName(r), value: r };
+    });
     default: return [];
   }
 }
@@ -115,7 +148,7 @@ function renderRegistry(records) {
   const list = find('records');
   list.replaceChildren();
   const term = find('filter').value.trim().toLocaleLowerCase();
-  const matches = records.filter(record => (record.name + ' ' + record.caption).toLocaleLowerCase().includes(term));
+  const matches = records.filter(record => searchText(record).includes(term));
   find('create').disabled = !state.data[state.currentSection] || state.loading;
   const primary = state.currentSection === 'production' ? 'projects' : state.currentSection;
   if (state.failures[primary]) {
@@ -135,9 +168,13 @@ function renderRegistry(records) {
     list.append(item);
   }
   if (!state.loading) list.removeAttribute('aria-busy');
+  if (state.currentSection === 'events' && records.length) {
+    list.append(element('li', 'Últimos 100 eventos. Busca por responsable o proyecto.', 'note'));
+  }
   for (const record of matches) {
     const item = element('li');
-    const trigger = button(undefined, () => {
+    const trigger = button(undefined, async () => {
+      if ((record.key !== state.selected || state.creating) && !await confirmDiscard()) return;
       state.creating = false;
       state.selected = record.key;
       state.detailOpen = true;
@@ -153,6 +190,8 @@ function renderRegistry(records) {
 }
 
 // Una ficha que la búsqueda dejó fuera se ve pero no se puede usar; lo escrito se conserva.
+const searchText = record => (record.name + ' ' + record.caption + ' ' + (record.search || '')).toLocaleLowerCase();
+
 function syncExcluded() {
   const content = find('content');
   content.querySelector('.excluded-note')?.remove();
@@ -161,7 +200,7 @@ function syncExcluded() {
   const term = find('filter').value.trim().toLocaleLowerCase();
   const records = recordData();
   const shown = !state.creating && records.some(record => record.key === state.selected);
-  const excluded = shown && !(records.find(record => record.key === state.selected).name + ' ' + records.find(record => record.key === state.selected).caption).toLocaleLowerCase().includes(term);
+  const excluded = shown && !searchText(records.find(record => record.key === state.selected)).includes(term);
   for (const control of node.querySelectorAll('input, select, textarea, button')) {
     if (excluded && !control.disabled) {
       control.disabled = true;
@@ -183,7 +222,13 @@ function syncView() {
   find('back-to-list').hidden = !(state.detailOpen && hasRecords);
 }
 
-function render() {
+function render(keepForm = false) {
+  if (keepForm) {
+    renderRegistry(recordData());
+    syncExcluded();
+    syncView();
+    return;
+  }
   renderSection();
   syncExcluded();
   syncView();
@@ -222,7 +267,8 @@ find('filter').addEventListener('input', () => {
   renderRegistry(recordData());
   syncExcluded();
 });
-find('create').addEventListener('click', () => {
+find('create').addEventListener('click', async () => {
+  if (!await confirmDiscard()) return;
   state.creating = true;
   state.detailOpen = true;
   render();
@@ -247,7 +293,16 @@ find('logout').addEventListener('click', async () => {
     control.disabled = false;
   }
 });
-window.addEventListener('hashchange', selectSection);
+window.addEventListener('hashchange', async () => {
+  if (state.session && hasUnsaved() && sectionFromUrl() !== state.currentSection) {
+    const target = location.hash;
+    history.replaceState(null, '', '#' + state.currentSection);
+    if (!await confirmDiscard()) return;
+    location.hash = target;
+    return;
+  }
+  selectSection();
+});
 
 async function initialize() {
   try {
@@ -264,6 +319,8 @@ async function initialize() {
     if (state.session?.expiresAt > Date.now() / 1000) {
       showWorkspace();
       selectSection();
+    } else if (state.session) {
+      endSession(errors.session_expired_local);
     } else {
       showLogin();
     }
@@ -276,6 +333,7 @@ async function initialize() {
     status(message(error), 'negative');
   } finally {
     find('google-login').disabled = false;
+    if (hasLoginNotice()) find('google-login').focus();
   }
 }
 

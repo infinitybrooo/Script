@@ -5,7 +5,7 @@ const focusable = 'button:not([disabled]), textarea:not([disabled]), input:not([
 
 // Diálogo propio de confirmación: role=dialog y aria-modal, foco atrapado, Esc cancela y el foco vuelve al botón de origen.
 // Devuelve null si se cancela, o { reason } si se confirma (reason solo cuando se pidió un motivo).
-export function confirmDialog({ title, lines = [], warning = [], confirm, tone = 'primary', mark = 'check', reason }) {
+export function confirmDialog({ title, lines = [], warning = [], confirm, cancel: cancelLabel = 'Cancelar', tone = 'primary', mark = 'check', reason }) {
   return new Promise(resolve => {
     const opener = document.activeElement;
     const id = 'dialog-' + ++counter;
@@ -34,7 +34,7 @@ export function confirmDialog({ title, lines = [], warning = [], confirm, tone =
       body.append(wrapper);
     }
     const actions = element('div', undefined, 'dialog-actions');
-    const cancel = button('Cancelar', () => finish(null), 'secondary');
+    const cancel = button(cancelLabel, () => finish(null), 'secondary');
     const accept = button(confirm, () => {
       if (area && !area.reportValidity()) return;
       finish({ reason: area?.value });

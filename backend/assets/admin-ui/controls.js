@@ -20,7 +20,10 @@ export function choiceGroup({ name, label, options, value, onChange, className =
     hidden.value = key;
     mark();
     if (focus) buttons.get(key).focus();
-    if (changed) onChange?.(key);
+    if (changed) {
+      hidden.dispatchEvent(new Event('change', { bubbles: true }));
+      onChange?.(key);
+    }
   }
   for (const option of options) {
     const item = element('button', undefined, 'choice' + (option.stage ? ' stage-' + option.stage : ''));

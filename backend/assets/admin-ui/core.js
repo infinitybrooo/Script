@@ -1,6 +1,7 @@
 export const state = {
   session: undefined, currentSection: 'overview', selected: null, creating: false, loading: false, saving: false,
   latestLoad: 0, data: {}, failures: {}, driveReturn: '',
+  dirty: new Set(), editors: new Map(),
 };
 // admin.js registra aquí refresh y render para evitar dependencias circulares con las secciones.
 export const hooks = {};
@@ -28,11 +29,20 @@ export const actions = {
   'project.permission.updated': 'Permiso de proyecto actualizado',
   'invitation.authorized': 'Invitación autorizada',
   'invitation.revoked': 'Invitación revocada',
+  'android.release.revoked': 'Versión de Android retirada',
+  'windows.release.revoked': 'Versión de Windows retirada',
+  'document.published': 'Documento publicado',
+  'episode.renumbered': 'Capítulos renumerados',
+  'project.cheatguys.linked': 'Proyecto vinculado',
+  'project.cover.updated': 'Carátula del proyecto actualizada',
 };
+// Acción sin traducir: se dice en español y el código queda como detalle, nunca como título.
+export const actionName = code => actions[code] || 'Otra acción del estudio';
 export const errors = {
   administrator_required: 'Esta cuenta necesita el rol de administrador.',
   session_required: 'Inicia sesión para continuar.',
-  session_expired_or_revoked: 'La sesión terminó. Vuelve a iniciar sesión.',
+  session_expired_or_revoked: 'La sesión terminó: caducó o se cerró desde otro lugar. Vuelve a iniciar sesión.',
+  session_expired_local: 'La sesión caducó. Inicia sesión de nuevo con Google.',
   login_expired: 'El acceso caducó. Vuelve a intentarlo con Google.',
   login_cancelled: 'Se canceló el acceso con Google.',
   google_not_configured: 'El acceso con Google aún no está configurado en este servidor.',
@@ -139,7 +149,19 @@ export function button(text, onClick, className) {
   return node;
 }
 
+// Tras perder la sesión el aviso se queda en la pantalla de acceso; lo que llegue tarde de consultas viejas no lo pisa.
+let loginNotice = '';
+export const hasLoginNotice = () => Boolean(loginNotice);
+export const clearLoginNotice = () => { loginNotice = ''; };
+export function endSession(text) {
+  showLogin();
+  loginNotice = text;
+  status(text, 'negative');
+  find('google-login').focus();
+}
+
 export function status(text, tone = '') {
+  if (find('workspace').hidden && loginNotice && text !== loginNotice) return;
   const target = find('workspace').hidden ? find('login-message') : find('status');
   target.textContent = text;
   target.className = tone;
@@ -156,7 +178,27 @@ export function failureText(error) {
   return errors[error.code] || 'No se pudo consultar. Vuelve a intentarlo.';
 }
 
-export async function api(path, method = 'GET', body) {
+// Las lecturas iguales en curso se comparten y se cancelan cuando una consulta nueva las deja obsoletas. Las escrituras no se tocan.
+const reads = { controller: new AbortController(), shared: new Map() };
+export function cancelReads() {
+  reads.controller.abort();
+  reads.controller = new AbortController();
+  reads.shared.clear();
+  state.editors = new Map();
+}
+
+export function api(path, method = 'GET', body) {
+  if (method !== 'GET') return send(path, method, body);
+  const key = (state.session?.token || '') + ' ' + path;
+  let shared = reads.shared.get(key);
+  if (!shared) {
+    shared = send(path, method, body, reads.controller.signal).finally(() => { if (reads.shared.get(key) === shared) reads.shared.delete(key); });
+    reads.shared.set(key, shared);
+  }
+  return shared;
+}
+
+async function send(path, method, body, signal) {
   const headers = new Headers();
   if (state.session?.token) headers.set('Authorization', 'Bearer ' + state.session.token);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
@@ -164,15 +206,16 @@ export async function api(path, method = 'GET', body) {
   try {
     result = await fetch(path, {
       method, headers, cache: 'no-store', redirect: 'error',
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(body), signal,
     });
   } catch {
+    if (signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted' });
     throw Object.assign(new Error('network'), { code: 'network' });
   }
   const value = await result.json().catch(() => ({}));
   if (!result.ok) {
     if (state.session && (result.status === 401 || value.error === 'administrator_required')) {
-      showLogin();
+      endSession(value.error === 'administrator_required' ? errors.administrator_required : errors[value.error] || errors.session_required);
     }
     throw Object.assign(new Error(value.error), { code: value.error, status: result.status });
   }
@@ -181,6 +224,8 @@ export async function api(path, method = 'GET', body) {
 
 export function showLogin() {
   state.session = undefined;
+  state.dirty.clear();
+  state.editors = new Map();
   sessionStorage.removeItem(sessionKey);
   state.latestLoad++;
   state.loading = false;
@@ -197,6 +242,7 @@ export function showLogin() {
 }
 
 export function showWorkspace() {
+  clearLoginNotice();
   find('account-name').textContent = state.session.name;
   find('workspace').hidden = false;
   find('account').hidden = false;
@@ -308,6 +354,7 @@ export function form(root, fields, label, submit, className = 'primary') {
     action.disabled = true;
     try {
       const result = await submit(values);
+      state.dirty.delete(node);
       if (result && state.session) await hooks.refresh(result);
       else if (result) status(result, 'positive');
     } catch (error) {
