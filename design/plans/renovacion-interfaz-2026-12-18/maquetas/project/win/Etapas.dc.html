@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Etapas · Windows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.b:hover{background:#2C2D36 !important}
+.p:hover{background:#D9C2FB !important}
+.b:focus-visible,.p:focus-visible,.f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+.f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+button:disabled{cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
+</style>
+</helmet>
+<div style="width:1100px;height:860px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative">
+<div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:#1B1D23;border-bottom:1px solid #3C3B45;padding-left:14px"><span style="font-size:13px;font-weight:500;color:#EEEAF2">Gestión de etapas</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
+<main style="flex:1;min-height:0;box-sizing:border-box;padding:18px 24px 20px 24px;display:flex;flex-direction:column;gap:12px">
+<header style="flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:16px">
+<div>
+<p style="margin:0 0 2px 0;font-size:13px;color:#B9B5C3">La última estación</p>
+<h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Gestión de etapas</h1>
+</div>
+<span style="display:flex;align-items:center;gap:8px;height:32px;box-sizing:border-box;padding:0 12px;border:1px solid #75727F;border-radius:16px;font-size:14px;font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>{{ textoSolicitudes }}</span>
+</header>
+<sc-if value="{{ hayAviso }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="flex:none;display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:6px 14px;background:#1B1D23;border:1px solid #7FD6A4;border-radius:8px"><span style="color:#7FD6A4;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><span style="font-weight:500">{{ aviso }}</span></div>
+</sc-if>
+<div style="flex:1;min-height:0;display:flex;gap:16px">
+<div style="width:440px;flex:none;display:flex;flex-direction:column;gap:12px">
+<section aria-labelledby="tcap" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px">
+<p id="tcap" style="margin:0 0 4px 0;font-size:13px;color:#B9B5C3">Capítulo seleccionado</p>
+<p style="margin:0 0 12px 0;font-size:20px;font-weight:600;line-height:26px">T1 · E02 El andén vacío</p>
+<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><span style="font-size:14px;color:#B9B5C3">Etapa actual</span><span style="{{ estiloEtapa }}"><sc-if value="{{ esBorrador }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></sc-if><sc-if value="{{ esPreliminar }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></sc-if><sc-if value="{{ esRevision }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if><sc-if value="{{ esFinal }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></sc-if>{{ etapa }}</span></div>
+<p id="tmov" style="margin:0 0 6px 0;font-size:13px;color:#B9B5C3">Pasar a la etapa</p>
+<div role="group" aria-labelledby="tmov" style="display:flex;flex-wrap:wrap;gap:8px">
+<sc-for list="{{ opciones }}" as="o" hint-placeholder-count="4">
+<button class="b f" type="button" aria-pressed="{{ o.activo }}" onClick="{{ o.elegir }}" style="{{ o.estilo }}"><sc-if value="{{ o.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ o.texto }}</button>
+</sc-for>
+</div>
+</section>
+<section aria-labelledby="tsol" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;flex:1">
+<h2 id="tsol" style="margin:0 0 10px 0;font-size:20px;font-weight:600">Solicitud pendiente</h2>
+<sc-if value="{{ haySolicitud }}" hint-placeholder-val="{{ true }}">
+<p style="margin:0 0 6px 0;display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px"><span style="color:#F2C07A;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Bruno pide pasar a Revisión</p>
+<p style="margin:0 0 4px 0;font-size:13px;color:#B9B5C3">Motivo · 20/12/2026 18:05</p>
+<p style="margin:0 0 12px 0;line-height:22px">«Ya cerré la pausa de la escena 3 y quiero lectura de mesa esta semana.»</p>
+<p style="margin:0 0 12px 0;font-size:13px;line-height:18px;color:#B9B5C3">Aprobar cambia solo la etapa. Los editores ya guardados se conservan.</p>
+<button class="p f" type="button" onClick="{{ abrirModal }}" style="min-height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Aprobar solicitud</button>
+</sc-if>
+<sc-if value="{{ sinSolicitud }}" hint-placeholder-val="{{ false }}">
+<p style="margin:0;color:#B9B5C3;line-height:22px">No hay solicitudes pendientes en este capítulo.</p>
+</sc-if>
+</section>
+</div>
+<section aria-labelledby="ted" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;flex:1;min-width:0;display:flex;flex-direction:column">
+<h2 id="ted" style="margin:0 0 4px 0;font-size:20px;font-weight:600">Editores asignados</h2>
+<p style="margin:0 0 12px 0;font-size:14px;color:#B9B5C3">Quienes pueden editar este capítulo. Las personas con el mismo nombre se distinguen por su función.</p>
+<ul style="margin:0;padding:0;list-style:none;flex:1">
+<sc-for list="{{ personas }}" as="p" hint-placeholder-count="5">
+<li style="margin:0 0 6px 0"><label style="{{ p.estilo }}"><input type="checkbox" class="f" checked="{{ p.marcado }}" onClick="{{ p.alternar }}" style="flex:none;width:20px;height:20px;margin:0;accent-color:#C9ACFA"><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">{{ p.nombre }}</span><sc-if value="{{ p.ausente }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;font-size:13px;color:#F2C07A;margin-top:2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/></svg>Ya no está en el equipo. Sigue asignada hasta que la quites.</span></sc-if></span></label></li>
+</sc-for>
+</ul>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding-top:12px;border-top:1px solid #3C3B45">
+<sc-if value="{{ sinAplicar }}" hint-placeholder-val="{{ false }}"><span role="status" style="display:flex;align-items:center;gap:8px;color:#F2C07A;font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Cambios sin aplicar</span></sc-if>
+<sc-if value="{{ todoAplicado }}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:8px;color:#B9B5C3"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>Todo aplicado</span></sc-if>
+<button class="b f" type="button" disabled="{{ todoAplicado }}" onClick="{{ aplicar }}" style="{{ estiloAplicar }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Aplicar etapa y asignaciones</button>
+</div>
+</section>
+</div>
+</main>
+<sc-if value="{{ modal }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center">
+<div role="dialog" aria-modal="true" aria-labelledby="tmod" style="width:560px;box-sizing:border-box;background:#24252E;border:1px solid #75727F;border-radius:10px;padding:22px 24px">
+<h2 id="tmod" style="margin:0 0 12px 0;font-size:20px;line-height:26px;font-weight:600">Pasar “T1 · E02 El andén vacío” a Revisión</h2>
+<p style="margin:0 0 4px 0;font-size:13px;color:#B9B5C3">Aprobar cambia solo la etapa.</p>
+<p style="margin:0 0 14px 0;line-height:22px"><strong style="font-weight:600">Quedan con edición:</strong> {{ quedan }}</p>
+<sc-if value="{{ sinAplicar }}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin:0 0 14px 0;display:flex;align-items:flex-start;gap:10px;box-sizing:border-box;padding:10px 12px;background:#1B1D23;border:1px solid #F2C07A;border-radius:8px;color:#F2C07A;font-weight:500;line-height:20px"><span style="margin-top:1px;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>Tienes cambios de editores sin aplicar; no se guardarán al aprobar.</p>
+</sc-if>
+<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px">
+<button class="b f" type="button" onClick="{{ cancelarModal }}" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Cancelar</button>
+<button class="p f" type="button" onClick="{{ aprobar }}" style="min-height:44px;padding:0 18px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Aprobar y pasar a Revisión</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = Object.assign({
+      etapa: 'Borrador', elegida: 'Borrador', solicitud: true, modal: false, aviso: '',
+      guardados: ['elena', 'ana-e', 'x4821'], marcados: ['elena', 'ana-e', 'x4821']
+    }, this.state || {});
+    const fijar = (p) => () => this.setState(p);
+    const gente = [
+      { id: 'elena', nombre: 'Elena · edición', corto: 'Elena' },
+      { id: 'bruno', nombre: 'Bruno · edición', corto: 'Bruno' },
+      { id: 'ana-e', nombre: 'Ana Ruiz · edición', corto: 'Ana Ruiz (edición)' },
+      { id: 'ana-l', nombre: 'Ana Ruiz · lectura', corto: 'Ana Ruiz (lectura)' },
+      { id: 'x4821', nombre: 'Cuenta no disponible …4821', corto: 'Cuenta no disponible …4821', ausente: true }
+    ];
+    const igual = (a, b) => a.slice().sort().join('|') === b.slice().sort().join('|');
+    const sinAplicar = !igual(st.marcados, st.guardados) || st.elegida !== st.etapa;
+    const personas = gente.map((g) => {
+      const marcado = st.marcados.indexOf(g.id) >= 0;
+      return {
+        nombre: g.nombre, marcado: marcado, ausente: !!g.ausente,
+        estilo: 'display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:10px 12px;border-radius:8px;cursor:pointer;' +
+          (g.ausente ? 'background:#2A2530;border:1px solid #F2C07A' : (marcado ? 'background:#30283E;border:1px solid #3C3B45' : 'background:#24252E;border:1px solid #3C3B45')),
+        alternar: () => this.setState({
+          marcados: marcado ? st.marcados.filter((m) => m !== g.id) : st.marcados.concat([g.id])
+        })
+      };
+    });
+    const baseChip = 'min-height:44px;padding:0 14px;display:flex;align-items:center;gap:6px;border-radius:22px;font:inherit;font-size:14px;cursor:pointer;';
+    const opciones = ['Borrador', 'Preliminar', 'Revisión', 'Final'].map((n) => {
+      const activo = st.elegida === n;
+      return {
+        texto: n + (st.etapa === n ? ' · actual' : ''), activo: activo,
+        estilo: baseChip + (activo ? 'background:#30283E;color:#EEEAF2;border:1px solid #C9ACFA;font-weight:600' : 'background:transparent;color:#EEEAF2;border:1px solid #75727F;font-weight:500'),
+        elegir: fijar({ elegida: n })
+      };
+    });
+    const colorEtapa = {
+      Borrador: 'background:#2C2D36;color:#B9B5C3', Preliminar: 'background:#1E2F44;color:#8EC5FF',
+      'Revisión': 'background:#3A2F1C;color:#F2C07A', Final: 'background:#1F3A2C;color:#7FD6A4'
+    };
+    const quedan = gente.filter((g) => st.guardados.indexOf(g.id) >= 0).map((g) => g.corto).join(', ');
+    return {
+      personas: personas, opciones: opciones, sinAplicar: sinAplicar, todoAplicado: !sinAplicar,
+      etapa: st.etapa, esBorrador: st.etapa === 'Borrador', esPreliminar: st.etapa === 'Preliminar', esRevision: st.etapa === 'Revisión', esFinal: st.etapa === 'Final',
+      estiloEtapa: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;font-size:13px;font-weight:600;' + colorEtapa[st.etapa],
+      haySolicitud: st.solicitud, sinSolicitud: !st.solicitud,
+      textoSolicitudes: st.solicitud ? '1 solicitud' : 'Sin solicitudes',
+      modal: st.modal, quedan: quedan,
+      estiloAplicar: 'min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;border-radius:8px;font:inherit;font-weight:600;' +
+        (sinAplicar ? 'color:#EEEAF2;border:1px solid #75727F;cursor:pointer' : 'color:#B9B5C3;border:1px solid #3C3B45;opacity:.75'),
+      hayAviso: st.aviso !== '', aviso: st.aviso,
+      abrirModal: fijar({ modal: true, aviso: '' }),
+      cancelarModal: fijar({ modal: false }),
+      aprobar: fijar({ modal: false, solicitud: false, etapa: 'Revisión', elegida: st.elegida === st.etapa ? 'Revisión' : st.elegida,
+        aviso: 'T1 · E02 pasó a Revisión. Los editores guardados se conservaron.' }),
+      aplicar: fijar({ etapa: st.elegida, guardados: st.marcados.slice(), aviso: 'Etapa y asignaciones aplicadas.' })
+    };
+  }
+}
+</script>
+</body>
+</html>

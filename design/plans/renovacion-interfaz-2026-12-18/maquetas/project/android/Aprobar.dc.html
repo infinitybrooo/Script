@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Aprobar solicitud · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+button:hover{background-color:#2C2D36}
+button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+</style>
+</helmet>
+<div style="position:relative;width:390px;height:844px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;overflow:hidden">
+
+  <div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;display:flex;flex-direction:column">
+    <header style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
+      <button type="button" aria-label="Volver a Gestión de etapas" style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:#EEEAF2;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+      <span style="font-size:15px;font-weight:600;color:#B9B5C3">Gestión de etapas</span>
+    </header>
+
+    <section style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:0 16px 12px 16px">
+      <p style="margin:0;font-size:14px;font-weight:600;line-height:20px;color:#C9ACFA">T1 · E02</p>
+      <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">El andén vacío</h1>
+      <div style="margin-top:10px;display:flex;align-items:center;gap:8px;font-size:13px;color:#B9B5C3">
+        <span>Etapa actual</span>
+        <span style="{{ estiloEtapa }}">
+          <sc-if value="{{ esPreliminar }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></sc-if>
+          <sc-if value="{{ aprobada }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></sc-if>
+          {{ etapaActual }}
+        </span>
+      </div>
+
+      <sc-if value="{{ aprobada }}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="margin-top:12px;box-sizing:border-box;padding:12px;display:flex;gap:10px;background:#16241C;border:1px solid #7FD6A4;border-radius:10px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FD6A4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+          <p style="margin:0;font-size:14px;line-height:20px"><strong style="font-weight:700;color:#7FD6A4">Solicitud aprobada.</strong> El capítulo pasó a Revisión y los editores guardados siguen igual.</p>
+        </div>
+      </sc-if>
+      <sc-if value="{{ hayPendiente }}" hint-placeholder-val="{{ true }}">
+        <div style="margin-top:12px;box-sizing:border-box;padding:12px;display:flex;gap:10px;background:#2A2418;border:1px solid #F2C07A;border-radius:10px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2C07A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <p style="margin:0;font-size:14px;line-height:20px"><strong style="font-weight:700;color:#F2C07A">Solicitud pendiente.</strong> Ana Ruiz · edición pide pasar de Preliminar a Revisión.</p>
+        </div>
+      </sc-if>
+
+      <h2 style="margin:20px 0 4px 0;font-size:17px;line-height:24px;font-weight:600">Editores asignados</h2>
+      <p style="margin:0 0 8px 0;font-size:13px;line-height:18px;color:#B9B5C3">Marca quién puede editar o leer este capítulo.</p>
+      <ul style="margin:0;padding:0;list-style:none;border:1px solid #3C3B45;border-radius:10px;overflow:hidden;background:#1B1D23">
+        <sc-for list="{{ editores }}" as="p" hint-placeholder-count="4">
+          <li style="margin:0;border-bottom:1px solid #3C3B45">
+            <label style="{{ p.estilo }}">
+              <input type="checkbox" checked="{{ p.marcado }}" onChange="{{ p.alCambiar }}" style="position:absolute;opacity:0;width:48px;height:48px;margin:0;left:0;top:0">
+              <span style="{{ p.estiloCaja }}">
+                <sc-if value="{{ p.marcado }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+              </span>
+              <span style="flex:1;min-width:0;display:block">
+                <span style="display:block;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap">{{ p.nombre }}</span>
+                <span style="display:block;font-size:12px;line-height:16px;color:#B9B5C3">{{ p.detalle }}</span>
+              <sc-if value="{{ p.noDisponible }}" hint-placeholder-val="{{ false }}">
+                <span style="margin-top:4px;display:inline-flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;padding:0 8px;border:1px solid #FF9C9C;border-radius:12px;color:#FF9C9C;font-size:12px;font-weight:700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Sin acceso</span>
+              </sc-if>
+              </span>
+            </label>
+          </li>
+        </sc-for>
+      </ul>
+
+      <sc-if value="{{ hayCambios }}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="margin-top:12px;box-sizing:border-box;padding:12px;background:#2A2418;border:1px solid #F2C07A;border-radius:10px">
+          <p style="margin:0 0 10px 0;display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;font-weight:700;color:#F2C07A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Cambios sin aplicar</p>
+          <div style="display:flex;gap:8px">
+            <button type="button" onClick="{{ alAplicar }}" style="flex:1;height:48px;box-sizing:border-box;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer">Aplicar editores</button>
+            <button type="button" onClick="{{ alDescartar }}" style="flex:1;height:48px;box-sizing:border-box;background:transparent;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer">Descartar</button>
+          </div>
+        </div>
+      </sc-if>
+    </section>
+
+    <div style="flex:none;box-sizing:border-box;padding:12px 16px 16px 16px;background:#1B1D23;border-top:1px solid #3C3B45">
+      <button type="button" onClick="{{ alAbrir }}" aria-disabled="{{ ariaDeshabilitado }}" style="{{ estiloAprobar }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>{{ textoAprobar }}</button>
+    </div>
+  </div>
+
+  <sc-if value="{{ hojaAbierta }}" hint-placeholder-val="{{ false }}">
+    <div style="position:absolute;left:0;top:0;width:390px;height:844px;background:rgba(0,0,0,0.62)">
+      <div role="dialog" aria-modal="true" aria-label="Confirmar aprobación" style="position:absolute;left:0;bottom:0;width:390px;max-height:640px;box-sizing:border-box;display:flex;flex-direction:column;background:#24252E;border-top:1px solid #75727F;border-radius:16px 16px 0 0">
+        <div style="flex:none;height:20px;display:flex;align-items:center;justify-content:center"><span style="width:36px;height:4px;border-radius:2px;background:#75727F"></span></div>
+        <div style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:0 16px 8px 16px">
+          <h2 style="margin:0 0 4px 0;font-size:22px;line-height:28px;font-weight:600">¿Aprobar la solicitud?</h2>
+          <p style="margin:0 0 14px 0;font-size:14px;line-height:20px;color:#B9B5C3">T1 · E02 El andén vacío</p>
+
+          <p style="margin:0 0 6px 0;font-size:12px;font-weight:600;color:#B9B5C3">Etapa de destino</p>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid #8EC5FF;border-radius:13px;color:#8EC5FF;font-size:12px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>Preliminar</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B9B5C3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            <span style="display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid #F2C07A;border-radius:13px;color:#F2C07A;font-size:12px;font-weight:700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Revisión</span>
+          </div>
+
+          <p style="margin:14px 0 6px 0;font-size:12px;font-weight:600;color:#B9B5C3">Quién queda con edición</p>
+          <ul style="margin:0;padding:0;list-style:none">
+            <sc-for list="{{ conEdicion }}" as="g" hint-placeholder-count="2">
+              <li style="margin:0 0 4px 0;display:flex;align-items:center;gap:8px;font-size:15px;line-height:22px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FD6A4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{ g }}</li>
+            </sc-for>
+          </ul>
+          <p style="margin:6px 0 0 0;font-size:13px;line-height:18px;color:#B9B5C3">Aprobar cambia solo la etapa. Los editores guardados se conservan.</p>
+
+          <sc-if value="{{ hayCambios }}" hint-placeholder-val="{{ false }}">
+            <div role="alert" style="margin-top:12px;box-sizing:border-box;padding:12px;display:flex;gap:10px;background:#2A2418;border:1px solid #F2C07A;border-radius:10px">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2C07A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+              <p style="margin:0;font-size:14px;line-height:20px;color:#F2C07A;font-weight:600">Tienes cambios de editores sin aplicar; no se guardarán al aprobar.</p>
+            </div>
+          </sc-if>
+        </div>
+        <div style="flex:none;box-sizing:border-box;padding:12px 16px 16px 16px;display:flex;flex-direction:column;gap:8px;border-top:1px solid #3C3B45">
+          <button type="button" onClick="{{ alConfirmar }}" style="height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Aprobar y pasar a Revisión</button>
+          <button type="button" onClick="{{ alCancelar }}" style="height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const defecto = { elena: true, anaE: false, anaL: false, baja: true };
+    const s = Object.assign({ marcas: defecto, guardado: defecto, hoja: false, aprobada: false }, this.state || {});
+    const personas = [
+      { id: 'elena', nombre: 'Elena · edición', detalle: 'Cuenta …1190', rol: 'edición', baja: false },
+      { id: 'anaE', nombre: 'Ana Ruiz · edición', detalle: 'Cuenta …2207', rol: 'edición', baja: false },
+      { id: 'anaL', nombre: 'Ana Ruiz · lectura', detalle: 'Cuenta …3315', rol: 'lectura', baja: false },
+      { id: 'baja', nombre: 'Cuenta no disponible …4821', detalle: 'Ya no está en el equipo; se conserva hasta que la quites', rol: 'edición', baja: true }
+    ];
+    const cambiada = (id) => !!s.marcas[id] !== !!s.guardado[id];
+    const hayCambios = personas.some(p => cambiada(p.id));
+    const editores = personas.map(p => {
+      const marcado = !!s.marcas[p.id];
+      const cam = cambiada(p.id);
+      return {
+        nombre: p.nombre,
+        detalle: cam ? p.detalle + ' · cambio sin aplicar' : p.detalle,
+        marcado: marcado,
+        noDisponible: p.baja,
+        alCambiar: () => this.setState({ marcas: Object.assign({}, s.marcas, { [p.id]: !marcado }) }),
+        estilo: 'position:relative;min-height:56px;box-sizing:border-box;padding:4px 12px;display:flex;align-items:center;gap:12px;cursor:pointer;background:' + (marcado ? '#30283E' : 'transparent') + (cam ? ';box-shadow:inset 3px 0 0 #F2C07A' : ''),
+        estiloCaja: 'flex:none;width:28px;height:28px;box-sizing:border-box;border-radius:6px;display:flex;align-items:center;justify-content:center;border:2px solid ' + (marcado ? '#C9ACFA' : '#75727F') + ';background:' + (marcado ? '#C9ACFA' : 'transparent') + ';color:#211333'
+      };
+    });
+    const conEdicion = personas
+      .filter(p => s.guardado[p.id] && p.rol === 'edición')
+      .map(p => p.nombre.replace(' · edición', '') + (p.baja ? ' (marcada, sin acceso)' : ' · edición'));
+    return {
+      editores: editores,
+      conEdicion: conEdicion,
+      hayCambios: hayCambios,
+      alAplicar: () => this.setState({ guardado: Object.assign({}, s.marcas) }),
+      alDescartar: () => this.setState({ marcas: Object.assign({}, s.guardado) }),
+      aprobada: s.aprobada,
+      hayPendiente: !s.aprobada,
+      esPreliminar: !s.aprobada,
+      etapaActual: s.aprobada ? 'Revisión' : 'Preliminar',
+      estiloEtapa: 'display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid ' + (s.aprobada ? '#F2C07A' : '#8EC5FF') + ';border-radius:13px;color:' + (s.aprobada ? '#F2C07A' : '#8EC5FF') + ';font-size:12px;font-weight:600',
+      textoAprobar: s.aprobada ? 'Solicitud aprobada' : 'Aprobar solicitud',
+      ariaDeshabilitado: s.aprobada ? 'true' : 'false',
+      estiloAprobar: 'width:100%;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;border:' + (s.aprobada ? '1px solid #7FD6A4' : '0') + ';background:' + (s.aprobada ? 'transparent' : '#C9ACFA') + ';color:' + (s.aprobada ? '#7FD6A4' : '#211333') + ';cursor:' + (s.aprobada ? 'default' : 'pointer'),
+      alAbrir: () => { if (!s.aprobada) this.setState({ hoja: true }); },
+      hojaAbierta: s.hoja,
+      alCancelar: () => this.setState({ hoja: false }),
+      alConfirmar: () => this.setState({ hoja: false, aprobada: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

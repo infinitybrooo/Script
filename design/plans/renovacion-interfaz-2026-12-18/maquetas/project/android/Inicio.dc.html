@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+button:hover{background-color:#2C2D36}
+button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;overflow:hidden;display:flex;flex-direction:column;padding-top:24px">
+
+  <header style="flex:none;height:56px;box-sizing:border-box;padding:0 8px 0 16px;display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <img src="/_blob/76560a3569cf30199bcfec459af35e34" alt="" style="display:block;width:32px;height:32px;object-fit:contain">
+      <span style="font-size:20px;font-weight:600">Infinity</span>
+    </div>
+    <button type="button" aria-label="Cuenta: Mara R." style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;border-radius:24px;cursor:pointer">
+      <span style="width:36px;height:36px;border-radius:18px;background:#30283E;border:1.5px solid #75727F;color:#EEEAF2;font-family:inherit;font-size:14px;font-weight:600;line-height:33px;text-align:center">MR</span>
+    </button>
+  </header>
+
+  <section style="flex:none;box-sizing:border-box;padding:0 16px 10px 16px">
+    <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">La última estación</h1>
+    <p style="margin:2px 0 0 0;font-size:14px;line-height:20px;color:#B9B5C3">13 capítulos · 2 temporadas</p>
+  </section>
+
+  <section style="flex:none;box-sizing:border-box;padding:0 16px;display:flex;flex-wrap:wrap;gap:8px" aria-label="Acciones de la biblioteca">
+    <button type="button" style="flex:1 1 150px;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Personajes</button>
+    <button type="button" onClick="{{ alAbrirBusqueda }}" aria-pressed="{{ buscandoAria }}" style="flex:1 1 150px;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Buscar</button>
+    <button type="button" style="flex:1 1 100%;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Actualizar</button>
+  </section>
+
+  <nav aria-label="Temporadas" style="flex:none;margin-top:8px;box-sizing:border-box;padding:0 16px;display:flex;border-bottom:1px solid #3C3B45">
+    <sc-for list="{{ temporadas }}" as="t" hint-placeholder-count="2">
+      <button type="button" onClick="{{ t.alTocar }}" aria-current="{{ t.aria }}" style="{{ t.estilo }}">
+        <sc-if value="{{ t.activa }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+        <span>{{ t.nombre }}</span>
+        <span style="{{ t.estiloCuenta }}">{{ t.cuenta }}</span>
+      </button>
+    </sc-for>
+  </nav>
+
+  <section aria-label="Filtro por etapa" style="flex:none;box-sizing:border-box;padding:4px 16px;display:flex;align-items:flex-start;gap:8px">
+    <span style="flex:none;height:48px;display:flex;align-items:center;font-size:13px;font-weight:600;color:#B9B5C3">Etapa</span>
+    <div style="flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px">
+      <sc-for list="{{ etapas }}" as="e" hint-placeholder-count="5">
+        <button type="button" onClick="{{ e.alTocar }}" aria-pressed="{{ e.aria }}" style="{{ e.estilo }}">
+          <sc-if value="{{ e.activa }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ e.nombre }}</button>
+      </sc-for>
+    </div>
+  </section>
+
+  <sc-if value="{{ buscando }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px">
+      <label style="height:48px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;background:#1B1D23;border:1px solid #75727F;border-radius:8px">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B9B5C3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" aria-label="Buscar capítulo en la temporada" placeholder="Buscar capítulo" value="{{ consulta }}" onInput="{{ alEscribir }}" style="flex:1;min-width:0;height:44px;background:transparent;border:0;color:#EEEAF2;font-family:inherit;font-size:15px">
+        <button type="button" aria-label="Borrar búsqueda" onClick="{{ alBorrar }}" style="width:44px;height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:#B9B5C3;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </label>
+    </div>
+  </sc-if>
+
+  <div style="flex:none;box-sizing:border-box;margin:0 16px 4px 16px;height:40px;padding:0 12px;display:flex;align-items:center;gap:8px;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;font-size:13px">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F2C07A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    <span style="font-weight:600;color:#F2C07A">Guardado local · pendiente</span>
+    <span style="color:#B9B5C3">T1 · E04</span>
+  </div>
+
+  <main style="flex:1;min-height:0;overflow-y:auto;padding:0 16px">
+    <sc-if value="{{ hayFilas }}" hint-placeholder-val="{{ true }}">
+      <ul style="margin:0;padding:0;list-style:none">
+        <sc-for list="{{ filas }}" as="f" hint-placeholder-count="4">
+          <li style="margin:0;border-bottom:1px solid #3C3B45">
+            <button type="button" aria-label="{{ f.etiqueta }}" style="width:100%;min-height:72px;box-sizing:border-box;padding:8px 4px;display:flex;align-items:center;gap:8px;background:transparent;border:0;color:#EEEAF2;font-family:inherit;text-align:left;cursor:pointer">
+              <span style="flex:1;min-width:0;display:block">
+                <span style="display:block;font-size:13px;font-weight:600;color:#C9ACFA;line-height:18px">{{ f.codigo }}</span>
+                <span style="display:block;font-size:16px;font-weight:600;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.titulo }}</span>
+              </span>
+              <span style="{{ f.estiloInsignia }}">
+                <sc-if value="{{ f.esBorrador }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></sc-if>
+                <sc-if value="{{ f.esPreliminar }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></sc-if>
+                <sc-if value="{{ f.esRevision }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></sc-if>
+                <sc-if value="{{ f.esFinal }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></sc-if>
+                {{ f.etapa }}
+              </span>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B9B5C3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </li>
+        </sc-for>
+      </ul>
+    </sc-if>
+    <sc-if value="{{ vacio }}" hint-placeholder-val="{{ false }}">
+      <div role="status" style="margin-top:16px;box-sizing:border-box;padding:20px 16px;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;text-align:center">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8EC5FF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+        <p style="margin:8px 0 12px 0;font-size:15px;line-height:22px">{{ mensajeVacio }}</p>
+        <button type="button" onClick="{{ alLimpiar }}" style="height:48px;padding:0 20px;box-sizing:border-box;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">{{ textoLimpiar }}</button>
+      </div>
+    </sc-if>
+  </main>
+
+  <div style="flex:none;height:48px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px dashed #3C3B45;background:#111317">
+    <span style="font-size:12px;color:#B9B5C3">Demostración · sin resultados</span>
+    <button type="button" role="switch" aria-checked="{{ demoAria }}" aria-label="Buscar «faro» en la temporada 1" onClick="{{ alDemo }}" style="{{ estiloDemo }}">
+      <span style="{{ estiloPerilla }}"></span>
+    </button>
+  </div>
+
+  <nav aria-label="Navegación principal" style="flex:none;height:72px;box-sizing:border-box;display:flex;background:#1B1D23;border-top:1px solid #3C3B45">
+    <sc-for list="{{ navegacion }}" as="n" hint-placeholder-count="3">
+      <button type="button" onClick="{{ n.alTocar }}" aria-current="{{ n.aria }}" style="{{ n.estilo }}">
+        <span style="{{ n.estiloPastilla }}">
+          <sc-if value="{{ n.esInicio }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></svg></sc-if>
+          <sc-if value="{{ n.esProduccion }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg></sc-if>
+          <sc-if value="{{ n.esCuenta }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></sc-if>
+        </span>
+        <span>{{ n.nombre }}</span>
+      </button>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ temporada: 1, etapa: 'Todas', consulta: '', buscando: false, nav: 'Inicio' }, this.state || {});
+    const datos = [
+      { t: 1, e: '01', titulo: 'Llegada de noche', etapa: 'Final' },
+      { t: 1, e: '02', titulo: 'El andén vacío', etapa: 'Preliminar' },
+      { t: 1, e: '03', titulo: 'El último vagón', etapa: 'Revisión' },
+      { t: 1, e: '04', titulo: 'Niebla en el cruce', etapa: 'Borrador' },
+      { t: 1, e: '05', titulo: 'Billete sin destino', etapa: 'Borrador' },
+      { t: 2, e: '01', titulo: 'La vía nueve', etapa: 'Borrador' },
+      { t: 2, e: '02', titulo: 'Un nombre en la lista', etapa: 'Borrador' }
+    ];
+    const color = { 'Borrador': '#B9B5C3', 'Preliminar': '#8EC5FF', 'Revisión': '#F2C07A', 'Final': '#7FD6A4' };
+    const q = s.consulta.trim().toLowerCase();
+    const filas = datos
+      .filter(d => d.t === s.temporada)
+      .filter(d => s.etapa === 'Todas' || d.etapa === s.etapa)
+      .filter(d => q === '' || d.titulo.toLowerCase().includes(q))
+      .map(d => ({
+        codigo: 'T' + d.t + ' · E' + d.e,
+        titulo: d.titulo,
+        etapa: d.etapa,
+        etiqueta: 'T' + d.t + ' · E' + d.e + ', ' + d.titulo + ', etapa ' + d.etapa,
+        esBorrador: d.etapa === 'Borrador',
+        esPreliminar: d.etapa === 'Preliminar',
+        esRevision: d.etapa === 'Revisión',
+        esFinal: d.etapa === 'Final',
+        estiloInsignia: 'flex:none;display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid ' + color[d.etapa] + ';border-radius:13px;color:' + color[d.etapa] + ';font-size:12px;font-weight:600'
+      }));
+    const cuenta = n => datos.filter(d => d.t === n).length;
+    const temporadas = [1, 2].map(n => {
+      const act = s.temporada === n;
+      return {
+        nombre: 'Temporada ' + n,
+        cuenta: String(cuenta(n)),
+        activa: act,
+        aria: act ? 'page' : 'false',
+        alTocar: () => this.setState({ temporada: n }),
+        estilo: 'flex:1;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:' + (act ? '#30283E' : 'transparent') + ';color:' + (act ? '#C9ACFA' : '#B9B5C3') + ';border:0;border-bottom:3px solid ' + (act ? '#C9ACFA' : 'transparent') + ';font-family:inherit;font-size:15px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
+        estiloCuenta: 'font-size:12px;font-weight:600;min-width:20px;box-sizing:border-box;padding:1px 6px;border-radius:10px;text-align:center;background:' + (act ? '#C9ACFA' : '#24252E') + ';color:' + (act ? '#211333' : '#B9B5C3')
+      };
+    });
+    const etapas = ['Todas', 'Borrador', 'Preliminar', 'Revisión', 'Final'].map(n => {
+      const act = s.etapa === n;
+      return {
+        nombre: n,
+        activa: act,
+        aria: act ? 'true' : 'false',
+        alTocar: () => this.setState({ etapa: n }),
+        estilo: 'flex:none;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 12px;background:' + (act ? '#30283E' : '#24252E') + ';color:' + (act ? '#C9ACFA' : '#EEEAF2') + ';border:1px solid ' + (act ? '#C9ACFA' : '#75727F') + ';border-radius:8px;font-family:inherit;font-size:14px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer'
+      };
+    });
+    const nav = [['Inicio', 'esInicio'], ['Producción', 'esProduccion'], ['Cuenta', 'esCuenta']].map(([nombre, clave]) => {
+      const act = s.nav === nombre;
+      const o = {
+        nombre: nombre,
+        aria: act ? 'page' : 'false',
+        alTocar: () => this.setState({ nav: nombre }),
+        estilo: 'flex:1;height:72px;box-sizing:border-box;padding:6px 0 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:' + (act ? '#C9ACFA' : '#B9B5C3') + ';font-family:inherit;font-size:12px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
+        estiloPastilla: 'width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:' + (act ? '#30283E' : 'transparent') + ';border:1px solid ' + (act ? '#C9ACFA' : 'transparent'),
+        esInicio: false, esProduccion: false, esCuenta: false
+      };
+      o[clave] = true;
+      return o;
+    });
+    const demo = s.consulta === 'faro';
+    const hayFiltroEtapa = s.etapa !== 'Todas';
+    const vacio = filas.length === 0;
+    let mensaje = '';
+    let textoLimpiar = 'Borrar búsqueda';
+    if (vacio) {
+      if (q !== '') {
+        mensaje = 'No hay capítulos con “' + s.consulta.trim() + '” en la temporada ' + s.temporada + '.';
+      } else {
+        mensaje = 'No hay capítulos en etapa ' + s.etapa + ' en la temporada ' + s.temporada + '.';
+        textoLimpiar = 'Ver todas las etapas';
+      }
+    }
+    return {
+      temporadas, etapas, navegacion: nav, filas,
+      hayFilas: !vacio, vacio: vacio,
+      mensajeVacio: mensaje, textoLimpiar: textoLimpiar,
+      buscando: s.buscando, buscandoAria: s.buscando ? 'true' : 'false',
+      consulta: s.consulta,
+      alAbrirBusqueda: () => this.setState({ buscando: !s.buscando, consulta: s.buscando ? '' : s.consulta }),
+      alEscribir: (e) => this.setState({ consulta: e.target.value }),
+      alBorrar: () => this.setState({ consulta: '' }),
+      alLimpiar: () => this.setState(q !== '' ? { consulta: '' } : { etapa: 'Todas' }),
+      demoAria: demo ? 'true' : 'false',
+      alDemo: () => this.setState(demo ? { consulta: '', buscando: false } : { consulta: 'faro', buscando: true, temporada: 1, etapa: 'Todas' }),
+      estiloDemo: 'width:48px;height:48px;box-sizing:border-box;padding:0;border:0;background:transparent;position:relative;cursor:pointer',
+      estiloPerilla: 'position:absolute;left:4px;top:10px;width:40px;height:28px;box-sizing:border-box;border-radius:14px;border:1.5px solid ' + (demo ? '#C9ACFA' : '#75727F') + ';background:' + (demo ? '#C9ACFA' : '#24252E') + ';background-image:radial-gradient(circle at ' + (demo ? '27px' : '11px') + ' 12px,' + (demo ? '#211333' : '#B9B5C3') + ' 8px,transparent 8.5px)'
+    };
+  }
+}
+</script>
+</body>
+</html>

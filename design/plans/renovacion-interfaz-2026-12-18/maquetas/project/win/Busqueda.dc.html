@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Búsqueda · Windows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.b:hover{background:#2C2D36 !important}
+.p:hover{background:#D9C2FB !important}
+.b:focus-visible,.p:focus-visible,.f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+.f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+button:disabled{cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
+</style>
+</helmet>
+<div style="width:1100px;height:860px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative">
+<div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:#1B1D23;border-bottom:1px solid #3C3B45;padding-left:14px"><span style="font-size:13px;font-weight:500;color:#EEEAF2">Buscar en la temporada</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
+<main style="flex:1;min-height:0;box-sizing:border-box;padding:18px 24px 20px 24px;display:flex;flex-direction:column;gap:12px">
+<header style="flex:none">
+<p style="margin:0 0 2px 0;font-size:13px;color:#B9B5C3">La última estación · 8 capítulos</p>
+<h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Buscar en la temporada</h1>
+</header>
+<div role="tablist" aria-label="Qué quieres consultar" style="flex:none;display:flex;gap:6px;border-bottom:1px solid #3C3B45">
+<sc-for list="{{ pestanas }}" as="t" hint-placeholder-count="3">
+<button class="b f" type="button" role="tab" aria-selected="{{ t.activa }}" onClick="{{ t.elegir }}" style="{{ t.estilo }}">{{ t.texto }}</button>
+</sc-for>
+</div>
+<section role="tabpanel" aria-label="{{ nombrePanel }}" style="flex:1;min-height:0;box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+<div style="flex:none">
+<sc-if value="{{ esTexto }}" hint-placeholder-val="{{ true }}">
+<div style="display:flex;align-items:flex-end;gap:12px">
+<div style="flex:1;min-width:0"><label for="q" style="display:block;font-size:13px;color:#B9B5C3;margin-bottom:4px">Texto que buscas</label>
+<input id="q" class="f" type="text" value="{{ consulta }}" onInput="{{ alEscribir }}" style="width:100%;height:44px;box-sizing:border-box;padding:0 14px;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit"></div>
+<button class="p f" type="button" disabled="{{ buscando }}" onClick="{{ lanzar }}" style="min-height:44px;padding:0 20px;display:flex;align-items:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Buscar</button>
+</div>
+</sc-if>
+<sc-if value="{{ esCont }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:flex-end;gap:12px">
+<div style="flex:1;min-width:0"><span id="lper" style="display:block;font-size:13px;color:#B9B5C3;margin-bottom:4px">Personaje</span>
+<div role="group" aria-labelledby="lper" style="display:flex;gap:8px;flex-wrap:wrap">
+<sc-for list="{{ personajes }}" as="c" hint-placeholder-count="4">
+<button class="b f" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}"><sc-if value="{{ c.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ c.texto }}</button>
+</sc-for>
+</div></div>
+<button class="p f" type="button" disabled="{{ buscando }}" onClick="{{ lanzar }}" style="min-height:44px;padding:0 20px;display:flex;align-items:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/></svg>Consultar continuidad</button>
+</div>
+</sc-if>
+<sc-if value="{{ esEst }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:12px">
+<p style="flex:1;margin:0;color:#B9B5C3;line-height:22px">Cuenta parlamentos, palabras y escenas de cada personaje en toda la temporada.</p>
+<button class="p f" type="button" disabled="{{ buscando }}" onClick="{{ lanzar }}" style="min-height:44px;padding:0 20px;display:flex;align-items:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg>Calcular estadísticas</button>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{ buscando }}" hint-placeholder-val="{{ false }}">
+<div style="flex:none;box-sizing:border-box;padding:12px 14px;background:#24252E;border-radius:8px;display:flex;align-items:center;gap:14px">
+<div style="flex:1;min-width:0">
+<p role="status" style="margin:0 0 8px 0;font-weight:500">{{ textoProgreso }}</p>
+<div role="progressbar" aria-label="Avance de la consulta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ prog }}" style="height:8px;border-radius:4px;background:#3C3B45;overflow:hidden"><div style="{{ estiloBarra }}"></div></div>
+</div>
+<button class="b f" type="button" onClick="{{ cancelar }}" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Cancelar</button>
+</div>
+</sc-if>
+<sc-if value="{{ verTexto }}" hint-placeholder-val="{{ true }}">
+<div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px">
+<h2 style="margin:0;font-size:17px;font-weight:600">{{ cuentaTexto }}</h2>
+<p style="margin:0;display:flex;align-items:center;gap:8px;font-size:13px;color:#B9B5C3"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Enter o doble clic también te llevan al texto.</p>
+</div>
+<ul style="margin:0;padding:0;list-style:none;flex:1;min-height:0;overflow:auto">
+<sc-for list="{{ resultados }}" as="r" hint-placeholder-count="5">
+<li onDoubleClick="{{ r.ir }}" style="margin:0 0 8px 0;box-sizing:border-box;padding:10px 12px;background:#24252E;border-radius:8px">
+<div style="display:flex;align-items:center;gap:14px">
+<div style="flex:1;min-width:0">
+<p style="margin:0 0 4px 0;font-size:14px"><span style="font-weight:600">{{ r.capitulo }}</span><span style="color:#B9B5C3"> · {{ r.escena }}</span></p>
+<p style="margin:0;font-size:14px;line-height:20px;color:#EEEAF2">{{ r.antes }}<span style="background:#C9ACFA;color:#211333;font-weight:700;border-radius:3px;padding:0 3px">{{ r.coincide }}</span>{{ r.despues }}</p>
+</div>
+<button class="b f" type="button" onClick="{{ r.ir }}" style="flex:none;min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Ir al texto<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+</div>
+<sc-if value="{{ r.fallo }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin:8px 0 0 0;display:flex;align-items:center;gap:8px;color:#F2C07A;font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Ese bloque ya no existe en la versión actual. Sigues en los resultados.</p></sc-if>
+<sc-if value="{{ r.exito }}" hint-placeholder-val="{{ false }}"><p role="status" style="margin:8px 0 0 0;display:flex;align-items:center;gap:8px;color:#7FD6A4;font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>En la app se abriría el guion en esta escena.</p></sc-if>
+</li>
+</sc-for>
+</ul>
+</sc-if>
+<sc-if value="{{ verCont }}" hint-placeholder-val="{{ false }}">
+<h2 style="flex:none;margin:0;font-size:17px;font-weight:600">{{ tituloCont }}</h2>
+<ul style="margin:0;padding:0;list-style:none;flex:1;min-height:0;overflow:auto">
+<sc-for list="{{ continuidad }}" as="k" hint-placeholder-count="5">
+<li style="margin:0 0 8px 0;box-sizing:border-box;min-height:48px;padding:8px 14px;background:#24252E;border-radius:8px;display:flex;align-items:center;gap:14px"><span style="flex:1;font-weight:600">{{ k.capitulo }}</span><span style="{{ k.estilo }}"><sc-if value="{{ k.aparece }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if><sc-if value="{{ k.ausente }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></sc-if>{{ k.texto }}</span></li>
+</sc-for>
+</ul>
+</sc-if>
+<sc-if value="{{ verEst }}" hint-placeholder-val="{{ false }}">
+<div style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px">
+<h2 style="margin:0;font-size:17px;font-weight:600">Estadísticas de temporada · 8 capítulos</h2>
+<button class="b f" type="button" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>Exportar estadísticas (CSV)</button>
+</div>
+<div role="table" aria-label="Estadísticas por personaje" style="flex:1;min-height:0;overflow:auto">
+<div role="row" style="display:flex;gap:12px;padding:6px 14px;font-size:13px;color:#B9B5C3"><span role="columnheader" style="flex:1">Personaje</span><span role="columnheader" style="width:110px;text-align:right">Parlamentos</span><span role="columnheader" style="width:110px;text-align:right">Palabras</span><span role="columnheader" style="width:110px;text-align:right">Escenas</span></div>
+<sc-for list="{{ estadisticas }}" as="e" hint-placeholder-count="4">
+<div role="row" style="display:flex;gap:12px;align-items:center;min-height:48px;box-sizing:border-box;margin-bottom:6px;padding:0 14px;background:#24252E;border-radius:8px"><span role="cell" style="flex:1;font-weight:600">{{ e.nombre }}</span><span role="cell" style="width:110px;text-align:right">{{ e.parlamentos }}</span><span role="cell" style="width:110px;text-align:right">{{ e.palabras }}</span><span role="cell" style="width:110px;text-align:right">{{ e.escenas }}</span></div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ sinCalcular }}" hint-placeholder-val="{{ false }}">
+<p style="margin:0;padding:24px 0;color:#B9B5C3;display:flex;align-items:center;gap:10px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg>Aún no hay estadísticas. Pulsa «Calcular estadísticas» para verlas.</p>
+</sc-if>
+</section>
+</main>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = Object.assign({
+      tab: 'texto', q: 'señal', pers: 'Elena', buscando: false, prog: 0,
+      hecho: { texto: true, cont: true, est: false }, fallo: -1, ok: -1
+    }, this.state || {});
+    const fijar = (p) => () => this.setState(p);
+    const tabs = [['texto', 'Texto', 'texto'], ['cont', 'Continuidad', 'cont'], ['est', 'Estadísticas', 'est']];
+    const pestanas = tabs.map((t) => {
+      const activa = st.tab === t[0];
+      return {
+        texto: t[1], activa: activa,
+        estilo: 'min-height:48px;padding:0 20px;border:0;border-radius:8px 8px 0 0;font:inherit;cursor:pointer;margin-bottom:-1px;' +
+          (activa ? 'background:#30283E;color:#EEEAF2;font-weight:600;border-bottom:3px solid #C9ACFA' : 'background:transparent;color:#B9B5C3;font-weight:500;border-bottom:3px solid transparent'),
+        elegir: fijar({ tab: t[0], buscando: false, fallo: -1, ok: -1 })
+      };
+    });
+    const bases = [
+      { c: 'T1 · E03 La señal', e: 'Escena 2', a: '…cuando la ', m: 'señal', d: ' se apagó, nadie en el andén dijo nada.' },
+      { c: 'T1 · E03 La señal', e: 'Escena 5', a: '…Elena mira cómo la ', m: 'señal', d: ' roja sigue encendida.' },
+      { c: 'T1 · E05 El tren de las 4:10', e: 'Escena 1', a: '—Estamos sin ', m: 'señal', d: ' desde la vía 3 —dice Bruno.' },
+      { c: 'T1 · E06 Mara en la vía 3', e: 'Escena 4', a: 'Mara repite la ', m: 'señal', d: ' dos veces, despacio.' },
+      { c: 'T1 · E08 Iván calla', e: 'Escena 3', a: '…Iván no responde a la ', m: 'señal', d: ' del tren.' }
+    ];
+    const resultados = bases.map((b, i) => ({
+      capitulo: b.c, escena: b.e, antes: b.a, coincide: b.m, despues: b.d,
+      fallo: st.fallo === i, exito: st.ok === i,
+      // El resultado 3 simula un bloque que ya no existe en la versión actual.
+      ir: i === 2 ? fijar({ fallo: i, ok: -1 }) : fijar({ ok: i, fallo: -1 })
+    }));
+    const baseChip = 'min-height:44px;padding:0 16px;display:flex;align-items:center;gap:6px;border-radius:22px;font:inherit;font-size:14px;cursor:pointer;';
+    const personajes = ['Elena', 'Bruno', 'Mara', 'Iván'].map((n) => {
+      const activo = st.pers === n;
+      return { texto: n, activo: activo,
+        estilo: baseChip + (activo ? 'background:#30283E;color:#EEEAF2;border:1px solid #C9ACFA;font-weight:600' : 'background:transparent;color:#EEEAF2;border:1px solid #75727F;font-weight:500'),
+        elegir: fijar({ pers: n }) };
+    });
+    const tabla = {
+      Elena: [4, 3, 2, 0, 3], Bruno: [1, 2, 3, 2, 3], Mara: [0, 1, 0, 3, 2], 'Iván': [2, 0, 1, 0, 1]
+    };
+    const caps = ['T1 · E01 Última llamada', 'T1 · E02 El andén vacío', 'T1 · E03 La señal', 'T1 · E04 Equipaje sin dueño', 'T1 · E05 El tren de las 4:10'];
+    const continuidad = (tabla[st.pers] || []).map((n, i) => ({
+      capitulo: caps[i], aparece: n > 0, ausente: n === 0,
+      texto: n === 0 ? 'Ausente' : (n === 1 ? 'Aparece en 1 escena' : 'Aparece en ' + n + ' escenas'),
+      estilo: 'display:flex;align-items:center;gap:6px;font-size:14px;font-weight:500;' + (n === 0 ? 'color:#F2C07A' : 'color:#7FD6A4')
+    }));
+    const estadisticas = [
+      { nombre: 'Elena', parlamentos: '48', palabras: '1 204', escenas: '9' },
+      { nombre: 'Bruno', parlamentos: '31', palabras: '812', escenas: '7' },
+      { nombre: 'Mara', parlamentos: '22', palabras: '640', escenas: '6' },
+      { nombre: 'Iván', parlamentos: '14', palabras: '301', escenas: '4' }
+    ];
+    const listo = !!st.hecho[st.tab] && !st.buscando;
+    const textoPor = { texto: 'Buscando «' + st.q + '» en 8 capítulos… ' + st.prog + ' %',
+      cont: 'Consultando la continuidad de ' + st.pers + '… ' + st.prog + ' %',
+      est: 'Calculando estadísticas de 8 capítulos… ' + st.prog + ' %' };
+    const lanzar = () => {
+      const tab = st.tab;
+      this._tok = (this._tok || 0) + 1;
+      const tok = this._tok;
+      this.setState({ buscando: true, prog: 8, fallo: -1, ok: -1 });
+      let p = 8;
+      const paso = () => {
+        if (this._tok !== tok) { return; }
+        p = Math.min(100, p + 23);
+        if (p >= 100) {
+          const h = Object.assign({}, st.hecho); h[tab] = true;
+          this.setState({ buscando: false, prog: 100, hecho: h });
+        } else {
+          this.setState({ prog: p });
+          setTimeout(paso, 450);
+        }
+      };
+      setTimeout(paso, 450);
+    };
+    const nombres = { texto: 'Texto', cont: 'Continuidad', est: 'Estadísticas' };
+    return {
+      pestanas: pestanas, nombrePanel: nombres[st.tab],
+      esTexto: st.tab === 'texto', esCont: st.tab === 'cont', esEst: st.tab === 'est',
+      consulta: st.q, alEscribir: (e) => this.setState({ q: e && e.target ? e.target.value : '' }),
+      personajes: personajes, resultados: resultados, continuidad: continuidad, estadisticas: estadisticas,
+      buscando: st.buscando, prog: st.prog, textoProgreso: textoPor[st.tab],
+      estiloBarra: 'height:8px;border-radius:4px;background:#C9ACFA;width:' + st.prog + '%',
+      verTexto: st.tab === 'texto' && listo, verCont: st.tab === 'cont' && listo, verEst: st.tab === 'est' && listo,
+      sinCalcular: st.tab === 'est' && !listo && !st.buscando,
+      cuentaTexto: '5 resultados para «' + st.q + '»',
+      tituloCont: 'Continuidad de ' + st.pers + ' · primeros 5 capítulos',
+      lanzar: lanzar,
+      cancelar: () => { this._tok = (this._tok || 0) + 1; this.setState({ buscando: false, prog: 0 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

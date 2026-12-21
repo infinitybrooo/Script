@@ -1,0 +1,108 @@
+# Reglas comunes del prototipo de la renovación
+
+Prototipo visual de Infinity Script, «Foco nocturno» evolucionado (no rediseño completo). Se publica en un lienzo de diseño: cada pantalla es UN archivo `.dc.html` independiente bajo `project/`. Escribe SOLO los archivos que te asignen. No toques canvas.json, el código de la app ni nada fuera de tu carpeta. Sin red, sin commits.
+
+## Formato obligatorio de cada archivo (un error falla en silencio)
+
+```html
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Nombre corto de la pantalla</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+(pega aquí el bloque FUENTES de abajo, tal cual)
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; background:#111317; color:#EEEAF2; font-family:'Instrument Sans', sans-serif; ...">
+  ...
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return { }; }
+}
+</script>
+</body>
+</html>
+```
+- La línea `<script src="./support.js"></script>` va EXACTA, aunque el archivo esté en una subcarpeta.
+- Raíz de tamaño FIJO igual al del marco asignado; `$preview` con ese mismo tamaño. Nada puede salirse del marco: si no cabe, reduce o reparte en columnas.
+- Cierra todo elemento no vacío y entrecomilla todo atributo. Estilos en línea (`style="…"`); `<helmet><style>` solo para fuentes, `body{margin:0}` y `:hover`/`:focus-visible`.
+- `{{hueco}}` es solo búsqueda con puntos en lo que devuelve `renderVals()`: nunca expresiones (`{{a+b}}`, `{{!x}}` fallan). Calcula todo en `renderVals()`.
+- Eventos: `onClick="{{ abrir }}"` con `abrir` devuelto por `renderVals()`; estado con `this.state` / `this.setState`. Condicionales `<sc-if value="{{ abierto }}" hint-placeholder-val="{{ false }}">…</sc-if>`; listas `<sc-for list="{{ filas }}" as="f" hint-placeholder-count="3">…{{ f.titulo }}…</sc-for>`. Para un estado por fila, precalcula en `renderVals()` (p. ej. `f.estilo`).
+- Nada de `innerHTML`, `appendChild`, emoji, `<iframe>`, manejadores globales de teclado. Iconos: SVG en línea de trazo (estilo Lucide, `stroke="currentColor"`, `fill="none"`, 1.75 de grosor), cada acción con SU icono, nunca el mismo para todo.
+- Accesible tal como se dibuja: `<button>` reales, `<label>` + `<input>`, `aria-label` en botones de solo icono, objetivo mínimo 44 px (48 dp en Android), texto 4,5:1.
+- Texto de interfaz en español mexicano, breve, sin tecnicismos. El texto de pantalla va escrito en el marcado, no en props.
+- Datos inventados de ensayo: producción «La última estación», capítulos como «T1 · E01 El andén vacío», personajes Elena, Bruno, Mara, Iván. Nunca CheatGuys ni nombres reales del estudio. Homónimos de ejemplo: dos «Ana Ruiz», una «edición» y otra «lectura».
+
+## FUENTES (pegar tal cual en cada `<helmet><style>`)
+
+```css
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+```
+
+## Paleta «Foco nocturno» (app/Core/StudioVisualTokens.cs) y lo que se añade
+
+| Uso | Valor |
+|---|---|
+| Fondo | #111317 |
+| Superficie | #1B1D23 |
+| Elevado | #24252E |
+| Texto | #EEEAF2 |
+| Texto secundario | #B9B5C3 |
+| Acento (acción principal, foco) | #C9ACFA, texto sobre acento #211333 |
+| Seleccionado (fondo) | #30283E |
+| Línea divisoria (decorativa) | #3C3B45 |
+| Hover | #2C2D36 |
+| **Nuevo · borde de control** (campos, desplegables, botones secundarios: 3,6:1) | #75727F |
+| **Nuevo · éxito** | #7FD6A4 |
+| **Nuevo · pendiente / aviso** | #F2C07A |
+| **Nuevo · error / peligro** | #FF9C9C |
+| **Nuevo · información / sincronización** | #8EC5FF |
+
+Radios: paneles 10 px, controles 8 px. Texto base 15 px; títulos de pantalla 28 a 35 px, peso 600. Foco visible: contorno 2 px #C9ACFA con 2 px de separación. Los estados NUNCA solo por color: color + icono + palabra. Selección = fondo #30283E + barra o marca + peso 600 + `aria-current`.
+
+## Vocabulario único (X-04)
+
+Producción (colección editorial) · Inicio / Biblioteca · Gestión de etapas (tablero de Borrador a Final) · Hito (versión con nombre) · Observación (comentario anclado a una escena) · Sincronización (la acción), Drive del estudio (el destino). Etapas: Borrador, Preliminar, Revisión, Final. Plurales correctos: «1 solicitud», «2 solicitudes». Código de capítulo en UNA línea: «T1 · E01».
+
+## Decisión aprobada por Ramón (X-01)
+
+Aprobar una solicitud cambia SOLO la etapa y CONSERVA los editores ya guardados. La confirmación dice etapa de destino y quién queda con edición; si hay casillas marcadas sin aplicar, avisa: «Tienes cambios de editores sin aplicar; no se guardarán al aprobar». Una cuenta que ya no está en el equipo aparece como «Cuenta no disponible …1234», marcada, nunca desaparece en silencio.
+
+## Capturas de hoy (para los marcos «Hoy»: `<img src="URL" alt="…">`, sin modificar)
+
+| Archivo | URL |
+|---|---|
+| Logo Infinity (no alterar) | /_blob/790e577b6fcc7ffcea2f24902af41837 |
+| Marca Infinity (icono) | /_blob/76560a3569cf30199bcfec459af35e34 |
+| Windows · inicio | /_blob/1256ba250fd4fbaf5fdeeff1343e8a7b |
+| Windows · revisiones con dos hitos | /_blob/9c0493a058509d86be5d2a872d2c6fcf |
+| Windows · impacto | /_blob/7b7f9f7d954c82e88efd73929b489fea |
+| Windows · tablero de producción | /_blob/d5fa3c9bdbb887c177eee2368a9932eb |
+| Windows · detalle de solicitud | /_blob/f38439fa2a1a2a1e35387b18e916c66b |
+| Windows · buscar en la temporada | /_blob/2ba89728403a40f380094418972d92e3 |
+| Admin · producción 1440 | /_blob/5044c7413dfcd25a359e0f524bfd0430 |
+| Admin · solicitud 1440 | /_blob/0ed53d8952df9b0b1d56f4c48a8e0be2 |
+| Admin · producción móvil 390 | /_blob/6e50c121a0dcebfb2792422bad8b1b64 |
+| Android · tablero (1080×1920) | /_blob/dade82046e5a6999f584853b52f5a2c2 |
+
+Las capturas locales equivalentes, por si quieres mirarlas antes de dibujar: `D:\InfinityScript\artifacts\ui-renovacion\antes\` y `D:\InfinityScript\artifacts\admin-drive-fix-2026-12-13\android\tablero.png`.
+
+## Marco «Hoy»
+
+Las capturas, con `object-fit: contain`, y junto a cada una 2 a 4 etiquetas cortas numeradas que señalen el problema y su código (p. ej. «W-03 · sin dos hitos desaparece la comparación»).
+
+## Al terminar
+
+Relee cada archivo como lo pintaría el navegador: suma alturas de bloques y comprueba que nada se sale del marco ni se encima; traza cada `{{hueco}}` a `renderVals()`; valida que no hay etiquetas sin cerrar (`python -c` con html.parser sirve). Informe en español de máximo 25 líneas: archivos, qué hallazgos cubre cada pantalla y qué decisiones de diseño debería confirmar Ramón.
