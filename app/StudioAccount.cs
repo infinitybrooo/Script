@@ -122,7 +122,7 @@ internal sealed partial class StudioAccount
         var code=context.Request.QueryString["code"];
         var pageTitle="Infinity Script · Acceso "+Guid.NewGuid().ToString("N");
         async Task FinishPage(bool success){
-            var html=Encoding.UTF8.GetBytes("<!doctype html><html lang='es'><meta charset='utf-8'><title>"+System.Net.WebUtility.HtmlEncode(pageTitle)+"</title><body style='background:#141519;color:#f1f0f5;font:18px system-ui;padding:32px'><h1>"+(success?"Cuenta verificada":"No se completó el acceso")+"</h1><p>"+(success?"Volviendo a Infinity Script… Puedes cerrar esta ventana si permanece abierta.":"Vuelve al editor para revisar el resultado.")+"</p></body></html>");
+            var html=Encoding.UTF8.GetBytes("<!doctype html><html lang='es'><meta charset='utf-8'><title>"+System.Net.WebUtility.HtmlEncode(pageTitle)+"</title><body style='background:"+StudioThemeService.Palette.Background+";color:"+StudioThemeService.Palette.Ink+";font:18px system-ui;padding:32px'><h1>"+(success?"Cuenta verificada":"No se completó el acceso")+"</h1><p>"+(success?"Volviendo a Infinity Script… Puedes cerrar esta ventana si permanece abierta.":"Vuelve al editor para revisar el resultado.")+"</p></body></html>");
             context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=success?200:400;context.Response.Headers["Cache-Control"]="no-store";context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html);context.Response.Close();
             if(success)await browser.CloseVerified(pageTitle);
         }

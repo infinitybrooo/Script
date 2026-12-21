@@ -31,7 +31,7 @@ internal sealed partial class StudioLibraryView
         var frame = new Grid();
         frame.ColumnDefinitions.Add(new() { Width = new GridLength(featured ? 148 : 82) });
         frame.ColumnDefinitions.Add(new());
-        var cover = new Border { Background = StudioAppearance.Surface("#473457", "#1D3549"), CornerRadius = new CornerRadius(16, 0, 0, 16), MinHeight = featured ? 226 : 220, ClipToBounds = true };
+        var cover = new Border { Background = StudioAppearance.Surface("Selected"), CornerRadius = new CornerRadius(16, 0, 0, 16), MinHeight = featured ? 226 : 220, ClipToBounds = true };
         if (DecodeCover(project.CoverImageBase64) is { } image) cover.Child = new Image { Source = image, Stretch = Stretch.UniformToFill };
         else
         {
@@ -44,7 +44,7 @@ internal sealed partial class StudioLibraryView
         var header = new DockPanel();
         var more = Button("", Symbol.MoreHorizontal24, () => ProjectMenu(project)); more.Padding = new Thickness(8); more.MinHeight = 32; more.Background = Brushes.Transparent; more.BorderBrush = Brushes.Transparent;
         AutomationProperties.SetName(more, "Opciones de " + project.Name); DockPanel.SetDock(more, Dock.Right); header.Children.Add(more);
-        var pills = new WrapPanel(); pills.Children.Add(StudioAppearance.Pill(project.DriveFolderId == null ? "PRODUCCIÓN LOCAL" : "ESTUDIO", "#CDB6F4")); header.Children.Add(pills); content.Children.Add(header);
+        var pills = new WrapPanel(); pills.Children.Add(StudioAppearance.Pill(project.DriveFolderId == null ? "PRODUCCIÓN LOCAL" : "ESTUDIO", "Accent")); header.Children.Add(pills); content.Children.Add(header);
         var title = Text(project.Name, featured ? 24 : 20); title.ToolTip = project.Name; title.Margin = new Thickness(0, 9, 0, 10); content.Children.Add(title);
         Label(content, $"{project.DocumentCountLabel}   /   {project.Characters.Count(CharacterHierarchy.HasDossier)} personajes", 12, true);
         var status = Text(project.CoverPending || project.CharacterImagesPending.Count > 0 ? "Imágenes pendientes de sincronizar" : project.DriveFolderId != null ? "Drive del estudio vinculado · consulta el guardado por guion" : "Archivos de esta producción en el equipo", 11, true);

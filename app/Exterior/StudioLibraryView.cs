@@ -79,7 +79,7 @@ internal sealed partial class StudioLibraryView:UserControl
             var rows=CharacterHierarchy.Sort(matching).Select(c=>new Row(c.FullName,CharacterHierarchy.Label(c),Initials(c.FullName),CharacterHierarchy.Type(c).Name,()=>{if(_owner is MainWindow m)m.ShowExteriorCharacter(p,c.Id);else _characters(p);},c.FullName,Guid.Empty,CharacterHierarchy.Type(c).Name,c.ReferenceImageBase64)).ToList();
             SetRows(list,rows,"No hay personajes con ese nombre.");var view=CollectionViewSource.GetDefaultView(list.ItemsSource);if(rows.Count>0)view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Row.Group)));
         }
-        list.GroupStyle.Add(new GroupStyle{HeaderTemplate=(DataTemplate)XamlReader.Parse("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding Name}' Foreground='#B6B8C6' FontSize='11' Margin='8,18,0,6'/></DataTemplate>")});search.TextChanged+=(_,_)=>Filter();type.SelectionChanged+=(_,_)=>Filter();Filter();
+        list.GroupStyle.Add(new GroupStyle{HeaderTemplate=(DataTemplate)XamlReader.Parse("<DataTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'><TextBlock Text='{Binding Name}' Foreground='{DynamicResource Muted}' FontSize='11' Margin='8,18,0,6'/></DataTemplate>")});search.TextChanged+=(_,_)=>Filter();type.SelectionChanged+=(_,_)=>Filter();Filter();
     }
     static string Initials(string name){var words=name.Split(' ',StringSplitOptions.RemoveEmptyEntries).Where(w=>char.IsLetter(w[0])).ToList();return words.Count==0?"?":words[0][0]+(words.Count>1?words[^1][0].ToString():"");}
     void Material(DockPanel page,StudioProject p){var tools=new StackPanel();DockPanel.SetDock(tools,Dock.Top);page.Children.Add(tools);Label(tools,"Referencias y documentación. Conservan su formato original.",13,true);tools.Children.Add(Button("Vincular archivo",Symbol.Folder24,()=>{var pick=new OpenFileDialog{Title="Vincular material sin modificarlo"};if(pick.ShowDialog(_owner)==true){_catalog.AddMaterial(p.ProjectId,pick.FileName);Library(p.ProjectId);}}));var list=Rows();page.Children.Add(list);SetRows(list,p.Materials.Select(m=>new Row(m.Title,"Archivo de consulta","", "Referencia",()=>OpenMaterial(m.Location),m.Location,m.Id)),"Todavía no hay referencias vinculadas.");}
@@ -91,15 +91,15 @@ internal sealed partial class StudioLibraryView:UserControl
         var style=new Style(typeof(ListBoxItem),(Style)Application.Current.FindResource(typeof(ListBoxItem)));style.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch));style.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(0)));style.Setters.Add(new Setter(AutomationProperties.NameProperty,new Binding("AccessibleLabel")));list.ItemContainerStyle=style;
         list.ItemTemplate=(DataTemplate)XamlReader.Parse("""
         <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
-          <Border BorderBrush="#3C3B45" BorderThickness="0,0,0,1" Padding="12,16">
+          <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="12,16">
             <DockPanel MinHeight="44" LastChildFill="True">
               <Border DockPanel.Dock="Right" Width="145" Background="Transparent" CornerRadius="5" Padding="10,6" Margin="14,0,0,0" VerticalAlignment="Center">
-                <StackPanel><TextBlock Text="{Binding StageText}" TextWrapping="Wrap" Foreground="#B9B5C3" FontSize="13"/><TextBlock Text="{Binding WarningText}" Visibility="{Binding WarningVisibility}" TextWrapping="Wrap" Foreground="#E3B96F" FontSize="12" Margin="0,4,0,0"/></StackPanel>
+                <StackPanel><TextBlock Text="{Binding StageText}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="13"/><TextBlock Text="{Binding WarningText}" Visibility="{Binding WarningVisibility}" TextWrapping="Wrap" Foreground="{DynamicResource Pending}" FontSize="12" Margin="0,4,0,0"/></StackPanel>
               </Border>
               <Border DockPanel.Dock="Left" Background="Transparent" CornerRadius="6" Width="{Binding NumberWidth}" Height="44" Margin="0,0,16,0" VerticalAlignment="Center">
-                <Grid><TextBlock Text="{Binding Number}" Visibility="{Binding InitialsVisibility}" Foreground="#C9ACFA" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Portrait}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
+                <Grid><TextBlock Text="{Binding Number}" Visibility="{Binding InitialsVisibility}" Foreground="{DynamicResource Accent}" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/><Image Source="{Binding Portrait}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/></Grid>
               </Border>
-              <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontSize="{Binding TitleSize}" FontWeight="SemiBold" Foreground="#EEEAF2" TextWrapping="Wrap"/><TextBlock Text="{Binding Meta}" Visibility="{Binding MetaVisibility}" FontSize="13" Foreground="#B9B5C3" TextWrapping="Wrap" Margin="0,5,8,0"/></StackPanel>
+              <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" FontSize="{Binding TitleSize}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" TextWrapping="Wrap"/><TextBlock Text="{Binding Meta}" Visibility="{Binding MetaVisibility}" FontSize="13" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,8,0"/></StackPanel>
             </DockPanel>
           </Border>
         </DataTemplate>

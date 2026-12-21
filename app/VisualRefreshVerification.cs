@@ -205,13 +205,44 @@ public partial class MainWindow
                 Check(StudioThemeService.Accent==StudioAccent.Coral&&_preferences.Accent=="coral"&&Children<RadioButton>(settings).Single(r=>AutomationProperties.GetName(r)=="Énfasis Coral").IsChecked==true,"Choosing an accent applies and stores it");
                 Capture(settings,"31-apariencia-claro");settings.Close();
                 _preferences.Theme="system";_preferences.Accent="lavender";
+                // Todo texto visible debe alcanzar 4,5:1 sobre el primer fondo opaco que lo rodea.
+                void Contrast(FrameworkElement root,string screen)
+                {
+                    static double Lum(Color c){static double F(byte v){var x=v/255d;return x<=.04045?x/12.92:Math.Pow((x+.055)/1.055,2.4);}return .2126*F(c.R)+.7152*F(c.G)+.0722*F(c.B);}
+                    static double Ratio(Color a,Color b){var x=Lum(a)+.05;var y=Lum(b)+.05;return Math.Max(x,y)/Math.Min(x,y);}
+                    Color Under(DependencyObject node)
+                    {
+                        for(var up=node;up!=null;up=VisualTreeHelper.GetParent(up)??LogicalTreeHelper.GetParent(up))
+                        {
+                            Brush? fill=up switch{Border b=>b.Background,Panel p=>p.Background,_=>null};
+                            if(fill is SolidColorBrush {Color.A:>=250} solid)return solid.Color;
+                        }
+                        return ((SolidColorBrush)Application.Current.Resources["AppBackground"]).Color;
+                    }
+                    var bad=new List<string>();var count=0;
+                    foreach(var text in Children<TextBlock>(root).Where(t=>t.IsVisible&&t.ActualWidth>0&&!string.IsNullOrWhiteSpace(t.Text)&&!t.Text.All(ch=>ch>=0xE000&&ch<=0xF8FF||char.IsSurrogate(ch))&&t.Foreground is SolidColorBrush))
+                    {
+                        if(text.IsEnabled==false)continue;
+                        double opacity=1;for(DependencyObject? up=text;up is UIElement ui;up=VisualTreeHelper.GetParent(up))opacity*=ui.Opacity;
+                        if(opacity<.9)continue;
+                        count++;var fg=((SolidColorBrush)text.Foreground).Color;var ratio=Ratio(fg,Under(text));
+                        if(ratio<4.5)bad.Add($"«{(text.Text.Length>28?text.Text[..28]:text.Text)}» {ratio:0.0}:1");
+                    }
+                    var line=$"Contraste de texto >=4,5:1 en {screen} ({count} textos)"+(bad.Count>0?" · fallan: "+string.Join("; ",bad.Distinct().Take(12)):"");checks.Add((count>0&&bad.Count==0?"PASS ":"FAILED ")+line);
+                }
                 foreach(var (mode,accent,label) in new[]{(StudioThemeMode.Dark,StudioAccent.Lavender,"oscuro-lavanda"),(StudioThemeMode.Light,StudioAccent.Coral,"claro-coral")})
                 {
                     StudioThemeService.Set(mode,accent);
-                    ExteriorNavigation.Project=production.ProjectId;ExteriorNavigation.Tab="Guiones";ShowStudioHome();await Frame();Capture(this,"32-biblioteca-"+label);
-                    HideHome();await Frame();Capture(this,"33-editor-"+label);
+                    ExteriorNavigation.Project=production.ProjectId;ExteriorNavigation.Tab="Guiones";ExteriorNavigation.Season=null;ExteriorNavigation.Search="";ShowStudioHome();await Frame();Capture(this,"32-biblioteca-"+label);
+                    Contrast(this,"biblioteca "+label);
+                    ExteriorNavigation.Season=1;ShowStudioHome();await Frame();Capture(this,"35-temporada-"+label);Contrast(this,"temporada "+label);
+                    ExteriorNavigation.Season=null;ShowStudioHome();await Frame();
+                    var finder=Children<TextBox>(HomeSurface).Single(t=>AutomationProperties.GetName(t)=="Buscar título o capítulo");finder.Text="bosque";await Frame();Capture(this,"36-busqueda-"+label);Contrast(this,"búsqueda "+label);finder.Text="";ExteriorNavigation.Search="";
+                    HideHome();await Frame();Capture(this,"33-editor-"+label);Contrast(this,"editor "+label);
                     var board=new ProductionWindow(new InfinityScript.Verification.WorkflowFixtureService(),_=>{}){Owner=this};
-                    try{board.Show();await Frame();Capture(board,"34-produccion-"+label);}finally{board.Close();}
+                    try{board.Show();await Frame();Capture(board,"34-produccion-"+label);Contrast(board,"producción "+label);}finally{board.Close();}
+                    var reviewService=InfinityScript.Verification.WorkflowFixtureService.ReviewFixture(_project);var review=ReviewWindow(reviewService,await reviewService.Read(),()=>true);
+                    try{review.Show();await Frame();Capture(review,"37-revisiones-"+label);Contrast(review,"revisiones "+label);}finally{review.Close();}
                 }
                 StudioThemeService.Set(StudioThemeMode.Dark,StudioAccent.Lavender);ExteriorNavigation.Project=null;
             }

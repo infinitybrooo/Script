@@ -22,7 +22,7 @@ public partial class MainWindow
             var row=new DockPanel {Margin=new Thickness(0,0,0,6)};
             var tools=new Button {Content="···",Style=(Style)FindResource("QuietButton"),Padding=new Thickness(7,0,7,0),MinHeight=24,ToolTip="Mover o eliminar este bloque",FontSize=13};DockPanel.SetDock(tools,Dock.Right);row.Children.Add(tools);
             var label=BlockPresentation.Resource(b.Kind)||b.Kind==BlockKind.Imported?BlockPresentation.Label(b,cast):Kinds.First(k=>k.Key==b.Kind).Value.ToUpperInvariant();
-            if(BlockPresentation.Resource(b.Kind)){card.Background=ExteriorUi.Brush("#211D2B");card.BorderThickness=new Thickness(3,1,1,1);}
+            if(BlockPresentation.Resource(b.Kind)){card.Background=ExteriorUi.Brush("Raised");card.BorderThickness=new Thickness(3,1,1,1);}
             row.Children.Add(new TextBlock {Text=label,FontSize=10,Foreground=(Brush)FindResource("Accent"),VerticalAlignment=VerticalAlignment.Center});stack.Children.Add(row);
             void Menu(object sender,RoutedEventArgs e){SelectBlock(b.Id);PopupMenu(sender,[("Subir bloque",()=>MoveBlock(b.Id,-1)),("Bajar bloque",()=>MoveBlock(b.Id,1)),("Eliminar bloque",()=>RemoveBlock(b.Id))]);}
             tools.Click+=Menu;

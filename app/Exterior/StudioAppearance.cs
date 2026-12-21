@@ -9,8 +9,7 @@ namespace CheatGuys.Script;
 internal static class StudioAppearance
 {
     internal static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Instrument Sans");
-    internal static Brush Surface(string? first = null, string? last = null) =>
-        first == null ? ExteriorUi.Brush("Panel") : new SolidColorBrush((Color)ColorConverter.ConvertFromString(first));
+    internal static Brush Surface(string key = "Panel") => ExteriorUi.Brush(key);
 
     internal static Style ButtonStyle(bool primary = false)
     {
@@ -45,9 +44,9 @@ internal static class StudioAppearance
         return style;
     }
 
-    internal static Border Pill(string value, string color = "#B8C5E2") => new()
+    internal static Border Pill(string value, string color = "Info") => new()
     {
-        Background = ExteriorUi.Brush("#252C3A"), BorderBrush = ExteriorUi.Brush("#424C61"), BorderThickness = new Thickness(1),
+        Background = ExteriorUi.Brush("Raised"), BorderBrush = ExteriorUi.Brush("Line"), BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(7), Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(0, 0, 7, 5),
         Child = new TextBlock { Text = value, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = ExteriorUi.Brush(color) }
     };
@@ -55,7 +54,7 @@ internal static class StudioAppearance
     internal static Border IconTile(UIElement icon, int size = 44) => new()
     {
         Child = icon, Width = size, Height = size, CornerRadius = new CornerRadius(13),
-        Background = Surface("#393048", "#282C40"), BorderBrush = ExteriorUi.Brush("#5A4C72"), BorderThickness = new Thickness(1),
+        Background = Surface("Selected"), BorderBrush = ExteriorUi.Brush("Control"), BorderThickness = new Thickness(1),
         Padding = new Thickness(10), VerticalAlignment = VerticalAlignment.Center
     };
 }
