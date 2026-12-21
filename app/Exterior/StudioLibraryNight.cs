@@ -59,7 +59,7 @@ internal sealed partial class StudioLibraryView
         var workspace = new DockPanel(); Grid.SetColumn(workspace,2); _nightLayout.Children.Add(workspace);
         var toolbar = new DockPanel { Margin = new Thickness(30,16,30,0), MinHeight = 40 };
         DockPanel.SetDock(toolbar,Dock.Top); workspace.Children.Add(toolbar);
-        var search=Search("Buscar proyectos o guiones"); search.Text=_state.ProjectSearch;search.MaxWidth=420;search.Width=330;search.VerticalAlignment=VerticalAlignment.Center;
+        var search=Search("Buscar producciones y recientes"); search.Text=_state.ProjectSearch;search.MaxWidth=420;search.Width=330;search.VerticalAlignment=VerticalAlignment.Center;
         DockPanel.SetDock(search,Dock.Right);toolbar.Children.Add(search);
         _nightLocation.VerticalAlignment=VerticalAlignment.Center; _nightLocation.Margin=new Thickness(0,0,18,0);toolbar.Children.Add(_nightLocation);
         _body.Margin=new Thickness(30,24,30,18); workspace.Children.Add(_body);
@@ -186,7 +186,15 @@ internal sealed partial class StudioLibraryView
         var page=Page(title,(_state.Category is ScriptCategory chosen?LibraryMetadataWindow.Label(chosen)+" · ":"Guiones de ")+project.Name,tools.ToArray());
         var resumeHost=new Border{BorderBrush=Brush("Accent"),BorderThickness=new Thickness(3,0,0,0),Background=Brush("Panel"),CornerRadius=new CornerRadius(3,8,8,3),Padding=new Thickness(24,22,24,22),MinHeight=155,Margin=new Thickness(0,0,0,16)};
         DockPanel.SetDock(resumeHost,Dock.Top);page.Children.Add(resumeHost);
+        // W-22: a failed stage or assignment query says so and offers a retry instead of leaving old figures unexplained.
+        var notice=Text("",13,true);notice.Margin=new Thickness(0);AutomationProperties.SetLiveSetting(notice,AutomationLiveSetting.Polite);
+        var retry=Button("Reintentar",Symbol.ArrowClockwise24,()=>{});
+        var noticeRow=new DockPanel{Margin=new Thickness(0,0,0,10),Visibility=Visibility.Collapsed};DockPanel.SetDock(retry,Dock.Right);noticeRow.Children.Add(retry);noticeRow.Children.Add(notice);
+        DockPanel.SetDock(noticeRow,Dock.Top);page.Children.Add(noticeRow);
         var list=Rows();page.Children.Add(list);
+        void Report(string? message){notice.Text=message??"";noticeRow.Visibility=message==null?Visibility.Collapsed:Visibility.Visible;}
+        void Fetch(){Report(null);_=RefreshNightStages(id,++_nightGeneration,()=>_nightFilter?.Invoke(),Report);}
+        retry.Click+=(_,_)=>Fetch();
         void Filter(){
             var focused=list.IsKeyboardFocusWithin;var selectedId=(list.SelectedItem as Row)?.Id??_state.SelectedDocument;
             var docs=project.Documents.Where(d=>d.Season==_state.Season&&(_state.Category==null||d.Category==_state.Category)&&(d.Title+" "+d.Episode).Contains(_state.Search,StringComparison.CurrentCultureIgnoreCase)).OrderBy(d=>EpisodeOrder.Key(d.Episode),StringComparer.OrdinalIgnoreCase).ThenBy(d=>d.Title).ToList();
@@ -207,10 +215,10 @@ internal sealed partial class StudioLibraryView
         page.SizeChanged+=(_,e)=>resumeHost.Visibility=e.NewSize.Height<580?Visibility.Collapsed:Visibility.Visible;
         list.Loaded+=(_,_)=>{if(list.SelectedItem!=null)list.ScrollIntoView(list.SelectedItem);};
         Filter();
-        _=RefreshNightStages(id,++_nightGeneration,Filter);
+        Fetch();
     }
 
-    async Task RefreshNightStages(Guid project,int generation,Action refresh)
+    async Task RefreshNightStages(Guid project,int generation,Action refresh,Action<string?> report)
     {
         if(_owner is not MainWindow main||main.ExteriorIdentity?.Sub is not string owner)return;
         try{
@@ -218,12 +226,12 @@ internal sealed partial class StudioLibraryView
             var chapters=await main.NightLibraryStages(timeout.Token);
             if(generation!=_nightGeneration||_state.Project!=project||main.ExteriorIdentity?.Sub!=owner)return;
             foreach(var chapter in chapters.Where(c=>c.ProjectId==project.ToString()))if(Guid.TryParse(chapter.DocumentId,out var id))_nightStages[id]=WorkflowState.LabelFor(chapter.Stage);
-            if(_nightFilter==refresh)refresh();
+            refresh();
             // Stages are shown first; studios without the assignment list simply show no counter.
             try{var assigned=await main.NightAssignments(project,timeout.Token);if(generation!=_nightGeneration||_state.Project!=project)return;_nightAssigned=assigned;}
-            catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException){_nightAssigned=null;return;}
-            if(_nightFilter==refresh)refresh();
-        }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}
+            catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException){_nightAssigned=null;refresh();report("Asignaciones no disponibles. Los contadores no se muestran.");return;}
+            refresh();
+        }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);if(generation==_nightGeneration&&_state.Project==project)report("Etapas sin actualizar. Se muestran las últimas conocidas.");}
     }
 }
 
