@@ -6,14 +6,6 @@ using CheatGuys.Script.Core;
 using Microsoft.Win32;
 namespace CheatGuys.Script;
 
-// Compatibility host for isolated UI checks; normal navigation embeds StudioLibraryView.
-internal sealed class StudioLibraryWindow:Window
-{
-    readonly StudioLibraryView _view;
-    internal StudioLibraryWindow(Window editor,StudioCatalog catalog,bool development,Action<bool> mode,Func<string,bool> open,Action create,Action browse,Func<StudioProject,bool,bool> document,Action<StudioProject> characters,Action recent,Action incorporate)
-    {Title="Infinity Brothers Script Editor · Inicio";Width=1160;Height=800;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);_view=new(editor,catalog,development,mode,open,create,browse,document,characters,recent,incorporate,Close);Content=_view;}
-    internal void Library(Guid id)=>_view.Library(id);
-}
 internal sealed class LibraryMetadataWindow:Window
 {
     readonly TextBox _title=new(),_season=new(),_episode=new();readonly ComboBox _kind=new();
