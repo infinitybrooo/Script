@@ -14,12 +14,24 @@
 @font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
 @font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
 body{margin:0}
-.b:hover{background:#2C2D36 !important}
-.p:hover{background:#D9C2FB !important}
-.b:focus-visible,.p:focus-visible,.f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
-.f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+.b:hover{background:var(--hover) !important}
+.p:hover{background:color-mix(in srgb, var(--accent) 86%, var(--ink)) !important}
+.b:focus-visible,.p:focus-visible,.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:disabled{cursor:not-allowed}
-input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
 @keyframes mv-k-entra{from{opacity:.3;transform:translateY(6px)}}
 @keyframes mv-k-enfasis{from{opacity:0;transform:translateY(8px)}}
 @keyframes mv-k-velo{from{opacity:0}}
@@ -27,8 +39,8 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 @keyframes mv-k-sale{to{opacity:0;transform:scale(.98)}}
 @keyframes mv-k-fundido-a{from{opacity:.3}}
 @keyframes mv-k-fundido-b{from{opacity:.3}}
-@keyframes mv-k-destello-a{from{background-color:#30283E}}
-@keyframes mv-k-destello-b{from{background-color:#30283E}}
+@keyframes mv-k-destello-a{from{background-color:var(--selected)}}
+@keyframes mv-k-destello-b{from{background-color:var(--selected)}}
 .mv-entra{animation:mv-k-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
 .mv-d1{animation-delay:30ms}.mv-d2{animation-delay:60ms}.mv-d3{animation-delay:90ms}.mv-d4{animation-delay:120ms}.mv-d5{animation-delay:150ms}
 .mv-aviso{animation:mv-k-enfasis 240ms cubic-bezier(.33,1,.68,1) backwards}
@@ -44,44 +56,45 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 .mv-barra{transform-origin:left center;transition:transform 450ms cubic-bezier(.33,1,.68,1)}
 .mv-marca{stroke-dasharray:24;transition:stroke-dashoffset 120ms cubic-bezier(.2,0,0,1)}
 .mv-caja{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
-.mv-casilla-input:focus-visible + .mv-caja{outline:2px solid #C9ACFA;outline-offset:2px}
+.mv-casilla-input:focus-visible + .mv-caja{outline:2px solid var(--accent);outline-offset:2px}
+
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </helmet>
-<div style="width:1440px;height:900px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative">
-<div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:#1B1D23;border-bottom:1px solid #3C3B45;padding-left:14px"><span style="font-size:13px;font-weight:500;color:#EEEAF2">Infinity Script · Biblioteca</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
+<div class="{{ claseTema }}" style="width:1440px;height:900px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative;transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease">
+<div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:var(--bar);border-bottom:1px solid var(--line);padding-left:14px"><span style="font-size:13px;font-weight:500;color:var(--ink)">Infinity Script · Biblioteca</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
 <div style="flex:1;display:flex;min-height:0">
-<nav aria-label="Navegación principal" style="position:relative;width:132px;flex:none;box-sizing:border-box;border-right:1px solid #3C3B45;padding:14px 10px;display:flex;flex-direction:column;background:#111317">
-<span aria-hidden="true" class="mv-indicador" style="{{ estiloIndicadorNav }}"><span style="position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:#C9ACFA"></span></span>
+<nav aria-label="Navegación principal" style="position:relative;width:132px;flex:none;box-sizing:border-box;border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;background:var(--bg)">
+<span aria-hidden="true" class="mv-indicador" style="{{ estiloIndicadorNav }}"><span style="position:absolute;left:0;top:14px;bottom:14px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)"></span></span>
 <img src="/_blob/76560a3569cf30199bcfec459af35e34" alt="Infinity Script" style="display:block;width:40px;height:40px;object-fit:contain;margin:0 auto 18px auto">
 <button class="b f" type="button" aria-current="{{ n0.actual }}" onClick="{{ n0.ir }}" style="{{ n0.estilo }}"><span style="{{ n0.estiloIcono }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>Inicio</button><button class="b f" type="button" aria-current="{{ n1.actual }}" onClick="{{ n1.ir }}" style="{{ n1.estilo }}"><span style="{{ n1.estiloIcono }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></span>Biblioteca</button><button class="b f" type="button" aria-current="{{ n2.actual }}" onClick="{{ n2.ir }}" style="{{ n2.estilo }}"><span style="{{ n2.estiloIcono }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M6 5v11"/><path d="M12 5v6"/><path d="M18 5v14"/></svg></span>Gestión de etapas</button><button class="b f" type="button" aria-current="{{ n3.actual }}" onClick="{{ n3.ir }}" style="{{ n3.estilo }}"><span style="{{ n3.estiloIcono }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span>Sincronización</button>
 <div style="flex:1"></div>
-<button class="b f" type="button" style="position:relative;z-index:1;width:100%;height:68px;box-sizing:border-box;margin:0 0 4px 0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:16px;background:transparent;color:#B9B5C3;font-weight:500"><span style="color:#B9B5C3;display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Mi cuenta</button><button class="b f" type="button" style="position:relative;z-index:1;width:100%;height:68px;box-sizing:border-box;margin:0 0 4px 0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:16px;background:transparent;color:#B9B5C3;font-weight:500"><span style="color:#B9B5C3;display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>Editor</button>
+<button class="b f" type="button" style="position:relative;z-index:1;width:100%;height:68px;box-sizing:border-box;margin:0 0 4px 0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:16px;background:transparent;color:var(--muted);font-weight:500"><span style="color:var(--muted);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Mi cuenta</button><button class="b f" type="button" style="position:relative;z-index:1;width:100%;height:68px;box-sizing:border-box;margin:0 0 4px 0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:16px;background:transparent;color:var(--muted);font-weight:500"><span style="color:var(--muted);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></span>Editor</button>
 </nav>
 <main style="flex:1;min-width:0;box-sizing:border-box;padding:22px 32px 20px 32px;display:flex;flex-direction:column">
 <header class="mv-entra" style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:16px">
 <div>
-<p style="margin:0 0 4px 0;font-size:13px;color:#B9B5C3;letter-spacing:.04em">BIBLIOTECA · PRODUCCIÓN</p>
+<p style="margin:0 0 4px 0;font-size:13px;color:var(--muted);letter-spacing:.04em">BIBLIOTECA · PRODUCCIÓN</p>
 <h1 style="margin:0;font-size:32px;line-height:38px;font-weight:600">La última estación</h1>
-<p style="margin:4px 0 0 0;font-size:15px;color:#B9B5C3">8 capítulos · 4 personajes · Elena, Bruno, Mara, Iván</p>
+<p style="margin:4px 0 0 0;font-size:15px;color:var(--muted)">8 capítulos · 4 personajes · Elena, Bruno, Mara, Iván</p>
 </div>
 <div style="display:flex;gap:10px">
-<button class="b f" type="button" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg>Nuevo guion</button>
-<button class="b f" type="button" onClick="{{ abrirArchivo }}" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>Abrir archivo</button>
+<button class="b f" type="button" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M9 15h6"/><path d="M12 18v-6"/></svg>Nuevo guion</button>
+<button class="b f" type="button" onClick="{{ abrirArchivo }}" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg>Abrir archivo</button>
 </div>
 </header>
 <sc-if value="{{ hayAviso }}" hint-placeholder-val="{{ false }}">
-<div role="status" class="mv-aviso" style="display:flex;align-items:center;gap:10px;box-sizing:border-box;min-height:44px;margin-bottom:14px;padding:8px 14px;background:#1B1D23;border:1px solid #8EC5FF;border-radius:8px;color:#EEEAF2"><span style="color:#8EC5FF;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><span style="font-weight:500">{{ aviso }}</span></div>
+<div role="status" class="mv-aviso" style="display:flex;align-items:center;gap:10px;box-sizing:border-box;min-height:44px;margin-bottom:14px;padding:8px 14px;background:var(--surface);border:1px solid var(--info);border-radius:8px;color:var(--ink)"><span style="color:var(--info);display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span><span style="font-weight:500">{{ aviso }}</span></div>
 </sc-if>
 <div class="mv-entra mv-d1" style="display:flex;align-items:center;gap:16px;margin-bottom:12px">
 <div style="flex:1;min-width:0;position:relative">
 <label for="buscar" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Buscar capítulos</label>
-<span style="position:absolute;left:14px;top:13px;color:#B9B5C3;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
-<input id="buscar" class="f" type="text" onInput="{{ alBuscar }}" placeholder="{{ marcador }}" style="width:100%;height:44px;box-sizing:border-box;padding:0 14px 0 42px;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit">
+<span style="position:absolute;left:14px;top:13px;color:var(--muted);display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+<input id="buscar" class="f" type="text" onInput="{{ alBuscar }}" placeholder="{{ marcador }}" style="width:100%;height:44px;box-sizing:border-box;padding:0 14px 0 42px;background:var(--raised);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit">
 </div>
 <div role="group" aria-label="Buscar en" style="display:flex;align-items:center;gap:10px;flex:none">
-<span style="font-size:14px;color:#B9B5C3">Buscar en:</span>
-<div style="position:relative;display:flex;border:1px solid #75727F;border-radius:8px;overflow:hidden;background:#1B1D23">
+<span style="font-size:14px;color:var(--muted)">Buscar en:</span>
+<div style="position:relative;display:flex;border:1px solid var(--control);border-radius:8px;overflow:hidden;background:var(--surface)">
 <span aria-hidden="true" class="mv-indicador" style="{{ estiloIndicadorAlc }}"></span>
 <sc-for list="{{ alcances }}" as="a" hint-placeholder-count="2">
 <button class="b f" type="button" aria-pressed="{{ a.activo }}" onClick="{{ a.elegir }}" style="{{ a.estilo }}"><sc-if value="{{ a.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ a.texto }}</button>
@@ -92,25 +105,25 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 <div class="mv-entra mv-d2" style="display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:14px">
 <div role="group" aria-label="Filtrar por etapa" style="display:flex;gap:8px">
 <sc-for list="{{ chips }}" as="c" hint-placeholder-count="5">
-<button class="b f mv-rapido" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}"><sc-if value="{{ c.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ c.texto }}<span style="font-weight:500;color:#B9B5C3">{{ c.cuenta }}</span></button>
+<button class="b f mv-rapido" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}"><sc-if value="{{ c.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ c.texto }}<span style="font-weight:500;color:var(--muted)">{{ c.cuenta }}</span></button>
 </sc-for>
 </div>
-<span style="font-size:14px;color:#B9B5C3">{{ resumen }}</span>
+<span style="font-size:14px;color:var(--muted)">{{ resumen }}</span>
 </div>
-<div class="mv-entra mv-d3" style="flex:1;min-height:0;overflow:auto;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px">
+<div class="mv-entra mv-d3" style="flex:1;min-height:0;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px">
 <sc-if value="{{ sinResultados }}" hint-placeholder-val="{{ false }}">
-<p style="margin:0;padding:28px;color:#B9B5C3">No hay capítulos con ese filtro. Prueba con otra etapa o amplía la búsqueda a toda la biblioteca.</p>
+<p style="margin:0;padding:28px;color:var(--muted)">No hay capítulos con ese filtro. Prueba con otra etapa o amplía la búsqueda a toda la biblioteca.</p>
 </sc-if>
 <ul style="margin:0;padding:0;list-style:none">
 <sc-for list="{{ filas }}" as="f" hint-placeholder-count="8">
-<li style="margin:0;border-bottom:1px solid #3C3B45">
-<button class="b f" type="button" onClick="{{ f.abrir }}" style="width:100%;min-height:60px;box-sizing:border-box;padding:6px 18px;display:flex;align-items:center;gap:16px;background:transparent;color:#EEEAF2;border:0;font:inherit;text-align:left;cursor:pointer">
-<span style="flex:none;width:76px;font-weight:600;color:#B9B5C3;white-space:nowrap">{{ f.codigo }}</span>
-<span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.titulo }}</span><sc-if value="{{ f.mostrarProd }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:#B9B5C3">{{ f.prod }}</span></sc-if></span>
+<li style="margin:0;border-bottom:1px solid var(--line)">
+<button class="b f" type="button" onClick="{{ f.abrir }}" style="width:100%;min-height:60px;box-sizing:border-box;padding:6px 18px;display:flex;align-items:center;gap:16px;background:transparent;color:var(--ink);border:0;font:inherit;text-align:left;cursor:pointer">
+<span style="flex:none;width:76px;font-weight:600;color:var(--muted);white-space:nowrap">{{ f.codigo }}</span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.titulo }}</span><sc-if value="{{ f.mostrarProd }}" hint-placeholder-val="{{ false }}"><span style="font-size:13px;color:var(--muted)">{{ f.prod }}</span></sc-if></span>
 <span style="flex:none;width:118px;display:flex"><span style="{{ f.estiloEtapa }}"><sc-if value="{{ f.esBorrador }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></sc-if><sc-if value="{{ f.esPrel }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></sc-if><sc-if value="{{ f.esRevision }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if><sc-if value="{{ f.esFinal }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></sc-if>{{ f.etapa }}</span></span>
 <span style="flex:none;width:440px;display:flex;justify-content:flex-end;gap:8px">
-<sc-if value="{{ f.versiones }}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border:1px solid #8EC5FF;border-radius:14px;color:#8EC5FF;font-size:13px;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>Versiones por revisar</span></sc-if>
-<sc-if value="{{ f.pendiente }}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border:1px solid #F2C07A;border-radius:14px;color:#F2C07A;font-size:13px;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Guardado local · pendiente</span></sc-if>
+<sc-if value="{{ f.versiones }}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border:1px solid var(--info);border-radius:14px;color:var(--info);font-size:13px;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M11 18H8a2 2 0 0 1-2-2V9"/></svg>Versiones por revisar</span></sc-if>
+<sc-if value="{{ f.pendiente }}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border:1px solid var(--pendiente);border-radius:14px;color:var(--pendiente);font-size:13px;font-weight:500;white-space:nowrap"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Guardado local · pendiente</span></sc-if>
 </span>
 </button>
 </li>
@@ -120,13 +133,13 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 </main>
 </div>
 <sc-if value="{{ selector }}" hint-placeholder-val="{{ false }}">
-<div style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center">
-<div role="dialog" aria-modal="true" aria-labelledby="tsel" style="width:520px;box-sizing:border-box;background:#24252E;border:1px solid #75727F;border-radius:10px;padding:22px 24px">
-<h2 id="tsel" style="margin:0 0 8px 0;font-size:20px;font-weight:600;display:flex;align-items:center;gap:10px"><span style="color:#C9ACFA;display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></span>Elegir un archivo</h2>
-<p style="margin:0 0 20px 0;color:#B9B5C3;line-height:22px">Se abrió el selector de archivos de Windows. Elige un guion para abrirlo, o cancela y sigues en la biblioteca.</p>
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;background:var(--veil);display:flex;align-items:center;justify-content:center">
+<div role="dialog" aria-modal="true" aria-labelledby="tsel" style="width:520px;box-sizing:border-box;background:var(--raised);border:1px solid var(--control);border-radius:10px;padding:22px 24px">
+<h2 id="tsel" style="margin:0 0 8px 0;font-size:20px;font-weight:600;display:flex;align-items:center;gap:10px"><span style="color:var(--accent);display:flex"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H18a2 2 0 0 1 2 2v2"/></svg></span>Elegir un archivo</h2>
+<p style="margin:0 0 20px 0;color:var(--muted);line-height:22px">Se abrió el selector de archivos de Windows. Elige un guion para abrirlo, o cancela y sigues en la biblioteca.</p>
 <div style="display:flex;justify-content:flex-end;gap:10px">
-<button class="b f" type="button" onClick="{{ cancelar }}" style="min-height:44px;padding:0 18px;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Cancelar</button>
-<button class="p f" type="button" onClick="{{ elegir }}" style="min-height:44px;padding:0 18px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Elegir archivo</button>
+<button class="b f" type="button" onClick="{{ cancelar }}" style="min-height:44px;padding:0 18px;background:var(--raised);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Cancelar</button>
+<button class="p f" type="button" onClick="{{ elegir }}" style="min-height:44px;padding:0 18px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Elegir archivo</button>
 </div>
 </div>
 </div>
@@ -134,9 +147,10 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
 class Component extends DCLogic {
   renderVals() {
+    const claseTema = 't-' + ((this.state || {}).tema || (this.props || {}).tema || 'oscuro') + ' e-' + ((this.state || {}).enfasis || (this.props || {}).enfasis || 'lavanda');
     const st = Object.assign({ filtro: 'todas', alcance: 'esta', q: '', selector: false, aviso: '', nav: 1 }, this.state || {});
     const fijar = (p) => () => this.setState(p);
     const datos = [
@@ -157,10 +171,10 @@ class Component extends DCLogic {
     const visibles = base.filter((d) => (st.filtro === 'todas' || d.e === st.filtro) &&
       (q === '' || (d.c + ' ' + d.t).toLowerCase().indexOf(q) >= 0));
     const estilosEtapa = {
-      Borrador: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:#2C2D36;color:#B9B5C3;font-size:13px;font-weight:600',
-      'Revisión': 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:#3A2F1C;color:#F2C07A;font-size:13px;font-weight:600',
-      Preliminar: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:#1E2F44;color:#8EC5FF;font-size:13px;font-weight:600',
-      Final: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:#1F3A2C;color:#7FD6A4;font-size:13px;font-weight:600'
+      Borrador: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:var(--hover);color:var(--muted);font-size:13px;font-weight:600',
+      'Revisión': 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:color-mix(in srgb, var(--revision) 16%, var(--surface));color:var(--pendiente);font-size:13px;font-weight:600',
+      Preliminar: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:color-mix(in srgb, var(--preliminar) 16%, var(--surface));color:var(--info);font-size:13px;font-weight:600',
+      Final: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;background:color-mix(in srgb, var(--final) 14%, var(--surface));color:var(--exito);font-size:13px;font-weight:600'
     };
     const filas = visibles.map((d) => ({
       codigo: d.c, titulo: d.t, etapa: d.e, estiloEtapa: estilosEtapa[d.e],
@@ -176,7 +190,7 @@ class Component extends DCLogic {
       const cuenta = base.filter((d) => clave === 'todas' || d.e === clave).length;
       return {
         texto: n, cuenta: String(cuenta), activo: activo,
-        estilo: baseChip + (activo ? 'background:#30283E;color:#EEEAF2;border:1px solid #C9ACFA;font-weight:600' : 'background:transparent;color:#EEEAF2;border:1px solid #75727F;font-weight:500'),
+        estilo: baseChip + (activo ? 'background:var(--selected);color:var(--ink);border:1px solid var(--accent);font-weight:600' : 'background:transparent;color:var(--ink);border:1px solid var(--control);font-weight:500'),
         elegir: fijar({ filtro: clave })
       };
     });
@@ -185,7 +199,7 @@ class Component extends DCLogic {
       const activo = st.alcance === a[0];
       return {
         texto: a[1], activo: activo,
-        estilo: baseAlc + (activo ? 'color:#EEEAF2;font-weight:600' : 'color:#B9B5C3;font-weight:500'),
+        estilo: baseAlc + (activo ? 'color:var(--ink);font-weight:600' : 'color:var(--muted);font-weight:500'),
         elegir: fijar({ alcance: a[0] })
       };
     });
@@ -195,14 +209,15 @@ class Component extends DCLogic {
       navItems[k] = {
         actual: actual, ir: fijar({ nav: i }),
         estilo: 'position:relative;z-index:1;width:100%;height:68px;box-sizing:border-box;margin:0 0 4px 0;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;border:0;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;text-align:center;line-height:16px;background:transparent;' +
-          (actual ? 'color:#EEEAF2;font-weight:600' : 'color:#B9B5C3;font-weight:500'),
-        estiloIcono: 'display:flex;color:' + (actual ? '#C9ACFA' : '#B9B5C3')
+          (actual ? 'color:var(--ink);font-weight:600' : 'color:var(--muted);font-weight:500'),
+        estiloIcono: 'display:flex;color:' + (actual ? 'var(--accent)' : 'var(--muted)')
       };
     });
     return {
+      claseTema: claseTema,
       n0: navItems.n0, n1: navItems.n1, n2: navItems.n2, n3: navItems.n3,
-      estiloIndicadorNav: 'position:absolute;left:10px;right:10px;top:72px;height:68px;border-radius:8px;background:#30283E;transform:translateY(' + (st.nav * 72) + 'px)',
-      estiloIndicadorAlc: 'position:absolute;left:0;top:0;bottom:0;width:190px;background:#30283E;transform:translateX(' + (st.alcance === 'toda' ? 190 : 0) + 'px)',
+      estiloIndicadorNav: 'position:absolute;left:10px;right:10px;top:72px;height:68px;border-radius:8px;background:var(--selected);transform:translateY(' + (st.nav * 72) + 'px)',
+      estiloIndicadorAlc: 'position:absolute;left:0;top:0;bottom:0;width:190px;background:var(--selected);transform:translateX(' + (st.alcance === 'toda' ? 190 : 0) + 'px)',
       filas: filas, chips: chips, alcances: alcances,
       sinResultados: filas.length === 0,
       resumen: filas.length + ' de ' + base.length + ' capítulos · ' + (st.alcance === 'toda' ? 'toda la biblioteca' : 'esta producción'),

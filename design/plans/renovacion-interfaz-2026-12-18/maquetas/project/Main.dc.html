@@ -14,108 +14,115 @@
 @font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
 @font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
 body{margin:0}
+.t-oscuro { --bg:#111317; --surface:#1B1D23; --raised:#24252E; --bar:#16171C; --ink:#EEEAF2; --muted:#B9B5C3; --line:#3C3B45; --control:#75727F; --hover:#2C2D36; --veil:rgba(0,0,0,.62); --borrador:#B9B5C3; --preliminar:#8EC5FF; --info:#8EC5FF; --revision:#F2C07A; --pendiente:#F2C07A; --final:#7FD6A4; --exito:#7FD6A4; --error:#FF9C9C; }
+.t-claro { --bg:#F6F5F9; --surface:#FFFFFF; --raised:#EFEDF4; --bar:#FBFAFD; --ink:#1B1A22; --muted:#57536A; --line:#DEDBE6; --control:#86829A; --hover:#E8E6EF; --veil:rgba(27,26,34,.40); --borrador:#57536A; --preliminar:#1D5FB4; --info:#1D5FB4; --revision:#8A5300; --pendiente:#8A5300; --final:#1B7348; --exito:#1B7348; --error:#B42318; }
+.t-oscuro.e-lavanda { --accent:#C9ACFA; --on-accent:#211333; --selected:#30283E; }
+.t-claro.e-lavanda { --accent:#6C45C4; --on-accent:#FFFFFF; --selected:#ECE4FB; }
+.t-oscuro.e-orquidea { --accent:#F2A7CF; --on-accent:#33122A; --selected:#3A2531; }
+.t-claro.e-orquidea { --accent:#A8326F; --on-accent:#FFFFFF; --selected:#F8E3EE; }
+.t-oscuro.e-turquesa { --accent:#7DD3D3; --on-accent:#0B2A2A; --selected:#1E3334; }
+.t-claro.e-turquesa { --accent:#0F7272; --on-accent:#FFFFFF; --selected:#DDF1F1; }
+.t-oscuro.e-coral { --accent:#FFB199; --on-accent:#3A1608; --selected:#3A2822; }
+.t-claro.e-coral { --accent:#B2441F; --on-accent:#FFFFFF; --selected:#FBE6DE; }
+.t-oscuro.e-grafito { --accent:#D6D3DE; --on-accent:#1B1A22; --selected:#2E2D36; }
+.t-claro.e-grafito { --accent:#3D3A48; --on-accent:#FFFFFF; --selected:#E6E4EC; }
+@media (prefers-reduced-motion: reduce) {
+*, *::before, *::after { animation:none !important; transition:none !important; }
+}
 </style>
 </helmet>
-<div style="width: 1440px; height: 900px; box-sizing: border-box; overflow: hidden; background:#111317; color:#EEEAF2; font-family:'Instrument Sans', sans-serif; font-size:15px; padding:28px 32px; display:flex; flex-direction:column; gap:22px;">
+<div class="{{ claseTema }}" style="transition:background-color 240ms, color 240ms, border-color 240ms; width: 1440px; height: 900px; box-sizing: border-box; overflow: hidden; background:var(--bg); color:var(--ink); font-family:'Instrument Sans', sans-serif; font-size:15px; padding:28px 32px; display:flex; flex-direction:column; gap:22px;">
 
   <!-- Encabezado -->
   <div style="height:56px; display:flex; align-items:center; gap:20px; flex:none;">
-    <img src="/_blob/790e577b6fcc7ffcea2f24902af41837" alt="Logo Infinity" style="height:44px; width:auto; display:block;">
-    <div style="width:1px; height:40px; background:#3C3B45;"></div>
+    <div style="background:var(--surface); border-radius:10px; padding:6px 10px; display:flex; align-items:center;"><img src="/_blob/790e577b6fcc7ffcea2f24902af41837" alt="Logo Infinity" style="height:44px; width:auto; display:block;"></div>
+    <div style="width:1px; height:40px; background:var(--line);"></div>
     <div>
       <div style="font-size:28px; font-weight:600; line-height:34px;">Infinity Script · renovación de la interfaz</div>
-      <div style="font-size:15px; color:#B9B5C3; line-height:20px;">Foco nocturno evolucionado: mismas superficies y acento, controles visibles, estados con palabra e icono.</div>
+      <div style="font-size:15px; color:var(--muted); line-height:20px;">Foco nocturno evolucionado: mismas superficies y acento, controles visibles, estados con palabra e icono.</div>
     </div>
   </div>
 
   <div style="display:flex; gap:24px; flex:1; min-height:0;">
 
     <!-- Columna 1: paleta -->
-    <div style="width:400px; flex:none; background:#1B1D23; border-radius:10px; padding:18px 20px; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column;">
+    <div style="width:400px; flex:none; background:var(--surface); border-radius:10px; padding:18px 20px; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column;">
       <div style="font-size:20px; font-weight:600; line-height:26px;">Paleta</div>
-      <div style="font-size:13px; font-weight:500; color:#B9B5C3; margin:2px 0 8px;">Contraste calculado sobre Superficie #1B1D23</div>
+      <div style="font-size:13px; font-weight:500; color:var(--muted); margin:2px 0 8px;">Contraste calculado sobre Superficie var(--surface)</div>
 
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#111317; border:1px solid #3C3B45; flex:none;"></div><div style="flex:1; font-size:14px;">Fondo</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#111317</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">1,1:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#1B1D23; border:1px solid #3C3B45; flex:none;"></div><div style="flex:1; font-size:14px;">Superficie</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#1B1D23</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">1,0:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#24252E; flex:none;"></div><div style="flex:1; font-size:14px;">Elevado</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#24252E</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">1,1:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#EEEAF2; flex:none;"></div><div style="flex:1; font-size:14px;">Texto</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#EEEAF2</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">14,2:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#B9B5C3; flex:none;"></div><div style="flex:1; font-size:14px;">Texto secundario</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#B9B5C3</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">8,4:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#C9ACFA; flex:none;"></div><div style="flex:1; font-size:14px;">Acento</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#C9ACFA</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">8,6:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#30283E; border:1px solid #3C3B45; flex:none;"></div><div style="flex:1; font-size:14px;">Seleccionado</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#30283E</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">1,2:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#3C3B45; flex:none;"></div><div style="flex:1; font-size:14px;">Línea divisoria</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#3C3B45</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">1,5:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#2C2D36; flex:none;"></div><div style="flex:1; font-size:14px;">Hover</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#2C2D36</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">1,2:1</div></div>
+      <sc-for list="{{ paletaActual }}" as="p" hint-placeholder-count="9">
+      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="{{ p.sw }}"></div><div style="flex:1; font-size:14px;">{{ p.nombre }}</div><div style="font-size:13px; font-weight:500; color:var(--muted); width:64px;">{{ p.hex }}</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">{{ p.ratio }}</div></div>
+      </sc-for>
 
-      <div style="display:flex; align-items:center; gap:8px; margin:8px 0 2px; font-size:13px; font-weight:600; color:#C9ACFA;">
-        <span style="background:#C9ACFA; color:#211333; border-radius:6px; padding:1px 8px; font-size:12px; font-weight:700;">Nuevo</span>
+      <div style="display:flex; align-items:center; gap:8px; margin:8px 0 2px; font-size:13px; font-weight:600; color:var(--accent);">
+        <span style="background:var(--accent); color:var(--on-accent); border-radius:6px; padding:1px 8px; font-size:12px; font-weight:700;">Nuevo</span>
         <span>Cinco tokens que se añaden</span>
       </div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#75727F; flex:none;"></div><div style="flex:1; font-size:14px;">Borde de control</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#75727F</div><div style="font-size:13px; font-weight:600; width:44px; text-align:right;">3,6:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#7FD6A4; flex:none;"></div><div style="flex:1; font-size:14px;">Éxito</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#7FD6A4</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">9,7:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#F2C07A; flex:none;"></div><div style="flex:1; font-size:14px;">Pendiente / aviso</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#F2C07A</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">10,1:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#FF9C9C; flex:none;"></div><div style="flex:1; font-size:14px;">Error / peligro</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#FF9C9C</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">8,4:1</div></div>
-      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="width:26px; height:22px; border-radius:6px; background:#8EC5FF; flex:none;"></div><div style="flex:1; font-size:14px;">Información / sincronización</div><div style="font-size:13px; font-weight:500; color:#B9B5C3; width:64px;">#8EC5FF</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">9,3:1</div></div>
+      <sc-for list="{{ paletaNueva }}" as="p" hint-placeholder-count="5">
+      <div style="display:flex; align-items:center; gap:10px; height:31px;"><div style="{{ p.sw }}"></div><div style="flex:1; font-size:14px;">{{ p.nombre }}</div><div style="font-size:13px; font-weight:500; color:var(--muted); width:64px;">{{ p.hex }}</div><div style="font-size:13px; font-weight:500; width:44px; text-align:right;">{{ p.ratio }}</div></div>
+      </sc-for>
 
       <!-- Comparación del borde -->
-      <div style="margin-top:auto; border-top:1px solid #3C3B45; padding-top:12px;">
+      <div style="margin-top:auto; border-top:1px solid var(--line); padding-top:12px;">
         <div style="font-size:13px; font-weight:600; margin-bottom:8px;">Borde de control: hoy frente a la renovación</div>
         <div style="display:flex; gap:12px;">
           <div style="flex:1;">
-            <div style="height:36px; border:1.5px solid #3C3B45; border-radius:8px; background:#1B1D23; box-sizing:border-box; display:flex; align-items:center; padding:0 10px; font-size:13px; color:#B9B5C3;">Buscar</div>
-            <div style="font-size:12px; font-weight:500; color:#B9B5C3; margin-top:4px;">Hoy #3C3B45 · 1,5:1 (W-13)</div>
+            <div style="height:36px; border:1.5px solid var(--line); border-radius:8px; background:var(--surface); box-sizing:border-box; display:flex; align-items:center; padding:0 10px; font-size:13px; color:var(--muted);">Buscar</div>
+            <div style="font-size:12px; font-weight:500; color:var(--muted); margin-top:4px;">{{ cmpHoy }}</div>
           </div>
           <div style="flex:1;">
-            <div style="height:36px; border:1.5px solid #75727F; border-radius:8px; background:#1B1D23; box-sizing:border-box; display:flex; align-items:center; padding:0 10px; font-size:13px; color:#B9B5C3;">Buscar</div>
-            <div style="font-size:12px; font-weight:600; color:#7FD6A4; margin-top:4px;">Nuevo #75727F · 3,6:1</div>
+            <div style="height:36px; border:1.5px solid var(--control); border-radius:8px; background:var(--surface); box-sizing:border-box; display:flex; align-items:center; padding:0 10px; font-size:13px; color:var(--muted);">Buscar</div>
+            <div style="font-size:12px; font-weight:600; color:var(--exito); margin-top:4px;">{{ cmpNuevo }}</div>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Columna 2: componentes -->
-    <div style="width:520px; flex:none; background:#1B1D23; border-radius:10px; padding:18px 20px; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; gap:14px;">
+    <div style="width:520px; flex:none; background:var(--surface); border-radius:10px; padding:18px 20px; box-sizing:border-box; overflow:hidden; display:flex; flex-direction:column; gap:14px;">
       <div style="font-size:20px; font-weight:600; line-height:26px;">Componentes</div>
 
       <!-- Botones -->
       <div style="display:flex; gap:10px;">
-        <button type="button" style="height:44px; padding:0 16px; border:none; border-radius:8px; background:#C9ACFA; color:#211333; font-family:inherit; font-size:15px; font-weight:600; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <button type="button" style="height:44px; padding:0 16px; border:none; border-radius:8px; background:var(--accent); color:var(--on-accent); font-family:inherit; font-size:15px; font-weight:600; display:flex; align-items:center; gap:8px; cursor:pointer;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nueva solicitud</button>
-        <button type="button" style="height:44px; padding:0 16px; border:1.5px solid #75727F; border-radius:8px; background:transparent; color:#EEEAF2; font-family:inherit; font-size:15px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <button type="button" style="height:44px; padding:0 16px; border:1.5px solid var(--control); border-radius:8px; background:transparent; color:var(--ink); font-family:inherit; font-size:15px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Sincronizar</button>
-        <button type="button" style="height:44px; padding:0 16px; border:1.5px solid #FF9C9C; border-radius:8px; background:transparent; color:#FF9C9C; font-family:inherit; font-size:15px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <button type="button" style="height:44px; padding:0 16px; border:1.5px solid var(--error); border-radius:8px; background:transparent; color:var(--error); font-family:inherit; font-size:15px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5"/></svg>Rechazar</button>
       </div>
 
       <!-- Campos -->
       <div style="display:flex; gap:14px;">
         <div style="flex:1;">
-          <label for="c-nombre" style="display:block; font-size:13px; font-weight:500; color:#B9B5C3; margin-bottom:5px;">Nombre del hito</label>
-          <input id="c-nombre" type="text" value="Lectura con el equipo" style="width:100%; height:44px; box-sizing:border-box; border:1.5px solid #75727F; border-radius:8px; background:#111317; color:#EEEAF2; font-family:inherit; font-size:15px; padding:0 12px;">
+          <label for="c-nombre" style="display:block; font-size:13px; font-weight:500; color:var(--muted); margin-bottom:5px;">Nombre del hito</label>
+          <input id="c-nombre" type="text" value="Lectura con el equipo" style="width:100%; height:44px; box-sizing:border-box; border:1.5px solid var(--control); border-radius:8px; background:var(--bg); color:var(--ink); font-family:inherit; font-size:15px; padding:0 12px;">
         </div>
         <div style="flex:1;">
-          <label for="c-foco" style="display:block; font-size:13px; font-weight:500; color:#B9B5C3; margin-bottom:5px;">Con foco visible</label>
-          <input id="c-foco" type="text" value="Lectura con el equipo" style="width:100%; height:44px; box-sizing:border-box; border:1.5px solid #C9ACFA; border-radius:8px; background:#111317; color:#EEEAF2; font-family:inherit; font-size:15px; padding:0 12px; outline:2px solid #C9ACFA; outline-offset:2px;">
+          <label for="c-foco" style="display:block; font-size:13px; font-weight:500; color:var(--muted); margin-bottom:5px;">Con foco visible</label>
+          <input id="c-foco" type="text" value="Lectura con el equipo" style="width:100%; height:44px; box-sizing:border-box; border:1.5px solid var(--accent); border-radius:8px; background:var(--bg); color:var(--ink); font-family:inherit; font-size:15px; padding:0 12px; outline:2px solid var(--accent); outline-offset:2px;">
         </div>
       </div>
 
       <!-- Desplegable y chips -->
       <div style="display:flex; gap:14px;">
         <div style="flex:1;">
-          <label for="c-prod" style="display:block; font-size:13px; font-weight:500; color:#B9B5C3; margin-bottom:5px;">Producción</label>
+          <label for="c-prod" style="display:block; font-size:13px; font-weight:500; color:var(--muted); margin-bottom:5px;">Producción</label>
           <div style="position:relative;">
-            <select id="c-prod" style="width:100%; height:44px; box-sizing:border-box; appearance:none; -webkit-appearance:none; border:1.5px solid #75727F; border-radius:8px; background:#111317; color:#EEEAF2; font-family:inherit; font-size:15px; padding:0 40px 0 12px;"><option>La última estación</option><option>Otra producción</option></select>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute; right:12px; top:13px; pointer-events:none; color:#EEEAF2;"><path d="m6 9 6 6 6-6"/></svg>
+            <select id="c-prod" style="width:100%; height:44px; box-sizing:border-box; appearance:none; -webkit-appearance:none; border:1.5px solid var(--control); border-radius:8px; background:var(--bg); color:var(--ink); font-family:inherit; font-size:15px; padding:0 40px 0 12px;"><option>La última estación</option><option>Otra producción</option></select>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute; right:12px; top:13px; pointer-events:none; color:var(--ink);"><path d="m6 9 6 6 6-6"/></svg>
           </div>
-          <div style="font-size:12px; font-weight:500; color:#B9B5C3; margin-top:4px;">Chevron SVG; hoy es la letra «v» (V-04)</div>
+          <div style="font-size:12px; font-weight:500; color:var(--muted); margin-top:4px;">Chevron SVG; hoy es la letra «v» (V-04)</div>
         </div>
         <div style="flex:1;">
-          <div style="display:block; font-size:13px; font-weight:500; color:#B9B5C3; margin-bottom:5px;">Filtros</div>
+          <div style="display:block; font-size:13px; font-weight:500; color:var(--muted); margin-bottom:5px;">Filtros</div>
           <div style="display:flex; gap:8px;">
-            <button type="button" aria-pressed="true" style="height:44px; padding:0 12px; border:1.5px solid #C9ACFA; border-radius:8px; background:#30283E; color:#EEEAF2; font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#C9ACFA" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Todos</button>
-            <button type="button" aria-pressed="false" style="height:44px; padding:0 12px; border:1.5px solid #75727F; border-radius:8px; background:transparent; color:#EEEAF2; font-family:inherit; font-size:14px; font-weight:500; cursor:pointer;">Revisión</button>
-            <button type="button" aria-pressed="false" style="height:44px; padding:0 12px; border:1.5px solid #75727F; border-radius:8px; background:transparent; color:#EEEAF2; font-family:inherit; font-size:14px; font-weight:500; cursor:pointer;">Final</button>
+            <button type="button" aria-pressed="true" style="height:44px; padding:0 12px; border:1.5px solid var(--accent); border-radius:8px; background:var(--selected); color:var(--ink); font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; gap:6px; cursor:pointer;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent);"><path d="M20 6 9 17l-5-5"/></svg>Todos</button>
+            <button type="button" aria-pressed="false" style="height:44px; padding:0 12px; border:1.5px solid var(--control); border-radius:8px; background:transparent; color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; cursor:pointer;">Revisión</button>
+            <button type="button" aria-pressed="false" style="height:44px; padding:0 12px; border:1.5px solid var(--control); border-radius:8px; background:transparent; color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; cursor:pointer;">Final</button>
           </div>
-          <div style="font-size:12px; font-weight:500; color:#B9B5C3; margin-top:4px;">Activo: marca + fondo seleccionado (V-05)</div>
+          <div style="font-size:12px; font-weight:500; color:var(--muted); margin-top:4px;">Activo: marca + fondo seleccionado (V-05)</div>
         </div>
       </div>
 
@@ -123,10 +130,10 @@ body{margin:0}
       <div>
         <div style="font-size:13px; font-weight:600; margin-bottom:6px;">Etapa</div>
         <div style="display:flex; gap:8px;">
-          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid #75727F; border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Borrador</span>
-          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid #8EC5FF; color:#8EC5FF; border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5ZM3 13l9 5 9-5"/></svg>Preliminar</span>
-          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid #F2C07A; color:#F2C07A; border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Revisión</span>
-          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid #7FD6A4; color:#7FD6A4; border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Final</span>
+          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid var(--control); border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Borrador</span>
+          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid var(--info); color:var(--info); border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5ZM3 13l9 5 9-5"/></svg>Preliminar</span>
+          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid var(--pendiente); color:var(--pendiente); border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Revisión</span>
+          <span style="display:inline-flex; align-items:center; gap:6px; height:28px; padding:0 10px; border:1px solid var(--exito); color:var(--exito); border-radius:8px; font-size:13px; font-weight:500;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Final</span>
         </div>
       </div>
 
@@ -134,10 +141,10 @@ body{margin:0}
       <div>
         <div style="font-size:13px; font-weight:600; margin-bottom:6px;">Estado: icono + palabra + color</div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid #7FD6A4; color:#7FD6A4; border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Sincronizado</span>
-          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid #F2C07A; color:#F2C07A; border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Guardado local · pendiente</span>
-          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid #8EC5FF; color:#8EC5FF; border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 8v4l3 2"/></svg>Versiones por revisar</span>
-          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid #FF9C9C; color:#FF9C9C; border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.3 3.9-8.2 14a2 2 0 0 0 1.7 3h16.4a2 2 0 0 0 1.7-3l-8.2-14a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></svg>Error al sincronizar</span>
+          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid var(--exito); color:var(--exito); border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>Sincronizado</span>
+          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid var(--pendiente); color:var(--pendiente); border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Guardado local · pendiente</span>
+          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid var(--info); color:var(--info); border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 8v4l3 2"/></svg>Versiones por revisar</span>
+          <span style="display:inline-flex; align-items:center; gap:8px; height:32px; padding:0 10px; border:1px solid var(--error); color:var(--error); border-radius:8px; font-size:13px; font-weight:500;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10.3 3.9-8.2 14a2 2 0 0 0 1.7 3h16.4a2 2 0 0 0 1.7-3l-8.2-14a2 2 0 0 0-3.4 0ZM12 9v4M12 17h.01"/></svg>Error al sincronizar</span>
         </div>
       </div>
 
@@ -145,13 +152,13 @@ body{margin:0}
       <div>
         <div style="font-size:13px; font-weight:600; margin-bottom:6px;">Fila seleccionada: barra + marca + peso 600 (W-25, A-07)</div>
         <div style="display:flex; flex-direction:column; gap:4px;">
-          <button type="button" aria-current="true" style="height:48px; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px 0 0; border:none; border-radius:8px; background:#30283E; color:#EEEAF2; font-family:inherit; font-size:15px; font-weight:600; text-align:left; cursor:pointer; overflow:hidden;">
-            <span style="width:4px; align-self:stretch; background:#C9ACFA; flex:none;"></span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#C9ACFA" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+          <button type="button" aria-current="true" style="height:48px; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px 0 0; border:none; border-radius:8px; background:var(--selected); color:var(--ink); font-family:inherit; font-size:15px; font-weight:600; text-align:left; cursor:pointer; overflow:hidden;">
+            <span style="width:4px; align-self:stretch; background:var(--accent); flex:none;"></span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--accent);"><path d="M20 6 9 17l-5-5"/></svg>
             <span style="flex:1;">T1 · E01 El andén vacío</span>
-            <span style="font-size:13px; font-weight:600; color:#C9ACFA;">Seleccionado</span>
+            <span style="font-size:13px; font-weight:600; color:var(--accent);">Seleccionado</span>
           </button>
-          <button type="button" style="height:48px; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px 0 18px; border:none; border-radius:8px; background:transparent; color:#EEEAF2; font-family:inherit; font-size:15px; font-weight:400; text-align:left; cursor:pointer;">
+          <button type="button" style="height:48px; box-sizing:border-box; display:flex; align-items:center; gap:10px; padding:0 14px 0 18px; border:none; border-radius:8px; background:transparent; color:var(--ink); font-family:inherit; font-size:15px; font-weight:400; text-align:left; cursor:pointer;">
             <span style="width:18px; flex:none;"></span>
             <span style="flex:1;">T1 · E02 La última estación</span>
           </button>
@@ -162,44 +169,107 @@ body{margin:0}
     <!-- Columna 3: tipografía, medidas, vocabulario -->
     <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:16px;">
 
-      <div style="background:#1B1D23; border-radius:10px; padding:18px 20px; box-sizing:border-box; flex:none;">
+      <div style="background:var(--surface); border-radius:10px; padding:18px 20px; box-sizing:border-box; flex:none;">
         <div style="font-size:20px; font-weight:600; line-height:26px; margin-bottom:8px;">Tipografía y medidas</div>
-        <div style="display:flex; align-items:baseline; gap:10px; height:42px; overflow:hidden;"><span style="font-size:35px; font-weight:600; line-height:42px;">Título</span><span style="font-size:13px; font-weight:500; color:#B9B5C3;">35 / 600</span></div>
-        <div style="display:flex; align-items:baseline; gap:10px; height:30px; overflow:hidden;"><span style="font-size:20px; font-weight:600; line-height:30px;">Sección</span><span style="font-size:13px; font-weight:500; color:#B9B5C3;">20 / 600</span></div>
-        <div style="display:flex; align-items:baseline; gap:10px; height:26px; overflow:hidden;"><span style="font-size:15px; font-weight:400; line-height:26px;">Cuerpo de texto</span><span style="font-size:13px; font-weight:500; color:#B9B5C3;">15 / 400</span></div>
-        <div style="display:flex; align-items:baseline; gap:10px; height:24px; overflow:hidden;"><span style="font-size:13px; font-weight:500; line-height:24px;">Detalle</span><span style="font-size:13px; font-weight:500; color:#B9B5C3;">13 / 500</span></div>
+        <div style="display:flex; align-items:baseline; gap:10px; height:42px; overflow:hidden;"><span style="font-size:35px; font-weight:600; line-height:42px;">Título</span><span style="font-size:13px; font-weight:500; color:var(--muted);">35 / 600</span></div>
+        <div style="display:flex; align-items:baseline; gap:10px; height:30px; overflow:hidden;"><span style="font-size:20px; font-weight:600; line-height:30px;">Sección</span><span style="font-size:13px; font-weight:500; color:var(--muted);">20 / 600</span></div>
+        <div style="display:flex; align-items:baseline; gap:10px; height:26px; overflow:hidden;"><span style="font-size:15px; font-weight:400; line-height:26px;">Cuerpo de texto</span><span style="font-size:13px; font-weight:500; color:var(--muted);">15 / 400</span></div>
+        <div style="display:flex; align-items:baseline; gap:10px; height:24px; overflow:hidden;"><span style="font-size:13px; font-weight:500; line-height:24px;">Detalle</span><span style="font-size:13px; font-weight:500; color:var(--muted);">13 / 500</span></div>
         <div style="display:flex; gap:10px; margin-top:10px;">
-          <div style="flex:1; border:1px solid #3C3B45; border-radius:8px; padding:8px 10px;">
+          <div style="flex:1; border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
             <div style="font-size:13px; font-weight:600;">Radios</div>
-            <div style="font-size:13px; font-weight:500; color:#B9B5C3;">Paneles 10 · controles 8</div>
+            <div style="font-size:13px; font-weight:500; color:var(--muted);">Paneles 10 · controles 8</div>
           </div>
-          <div style="flex:1; border:1px solid #3C3B45; border-radius:8px; padding:8px 10px;">
+          <div style="flex:1; border:1px solid var(--line); border-radius:8px; padding:8px 10px;">
             <div style="font-size:13px; font-weight:600;">Objetivo táctil</div>
-            <div style="font-size:13px; font-weight:500; color:#B9B5C3;">44 px · 48 dp en Android</div>
+            <div style="font-size:13px; font-weight:500; color:var(--muted);">44 px · 48 dp en Android</div>
           </div>
         </div>
       </div>
 
-      <div style="background:#1B1D23; border-radius:10px; padding:18px 20px; box-sizing:border-box; flex:1; min-height:0; overflow:hidden;">
+      <div style="background:var(--surface); border-radius:10px; padding:18px 20px; box-sizing:border-box; flex:1; min-height:0; overflow:hidden;">
         <div style="font-size:20px; font-weight:600; line-height:26px; margin-bottom:8px;">Vocabulario único</div>
-        <div style="display:flex; height:30px; align-items:center; border-bottom:1px solid #75727F; font-size:13px; font-weight:600; color:#B9B5C3;"><div style="width:42%;">Concepto</div><div style="flex:1;">Término</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Colección editorial</div><div style="flex:1; font-weight:600;">Producción</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Pantalla principal</div><div style="flex:1; font-weight:600;">Inicio / Biblioteca</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Tablero de Borrador a Final</div><div style="flex:1; font-weight:600;">Gestión de etapas</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Versión con nombre</div><div style="flex:1; font-weight:600;">Hito</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Comentario anclado a una escena</div><div style="flex:1; font-weight:600;">Observación</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Acción de subir y bajar · destino</div><div style="flex:1; font-weight:600;">Sincronización · Drive del estudio</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Plurales</div><div style="flex:1; font-weight:600;">1 solicitud · 2 solicitudes</div></div>
-        <div style="display:flex; min-height:40px; align-items:center; font-size:14px; line-height:18px;"><div style="width:42%; color:#B9B5C3;">Código de capítulo (una línea)</div><div style="flex:1; font-weight:600; white-space:nowrap;">T1 · E01</div></div>
+        <div style="display:flex; height:30px; align-items:center; border-bottom:1px solid var(--control); font-size:13px; font-weight:600; color:var(--muted);"><div style="width:42%;">Concepto</div><div style="flex:1;">Término</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Colección editorial</div><div style="flex:1; font-weight:600;">Producción</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Pantalla principal</div><div style="flex:1; font-weight:600;">Inicio / Biblioteca</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Tablero de Borrador a Final</div><div style="flex:1; font-weight:600;">Gestión de etapas</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Versión con nombre</div><div style="flex:1; font-weight:600;">Hito</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Comentario anclado a una escena</div><div style="flex:1; font-weight:600;">Observación</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Acción de subir y bajar · destino</div><div style="flex:1; font-weight:600;">Sincronización · Drive del estudio</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Plurales</div><div style="flex:1; font-weight:600;">1 solicitud · 2 solicitudes</div></div>
+        <div style="display:flex; min-height:40px; align-items:center; font-size:14px; line-height:18px;"><div style="width:42%; color:var(--muted);">Código de capítulo (una línea)</div><div style="flex:1; font-weight:600; white-space:nowrap;">T1 · E01</div></div>
       </div>
     </div>
 
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
 class Component extends DCLogic {
-  renderVals() { return { }; }
+  datos() {
+    return {
+      oscuro: { bg: '#111317', surface: '#1B1D23', raised: '#24252E', bar: '#16171C', ink: '#EEEAF2', muted: '#B9B5C3', line: '#3C3B45', control: '#75727F', hover: '#2C2D36', borrador: '#B9B5C3', preliminar: '#8EC5FF', revision: '#F2C07A', final: '#7FD6A4', error: '#FF9C9C' },
+      claro: { bg: '#F6F5F9', surface: '#FFFFFF', raised: '#EFEDF4', bar: '#FBFAFD', ink: '#1B1A22', muted: '#57536A', line: '#DEDBE6', control: '#86829A', hover: '#E8E6EF', borrador: '#57536A', preliminar: '#1D5FB4', revision: '#8A5300', final: '#1B7348', error: '#B42318' }
+    };
+  }
+  enfasisDatos() {
+    return {
+      lavanda: { n: 'Lavanda', oscuro: ['#C9ACFA', '#211333', '#30283E'], claro: ['#6C45C4', '#FFFFFF', '#ECE4FB'] },
+      orquidea: { n: 'Orquídea', oscuro: ['#F2A7CF', '#33122A', '#3A2531'], claro: ['#A8326F', '#FFFFFF', '#F8E3EE'] },
+      turquesa: { n: 'Turquesa', oscuro: ['#7DD3D3', '#0B2A2A', '#1E3334'], claro: ['#0F7272', '#FFFFFF', '#DDF1F1'] },
+      coral: { n: 'Coral', oscuro: ['#FFB199', '#3A1608', '#3A2822'], claro: ['#B2441F', '#FFFFFF', '#FBE6DE'] },
+      grafito: { n: 'Grafito', oscuro: ['#D6D3DE', '#1B1A22', '#2E2D36'], claro: ['#3D3A48', '#FFFFFF', '#E6E4EC'] }
+    };
+  }
+  lum(h) {
+    const c = [1, 3, 5].map(function (i) {
+      const v = parseInt(h.substr(i, 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  ratio(a, b) {
+    const x = this.lum(a), y = this.lum(b);
+    const r = (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    return r.toFixed(1).replace('.', ',') + ':1';
+  }
+  elegidos() {
+    const S = this.state || {};
+    const P = this.props || {};
+    let t = S.tema !== undefined ? S.tema : (P.tema !== undefined ? P.tema : 'oscuro');
+    if (t === 'sistema') { t = 'oscuro'; }
+    if (t !== 'claro') { t = 'oscuro'; }
+    let e = S.enfasis !== undefined ? S.enfasis : (P.enfasis !== undefined ? P.enfasis : 'lavanda');
+    if (!this.enfasisDatos()[e]) { e = 'lavanda'; }
+    const T = Object.assign({}, this.datos()[t]);
+    const E = this.enfasisDatos()[e][t];
+    T.accent = E[0]; T.onAccent = E[1]; T.selected = E[2];
+    return { t: t, e: e, T: T, claseTema: 't-' + t + ' e-' + e };
+  }
+  renderVals() {
+    const el = this.elegidos();
+    const T = el.T;
+    const sup = T.surface;
+    const fila = function (self, nombre, v, clave, ancho) {
+      return { nombre: nombre, hex: v, ratio: self.ratio(v, sup), sw: 'width:26px; height:22px; box-sizing:border-box; border-radius:6px; flex:none; border:1px solid var(--line); background:var(--' + clave + ');' };
+    };
+    const a = [
+      fila(this, 'Fondo', T.bg, 'bg'), fila(this, 'Superficie', T.surface, 'surface'), fila(this, 'Elevado', T.raised, 'raised'),
+      fila(this, 'Texto', T.ink, 'ink'), fila(this, 'Texto secundario', T.muted, 'muted'), fila(this, 'Acento', T.accent, 'accent'),
+      fila(this, 'Seleccionado', T.selected, 'selected'), fila(this, 'Línea divisoria', T.line, 'line'), fila(this, 'Hover', T.hover, 'hover')
+    ];
+    const n = [
+      fila(this, 'Borde de control', T.control, 'control'), fila(this, 'Éxito', T.final, 'exito'), fila(this, 'Pendiente / aviso', T.revision, 'pendiente'),
+      fila(this, 'Error / peligro', T.error, 'error'), fila(this, 'Información / sincronización', T.preliminar, 'info')
+    ];
+    return {
+      claseTema: el.claseTema,
+      paletaActual: a,
+      paletaNueva: n,
+      cmpHoy: 'Hoy ' + T.line + ' · ' + this.ratio(T.line, sup) + ' (W-13)',
+      cmpNuevo: 'Nuevo ' + T.control + ' · ' + this.ratio(T.control, sup)
+    };
+  }
 }
 </script>
 </body>

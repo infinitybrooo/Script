@@ -135,3 +135,49 @@ Reglas que no se negocian:
 - Obligatorio al final del `<style>`: `@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}`. Con eso todo queda en su estado final, igual que `UiMotion.Enabled=false`.
 - El aviso que se va solo usa `setTimeout` guardado y limpiado en `componentWillUnmount`; con menos movimiento el aviso se queda hasta cerrarlo.
 - Una clase por elemento animado (`.mv-entra`, `.mv-hoja`, `.mv-dialogo`, `.mv-destello`…), definidas en `<helmet>`; el estado se cambia con una clase o un `style` calculado en `renderVals()`, nunca con manipulación del DOM.
+
+## Apariencia: tema claro/oscuro y color de énfasis (tercera vuelta)
+
+Ramón pide poder cambiar entre oscuro y claro y elegir el color de énfasis. «Foco nocturno» sigue siendo el predeterminado. El énfasis se elige de una lista cerrada, no con un selector libre, para garantizar el contraste en los dos temas.
+
+### Tokens por tema (variables CSS obligatorias)
+
+| Variable | Oscuro | Claro | Contraste claro |
+|---|---|---|---|
+| `--bg` | #111317 | #F6F5F9 | |
+| `--surface` | #1B1D23 | #FFFFFF | |
+| `--raised` | #24252E | #EFEDF4 | |
+| `--bar` (barras superiores) | #16171C | #FBFAFD | |
+| `--ink` | #EEEAF2 | #1B1A22 | 15,9:1 |
+| `--muted` | #B9B5C3 | #57536A | 6,8:1 |
+| `--line` (separadores) | #3C3B45 | #DEDBE6 | decorativa |
+| `--control` (borde de control) | #75727F | #86829A | 3,4–3,7:1 |
+| `--hover` | #2C2D36 | #E8E6EF | |
+| `--veil` (velo de diálogos) | rgba(0,0,0,.62) | rgba(27,26,34,.40) | |
+| `--borrador` | #B9B5C3 | #57536A | 6,8:1 |
+| `--preliminar` / `--info` | #8EC5FF | #1D5FB4 | 5,8:1 |
+| `--revision` / `--pendiente` | #F2C07A | #8A5300 | 5,8:1 |
+| `--final` / `--exito` | #7FD6A4 | #1B7348 | 5,4:1 |
+| `--error` | #FF9C9C | #B42318 | 6,1:1 |
+
+Los fondos tenues de las insignias y avisos (hoy hex oscuros como #16241C) pasan a `color-mix(in srgb, var(--final) 14%, var(--surface))` o equivalente, así sirven en los dos temas.
+
+### Énfasis (cinco opciones; `--accent`, `--on-accent`, `--selected`)
+
+| Énfasis | Oscuro (texto encima) | Claro (texto encima) | `--selected` oscuro / claro |
+|---|---|---|---|
+| **Lavanda** (predeterminado) | #C9ACFA (#211333) | #6C45C4 (#FFFFFF) | #30283E / #ECE4FB |
+| Orquídea | #F2A7CF (#33122A) | #A8326F (#FFFFFF) | #3A2531 / #F8E3EE |
+| Turquesa | #7DD3D3 (#0B2A2A) | #0F7272 (#FFFFFF) | #1E3334 / #DDF1F1 |
+| Coral | #FFB199 (#3A1608) | #B2441F (#FFFFFF) | #3A2822 / #FBE6DE |
+| Grafito | #D6D3DE (#1B1A22) | #3D3A48 (#FFFFFF) | #2E2D36 / #E6E4EC |
+
+Todos dan ≥8,8:1 de texto sobre el énfasis en oscuro y ≥5,6:1 en claro, y ≥4,8:1 del énfasis frente a cualquier fondo. Ningún estado depende solo del color: las etapas llevan siempre icono y palabra, así que Turquesa junto a Final, o Coral junto a Error, siguen distinguiéndose.
+
+### Cómo se construye cada pantalla
+
+- La raíz de cada `.dc.html` lleva `class="{{ claseTema }}"` y TODOS los colores salen de `var(--…)`; no queda ningún hex en estilos de la pantalla salvo dentro de las clases de tema del `<helmet><style>`.
+- En `<helmet><style>`: `.t-oscuro{--bg:…}` y `.t-claro{--bg:…}` con los valores de la tabla, y `.e-lavanda`, `.e-orquidea`, `.e-turquesa`, `.e-coral`, `.e-grafito` con `--accent`, `--on-accent`, `--selected` para cada tema (`.t-claro.e-coral{…}`). `transition: background-color 240ms, color 240ms, border-color 240ms` en la raíz para que el cambio de tema funda en vez de saltar (desactivado por el bloque de reducir movimiento).
+- `data-props` declara dos ajustes del lienzo: `"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"}` y `"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}`. `renderVals()`: `claseTema = 't-' + (this.state.tema ?? this.props.tema ?? 'oscuro') + ' e-' + (this.state.enfasis ?? this.props.enfasis ?? 'lavanda')`.
+- Las capturas de «Hoy» no cambian. El logo PNG no se recolorea: en claro va sobre una placa `--surface` o tal cual si tiene contraste suficiente; nunca se le aplica un filtro.
+- Barra de título de Windows: en claro se dibuja clara (la app ya controla DWM por ventana).

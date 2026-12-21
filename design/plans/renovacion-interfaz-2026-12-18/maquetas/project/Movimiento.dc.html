@@ -14,12 +14,24 @@
 @font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
 @font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
 body{margin:0}
+.t-oscuro { --bg:#111317; --surface:#1B1D23; --raised:#24252E; --bar:#16171C; --ink:#EEEAF2; --muted:#B9B5C3; --line:#3C3B45; --control:#75727F; --hover:#2C2D36; --veil:rgba(0,0,0,.62); --borrador:#B9B5C3; --preliminar:#8EC5FF; --info:#8EC5FF; --revision:#F2C07A; --pendiente:#F2C07A; --final:#7FD6A4; --exito:#7FD6A4; --error:#FF9C9C; }
+.t-claro { --bg:#F6F5F9; --surface:#FFFFFF; --raised:#EFEDF4; --bar:#FBFAFD; --ink:#1B1A22; --muted:#57536A; --line:#DEDBE6; --control:#86829A; --hover:#E8E6EF; --veil:rgba(27,26,34,.40); --borrador:#57536A; --preliminar:#1D5FB4; --info:#1D5FB4; --revision:#8A5300; --pendiente:#8A5300; --final:#1B7348; --exito:#1B7348; --error:#B42318; }
+.t-oscuro.e-lavanda { --accent:#C9ACFA; --on-accent:#211333; --selected:#30283E; }
+.t-claro.e-lavanda { --accent:#6C45C4; --on-accent:#FFFFFF; --selected:#ECE4FB; }
+.t-oscuro.e-orquidea { --accent:#F2A7CF; --on-accent:#33122A; --selected:#3A2531; }
+.t-claro.e-orquidea { --accent:#A8326F; --on-accent:#FFFFFF; --selected:#F8E3EE; }
+.t-oscuro.e-turquesa { --accent:#7DD3D3; --on-accent:#0B2A2A; --selected:#1E3334; }
+.t-claro.e-turquesa { --accent:#0F7272; --on-accent:#FFFFFF; --selected:#DDF1F1; }
+.t-oscuro.e-coral { --accent:#FFB199; --on-accent:#3A1608; --selected:#3A2822; }
+.t-claro.e-coral { --accent:#B2441F; --on-accent:#FFFFFF; --selected:#FBE6DE; }
+.t-oscuro.e-grafito { --accent:#D6D3DE; --on-accent:#1B1A22; --selected:#2E2D36; }
+.t-claro.e-grafito { --accent:#3D3A48; --on-accent:#FFFFFF; --selected:#E6E4EC; }
 @keyframes mvRapidoA {
-from { background:#2C2D36; border-color:#B9B5C3; }
+from { background:var(--hover); border-color:var(--muted); }
 }
 .mv-rapido-a { animation:mvRapidoA 120ms cubic-bezier(.2,0,0,1); }
 @keyframes mvRapidoB {
-from { background:#2C2D36; border-color:#B9B5C3; }
+from { background:var(--hover); border-color:var(--muted); }
 }
 .mv-rapido-b { animation:mvRapidoB 120ms cubic-bezier(.2,0,0,1); }
 @keyframes mvEstandarA {
@@ -53,11 +65,11 @@ from { opacity:0; transform:translateY(24px) scale(.98); }
 }
 .mv-salida-b { animation:mvSalidaB 700ms cubic-bezier(.32,0,.67,0); }
 @keyframes mvConfA {
-from { background:#30283E; }
+from { background:var(--selected); }
 }
 .mv-conf-a { animation:mvConfA 600ms ease-out; }
 @keyframes mvConfB {
-from { background:#30283E; }
+from { background:var(--selected); }
 }
 .mv-conf-b { animation:mvConfB 600ms ease-out; }
 @keyframes mvVelo {
@@ -82,10 +94,10 @@ to { opacity:0; transform:translateY(24px); }
 from { opacity:0; transform:translateY(8px); }
 }
 @keyframes mvDestelloA {
-from { background:#30283E; }
+from { background:var(--selected); }
 }
 @keyframes mvDestelloB {
-from { background:#30283E; }
+from { background:var(--selected); }
 }
 .mv-velo { animation:mvVelo 180ms cubic-bezier(.33,1,.68,1); }
 .mv-velo-sale { animation:mvVeloSale 140ms cubic-bezier(.32,0,.67,0) forwards; }
@@ -102,38 +114,38 @@ from { background:#30283E; }
 .mv-cruce { transition:opacity 180ms cubic-bezier(.33,1,.68,1); }
 .mv-btn { transition:background-color 120ms cubic-bezier(.2,0,0,1), border-color 120ms cubic-bezier(.2,0,0,1); }
 .mv-fila { background:transparent; }
-.mv-btn:hover { background:#2C2D36; }
-.mv-prim:hover { background:#D8C2FB; }
-.mv-btn:focus-visible { outline:2px solid #C9ACFA; outline-offset:2px; }
+.mv-btn:hover { background:var(--hover); }
+.mv-prim:hover { background:color-mix(in srgb, var(--accent) 85%, var(--ink)); }
+.mv-btn:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 @media (prefers-reduced-motion: reduce) {
 *, *::before, *::after { animation:none !important; transition:none !important; }
 }
 </style>
 </helmet>
-<div style="width: 1440px; height: 900px; box-sizing: border-box; overflow: hidden; background:#111317; color:#EEEAF2; font-family:'Instrument Sans', sans-serif; font-size:15px; padding:24px 32px; display:flex; flex-direction:column; gap:12px;">
+<div class="{{ claseTema }}" style="transition:background-color 240ms, color 240ms, border-color 240ms; width: 1440px; height: 900px; box-sizing: border-box; overflow: hidden; background:var(--bg); color:var(--ink); font-family:'Instrument Sans', sans-serif; font-size:15px; padding:24px 32px; display:flex; flex-direction:column; gap:12px;">
 
   <!-- Encabezado -->
   <div style="flex:none; height:56px;">
     <div style="font-size:28px; font-weight:600; line-height:34px;">Movimiento</div>
-    <div style="font-size:15px; color:#B9B5C3; line-height:22px;">Se amplía el gesto actual de Windows y Android (aparecer subiendo 6 px en 180 ms). Sin dependencias: CSS y las animaciones propias de WPF y MAUI.</div>
+    <div style="font-size:15px; color:var(--muted); line-height:22px;">Se amplía el gesto actual de Windows y Android (aparecer subiendo 6 px en 180 ms). Sin dependencias: CSS y las animaciones propias de WPF y MAUI.</div>
   </div>
 
   <!-- Tokens -->
-  <div style="flex:none; background:#1B1D23; border-radius:10px; padding:14px 20px; box-sizing:border-box;">
+  <div style="flex:none; background:var(--surface); border-radius:10px; padding:14px 20px; box-sizing:border-box;">
     <div style="font-size:20px; font-weight:600; line-height:26px; margin-bottom:6px;">Cinco tokens de movimiento</div>
-    <div style="display:grid; grid-template-columns:110px 130px 280px 1fr 190px 130px; column-gap:12px; height:28px; align-items:center; border-bottom:1px solid #75727F; font-size:13px; font-weight:600; color:#B9B5C3;">
+    <div style="display:grid; grid-template-columns:110px 130px 280px 1fr 190px 130px; column-gap:12px; height:28px; align-items:center; border-bottom:1px solid var(--control); font-size:13px; font-weight:600; color:var(--muted);">
       <div>Token</div><div>Duración</div><div>Curva</div><div>Uso</div><div>Muestra viva</div><div></div>
     </div>
     <sc-for list="{{ filas }}" as="f" hint-placeholder-count="5">
-      <div style="display:grid; grid-template-columns:110px 130px 280px 1fr 190px 130px; column-gap:12px; height:56px; align-items:center; border-bottom:1px solid #3C3B45; font-size:14px; line-height:18px;">
+      <div style="display:grid; grid-template-columns:110px 130px 280px 1fr 190px 130px; column-gap:12px; height:56px; align-items:center; border-bottom:1px solid var(--line); font-size:14px; line-height:18px;">
         <div style="font-weight:600;">{{ f.nombre }}</div>
         <div>{{ f.dur }}</div>
-        <div style="color:#B9B5C3; font-size:13px;">{{ f.curva }}</div>
-        <div style="color:#B9B5C3;">{{ f.uso }}</div>
+        <div style="color:var(--muted); font-size:13px;">{{ f.curva }}</div>
+        <div style="color:var(--muted);">{{ f.uso }}</div>
         <div style="height:44px; display:flex; align-items:center; overflow:hidden;">
           <div class="{{ f.cls }}" style="{{ f.sty }}">{{ f.txt }}</div>
         </div>
-        <button type="button" class="mv-btn" onClick="{{ f.play }}" style="height:44px; padding:0 12px; border:1.5px solid #75727F; border-radius:8px; background:transparent; color:#EEEAF2; font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
+        <button type="button" class="mv-btn" onClick="{{ f.play }}" style="height:44px; padding:0 12px; border:1.5px solid var(--control); border-radius:8px; background:transparent; color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l14 8-14 8Z"/></svg>Reproducir</button>
       </div>
     </sc-for>
@@ -143,52 +155,52 @@ from { background:#30283E; }
   <div style="flex:none; display:grid; grid-template-columns:repeat(5, 1fr); gap:16px; height:290px;">
 
     <!-- 1 Diálogo -->
-    <div style="background:#1B1D23; border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
+    <div style="background:var(--surface); border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
       <div style="font-size:15px; font-weight:600; line-height:22px;">Diálogo</div>
-      <div style="font-size:13px; font-weight:500; color:#B9B5C3; line-height:18px; height:36px;">Velo en 180 ms; panel con énfasis. Sale en 140 ms.</div>
-      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:#111317; overflow:hidden;">
-        <div style="position:absolute; left:12px; right:12px; top:14px; height:10px; border-radius:5px; background:#24252E;"></div>
-        <div style="position:absolute; left:12px; right:40px; top:34px; height:10px; border-radius:5px; background:#24252E;"></div>
-        <div style="position:absolute; left:12px; right:24px; top:54px; height:10px; border-radius:5px; background:#24252E;"></div>
+      <div style="font-size:13px; font-weight:500; color:var(--muted); line-height:18px; height:36px;">Velo en 180 ms; panel con énfasis. Sale en 140 ms.</div>
+      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:var(--bg); overflow:hidden;">
+        <div style="position:absolute; left:12px; right:12px; top:14px; height:10px; border-radius:5px; background:var(--raised);"></div>
+        <div style="position:absolute; left:12px; right:40px; top:34px; height:10px; border-radius:5px; background:var(--raised);"></div>
+        <div style="position:absolute; left:12px; right:24px; top:54px; height:10px; border-radius:5px; background:var(--raised);"></div>
         <sc-if value="{{ dlgMostrar }}" hint-placeholder-val="{{ false }}">
-          <div class="{{ dlgVelo }}" style="position:absolute; left:0; top:0; right:0; bottom:0; background:rgba(17,19,23,.78);"></div>
-          <div class="{{ dlgPanel }}" role="dialog" aria-label="Aprobar solicitud" style="position:absolute; left:16px; right:16px; top:18px; padding:10px 12px; border-radius:10px; border:1px solid #75727F; background:#24252E; box-sizing:border-box;">
+          <div class="{{ dlgVelo }}" style="position:absolute; left:0; top:0; right:0; bottom:0; background:var(--veil);"></div>
+          <div class="{{ dlgPanel }}" role="dialog" aria-label="Aprobar solicitud" style="position:absolute; left:16px; right:16px; top:18px; padding:10px 12px; border-radius:10px; border:1px solid var(--control); background:var(--raised); box-sizing:border-box;">
             <div style="font-size:14px; font-weight:600;">Aprobar solicitud</div>
-            <div style="font-size:13px; font-weight:500; color:#B9B5C3; line-height:18px; margin-top:2px;">Pasa a Revisión. Elena conserva la edición.</div>
+            <div style="font-size:13px; font-weight:500; color:var(--muted); line-height:18px; margin-top:2px;">Pasa a Revisión. Elena conserva la edición.</div>
           </div>
         </sc-if>
       </div>
-      <button type="button" class="mv-btn mv-prim" onClick="{{ alternaDialogo }}" style="height:44px; border:none; border-radius:8px; background:#C9ACFA; color:#211333; font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
+      <button type="button" class="mv-btn mv-prim" onClick="{{ alternaDialogo }}" style="height:44px; border:none; border-radius:8px; background:var(--accent); color:var(--on-accent); font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18"/></svg>{{ dlgTexto }}</button>
     </div>
 
     <!-- 2 Hoja inferior -->
-    <div style="background:#1B1D23; border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
+    <div style="background:var(--surface); border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
       <div style="font-size:15px; font-weight:600; line-height:22px;">Hoja inferior</div>
-      <div style="font-size:13px; font-weight:500; color:#B9B5C3; line-height:18px; height:36px;">Sube 24 px con énfasis; el velo se oscurece a la vez.</div>
-      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:#111317; overflow:hidden;">
-        <div style="position:absolute; left:12px; right:12px; top:14px; height:10px; border-radius:5px; background:#24252E;"></div>
-        <div style="position:absolute; left:12px; right:40px; top:34px; height:10px; border-radius:5px; background:#24252E;"></div>
-        <div style="position:absolute; left:12px; right:24px; top:54px; height:10px; border-radius:5px; background:#24252E;"></div>
+      <div style="font-size:13px; font-weight:500; color:var(--muted); line-height:18px; height:36px;">Sube 24 px con énfasis; el velo se oscurece a la vez.</div>
+      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:var(--bg); overflow:hidden;">
+        <div style="position:absolute; left:12px; right:12px; top:14px; height:10px; border-radius:5px; background:var(--raised);"></div>
+        <div style="position:absolute; left:12px; right:40px; top:34px; height:10px; border-radius:5px; background:var(--raised);"></div>
+        <div style="position:absolute; left:12px; right:24px; top:54px; height:10px; border-radius:5px; background:var(--raised);"></div>
         <sc-if value="{{ hojaMostrar }}" hint-placeholder-val="{{ false }}">
-          <div class="{{ hojaVelo }}" style="position:absolute; left:0; top:0; right:0; bottom:0; background:rgba(17,19,23,.78);"></div>
-          <div class="{{ hojaPanel }}" role="dialog" aria-label="Filtrar por etapa" style="position:absolute; left:0; right:0; bottom:0; height:84px; padding:8px 14px; border-radius:10px 10px 0 0; border:1px solid #75727F; border-bottom:none; background:#24252E; box-sizing:border-box;">
-            <div style="width:36px; height:4px; border-radius:2px; background:#75727F; margin:0 auto 8px;"></div>
+          <div class="{{ hojaVelo }}" style="position:absolute; left:0; top:0; right:0; bottom:0; background:var(--veil);"></div>
+          <div class="{{ hojaPanel }}" role="dialog" aria-label="Filtrar por etapa" style="position:absolute; left:0; right:0; bottom:0; height:84px; padding:8px 14px; border-radius:10px 10px 0 0; border:1px solid var(--control); border-bottom:none; background:var(--raised); box-sizing:border-box;">
+            <div style="width:36px; height:4px; border-radius:2px; background:var(--control); margin:0 auto 8px;"></div>
             <div style="font-size:14px; font-weight:600;">Filtrar por etapa</div>
-            <div style="font-size:13px; font-weight:500; color:#B9B5C3; margin-top:2px;">Borrador · Preliminar · Revisión</div>
+            <div style="font-size:13px; font-weight:500; color:var(--muted); margin-top:2px;">Borrador · Preliminar · Revisión</div>
           </div>
         </sc-if>
       </div>
-      <button type="button" class="mv-btn" onClick="{{ alternaHoja }}" style="height:44px; border:1.5px solid #75727F; border-radius:8px; background:transparent; color:#EEEAF2; font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
+      <button type="button" class="mv-btn" onClick="{{ alternaHoja }}" style="height:44px; border:1.5px solid var(--control); border-radius:8px; background:transparent; color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 15h18M8 19h8"/><path d="M5 15V8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v7"/></svg>{{ hojaTexto }}</button>
     </div>
 
     <!-- 3 Segmentado -->
-    <div style="background:#1B1D23; border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
+    <div style="background:var(--surface); border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
       <div style="font-size:15px; font-weight:600; line-height:22px;">Segmentado</div>
-      <div style="font-size:13px; font-weight:500; color:#B9B5C3; line-height:18px; height:36px;">La marca se desliza a su posición en 120 ms; no salta.</div>
-      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:#111317; overflow:hidden; display:flex; flex-direction:column; justify-content:center; gap:10px; padding:0 8px;">
-        <div style="border:1.5px solid #75727F; border-radius:8px; padding:3px; background:#1B1D23;">
+      <div style="font-size:13px; font-weight:500; color:var(--muted); line-height:18px; height:36px;">La marca se desliza a su posición en 120 ms; no salta.</div>
+      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:var(--bg); overflow:hidden; display:flex; flex-direction:column; justify-content:center; gap:10px; padding:0 8px;">
+        <div style="border:1.5px solid var(--control); border-radius:8px; padding:3px; background:var(--surface);">
           <div style="position:relative; height:44px;">
             <div class="mv-desliza" style="{{ segMarca }}"></div>
             <div style="position:relative; display:flex; height:44px;">
@@ -198,29 +210,29 @@ from { background:#30283E; }
             </div>
           </div>
         </div>
-        <div aria-live="polite" style="font-size:13px; font-weight:500; color:#B9B5C3; text-align:center;">Etapa elegida: {{ segNombre }}</div>
+        <div aria-live="polite" style="font-size:13px; font-weight:500; color:var(--muted); text-align:center;">Etapa elegida: {{ segNombre }}</div>
       </div>
-      <div style="height:44px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; color:#B9B5C3;">Toca una opción para verlo</div>
+      <div style="height:44px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; color:var(--muted);">Toca una opción para verlo</div>
     </div>
 
     <!-- 4 Casillas -->
-    <div style="background:#1B1D23; border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
+    <div style="background:var(--surface); border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
       <div style="font-size:15px; font-weight:600; line-height:22px;">Casillas</div>
-      <div style="font-size:13px; font-weight:500; color:#B9B5C3; line-height:18px; height:36px;">La marca se dibuja en 120 ms; el fondo cambia a la par.</div>
-      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:#111317; overflow:hidden; display:flex; flex-direction:column; justify-content:center; padding:0 8px; gap:4px;">
-        <button type="button" role="checkbox" aria-checked="{{ chkA }}" onClick="{{ chkUno }}" style="height:44px; display:flex; align-items:center; gap:10px; border:none; background:transparent; color:#EEEAF2; font-family:inherit; font-size:14px; cursor:pointer; padding:0; text-align:left;">
-          <span class="mv-casilla" style="{{ chkCajaUno }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#211333" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-marca" d="M5 12.5l4.5 4.5L19 7.5" style="{{ chkMarcaUno }}"/></svg></span>Avisar a Elena</button>
-        <button type="button" role="checkbox" aria-checked="{{ chkB }}" onClick="{{ chkDos }}" style="height:44px; display:flex; align-items:center; gap:10px; border:none; background:transparent; color:#EEEAF2; font-family:inherit; font-size:14px; cursor:pointer; padding:0; text-align:left;">
-          <span class="mv-casilla" style="{{ chkCajaDos }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#211333" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-marca" d="M5 12.5l4.5 4.5L19 7.5" style="{{ chkMarcaDos }}"/></svg></span>Guardar copia local</button>
+      <div style="font-size:13px; font-weight:500; color:var(--muted); line-height:18px; height:36px;">La marca se dibuja en 120 ms; el fondo cambia a la par.</div>
+      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:var(--bg); overflow:hidden; display:flex; flex-direction:column; justify-content:center; padding:0 8px; gap:4px;">
+        <button type="button" role="checkbox" aria-checked="{{ chkA }}" onClick="{{ chkUno }}" style="height:44px; display:flex; align-items:center; gap:10px; border:none; background:transparent; color:var(--ink); font-family:inherit; font-size:14px; cursor:pointer; padding:0; text-align:left;">
+          <span class="mv-casilla" style="{{ chkCajaUno }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--on-accent);"><path class="mv-marca" d="M5 12.5l4.5 4.5L19 7.5" style="{{ chkMarcaUno }}"/></svg></span>Avisar a Elena</button>
+        <button type="button" role="checkbox" aria-checked="{{ chkB }}" onClick="{{ chkDos }}" style="height:44px; display:flex; align-items:center; gap:10px; border:none; background:transparent; color:var(--ink); font-family:inherit; font-size:14px; cursor:pointer; padding:0; text-align:left;">
+          <span class="mv-casilla" style="{{ chkCajaDos }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--on-accent);"><path class="mv-marca" d="M5 12.5l4.5 4.5L19 7.5" style="{{ chkMarcaDos }}"/></svg></span>Guardar copia local</button>
       </div>
-      <div style="height:44px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; color:#B9B5C3;">Toca una casilla para verlo</div>
+      <div style="height:44px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:500; color:var(--muted);">Toca una casilla para verlo</div>
     </div>
 
     <!-- 5 Destello -->
-    <div style="background:#1B1D23; border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
+    <div style="background:var(--surface); border-radius:10px; padding:14px; box-sizing:border-box; display:flex; flex-direction:column; gap:8px; overflow:hidden;">
       <div style="font-size:15px; font-weight:600; line-height:22px;">Fila que cambia de etapa</div>
-      <div style="font-size:13px; font-weight:500; color:#B9B5C3; line-height:18px; height:36px;">Fundido de la insignia, un destello y aviso que se va solo.</div>
-      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:#111317; overflow:hidden; padding:6px 6px 0;">
+      <div style="font-size:13px; font-weight:500; color:var(--muted); line-height:18px; height:36px;">Fundido de la insignia, un destello y aviso que se va solo.</div>
+      <div style="position:relative; height:126px; flex:none; border-radius:8px; background:var(--bg); overflow:hidden; padding:6px 6px 0;">
         <div class="{{ filaClase }}" style="height:34px; border-radius:8px; display:flex; align-items:center; justify-content:space-between; padding:0 8px; font-size:13px; font-weight:600; background:transparent;">
           <span>T1 · E01 El andén vacío</span>
           <span style="position:relative; width:94px; height:26px; flex:none;">
@@ -228,30 +240,37 @@ from { background:#30283E; }
             <span class="mv-cruce" style="{{ insFinal }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Final</span>
           </span>
         </div>
-        <div style="height:34px; border-radius:8px; display:flex; align-items:center; padding:0 8px; font-size:13px; font-weight:400; color:#B9B5C3;">T1 · E02 La última estación</div>
+        <div style="height:34px; border-radius:8px; display:flex; align-items:center; padding:0 8px; font-size:13px; font-weight:400; color:var(--muted);">T1 · E02 La última estación</div>
         <sc-if value="{{ avisoMostrar }}" hint-placeholder-val="{{ false }}">
-          <div class="mv-aviso" role="status" style="position:absolute; left:6px; right:6px; bottom:6px; height:44px; box-sizing:border-box; border:1px solid #7FD6A4; border-radius:10px; background:#1B1D23; display:flex; align-items:center; gap:6px; padding:0 0 0 8px; font-size:13px; font-weight:600; color:#EEEAF2;">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7FD6A4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+          <div class="mv-aviso" role="status" style="position:absolute; left:6px; right:6px; bottom:6px; height:44px; box-sizing:border-box; border:1px solid var(--exito); border-radius:10px; background:var(--surface); display:flex; align-items:center; gap:6px; padding:0 0 0 8px; font-size:13px; font-weight:600; color:var(--ink);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--exito); flex:none;"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
             <span style="flex:1;">Aprobada · pasa a Final</span>
-            <button type="button" aria-label="Cerrar aviso" onClick="{{ cierraAviso }}" style="width:44px; height:44px; border:none; background:transparent; color:#EEEAF2; cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+            <button type="button" aria-label="Cerrar aviso" onClick="{{ cierraAviso }}" style="width:44px; height:44px; border:none; background:transparent; color:var(--ink); cursor:pointer; padding:0; display:flex; align-items:center; justify-content:center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
           </div>
         </sc-if>
       </div>
-      <button type="button" class="mv-btn mv-prim" onClick="{{ alternaEtapa }}" style="height:44px; border:none; border-radius:8px; background:#C9ACFA; color:#211333; font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
+      <button type="button" class="mv-btn mv-prim" onClick="{{ alternaEtapa }}" style="height:44px; border:none; border-radius:8px; background:var(--accent); color:var(--on-accent); font-family:inherit; font-size:14px; font-weight:600; display:flex; align-items:center; justify-content:center; gap:6px; cursor:pointer;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{ etapaTexto }}</button>
     </div>
   </div>
 
   <!-- Nota -->
-  <div style="flex:none; display:flex; align-items:center; gap:10px; border:1px solid #8EC5FF; border-radius:10px; padding:0 16px; height:44px; box-sizing:border-box; background:#1B1D23; font-size:14px; font-weight:500;">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8EC5FF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
-    <span style="color:#8EC5FF; font-weight:600;">Información</span>
+  <div style="flex:none; display:flex; align-items:center; gap:10px; border:1px solid var(--info); border-radius:10px; padding:0 16px; height:44px; box-sizing:border-box; background:var(--surface); font-size:14px; font-weight:500;">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--info); flex:none;"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+    <span style="color:var(--info); font-weight:600;">Información</span>
     <span>Con “reducir movimiento” activado todo aparece en su estado final, igual que hoy en la app.</span>
   </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
 class Component extends DCLogic {
+  claseTema() {
+    const S = this.state || {};
+    const P = this.props || {};
+    let t = S.tema !== undefined ? S.tema : (P.tema !== undefined ? P.tema : 'oscuro');
+    let e = S.enfasis !== undefined ? S.enfasis : (P.enfasis !== undefined ? P.enfasis : 'lavanda');
+    return 't-' + (t === 'claro' ? 'claro' : 'oscuro') + ' e-' + e;
+  }
   up(p) { this.setState(Object.assign({}, this.state || {}, p)); }
   timer(fn, ms) {
     const id = setTimeout(fn, ms);
@@ -283,13 +302,13 @@ class Component extends DCLogic {
   renderVals() {
     const self = this;
     const S = this.state || {};
-    const base = 'height:32px; width:150px; box-sizing:border-box; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; color:#EEEAF2; ';
+    const base = 'height:32px; width:150px; box-sizing:border-box; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; color:var(--ink); ';
     const defs = [
-      { id: 'rapido', nombre: 'rápido', dur: '120 ms', curva: 'cubic-bezier(.2,0,0,1)', uso: 'Hover, pulsación, chips, casillas, conmutadores', txt: 'Chip', sty: base + 'border:1.5px solid #75727F; background:#24252E;' },
-      { id: 'estandar', nombre: 'estándar', dur: '180 ms', curva: 'cubic-out · cubic-bezier(.33,1,.68,1)', uso: 'Entrada de vista: opacidad .3 a 1 y 6 px a 0 (el gesto actual)', txt: 'Vista', sty: base + 'border:1px solid #3C3B45; background:#24252E;' },
-      { id: 'enfasis', nombre: 'énfasis', dur: '240 ms', curva: 'cubic-out · cubic-bezier(.33,1,.68,1)', uso: 'Diálogos, hojas inferiores y avisos', txt: 'Diálogo', sty: base + 'border:1px solid #C9ACFA; background:#24252E;' },
-      { id: 'salida', nombre: 'salida', dur: '140 ms', curva: 'cubic-in · cubic-bezier(.32,0,.67,0)', uso: 'Cerrar diálogo u hoja (la muestra sale y vuelve)', txt: 'Cerrar', sty: base + 'border:1px solid #3C3B45; background:#24252E;' },
-      { id: 'conf', nombre: 'confirmación', dur: '600 ms, una vez', curva: 'ease-out', uso: 'Destello de fondo en la fila que cambió de etapa', txt: 'T1 · E01', sty: base + 'border:1px solid #3C3B45; background:transparent;' }
+      { id: 'rapido', nombre: 'rápido', dur: '120 ms', curva: 'cubic-bezier(.2,0,0,1)', uso: 'Hover, pulsación, chips, casillas, conmutadores', txt: 'Chip', sty: base + 'border:1.5px solid var(--control); background:var(--raised);' },
+      { id: 'estandar', nombre: 'estándar', dur: '180 ms', curva: 'cubic-out · cubic-bezier(.33,1,.68,1)', uso: 'Entrada de vista: opacidad .3 a 1 y 6 px a 0 (el gesto actual)', txt: 'Vista', sty: base + 'border:1px solid var(--line); background:var(--raised);' },
+      { id: 'enfasis', nombre: 'énfasis', dur: '240 ms', curva: 'cubic-out · cubic-bezier(.33,1,.68,1)', uso: 'Diálogos, hojas inferiores y avisos', txt: 'Diálogo', sty: base + 'border:1px solid var(--accent); background:var(--raised);' },
+      { id: 'salida', nombre: 'salida', dur: '140 ms', curva: 'cubic-in · cubic-bezier(.32,0,.67,0)', uso: 'Cerrar diálogo u hoja (la muestra sale y vuelve)', txt: 'Cerrar', sty: base + 'border:1px solid var(--line); background:var(--raised);' },
+      { id: 'conf', nombre: 'confirmación', dur: '600 ms, una vez', curva: 'ease-out', uso: 'Destello de fondo en la fila que cambió de etapa', txt: 'T1 · E01', sty: base + 'border:1px solid var(--line); background:transparent;' }
     ];
     const filas = defs.map(function (d) {
       const n = S['k_' + d.id] || 0;
@@ -306,14 +325,15 @@ class Component extends DCLogic {
     const nombres = ['Borrador', 'Revisión', 'Final'];
     const chkA = !!S.chkA, chkB = !!S.chkB;
     const caja = function (v) {
-      return 'width:22px; height:22px; box-sizing:border-box; border-radius:6px; display:flex; align-items:center; justify-content:center; flex:none; border:1.5px solid ' + (v ? '#C9ACFA' : '#75727F') + '; background:' + (v ? '#C9ACFA' : 'transparent') + ';';
+      return 'width:22px; height:22px; box-sizing:border-box; border-radius:6px; display:flex; align-items:center; justify-content:center; flex:none; border:1.5px solid ' + (v ? 'var(--accent)' : 'var(--control)') + '; background:' + (v ? 'var(--accent)' : 'transparent') + ';';
     };
     const marca = function (v) { return 'stroke-dasharray:24; stroke-dashoffset:' + (v ? 0 : 24) + ';'; };
-    const segEst = function (i) { return 'flex:1; border:none; background:transparent; color:#EEEAF2; font-family:inherit; font-size:13px; cursor:pointer; padding:0; font-weight:' + (seg === i ? 600 : 400) + ';'; };
+    const segEst = function (i) { return 'flex:1; border:none; background:transparent; color:var(--ink); font-family:inherit; font-size:13px; cursor:pointer; padding:0; font-weight:' + (seg === i ? 600 : 400) + ';'; };
     const etapa = S.etapa || 'revision';
     const final = etapa === 'final';
-    const insBase = 'position:absolute; left:0; top:0; width:94px; height:26px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; gap:5px; border-radius:8px; font-size:13px; font-weight:600; background:#1B1D23; ';
+    const insBase = 'position:absolute; left:0; top:0; width:94px; height:26px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; gap:5px; border-radius:8px; font-size:13px; font-weight:600; background:var(--surface); ';
     return {
+      claseTema: this.claseTema(),
       filas: filas,
       dlgMostrar: dlg !== 'cerrado',
       dlgVelo: dlg === 'saliendo' ? 'mv-velo-sale' : 'mv-velo',
@@ -325,7 +345,7 @@ class Component extends DCLogic {
       hojaPanel: hoja === 'saliendo' ? 'mv-hoja-sale' : 'mv-hoja',
       hojaTexto: hoja === 'abierto' ? 'Cerrar hoja' : 'Abrir hoja',
       alternaHoja: function () { self.alterna('hoja'); },
-      segMarca: 'position:absolute; left:0; top:0; width:33.3333%; height:44px; box-sizing:border-box; border-radius:6px; border:1.5px solid #C9ACFA; background:#30283E; transform:translateX(' + ((seg - 1) * 100) + '%);',
+      segMarca: 'position:absolute; left:0; top:0; width:33.3333%; height:44px; box-sizing:border-box; border-radius:6px; border:1.5px solid var(--accent); background:var(--selected); transform:translateX(' + ((seg - 1) * 100) + '%);',
       segA: seg === 1, segB: seg === 2, segC: seg === 3,
       segEstUno: segEst(1), segEstDos: segEst(2), segEstTres: segEst(3),
       segNombre: nombres[seg - 1],
@@ -338,8 +358,8 @@ class Component extends DCLogic {
       chkUno: function () { self.up({ chkA: !chkA }); },
       chkDos: function () { self.up({ chkB: !chkB }); },
       filaClase: S.flash ? 'mv-destello-' + S.flash : 'mv-fila',
-      insRevision: insBase + 'border:1px solid #F2C07A; color:#F2C07A; opacity:' + (final ? 0 : 1) + ';',
-      insFinal: insBase + 'border:1px solid #7FD6A4; color:#7FD6A4; opacity:' + (final ? 1 : 0) + ';',
+      insRevision: insBase + 'border:1px solid var(--pendiente); color:var(--pendiente); opacity:' + (final ? 0 : 1) + ';',
+      insFinal: insBase + 'border:1px solid var(--exito); color:var(--exito); opacity:' + (final ? 1 : 0) + ';',
       etapaTexto: final ? 'Volver a Revisión' : 'Aprobar',
       avisoMostrar: !!S.aviso,
       cierraAviso: function () { self.cierraAviso(); },

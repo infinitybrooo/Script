@@ -25,6 +25,14 @@
   {
    "id": "admin",
    "name": "Administración"
+  },
+  {
+   "id": "arranque",
+   "name": "Arranque"
+  },
+  {
+   "id": "dependientes",
+   "name": "Páginas dependientes"
   }
  ],
  "boards": {
@@ -175,6 +183,113 @@
    "page": "base",
    "title": "Movimiento",
    "is_interactive": true
+  },
+  "Apariencia.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "page": "base",
+   "title": "Apariencia: temas y énfasis",
+   "is_interactive": true
+  },
+  "win/Apariencia.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1100,
+   "h": 860,
+   "page": "windows",
+   "title": "Ajustes · Apariencia",
+   "is_interactive": true
+  },
+  "win/Dialogo.dc.html": {
+   "x": 3540,
+   "y": 1020,
+   "w": 1100,
+   "h": 860,
+   "page": "windows",
+   "title": "Diálogos propios",
+   "is_interactive": true
+  },
+  "android/Apariencia.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "page": "android",
+   "title": "Ajustes · Apariencia",
+   "is_interactive": true
+  },
+  "android/Dialogo.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "page": "android",
+   "title": "Diálogos propios",
+   "is_interactive": true
+  },
+  "admin/Apariencia.dc.html": {
+   "x": 3040,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "page": "admin",
+   "title": "Menú de cuenta · Apariencia",
+   "is_interactive": true
+  },
+  "arranque/Windows.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "page": "arranque",
+   "title": "Arranque · Windows",
+   "is_interactive": true
+  },
+  "arranque/Android.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "page": "arranque",
+   "title": "Arranque · Android",
+   "is_interactive": true
+  },
+  "web/Hoy.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "page": "dependientes",
+   "title": "Hoy"
+  },
+  "web/Publica.dc.html": {
+   "x": 1520,
+   "y": 0,
+   "w": 1440,
+   "h": 900,
+   "page": "dependientes",
+   "title": "Web pública",
+   "is_interactive": true
+  },
+  "web/Consentimiento.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "page": "dependientes",
+   "title": "Consentimiento MCP",
+   "is_interactive": true
+  },
+  "web/Retornos.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "page": "dependientes",
+   "title": "Retornos de Google y Drive",
+   "is_interactive": true
   }
  },
  "order": [
@@ -194,7 +309,19 @@
   "admin/Etapas.dc.html",
   "admin/Estados.dc.html",
   "admin/MovilLista.dc.html",
-  "admin/MovilFicha.dc.html"
+  "admin/MovilFicha.dc.html",
+  "Apariencia.dc.html",
+  "win/Apariencia.dc.html",
+  "win/Dialogo.dc.html",
+  "android/Apariencia.dc.html",
+  "android/Dialogo.dc.html",
+  "admin/Apariencia.dc.html",
+  "arranque/Windows.dc.html",
+  "arranque/Android.dc.html",
+  "web/Hoy.dc.html",
+  "web/Publica.dc.html",
+  "web/Consentimiento.dc.html",
+  "web/Retornos.dc.html"
  ],
  "notes": {},
  "designSystems": []

@@ -8,7 +8,7 @@ const MINI = `(() => {
  class DCLogic { constructor(){ this.props={}; this.state={}; } setState(o){ Object.assign(this.state, typeof o==='function'?o(this.state):o); } forceUpdate(){} }
  const src = document.getElementById('dclogic').textContent;
  const C = new Function('DCLogic', src + '; return Component;')(DCLogic);
- const c = new C(); c.props = {}; c.state = c.state || {}; Object.assign(c.state, ${stateJson||'{}'});
+ const c = new C(); c.props = ${JSON.stringify(Object.fromEntries(Object.entries({tema:process.env.TEMA,enfasis:process.env.ENFASIS}).filter(([,v])=>v)))}; c.state = c.state || {}; Object.assign(c.state, ${stateJson||'{}'});
  if (c.componentDidMount) try { c.componentDidMount(); } catch(e) {}
  const vals = c.renderVals();
  const get = (sc, p) => p.trim().split('.').reduce((o, k) => o == null ? undefined : o[k], sc);
@@ -34,8 +34,9 @@ const map = {
  'f38439fa2a1a2a1e35387b18e916c66b':'artifacts/ui-renovacion/antes/windows/ui-refresh/30-detalle-normal.png','2ba89728403a40f380094418972d92e3':'artifacts/ui-renovacion/antes/windows/ui-refresh/13-texto-normal.png',
  '5044c7413dfcd25a359e0f524bfd0430':'artifacts/ui-renovacion/antes/admin/1440x900-datos-production.png','0ed53d8952df9b0b1d56f4c48a8e0be2':'artifacts/ui-renovacion/antes/admin/1440x900-datos-solicitud.png',
  '6e50c121a0dcebfb2792422bad8b1b64':'artifacts/ui-renovacion/antes/admin/390x844-datos-production.png','dade82046e5a6999f584853b52f5a2c2':'artifacts/admin-drive-fix-2026-12-13/android/tablero.png'};
+const web = {"0ad1794f0769e195aa51f9cc1a3bb4fe": "01-publica.png", "34c8f7da5a214af69a8068af7e75609d": "02-consentimiento.png", "df9494b60cdf3f89f4429b1a9c905e78": "03-consentimiento-caducado.png", "b3cb35edf9f0c1e23e14743b434eed30": "04-retorno-movil.png", "e5cbe70b32e036b9d15d2c47b68617a8": "05-retorno-drive.png"};
 let html = readFileSync(file, 'utf8').replace(/<script src="\.\/support\.js"><\/script>/, '')
-  .replace(/\/_blob\/([0-9a-f]{32})/g, (_, id) => A + map[id])
+  .replace(/\/_blob\/([0-9a-f]{32})/g, (_, id) => web[id] ? 'file:///C:/Users/Ramon/AppData/Local/Temp/claude/s/031105312196/scratchpad/web-hoy/' + web[id] : A + map[id])
   .replace(/<\/?(x-dc|helmet)>/g, '').replace(/<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/, (_, js) => '<script type="text/plain" id="dclogic">' + js.replace(/<\//g,'<\\/') + '</script>');
 writeFileSync(out + '.html', html);
 const b = await chromium.launch({ channel: 'msedge', args: ['--allow-file-access-from-files'] });

@@ -14,8 +14,8 @@
 @font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
 @font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
 body{margin:0}
-button:hover{background-color:#2C2D36}
-button:focus-visible,textarea:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+button:hover{background-color:var(--hover)}
+button:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
 .mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
 .mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}
@@ -28,40 +28,53 @@ button:focus-visible,textarea:focus-visible{outline:2px solid #C9ACFA;outline-of
 .mv-reubica-arriba{animation:mv-reubica-arriba 240ms cubic-bezier(.33,1,.68,1) backwards}
 @keyframes mv-reubica-abajo{from{transform:translateY(-110px)}}
 .mv-reubica-abajo{animation:mv-reubica-abajo 240ms cubic-bezier(.33,1,.68,1) backwards}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C;--kb:#2B2C31;--kb-line:#4A4B52;--kb-sug:#3A3B42;--kb-tecla:#4A4B53;--kb-accion:#5C5D66}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318;--kb:#D7D5DE;--kb-line:#C3C0CC;--kb-sug:#E6E4EB;--kb-tecla:#FFFFFF;--kb-accion:#BFBCC9}
+.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+*{transition:background-color 240ms,color 240ms,border-color 240ms}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </helmet>
-<div style="position:relative;width:390px;height:844px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;overflow:hidden">
+<div class="{{ claseTema }}" style="transition:background-color 240ms,color 240ms,border-color 240ms;position:relative;width:390px;height:844px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;overflow:hidden">
 
   <div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding:80px 16px 0 16px">
     <h1 class="mv-entra mv-d1" style="margin:0 0 12px 0;font-size:28px;line-height:34px;font-weight:600">Escena 4 · El andén</h1>
-    <div class="mv-entra mv-d2" style="box-sizing:border-box;padding:12px;margin-bottom:8px;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px">
-      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:#C9ACFA">Elena (principal)</p>
+    <div class="mv-entra mv-d2" style="box-sizing:border-box;padding:12px;margin-bottom:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:var(--accent)">Elena (principal)</p>
       <p style="margin:0;font-size:15px;line-height:22px">No había nadie. Solo el reloj, atrasado como siempre.</p>
     </div>
-    <div class="mv-entra mv-d3" style="box-sizing:border-box;padding:12px;margin-bottom:8px;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px">
-      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:#C9ACFA">Elena (niña)</p>
+    <div class="mv-entra mv-d3" style="box-sizing:border-box;padding:12px;margin-bottom:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:var(--accent)">Elena (niña)</p>
       <p style="margin:0;font-size:15px;line-height:22px">¿Los trenes también se cansan de esperar?</p>
     </div>
-    <div class="mv-entra mv-d4" style="box-sizing:border-box;padding:12px;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px">
-      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:#C9ACFA">Bruno</p>
+    <div class="mv-entra mv-d4" style="box-sizing:border-box;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:var(--accent)">Bruno</p>
       <p style="margin:0;font-size:15px;line-height:22px">Hoy no sale ninguno. Ve a casa.</p>
     </div>
     <sc-if value="{{ cerrado }}" hint-placeholder-val="{{ false }}">
       <div style="margin-top:16px;display:flex;flex-direction:column;gap:12px">
         <sc-if value="{{ guardada }}" hint-placeholder-val="{{ false }}">
-          <div role="status" style="box-sizing:border-box;padding:12px;display:flex;gap:10px;background:#16241C;border:1px solid #7FD6A4;border-radius:10px">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FD6A4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-            <p style="margin:0;font-size:14px;line-height:20px"><strong style="font-weight:700;color:#7FD6A4">Observación guardada.</strong> Responsable: {{ responsableTexto }}.</p>
+          <div role="status" style="box-sizing:border-box;padding:12px;display:flex;gap:10px;background:color-mix(in srgb, var(--exito) 14%, var(--surface));border:1px solid var(--exito);border-radius:10px">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="stroke:var(--exito);flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+            <p style="margin:0;font-size:14px;line-height:20px"><strong style="font-weight:700;color:var(--exito)">Observación guardada.</strong> Responsable: {{ responsableTexto }}.</p>
           </div>
         </sc-if>
-        <button type="button" onClick="{{ alAbrir }}" style="height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>Nueva observación</button>
+        <button type="button" onClick="{{ alAbrir }}" style="height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M12 7v6"/><path d="M9 10h6"/></svg>Nueva observación</button>
       </div>
     </sc-if>
   </div>
 
   <sc-if value="{{ abierto }}" hint-placeholder-val="{{ true }}">
-    <div style="position:absolute;left:0;top:72px;width:390px;height:772px;background:rgba(0,0,0,0.62)"></div>
+    <div style="position:absolute;left:0;top:72px;width:390px;height:772px;background:var(--veil)"></div>
     <div style="{{ estiloContenedor }}">
       <div role="dialog" aria-modal="true" aria-labelledby="titulo-obs" class="{{ claseDialogo }}" style="{{ estiloDialogo }}">
         <div style="{{ estiloScroll }}">
@@ -72,13 +85,13 @@ button:focus-visible,textarea:focus-visible{outline:2px solid #C9ACFA;outline-of
           <textarea id="texto-obs" placeholder="Escribe la observación" value="{{ texto }}" onInput="{{ alEscribir }}" style="{{ estiloCampo }}"></textarea>
 
           <p id="etq-resp" style="margin:14px 0 6px 0;font-size:13px;line-height:18px;font-weight:600">Responsable</p>
-          <div role="radiogroup" aria-labelledby="etq-resp" style="border:1px solid #75727F;border-radius:8px;overflow:hidden;background:#1B1D23">
+          <div role="radiogroup" aria-labelledby="etq-resp" style="border:1px solid var(--control);border-radius:8px;overflow:hidden;background:var(--surface)">
             <sc-for list="{{ responsables }}" as="r" hint-placeholder-count="3">
               <button type="button" class="mv-rapido" role="radio" aria-checked="{{ r.aria }}" onClick="{{ r.alTocar }}" style="{{ r.estilo }}">
                 <span style="{{ r.estiloRadio }}"><span style="{{ r.estiloPunto }}"></span></span>
                 <span style="flex:1;min-width:0;display:block;text-align:left">
                   <span style="{{ r.estiloNombre }}">{{ r.nombre }}</span>
-                  <span style="display:block;font-size:12px;line-height:16px;color:#B9B5C3">{{ r.detalle }}</span>
+                  <span style="display:block;font-size:12px;line-height:16px;color:var(--muted)">{{ r.detalle }}</span>
                 </span>
               </button>
             </sc-for>
@@ -92,42 +105,42 @@ button:focus-visible,textarea:focus-visible{outline:2px solid #C9ACFA;outline-of
             </sc-for>
           </div>
         </div>
-        <div style="flex:none;box-sizing:border-box;padding:10px 16px 12px 16px;display:flex;gap:8px;border-top:1px solid #3C3B45;background:#24252E;border-radius:0 0 14px 14px">
-          <button type="button" onClick="{{ alCancelar }}" style="flex:1;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:transparent;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Cancelar</button>
-          <button type="button" onClick="{{ alGuardar }}" style="flex:1.6;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Guardar observación</button>
+        <div style="flex:none;box-sizing:border-box;padding:10px 16px 12px 16px;display:flex;gap:8px;border-top:1px solid var(--line);background:var(--raised);border-radius:0 0 14px 14px">
+          <button type="button" onClick="{{ alCancelar }}" style="flex:1;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:transparent;color:var(--ink);border:1px solid var(--control);border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Cancelar</button>
+          <button type="button" onClick="{{ alGuardar }}" style="flex:1.6;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>Guardar observación</button>
         </div>
       </div>
     </div>
   </sc-if>
 
-  <div style="position:absolute;left:0;top:24px;width:390px;height:48px;box-sizing:border-box;padding:0 8px 0 16px;display:flex;align-items:center;justify-content:space-between;background:#111317;border-bottom:1px solid #3C3B45">
-    <span style="font-size:12px;color:#B9B5C3">Demostración</span>
-    <button type="button" role="switch" aria-checked="{{ tecladoAria }}" onClick="{{ alTeclado }}" style="height:48px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:8px;background:transparent;border:0;border-radius:8px;color:#EEEAF2;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer">
+  <div style="position:absolute;left:0;top:24px;width:390px;height:48px;box-sizing:border-box;padding:0 8px 0 16px;display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-bottom:1px solid var(--line)">
+    <span style="font-size:12px;color:var(--muted)">Demostración</span>
+    <button type="button" role="switch" aria-checked="{{ tecladoAria }}" onClick="{{ alTeclado }}" style="height:48px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:8px;background:transparent;border:0;border-radius:8px;color:var(--ink);font-family:inherit;font-size:14px;font-weight:600;cursor:pointer">
       Teclado abierto
       <span style="{{ estiloPerilla }}"></span>
     </button>
   </div>
 
   <sc-if value="{{ teclado }}" hint-placeholder-val="{{ false }}">
-    <div aria-hidden="true" class="mv-hoja" style="position:absolute;left:0;bottom:0;width:390px;height:422px;box-sizing:border-box;padding:10px 4px 0 4px;background:#2B2C31;border-top:1px solid #4A4B52">
-      <div style="height:44px;margin:0 4px 10px 4px;border-radius:8px;background:#3A3B42;display:flex;align-items:center;padding:0 12px;font-size:13px;color:#B9B5C3">Sugerencias</div>
+    <div aria-hidden="true" class="mv-hoja" style="position:absolute;left:0;bottom:0;width:390px;height:422px;box-sizing:border-box;padding:10px 4px 0 4px;background:var(--kb);border-top:1px solid var(--kb-line)">
+      <div style="height:44px;margin:0 4px 10px 4px;border-radius:8px;background:var(--kb-sug);display:flex;align-items:center;padding:0 12px;font-size:13px;color:var(--muted)">Sugerencias</div>
       <sc-for list="{{ filasTeclas }}" as="fila" hint-placeholder-count="3">
         <div style="display:flex;justify-content:center;gap:5px;margin-bottom:10px">
           <sc-for list="{{ fila.teclas }}" as="k" hint-placeholder-count="10">
-            <span style="width:34px;height:52px;box-sizing:border-box;border-radius:6px;background:#4A4B53;color:#EEEAF2;font-size:18px;line-height:52px;text-align:center">{{ k }}</span>
+            <span style="width:34px;height:52px;box-sizing:border-box;border-radius:6px;background:var(--kb-tecla);color:var(--ink);font-size:18px;line-height:52px;text-align:center">{{ k }}</span>
           </sc-for>
         </div>
       </sc-for>
       <div style="display:flex;gap:5px;justify-content:center">
-        <span style="width:50px;height:52px;border-radius:6px;background:#3A3B42"></span>
-        <span style="width:200px;height:52px;border-radius:6px;background:#4A4B53"></span>
-        <span style="width:84px;height:52px;border-radius:6px;background:#5C5D66"></span>
+        <span style="width:50px;height:52px;border-radius:6px;background:var(--kb-sug)"></span>
+        <span style="width:200px;height:52px;border-radius:6px;background:var(--kb-tecla)"></span>
+        <span style="width:84px;height:52px;border-radius:6px;background:var(--kb-accion)"></span>
       </div>
     </div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
 class Component extends DCLogic {
   renderVals() {
     const s = Object.assign({ abierto: true, teclado: false, texto: '', resp: 'anaL', pers: 'ninia', guardada: false }, this.state || {});
@@ -143,9 +156,9 @@ class Component extends DCLogic {
       return {
         nombre: r.nombre, detalle: r.detalle, aria: act ? 'true' : 'false', estiloNombre: 'display:block;font-size:15px;line-height:20px;font-weight:' + peso(act),
         alTocar: () => this.setState({ resp: r.id }),
-        estilo: 'width:100%;min-height:48px;box-sizing:border-box;padding:4px 12px;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid #3C3B45;color:#EEEAF2;font-family:inherit;cursor:pointer;background:' + (act ? '#30283E' : 'transparent') + (act ? ';box-shadow:inset 3px 0 0 #C9ACFA' : ''),
-        estiloRadio: 'flex:none;width:22px;height:22px;box-sizing:border-box;border-radius:11px;border:2px solid ' + (act ? '#C9ACFA' : '#75727F') + ';display:flex;align-items:center;justify-content:center',
-        estiloPunto: 'width:10px;height:10px;border-radius:5px;background:' + (act ? '#C9ACFA' : 'transparent')
+        estilo: 'width:100%;min-height:48px;box-sizing:border-box;padding:4px 12px;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--line);color:var(--ink);font-family:inherit;cursor:pointer;background:' + (act ? 'var(--selected)' : 'transparent') + (act ? ';box-shadow:inset 3px 0 0 var(--accent)' : ''),
+        estiloRadio: 'flex:none;width:22px;height:22px;box-sizing:border-box;border-radius:11px;border:2px solid ' + (act ? 'var(--accent)' : 'var(--control)') + ';display:flex;align-items:center;justify-content:center',
+        estiloPunto: 'width:10px;height:10px;border-radius:5px;background:' + (act ? 'var(--accent)' : 'transparent')
       };
     });
     const per = [{ id: 'princ', nombre: 'Elena (principal)' }, { id: 'ninia', nombre: 'Elena (niña)' }];
@@ -154,14 +167,16 @@ class Component extends DCLogic {
       return {
         nombre: c.nombre, activo: act, aria: act ? 'true' : 'false',
         alTocar: () => this.setState({ pers: c.id }),
-        estilo: 'flex:1;min-width:0;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;border-radius:8px;font-family:inherit;font-size:14px;font-weight:' + peso(act) + ';cursor:pointer;color:' + (act ? '#C9ACFA' : '#EEEAF2') + ';background:' + (act ? '#30283E' : '#1B1D23') + ';border:' + (act ? '2px solid #C9ACFA' : '1px solid #75727F')
+        estilo: 'flex:1;min-width:0;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:4px;padding:0 6px;border-radius:8px;font-family:inherit;font-size:14px;font-weight:' + peso(act) + ';cursor:pointer;color:' + (act ? 'var(--accent)' : 'var(--ink)') + ';background:' + (act ? 'var(--selected)' : 'var(--surface)') + ';border:' + (act ? '2px solid var(--accent)' : '1px solid var(--control)')
       };
     });
     const f1 = 'qwertyuiop'.split('');
     const f2 = 'asdfghjklñ'.split('');
     const f3 = 'zxcvbnm'.split('');
     const nombreResp = resp.find(r => r.id === s.resp).nombre;
+    const claseTema = 't-' + ((this.state || {}).tema ?? (this.props || {}).tema ?? 'oscuro') + ' e-' + ((this.state || {}).enfasis ?? (this.props || {}).enfasis ?? 'lavanda');
     return {
+      claseTema: claseTema,
       cerrado: !s.abierto, abierto: s.abierto, guardada: s.guardada,
       responsableTexto: nombreResp,
       alAbrir: () => this.setState({ abierto: true, guardada: false }),
@@ -174,15 +189,15 @@ class Component extends DCLogic {
       alTeclado: () => this.setState({ teclado: !kb, abierto: true, dir: kb ? 'cierra' : 'abre' }),
       claseDialogo: s.dir === 'abre' ? 'mv-reubica-arriba' : (s.dir === 'cierra' ? 'mv-reubica-abajo' : ''),
       filasTeclas: [{ teclas: f1 }, { teclas: f2 }, { teclas: f3 }],
-      estiloPerilla: 'flex:none;width:40px;height:24px;box-sizing:border-box;border-radius:12px;border:1.5px solid ' + (kb ? '#C9ACFA' : '#75727F') + ';background:' + (kb ? '#C9ACFA' : '#24252E') + ';background-image:radial-gradient(circle at ' + (kb ? '28px' : '10px') + ' 10.5px,' + (kb ? '#211333' : '#B9B5C3') + ' 7px,transparent 7.5px)',
+      estiloPerilla: 'flex:none;width:40px;height:24px;box-sizing:border-box;border-radius:12px;border:1.5px solid ' + (kb ? 'var(--accent)' : 'var(--control)') + ';background:' + (kb ? 'var(--accent)' : 'var(--raised)') + ';background-image:radial-gradient(circle at ' + (kb ? '28px' : '10px') + ' 10.5px,' + (kb ? 'var(--on-accent)' : 'var(--muted)') + ' 7px,transparent 7.5px)',
       estiloContenedor: kb
         ? 'position:absolute;left:0;top:72px;width:390px;height:350px;box-sizing:border-box;padding:8px 16px;display:flex;align-items:stretch'
         : 'position:absolute;left:0;top:72px;width:390px;height:772px;box-sizing:border-box;padding:16px;display:flex;align-items:center',
-      estiloDialogo: 'width:100%;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;background:#24252E;border:1px solid #75727F;border-radius:14px;overflow:hidden',
+      estiloDialogo: 'width:100%;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--control);border-radius:14px;overflow:hidden',
       estiloScroll: 'flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:' + (kb ? '12px 16px 8px 16px' : '16px 16px 8px 16px'),
       estiloTitulo: 'margin:0 0 ' + (kb ? '2px' : '4px') + ' 0;font-weight:600;font-size:' + (kb ? '18px' : '22px') + ';line-height:' + (kb ? '24px' : '28px'),
-      estiloMensaje: 'margin:0 0 ' + (kb ? '8px' : '14px') + ' 0;font-size:' + (kb ? '13px' : '14px') + ';line-height:' + (kb ? '18px' : '20px') + ';color:#B9B5C3',
-      estiloCampo: 'display:block;width:100%;box-sizing:border-box;padding:10px 12px;resize:none;font-family:inherit;font-size:15px;line-height:22px;color:#EEEAF2;background:#1B1D23;border-radius:8px;height:' + (kb ? '64px' : '88px') + ';border:' + (kb ? '2px solid #C9ACFA' : '1px solid #75727F')
+      estiloMensaje: 'margin:0 0 ' + (kb ? '8px' : '14px') + ' 0;font-size:' + (kb ? '13px' : '14px') + ';line-height:' + (kb ? '18px' : '20px') + ';color:var(--muted)',
+      estiloCampo: 'display:block;width:100%;box-sizing:border-box;padding:10px 12px;resize:none;font-family:inherit;font-size:15px;line-height:22px;color:var(--ink);background:var(--surface);border-radius:8px;height:' + (kb ? '64px' : '88px') + ';border:' + (kb ? '2px solid var(--accent)' : '1px solid var(--control)')
     };
   }
 }
