@@ -11,7 +11,7 @@ import {applyElements,validateElements,type Elements} from './script-model';
 import {buildPatch,patchLimits,requirePatchBase,validatePatchBlocks} from './script-patch';
 import {fragmentPage} from './mcp-structural-tools';
 import {normalizeVisuals} from './script-visuals';
-import {connectorChangePage,nextValues,planData,planPage,planRow,restorationPlan,revisionBasis,reviewPage,saveConnectorChange,savePlan,setupPatchStorage,type StoredPlan} from './patch-storage';
+import {connectorChangePage,nextValues,planData,planPage,planRow,restorationPlan,revisionBasis,reviewPage,summaryPage,summaryReviewed,saveConnectorChange,savePlan,setupPatchStorage,type StoredPlan} from './patch-storage';
 import type {Script} from './mcp-documents';
 import {applyScript,blockChanges,headingChanges,patchIdentity} from './mcp-documents';
 function managedValue(key:string,raw:string|undefined){
@@ -122,7 +122,7 @@ export class ScriptRoom extends DurableObject<Env> {
    this.workflow.changed();this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);
   });if(status==='accepted')await this.sendAll({type:'snapshot',...this.snapshot()});return {status};
  }
- async connectorImport(m:Member,opId:string,expected:string,values:Record<string,string>,metadata:Record<string,unknown>,initial:Record<string,string>){
+ async connectorImport(m:Member,opId:string,expected:string,values:Record<string,string>,metadata:Record<string,unknown>,initial:Record<string,string>,source="ChatGPT Work · importación Word"){
   const role=await this.role(m);if(!role||!canEdit(role))throw rpcError(403,'editor_required');
   if(!/^[a-f0-9-]{36}$/.test(opId)||!validateElements(values)||!validateElements(initial)||!(/^[a-f0-9]{64}$/.test(expected)))throw rpcError(400,'invalid_revision');
   const digest=await hash(JSON.stringify({values,metadata})),receipt=m.sub+':work-import:'+opId;
@@ -139,9 +139,12 @@ export class ScriptRoom extends DurableObject<Env> {
    // Preserve unreferenced elements for native clients and history, but replace layout atomically.
    for(const [key,entry] of Object.entries(current))this.ctx.storage.sql.exec('INSERT OR IGNORE INTO elements VALUES(?,?,?)',key,entry.value,entry.revision);
    const changes=[];for(const [key,value] of Object.entries(values))if(current[key]?.value!==value){
-    changes.push({key,before:preview(current[key]?.value??''),after:preview(value),source:'ChatGPT Work · importación Word'});
+    changes.push({key,before:preview(current[key]?.value??''),after:preview(value),source});
     this.ctx.storage.sql.exec('INSERT INTO elements VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,revision=excluded.revision',key,value,(current[key]?.revision??0)+1);
    }
+   // Keep the Markdown source label even when only provenance was imported.
+   if(!changes.length&&source==='Importación Markdown · MCP')
+    changes.push({key:'import_metadata',before:'',after:String(metadata.SourceFileName),source});
    this.ctx.storage.sql.exec('INSERT INTO import_metadata VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET value=excluded.value',JSON.stringify(metadata));
    this.ctx.storage.sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',opId,Date.now(),m.name,m.sub,'change',null,JSON.stringify(changes));
    this.workflow.changed();this.ctx.storage.sql.exec('INSERT INTO receipts VALUES(?,?)',receipt,digest);status='accepted';
@@ -251,15 +254,15 @@ export class ScriptRoom extends DurableObject<Env> {
    this.workflow.assert(role,m,'edit',args.expectedWorkflowVersion);
    if((this.workflow.state()?.version??null)!==workflowVersion)throw new ApiError(409,'workflow_changed');
    if(revisionBasis(this.patchValues(initial))!==basis)throw new ApiError(409,'patch_conflict_read_again');
-   return savePlan(this.ctx.storage.sql,m.sub,crypto.randomUUID(),plan,args.format==='entries');
+   return savePlan(this.ctx.storage.sql,m.sub,crypto.randomUUID(),plan,args.format==='entries',args.format==='summary',current.layout?.value);
   });
  }
- async structuralPreviewPage(m:Member,id:string,offset:number,records=false){return this.patchResponse(()=>this.readStructuralPreviewPage(m,id,offset,records));}
- private async readStructuralPreviewPage(m:Member,id:string,offset:number,records:boolean){
+ async structuralPreviewPage(m:Member,id:string,offset:number,records=false,summary=false){return this.patchResponse(()=>this.readStructuralPreviewPage(m,id,offset,records,summary));}
+ private async readStructuralPreviewPage(m:Member,id:string,offset:number,records:boolean,summary:boolean){
   await this.patchEditor(m);
   const row=planRow(this.ctx.storage.sql,id);
   if(!row||row.actor!==m.sub||row.expires<=Date.now())throw new ApiError(404,'preview_missing_or_expired');
-  return this.ctx.storage.transactionSync(()=>({previewId:id,documentId:m.document,hash:row.hash,fingerprint:row.fingerprint,workflowVersion:row.workflow_version,...reviewPage(this.ctx.storage.sql,id,offset,records)}));
+  return this.ctx.storage.transactionSync(()=>({previewId:id,documentId:m.document,hash:row.hash,fingerprint:row.fingerprint,workflowVersion:row.workflow_version,...(summary?summaryPage(this.ctx.storage.sql,id):reviewPage(this.ctx.storage.sql,id,offset,records))}));
  }
  async structuralHistory(m:Member,offset:number,changeId?:string){return this.patchResponse(()=>this.readStructuralHistory(m,offset,changeId));}
  private async readStructuralHistory(m:Member,offset:number,changeId?:string){
@@ -316,7 +319,7 @@ export class ScriptRoom extends DurableObject<Env> {
   if(seen.registered)return {status:'duplicate',patchWorkflowVersion:null,...this.snapshot()};
   const row=planRow(sql,previewId);
   if(!row||row.actor!==m.sub||row.expires<=Date.now())throw new ApiError(404,'preview_missing_or_expired');
-  if(!sql.exec('SELECT 1 FROM patch_review WHERE id=? AND (fragment_next=-1 OR record_next=-1)',previewId).toArray().length)
+  if(!sql.exec('SELECT 1 FROM patch_review WHERE id=? AND (fragment_next=-1 OR record_next=-1)',previewId).toArray().length&&!summaryReviewed(sql,previewId))
    throw new ApiError(409,'preview_review_incomplete');
   if(row.request)throw new ApiError(409,'preview_already_applied');
   this.workflow.assert(role,m,'edit',row.workflow_version??undefined);

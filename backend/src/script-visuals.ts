@@ -5,7 +5,7 @@ import type {Script} from './mcp-documents';
 const visualStyles=new Set(['ScreenHeader','VisibleLabel','VisibleText','ScreenEnd']);
 const key=(s:unknown)=>(typeof s==='string'?s:'').normalize('NFD').replace(/\p{M}/gu,'').trim().toUpperCase();
 const redundant=(s:string)=>/^TEXTO VISIBLE\s*:\s*$/.test(key(s));
-const headerKind=(s:string)=>{
+export const headerKind=(s:string)=>{
  const text=key(s);
  if(/^HUD(?:\s+DE\s+AKANE)?(?:\s*[-—:][\s\S]*|\s+SOBREIMPRESION[\s\S]*)?$/.test(text))return 'Hud';
  if(/^(?:RECURSO SUBJETIVO|SUBJETIVA\b|SOBREIMPRESION SUBJETIVA)/.test(text))return 'Subjective';
@@ -14,7 +14,7 @@ const headerKind=(s:string)=>{
  if(/^(?:INSERTO(?: DE PANTALLA)?\b|EN PANTALLA\b|TEXTO EN PANTALLA\b|SOBREIMPRESION\b|ROTULO\b|MATERIAL DE ARCHIVO\b)/.test(text))return 'Screen';
  return null;
 };
-const closes=(kind:string,s:string)=>{
+export const closes=(kind:string,s:string)=>{
  const text=key(s);
  if(kind==='Hud')return /^FIN (?:DEL |DE )?HUD[.!]?$/.test(text);
  if(kind==='Subjective')return /^(?:FIN (?:DEL RECURSO SUBJETIVO|DE LA SUBJETIVA)|REGRESO A LA ESCENA)[.!]?$/.test(text);

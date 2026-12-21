@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {ApiError} from './security';
 import {activeElements} from './drive-checkpoint';
 import {applyScript,type Script} from './mcp-documents';
@@ -9,6 +10,8 @@ export function setupPatchStorage(sql:SqlStorage){
   id TEXT PRIMARY KEY, actor TEXT NOT NULL, expires INTEGER NOT NULL, hash TEXT NOT NULL,
   fingerprint TEXT NOT NULL, basis TEXT NOT NULL, workflow_version INTEGER, request TEXT UNIQUE,
   result_fingerprint TEXT, saved_hash TEXT, save_error TEXT)`);
+ sql.exec('CREATE TABLE IF NOT EXISTS patch_summary_review(id TEXT PRIMARY KEY,digest TEXT NOT NULL)');
+ sql.exec('CREATE TABLE IF NOT EXISTS patch_scene_index(id TEXT PRIMARY KEY,scenes TEXT NOT NULL)');
  sql.exec('CREATE TABLE IF NOT EXISTS patch_review_receipts(id TEXT PRIMARY KEY, receipt TEXT NOT NULL)');
  sql.exec('CREATE TABLE IF NOT EXISTS patch_review(id TEXT PRIMARY KEY, fragment_next INTEGER NOT NULL DEFAULT 0, record_next INTEGER NOT NULL DEFAULT 0)');
  sql.exec('CREATE TABLE IF NOT EXISTS patch_record_pages(id TEXT NOT NULL, page INTEGER NOT NULL, section TEXT NOT NULL, first_item INTEGER NOT NULL, start INTEGER NOT NULL, end INTEGER NOT NULL, PRIMARY KEY(id,page))');
@@ -23,11 +26,11 @@ export type StoredPlan={id:string;actor:string;expires:number;hash:string;finger
 export function planRow(sql:SqlStorage,id:string){
  return sql.exec<StoredPlan>('SELECT * FROM patch_plans WHERE id=?',id).toArray()[0];
 }
-export function savePlan(sql:SqlStorage,actor:string,id:string,plan:PatchPlan,records=false){
+export function savePlan(sql:SqlStorage,actor:string,id:string,plan:PatchPlan,records=false,summary=false,layout?:string){
  const now=Date.now(),expires=now+patchLimits.previewMinutes*60000;
  const data=JSON.stringify({entries:plan.entries,operations:plan.operations,warnings:plan.warnings,provenance:plan.provenance,generatedIds:plan.generatedIds});
  if(new TextEncoder().encode(data).length>12*1024*1024)throw new ApiError(413,'preview_too_large');
- for(const table of ['patch_review','patch_record_pages','patch_review_receipts'])
+ for(const table of ['patch_summary_review','patch_scene_index','patch_review','patch_record_pages','patch_review_receipts'])
   sql.exec('DELETE FROM '+table+' WHERE id IN (SELECT id FROM patch_plans WHERE request IS NULL AND expires<=?)',now);
  sql.exec('DELETE FROM patch_chunks WHERE id IN (SELECT id FROM patch_plans WHERE request IS NULL AND expires<=?)',now);
  sql.exec('DELETE FROM patch_plans WHERE request IS NULL AND expires<=?',now);
@@ -35,11 +38,54 @@ export function savePlan(sql:SqlStorage,actor:string,id:string,plan:PatchPlan,re
  if(total>=patchLimits.previewsPerAccount)throw new ApiError(429,'too_many_active_previews');
  sql.exec('INSERT INTO patch_plans(id,actor,expires,hash,fingerprint,basis,workflow_version) VALUES(?,?,?,?,?,?,?)',id,actor,expires,plan.hash,plan.fingerprint,plan.basis,plan.workflowVersion);
  writeChunks(sql,'patch_chunks',id,data);
+ if(layout)sql.exec('INSERT INTO patch_scene_index VALUES(?,?)',id,JSON.stringify(JSON.parse(layout).map((s:any)=>s.Id)));
  return {previewId:id,expiresAt:new Date(expires).toISOString(),hash:plan.hash,fingerprint:plan.fingerprint,workflowVersion:plan.workflowVersion,
-  summary:{changedElements:plan.entries.filter(e=>e.before!==e.after).length,
+  ...(summary?summaryPage(sql,id):{summary:counts(plan),...reviewPage(sql,id,0,records)})};
+}
+function counts(plan:ReturnType<typeof planData>){
+ return {changedElements:plan.entries.filter(e=>e.before!==e.after).length,
     added:plan.entries.filter(e=>e.before===null&&e.after!==null).length,
     removed:plan.entries.filter(e=>e.before!==null&&e.after===null).length,
-    positionChanges:plan.entries.filter(e=>e.beforePosition&&e.afterPosition&&e.beforePosition.join()!==e.afterPosition.join()).length,generatedIds:plan.generatedIds,warningCount:plan.warnings.length},...reviewPage(sql,id,0,records)};
+    positionChanges:plan.entries.filter(e=>e.beforePosition&&e.afterPosition&&e.beforePosition.join()!==e.afterPosition.join()).length,generatedIds:plan.generatedIds,warningCount:plan.warnings.length};
+}
+function planBody(sql:SqlStorage,id:string){
+ return sql.exec<{body:string}>('SELECT body FROM patch_chunks WHERE id=? ORDER BY offset',id).toArray().map(x=>x.body).join('');
+}
+const digest=(body:string)=>createHash('sha256').update(body).digest('hex');
+export function summaryReviewed(sql:SqlStorage,id:string){
+ const row=sql.exec<{digest:string}>('SELECT digest FROM patch_summary_review WHERE id=?',id).toArray()[0];
+ return !!row&&row.digest===digest(planBody(sql,id));
+}
+export function summaryPage(sql:SqlStorage,id:string){
+ const body=planBody(sql,id),plan:ReturnType<typeof planData>=JSON.parse(body);
+ const layout=plan.entries.find(e=>e.key==='layout');
+ const original=sql.exec<{scenes:string}>('SELECT scenes FROM patch_scene_index WHERE id=?',id).toArray()[0];
+ const sceneIds=(value:string|null|undefined):string[]=>value?JSON.parse(value).map((s:any)=>s.Id):JSON.parse(original?.scenes??'[]');
+ const old=sceneIds(layout?.before),next=sceneIds(layout?.after),affected=new Map<string,number>();
+ for(const e of plan.entries){
+  const scenes=new Set([e.beforePosition&&old[e.beforePosition[0]],e.afterPosition&&next[e.afterPosition[0]]]);
+  if(e.key.startsWith('scene:'))scenes.add(e.key.slice(6));
+  for(const scene of scenes)if(scene)affected.set(scene,(affected.get(scene)??0)+1);
+ }
+ const warningsGrouped=JSON.stringify(plan.warnings).length>patchLimits.pageCharacters;
+ const groups=new Map<string,number>();
+ if(warningsGrouped)for(const warning of plan.warnings){
+  let code='editorial_warning';
+  try{const issue=JSON.parse(warning);code=issue.code??issue.kind??code;}catch{
+   if(warning.startsWith('Bloques retirados'))code='blocks_removed';
+   else if(warning.startsWith('Escena retirada'))code='scene_removed';
+   else if(warning.includes('puede dejar de aparecer'))code='hidden_in_word';
+   else if(warning.includes('líneas de origen'))code='source_lines';
+  }
+  groups.set(code,(groups.get(code)??0)+1);
+ }
+ sql.exec('INSERT OR IGNORE INTO patch_review_receipts VALUES(?,?)',id,crypto.randomUUID());
+ sql.exec('INSERT OR IGNORE INTO patch_summary_review VALUES(?,?)',id,digest(body));
+ const {receipt}=sql.exec<{receipt:string}>('SELECT receipt FROM patch_review_receipts WHERE id=?',id).one();
+ return {reviewReceipt:receipt,summary:counts(plan),warningsGrouped,
+  warnings:warningsGrouped?[...groups].map(([code,count])=>({code,count})):plan.warnings,
+  affectedScenes:[...affected].slice(0,100).map(([sceneId,count])=>({sceneId,count})),affectedScenesTotal:affected.size,
+  audit:{previewId:id,format:'entries'}};
 }
 type ChunkTable='patch_chunks'|'connector_change_chunks';
 function writeChunks(sql:SqlStorage,table:ChunkTable,id:string,data:string){
@@ -64,7 +110,7 @@ export function planPage(sql:SqlStorage,id:string,offset:number,table:ChunkTable
  return {offset,jsonFragment:rows[0].body,nextOffset:rows[1]?.offset??null};
 }
 export function planData(sql:SqlStorage,id:string):Pick<PatchPlan,'entries'|'operations'|'warnings'|'generatedIds'|'provenance'>{
- return JSON.parse(sql.exec<{body:string}>('SELECT body FROM patch_chunks WHERE id=? ORDER BY offset',id).toArray().map(x=>x.body).join(''));
+ return JSON.parse(planBody(sql,id));
 }
 // The index is built once, on demand, from the immutable legacy payload. Empty
 // sections also have a page so clients can reconstruct the exact object.

@@ -3,7 +3,7 @@ import {ApiError} from './security';
 import {blockFields,operationFields,patchLimits,profileText,requiredOperationFields} from './script-patch';
 import {kinds,modes,styles,uuid} from './script-import';
 
-export const STRUCTURAL_VERSION='1.18.0';
+export const STRUCTURAL_VERSION='1.19.0';
 const uuidSchema={type:'string',pattern:uuid.source};
 const digest={type:'string',pattern:'^[a-f0-9]{64}$'};
 const shared={projectId:uuidSchema,documentId:uuidSchema},ids=['projectId','documentId'];
@@ -65,8 +65,8 @@ export const structuralTools=[
  tool('add_script_incidental','Previsualiza un parlamento incidental al final de una escena. La identidad y el rótulo se guardan en el diálogo. Usa characterId incidental:<identificador> o un UUID para generar esa referencia. Aplica con apply_script_patch.',
   {...shared,...basis,sceneId:uuidSchema,characterId:{type:'string',minLength:1,maxLength:100,pattern:'^(incidental:[a-z0-9]+(-[a-z0-9]+)*|[a-f0-9-]{36})$'},name:{type:'string',minLength:1,maxLength:100},dialogue:{type:'string',minLength:1,maxLength:40000}},
   [...ids,...baseRequired,'sceneId','characterId','name','dialogue'],true),
- tool('preview_script_patch','Crea una previa atómica con operations y las bases esperadas. format=entries devuelve la primera página de registros completos. Para continuar usa previewId, format=entries y nextCursor como cursor hasta null. Ante 429 conserva el cursor y espera Retry-After antes de reintentar la misma página, hasta dos veces. Una previa caducada requiere un cotejo nuevo. offset mantiene el formato UTF-16 anterior.',
-  {...shared,...basis,operations:ops,previewId:uuidSchema,offset,format:{const:'entries',type:'string'},cursor:string},ids,true),
+ tool('preview_script_patch','Crea una previa atómica con operations y las bases esperadas. format=summary devuelve conteos y recibo en una llamada sin cursor ni offset. format=entries devuelve la primera página de registros completos. Para continuar usa previewId, format=entries y nextCursor como cursor hasta null. Ante 429 conserva el cursor y espera Retry-After antes de reintentar la misma página, hasta dos veces. Una previa caducada requiere un cotejo nuevo. offset mantiene el formato UTF-16 anterior.',
+  {...shared,...basis,operations:ops,previewId:uuidSchema,offset,format:{enum:['entries','summary'],type:'string'},cursor:string},ids,true),
  tool('apply_script_patch','Para format=entries envía el reviewReceipt de la última página cotejada. Aplica la vista previa exacta por documento y publica editable y Word. Reintenta con los mismos IDs tras timeout. Si ya se registró y falla Drive, usa save_script.',
   {...shared,previewId:uuidSchema,reviewReceipt:uuidSchema,requestId:uuidSchema},[...ids,'previewId','requestId'],true,true),
  tool('validate_script','Audita un capítulo o temporada. Agrupa referencias por personaje, informa hallazgos de importación y distingue bloqueos. Con format=entries entrega hallazgos completos. Continúa con nextCursor.',

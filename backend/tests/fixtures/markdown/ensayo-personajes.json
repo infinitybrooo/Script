@@ -1,0 +1,20 @@
+[
+  {
+    "Id": "ensayo-nara",
+    "Name": "Nara",
+    "FullName": "Nara Lago",
+    "ProfileFields": {
+      "aliases": "[\"ECO\",\"NAR\"]"
+    },
+    "archived": false
+  },
+  {
+    "Id": "ensayo-luz",
+    "Name": "Luz",
+    "FullName": "Luz Alto",
+    "ProfileFields": {
+      "aliases": "[\"ECO\"]"
+    },
+    "archived": false
+  }
+]

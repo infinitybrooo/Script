@@ -32,3 +32,11 @@ Para activar la ruta, el responsable del despliegue debe publicar esa revisión 
 - La ruta original permite descubrir el esquema sin sesión. La de Claude exige sesión antes de inicializar. Cada ruta valida su propia audiencia y usa el mismo catálogo y reglas de negocio.
 
 [Referencia de autenticación de Anthropic](https://claude.com/docs/connectors/building/authentication)
+
+## Importación de episodios con MCP 1.19.0
+
+Para sustituir un capítulo existente desde un maestro Markdown aprobado, pide `script_outline` con `includeMetadata: true`. Comprueba título, autores e identidad. Envía el texto del maestro en `import_script_markdown` con projectId, documentId, un requestId UUID, expectedHash, expectedFingerprint y, si corresponde, expectedWorkflowVersion. El servidor calcula la huella del texto. No envíes una URL de Drive.
+
+Usa `dryRun: true` si necesitas simular la conversión. Un alias compartido devuelve candidatos en `speakers.ambiguous`. Al escribir, `ambiguous_speakers` impide el registro. Confirma la ficha y reintenta con el mismo requestId y un mapa como `{"ECO":"ensayo-luz"}` en speakerMap. Si ya se registró y falta el guardado, usa `save_script`.
+
+Para Word, `import_script_revision` y su previa admiten JSON reducido con procedencia obligatoria. Para parches, revisa el resumen con `format: "summary"` y usa su reviewReceipt para aplicar. Puedes auditar la misma previa con `format: "entries"`.

@@ -148,3 +148,35 @@ test('an incidental dialogue needs an explicit valid label and never creates a c
  const edited=applyScript(after,nextValues(next,change.entries)).Scenes[0].Blocks[0];
  assert.equal(edited.SpeakerCue,props.SpeakerCue);
 });
+
+import {DatabaseSync,type SQLInputValue} from 'node:sqlite';
+import {savePlan,summaryPage,summaryReviewed,setupPatchStorage,reviewPage} from '../src/patch-storage';
+test('summary hashes every chunk, groups large warnings, shares the audit receipt and expires',()=>{
+ const db=new DatabaseSync(':memory:');
+ const sql={exec(q:string,...args:SQLInputValue[]){
+  const rows=db.prepare(q).all(...args);
+  return Object.assign(rows,{toArray:()=>rows,one:()=>rows[0]});
+ }} as unknown as SqlStorage;
+ setupPatchStorage(sql);
+ const id=crypto.randomUUID(),sceneId=crypto.randomUUID(),layout=JSON.stringify([{Id:sceneId,Blocks:['b']}]);
+ const plan={hash:'h',fingerprint:'f',workflowVersion:null,basis:'b',entries:[{key:'block:b',before:'a',after:'b',beforePosition:[0,0],afterPosition:[0,0],beforeRevision:0,afterRevision:1}],
+  warnings:Array(600).fill(JSON.stringify({code:'legacy',reason:'repeated warning'})),operations:[],generatedIds:[],provenance:[]};
+ savePlan(sql,'a',id,plan,true,false,layout);
+ assert.equal(summaryReviewed(sql,id),false);
+ const page=summaryPage(sql,id);
+ assert.deepEqual(page.warnings,[{code:'legacy',count:600}]);assert.equal(page.warningsGrouped,true);
+ assert.deepEqual(page.affectedScenes,[{sceneId,count:1}]);assert.equal(summaryReviewed(sql,id),true);
+ let receipt;
+ for(let n=0;n<20;n++){
+  const result=reviewPage(sql,id,n,true);
+  if('nextCursor' in result&&!result.nextCursor){receipt=result.reviewReceipt;break;}
+ }
+ assert.equal(receipt,page.reviewReceipt);
+ db.exec("UPDATE patch_chunks SET body=body||' ' WHERE offset>0");
+ assert.equal(summaryReviewed(sql,id),false);
+ db.exec('UPDATE patch_plans SET expires=0');
+ savePlan(sql,'a',crypto.randomUUID(),plan);
+ for(const table of ['patch_summary_review','patch_scene_index','patch_review_receipts'])
+  assert.equal(db.prepare('SELECT id FROM '+table+' WHERE id=?').get(id),undefined);
+ db.close();
+});

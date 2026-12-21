@@ -1,0 +1,177 @@
+[
+  {
+    "Heading": "INT. TALLER - DÍA",
+    "Blocks": [
+      {
+        "Kind": "Action",
+        "Text": "Una brújula gira.\nSe detiene en seco.",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "Action",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Dialogue",
+        "Text": "¿Otra vez?",
+        "Mode": "VoiceOver",
+        "CharacterId": "ensayo-nara",
+        "Cue": "",
+        "Parenthetical": "en voz baja",
+        "SpeakerCue": null,
+        "ExportStyle": "Dialogue",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Screen",
+        "Text": "Sin señal.",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "Teléfono",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "VisibleText",
+        "SourceLines": null
+      },
+      {
+        "Kind": "InsertShot",
+        "Text": "INSERTO: CARTA DE LUZ",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "ObjectText",
+        "Text": "Volveré mañana.",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "Carta de LUZ",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "VisibleText",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Montage",
+        "Text": "MONTAJE",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Flashback",
+        "Text": "FLASHBACK",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Flashback",
+        "Text": "FLASHES",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Flashback",
+        "Text": "FLASH: Una luz.",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "ReturnToPresent",
+        "Text": "REGRESO AL PRESENTE",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "SecondaryHeading",
+        "Text": "BAJO EL AGUA",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Dialogue",
+        "Text": "Un segundo.",
+        "Mode": "OffScreen",
+        "CharacterId": "incidental:guardia",
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": "GUARDIA",
+        "ExportStyle": "Dialogue",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Transition",
+        "Text": "CORTE A:",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "Transition",
+        "SourceLines": null
+      }
+    ]
+  },
+  {
+    "Heading": "EXT. MUELLE - NOCHE",
+    "Blocks": [
+      {
+        "Kind": "SecondaryHeading",
+        "Text": "ESCENA POSTCRÉDITOS",
+        "Mode": "Spoken",
+        "CharacterId": null,
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "ScreenHeader",
+        "SourceLines": null
+      },
+      {
+        "Kind": "Dialogue",
+        "Text": "No era el norte.",
+        "Mode": "Spoken",
+        "CharacterId": "ensayo-luz",
+        "Cue": "",
+        "Parenthetical": "",
+        "SpeakerCue": null,
+        "ExportStyle": "Dialogue",
+        "SourceLines": null
+      }
+    ]
+  }
+]

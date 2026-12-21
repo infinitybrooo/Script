@@ -26,3 +26,5 @@ node_modules/
 .dev.vars.*
 *.local.json
 /backend/worker-configuration.d.ts
+
+backend/tests/fixtures/private/

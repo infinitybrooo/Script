@@ -1,3 +1,5 @@
+import {assignRevisionIds} from './markdown-import';
+import {defaultStyles} from './script-patch';
 import {incidentalCue,incidentalReference} from './incidental-speaker';
 import {ApiError} from './security';
 import {validateElements} from './script-model';
@@ -25,4 +27,20 @@ export function validateImportedRevision(raw:unknown,existing:Script,project:str
  // Imported content may add characters but cannot overwrite existing production profiles.
  d.Characters=existing.Characters.concat(d.Characters.filter((c:any)=>!shared.has(c.Id)&&!existing.Characters.some((old:any)=>old.Id===c.Id)));
  return {document:d,values,metadata:{Characters:d.Characters,SourceFileName:d.SourceFileName,SourceSha256:d.SourceSha256,SourceParagraphs:d.SourceParagraphs,ImportWarnings:d.ImportWarnings,Status:d.Status}};
+}
+
+export function fillRevisionDefaults(d:Script,existing:Script,requestId?:string):Script{
+ if(!d||typeof d!=='object'||Array.isArray(d))throw new ApiError(400,'invalid_revision');
+ const defaults:Script={SchemaVersion:5,Id:existing.Id,Identity:structuredClone(existing.Identity),Title:existing.Title,
+  Season:existing.Season,Episode:existing.Episode,Authors:existing.Authors,SceneNumberOffset:existing.SceneNumberOffset,Characters:[],Status:existing.Status??'',ImportWarnings:[]};
+ for(const [k,v] of Object.entries(defaults))if(d[k]===undefined)d[k]=v;
+ if(Array.isArray(d.Scenes)){
+  assignRevisionIds(d,existing,requestId);
+  for(const scene of d.Scenes)if(Array.isArray(scene?.Blocks))for(const b of scene.Blocks){
+   if(!b||typeof b!=='object'||typeof b.Kind!=='string')continue;
+   const fields={Mode:'Spoken',ExportStyle:defaultStyles[b.Kind]??'Action',Cue:'',Parenthetical:'',CharacterId:null,SpeakerCue:null,SourceLines:null};
+   for(const [k,v] of Object.entries(fields))if(b[k]===undefined)b[k]=v;
+  }
+ }
+ return d;
 }

@@ -7,6 +7,7 @@ import WebSocket from 'ws';
 import {unzipSync,strFromU8} from 'fflate';
 import {structuralChecks} from './structural-mcp-fixture.mjs';
 const origin=process.env.INFINITY_TEST_ORIGIN??'http://127.0.0.1:8796',doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+if(!process.env.ROLLBACK_PHASE)doc.Identity.ProjectId='b25e23ee-a59f-4423-b004-8b66008d19d8'; // Local technical project only.
 const projectId=doc.Identity.ProjectId,documentId=doc.Id,results=[],migrations=new URL('../migrations/',import.meta.url);
 const schema=readdirSync(migrations).filter(f=>f.endsWith('.sql')).sort().map(f=>readFileSync(new URL(f,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
 const phase=process.env.ROLLBACK_PHASE;
@@ -27,7 +28,7 @@ async function rollback(stage,path){
  assert.ok(storage);
  const state=stage==='C-before'?{storage}:JSON.parse(readFileSync(path,'utf8'));
  assert.equal(state.storage,storage);
- assert.equal((await call('studio_status')).value.connectorVersion,stage==='B'?'1.17.0':'1.18.0');
+ assert.equal((await call('studio_status')).value.connectorVersion,stage==='B'?'1.17.0':'1.19.0');
  if(stage==='C-before'){
   const script=structuredClone(doc);
   delete script.Id;
@@ -114,8 +115,8 @@ assert.equal(catalogResponse.headers.get('X-Fixture-Mcp-Execution'),'durable-obj
 const catalog=(await catalogResponse.json()).result.tools,headingTool=catalog.find(t=>t.name==='edit_scene_heading');
 assert.ok(headingTool);assert.deepEqual(headingTool.securitySchemes[0].scopes,['scripts:write']);
 for(const property of ['sceneId','base','expectedHash','expectedFingerprint','heading','requestId'])assert.ok(headingTool.inputSchema.required.includes(property));
-assert.equal(catalog.length,58);assert.equal(new Set(catalog.map(t=>t.name)).size,58);
-assert.equal((await call('studio_status')).value.connectorVersion,'1.18.0');
+assert.equal(catalog.length,59);assert.equal(new Set(catalog.map(t=>t.name)).size,59);
+assert.equal((await call('studio_status')).value.connectorVersion,'1.19.0');
 const invalidJson=await fetch(origin+'/mcp',{method:'POST',body:'not json'});assert.equal(invalidJson.status,400);assert.equal((await invalidJson.json()).error,'invalid_json');
 const invalidOrigin=await fetch(origin+'/mcp',{method:'POST',headers:{Origin:'https://invalid.example'},body:'{}'});assert.equal(invalidOrigin.status,403);
 const tooLarge=await fetch(origin+'/mcp',{method:'POST',body:'x'.repeat(2*1024*1024+1)});assert.equal(tooLarge.status,413);
@@ -479,6 +480,90 @@ assert.equal((await impactHttp(pair,'9'.repeat(64))).status,403);
 assert.equal((await usageMcp(batch.next)).status,403);
 assert.equal((await call('production_change_report',{...pair,cursor:firstNext},false,commenter)).value.status,403);
 results.push('PASS bounded MCP page, season usage, missing Word, live room and revoked access');
+{
+ await resetReportThrottle();
+ const fixture=name=>readFileSync(new URL('./fixtures/markdown/'+name,import.meta.url),'utf8');
+ for(const {archived,...profile} of JSON.parse(fixture('ensayo-personajes.json'))){
+  const put=await call('put_project_character',{projectId,expectedRevision:0,profile});
+  assert.equal(put.value.profile?.Id,profile.Id,JSON.stringify(put));
+ }
+ const scope={projectId,documentId:createdId},run=async(name,fields={},reader=false)=>(await call(name,{...scope,...fields},reader)).value;
+ const outline=()=>run('script_outline',{includeMetadata:true}),before=await outline(),read=await run('read_script',{includeMetadata:true});
+ assert.equal(before.metadata.identity.ProjectId,projectId);assert.equal(before.metadata.authors,fresh.Authors);
+ assert.deepEqual(before.metadata,read.metadata);assert.equal(before.hash,read.hash);assert.equal(before.fingerprint,read.fingerprint);
+ assert.ok(!('metadata' in await run('read_script'))&&!('hash' in await run('script_outline')));
+ const base=o=>({expectedHash:o.hash,expectedFingerprint:o.fingerprint,...(o.workflowVersion?{expectedWorkflowVersion:o.workflowVersion}:{})});
+ const args={...base(before),markdown:fixture('ensayo-maestro.md'),requestId:randomUUID()},speakerMap={ECO:'ensayo-luz'};
+ const md=extra=>run('import_script_markdown',{...args,...extra});
+ assert.equal((await run('import_script_markdown',args,true)).error,'editor_required');
+ assert.equal((await md({expectedHash:'0'.repeat(64)})).error,'document_changed_read_again');
+ const registered=async()=> (await run('script_request_status',{requestId:args.requestId})).changeRegistered;
+ assert.equal(await registered(),false);
+ assert.equal((await md({speakerMap,expectedFingerprint:'0'.repeat(64)})).error,'revision_conflict_read_again');
+ const ambiguous=await md({});assert.equal(ambiguous.error,'ambiguous_speakers',JSON.stringify(ambiguous));
+ assert.equal(ambiguous.status,409);assert.equal(ambiguous.details[0].candidates.length,2);assert.equal(ambiguous.nextAction,'retry_with_speakerMap');
+ assert.equal((await md({dryRun:true})).speakers.ambiguous[0].cue,'ECO');
+ assert.ok((await md({speakerMap,dryRun:true})).wouldChange>0);
+ assert.equal(await registered(),false);assert.equal((await outline()).hash,before.hash);
+ assert.deepEqual((await run('read_script')).history,read.history);
+ results.push('PASS Markdown metadata, reader, hash, fingerprint, ambiguity and dryRun without registration');
+ const saved=await md({speakerMap});assert.equal(saved.guardadoDrive,true,JSON.stringify(saved));
+ assert.ok(saved.word&&saved.editable);assert.equal(saved.blocks,15);assert.ok(Buffer.byteLength(JSON.stringify(saved))<2048);
+ const retry=await md({speakerMap});assert.equal(retry.duplicate,true);assert.equal(retry.hash,saved.hash);
+ assert.equal((await md({markdown:args.markdown+'!'})).error,'operation_id_reused');
+ const history=await run('get_script_history',{changeId:args.requestId});
+ assert.match(history.jsonFragment,/Importación Markdown · MCP/);
+ const live=await run('read_script');assert.equal(live.history.filter(h=>h.id===args.requestId).length,1);
+ assert.equal(live.scenes[1].Blocks[1].CharacterId,'ensayo-luz');
+ results.push('PASS Markdown speakerMap, compact Drive pair, history source and idempotent replay');
+ await resetReportThrottle();
+ const operations=[{op:'editBlock',blockId:live.scenes[0].Blocks[0].Id,fields:{Text:'Ensayo de resumen.'}}];
+ const preview=()=>run('preview_script_patch',{...base(saved),operations,format:'summary'});
+ const summary=await preview(),other=await preview();
+ assert.ok(summary.reviewReceipt,JSON.stringify(summary));assert.equal(summary.affectedScenes[0].sceneId,live.scenes[0].Id);
+ const apply=reviewReceipt=>run('apply_script_patch',{requestId:randomUUID(),previewId:summary.previewId,reviewReceipt});
+ for(const invalid of [randomUUID(),other.reviewReceipt,undefined])assert.equal((await apply(invalid)).error,'preview_review_receipt_required');
+ for(const extra of [{offset:0},{cursor:'bad'}])assert.equal((await run('preview_script_patch',{previewId:summary.previewId,format:'summary',...extra})).error,'invalid_pagination');
+ assert.equal((await run('preview_script_patch',{previewId:summary.previewId,format:'summary'})).reviewReceipt,summary.reviewReceipt);
+ const applied=await apply(summary.reviewReceipt);assert.equal(applied.guardadoDrive,true,JSON.stringify(applied));
+ let cursor,audit;
+ do{audit=await run('preview_script_patch',{...summary.audit,cursor});cursor=audit.nextCursor;}while(cursor);
+ assert.equal(audit.reviewReceipt,summary.reviewReceipt);
+ results.push('PASS summary binds receipt to the preview, applies and supports subsequent entries audit');
+ const pending={...base(await outline()),speakerMap,requestId:randomUUID(),markdown:args.markdown.replace('brújula','moneda')};
+ await fetch(origin+'/__fail',{method:'POST',body:'{}'});
+ const failed=await md(pending);assert.equal(failed.changeRegistered,true,JSON.stringify(failed));
+ assert.equal(failed.guardadoDrive,false);assert.equal(failed.nextAction,'save_script');
+ assert.equal((await md({markdown:pending.markdown})).error,'operation_id_reused');
+ assert.equal((await run('read_script')).guardadoDrive,false);
+ assert.equal((await run('save_script',{expectedWorkflowVersion:pending.expectedWorkflowVersion})).guardadoDrive,true);
+ assert.equal((await run('read_script')).history.filter(h=>h.id===pending.requestId).length,1);
+ const revisionJson=JSON.stringify({SourceFileName:'ensayo.docx',SourceSha256:'b'.repeat(64),Scenes:[{Heading:'INT. PRUEBA',Blocks:[{Kind:'Action',Text:'Prueba mínima.'}]}]});
+ assert.ok((await run('preview_script_revision',{revisionJson})).total>0);
+ const minimal={...base(await outline()),requestId:randomUUID(),revisionJson};
+ const imported=await run('import_script_revision',minimal);assert.equal(imported.guardadoDrive,true,JSON.stringify(imported));
+ assert.equal((await run('import_script_revision',minimal)).hash,imported.hash);
+ // Metadata-only Word receipts cannot be reused as Markdown receipts with the same source hash.
+ const text='INT. PRUEBA\n\nPrueba mínima.',sha=createHash('sha256').update(text).digest('hex');
+ const wordOnly={...base(await outline()),requestId:randomUUID(),revisionJson:JSON.stringify({
+  SourceFileName:'metadata.docx',SourceSha256:sha,Scenes:(await run('read_script')).scenes.map(s=>({Id:s.Id,Heading:s.Heading,
+   Blocks:s.Blocks.map(b=>({Id:b.Id,Kind:b.Kind,Text:b.Text}))}))})};
+ const wordResult=await run('import_script_revision',wordOnly);assert.equal(wordResult.guardadoDrive,true,JSON.stringify(wordResult));
+ assert.equal((await md({requestId:wordOnly.requestId,markdown:text})).error,'operation_id_reused');
+ const noOp={...base(await outline()),requestId:randomUUID(),markdown:text};
+ assert.equal((await md(noOp)).guardadoDrive,true);assert.equal((await md(noOp)).duplicate,true);
+ const unchanged={...noOp,...base(await outline()),requestId:randomUUID()};
+ assert.equal((await md(unchanged)).guardadoDrive,true);assert.equal((await md(unchanged)).duplicate,true);
+ const longText=Array.from({length:25},(_,i)=>['INT. SALA '+i,...Array.from({length:i<21?37:36},(_,j)=>'La ficha '+j+' cae en la bandeja del ensayo '+i+'.')].join('\n\n')).join('\n\n');
+ const longArgs={...base(await outline()),requestId:randomUUID(),markdown:longText};
+ const large=await md(longArgs);assert.equal(large.guardadoDrive,true,JSON.stringify(large));
+ assert.equal(large.scenes,25);assert.equal(large.blocks,921);
+ const compact=Buffer.byteLength(JSON.stringify(large));assert.ok(compact<2048);
+ const repeated=await md({...base(large),markdown:longText,dryRun:true,requestId:randomUUID()});
+ assert.equal(repeated.wouldChange,0,JSON.stringify(repeated));assert.equal(repeated.ids.blocksKept,921);
+ results.push('PASS Markdown synthetic 25 scenes, 921 blocks, 0 differences, '+compact+' response bytes');
+ results.push('PASS Markdown Drive recovery and minimal JSON preview, import and replay');
+}
 const initialize=await fetch(origin+'/mcp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:2,method:'initialize'})});
 assert.equal(initialize.status,200);
 const {serverInfo}= (await initialize.json()).result;

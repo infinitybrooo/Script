@@ -74,3 +74,24 @@ Las migraciones aditivas `0018_project_characters.sql` y `0019_project_character
 - `manage_project_characters` organiza el catálogo con `classify`, retira una ficha con `delete` y la vuelve a activar con `restore`. Requiere la revisión vigente y permisos de edición. El borrado es un archivo reversible con historial. Los episodios publicados conservan identidad, perfiles locales y diálogos. Una publicación o recuperación no puede reactivar una ficha archivada.
 - Desde MCP 1.13, `put_project_character.dossier` y `updateCharacter.dossier` en las operaciones de un guion editan los campos nativos en forma parcial. `get_script_schema` enumera las claves. `null` retira la versión editable de una sección. `notes` actúa sobre las notas del catálogo o del episodio según la herramienta.
 - Las pruebas de integración se ejecutan con `npm run test:integration`. Para este flujo se puede seleccionar el escenario `catalog` pasando la carpeta de evidencia y el escenario después de `--`.
+
+## Herramientas MCP 1.19.0
+
+El catálogo incluye 59 herramientas. Para un maestro Markdown aprobado de un capítulo existente usa `script_outline` con `includeMetadata: true` y luego `import_script_markdown`. La lectura devuelve la identidad y la base de concurrencia. `read_script` admite la misma opción. Ejemplo con los valores de la lectura y un UUID nuevo para la solicitud en el cliente JavaScript.
+
+```js
+const args = {
+  projectId: outline.projectId, documentId: outline.documentId,
+  requestId: crypto.randomUUID(), expectedHash: outline.hash,
+  expectedFingerprint: outline.fingerprint,
+  expectedWorkflowVersion: outline.workflowVersion ?? undefined,
+  sourceFileName: 'ensayo.md', markdown: 'INT. TALLER - DÍA\n\nUna brújula gira.',
+  dryRun: true
+};
+```
+
+La simulación no reserva el UUID. Tras revisar la simulación y confirmar los hablantes, usa los mismos argumentos con dryRun desactivado. El servidor admite hasta 900 000 caracteres de entrada, sujeto a los límites de la revisión expandida. Ante ambigüedades, confirma las fichas y completa `speakerMap`. El valor `"incidental"` fuerza un rótulo incidental. Si changeRegistered es verdadero y guardadoDrive es falso, usa `save_script`.
+
+Para JSON, `preview_script_revision` e `import_script_revision` rellenan solo campos omitidos. Conserva SourceFileName, SourceSha256 e IDs conocidos. Para parches, `preview_script_patch` admite `format: "summary"` sin cursor ni offset. Revisa los conteos y advertencias y envía el reviewReceipt con el mismo previewId a `apply_script_patch`. La auditoría detallada con entries permanece disponible hasta la caducidad.
+
+Desde backend ejecuta `npm run check`, `npm test` y `npm run test:integration`. Los ensayos de Markdown usan material sintético y Drive simulado.

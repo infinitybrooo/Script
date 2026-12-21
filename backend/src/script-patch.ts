@@ -44,7 +44,7 @@ export function requirePatchBase(args:Record<string,unknown>,hash:string,fingerp
  if((args.expectedWorkflowVersion??null)!==workflowVersion)fail('workflow_changed',409);
 }
 
-const defaultStyles:Record<string,string>={
+export const defaultStyles:Record<string,string>={
  Dialogue:'Dialogue', Hud:'VisibleText', Subjective:'Action', Screen:'VisibleText', ObjectText:'VisibleText',
  Transition:'Transition', SequenceStart:'ScreenHeader', SequenceEnd:'ScreenEnd',
  SecondaryHeading:'ScreenHeader', Intercut:'ScreenHeader', Montage:'ScreenHeader',

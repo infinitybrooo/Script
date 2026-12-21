@@ -4,6 +4,7 @@ import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import WebSocket from 'ws';
 const origin=process.env.INFINITY_TEST_ORIGIN,doc=JSON.parse(readFileSync(new URL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
+doc.Identity.ProjectId='b25e23ee-a59f-4423-b004-8b66008d19d8'; // Isolated technical project.
 const project=doc.Identity.ProjectId,document=doc.Id,path=`/v1/projects/${project}/documents/${document}`,flow=path+'/workflow',results=[];
 const admin='a'.repeat(64),editor='mcp_'+('b'.repeat(64)),reader='mcp_'+('c'.repeat(64));
 const migrations=new URL('../migrations/',import.meta.url),schema=readdirSync(migrations).filter(n=>n.endsWith('.sql')).sort().map(n=>readFileSync(new URL(n,migrations),'utf8').replace(/--[^\n]*/g,'').replace(/\s+/g,' '));
@@ -72,6 +73,12 @@ try{
  read=await mcp('read_script',{});assert.equal(read.workflow.workflow.stage,'final');assert.equal(read.guardadoDrive,true);assert.equal(read.deliveryPending,null);assert.equal(read.delivery.profile,'production-clean-v1');assert.equal(read.scenes[0].Blocks[0].Text,'Administrative Final proposal');
  const scene=read.scenes[0];const headingDenied=await mcp('edit_scene_heading',{requestId:randomUUID(),expectedWorkflowVersion:4,sceneId:scene.Id,base:scene.base,heading:'INT. DENIED',expectedHash:read.hash,expectedFingerprint:read.fingerprint});assert.equal(headingDenied.error,'workflow_edit_forbidden',JSON.stringify(headingDenied));
  const replacement=await (await fetch(origin+path+'/cgs',{headers:{Authorization:'Bearer '+admin}})).json();replacement.SourceFileName='approved-fixture.docx';replacement.SourceSha256='a'.repeat(64);replacement.SourceParagraphs=1;
+ const md={expectedFingerprint:read.fingerprint,expectedHash:read.hash,markdown:'INT. BANCO - DÍA\n\nEnsayo.'};
+ for(const [version,error] of [[3,'workflow_changed'],[4,'workflow_edit_forbidden']]){
+  const denied=await mcp('import_script_markdown',{...md,requestId:randomUUID(),expectedWorkflowVersion:version},version===3?adminToken:editor);
+  assert.equal(denied.error,error,JSON.stringify(denied));
+ }
+ results.push('PASS Markdown rejects stale workflow and editor in Final');
  const importDenied=await mcp('import_script_revision',{requestId:randomUUID(),expectedWorkflowVersion:4,expectedFingerprint:read.fingerprint,expectedHash:read.hash,revisionJson:JSON.stringify(replacement)});assert.equal(importDenied.error,'workflow_edit_forbidden',JSON.stringify(importDenied));
  results.push('PASS administrator edits Final without changing its stage; heading/import paths deny editors and server-generated Word is tied to the current Final receipt');
  results.push('PASS Final publishes only with the server clean-profile receipt and verified Word/PDF/Markdown');
