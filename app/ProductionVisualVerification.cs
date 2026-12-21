@@ -97,8 +97,6 @@ public partial class MainWindow
         checks.Add("KNOWN W-01 Abrir aquí cierra la búsqueda antes de verificar la escena y el bloque.");
         checks.Add("KNOWN W-03 Con cero o un hito desaparecen la comparación y el impacto sin explicación.");
         checks.Add("KNOWN W-04 Ir a una coincidencia requiere doble clic. Enter no activa el salto.");
-        checks.Add("KNOWN W-19 La etapa oculta los avisos de conflicto y guardado local pendiente.");
-        checks.Add("KNOWN W-20 Cancelar Abrir archivo puede cerrar la biblioteca y regresar al editor.");
 
         var doc=project.Documents[0];
         var scene=_project.Scenes[0];

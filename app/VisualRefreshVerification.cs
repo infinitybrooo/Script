@@ -87,6 +87,29 @@ public partial class MainWindow
             var library=(StudioLibraryView)HomeSurface.Content;library.Library(production.ProjectId);await Frame();Capture(this,"02-guiones");
             var list=Children<ListBox>(HomeSurface).Single();Check(list.Items.Count==6&&list.ActualHeight>180,"Season list has six readable episodes");
             Check(list.Items.OfType<StudioLibraryView.Row>().All(row=>row.StageText=="Borrador"),"Episode stages refresh from the scoped workflow response");
+            var conflicted=production.Documents[0];var queued=production.Documents[1];
+            File.WriteAllText(conflicted.Location+".conflict","fixture");File.WriteAllText(queued.Location+".pending","fixture");
+            library.Library(production.ProjectId);await Frame();Capture(this,"02b-guiones-avisos");
+            var warned=Children<ListBox>(HomeSurface).Single().Items.OfType<StudioLibraryView.Row>().ToList();
+            Check(warned.Single(r=>r.Id==conflicted.DocumentId) is {StageText:"Borrador",WarningText:"Versiones por revisar"}
+                &&warned.Single(r=>r.Id==queued.DocumentId) is {StageText:"Borrador",WarningText:"Guardado local · pendiente"}
+                &&warned.Count(r=>r.WarningText.Length>0)==2,"Stage rows also carry the conflict and pending warnings");
+            Check(Children<TextBlock>(HomeSurface).Any(t=>t.Text=="Versiones por revisar"&&t.IsVisible)&&Children<TextBlock>(HomeSurface).Any(t=>t.Text=="Guardado local · pendiente"&&t.IsVisible),"Stage no longer hides the warnings on screen");
+            File.Delete(conflicted.Location+".conflict");File.Delete(queued.Location+".pending");
+            library.Library(production.ProjectId);await Frame();
+            Check(!Children<TextBlock>(HomeSurface).Any(t=>t.IsVisible&&t.Text is "Versiones por revisar" or "Guardado local · pendiente"),"Rows without a warning keep only the stage");
+            var dismissed=0;var picked=false;
+            async Task OpenFileFrom(string? route){
+                ExteriorNavigation.Project=null;
+                HomeSurface.Content=new StudioLibraryView(this,Catalog,false,_=>{},_=>false,()=>{},()=>picked,(p,i)=>false,_=>{},()=>{},()=>{},()=>dismissed++);await Frame();
+                if(route!=null){Children<Button>(HomeSurface).First(b=>AutomationProperties.GetName(b)==route).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();}
+                Children<Button>(HomeSurface).First(b=>AutomationProperties.GetName(b)=="Abrir archivo").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Frame();
+            }
+            await OpenFileFrom(null);Check(dismissed==0&&HomeSurface.Content is StudioLibraryView,"Cancelling Open file from Inicio keeps the library");
+            await OpenFileFrom("En este equipo");Check(dismissed==0&&HomeSurface.Content is StudioLibraryView,"Cancelling Open file from This computer keeps the library");
+            picked=true;await OpenFileFrom(null);Check(dismissed==1,"Opening a file from Inicio closes the library");
+            await OpenFileFrom("En este equipo");Check(dismissed==2,"Opening a file from This computer closes the library");
+            ExteriorNavigation.Project=production.ProjectId;ExteriorNavigation.Tab="Guiones";ShowStudioHome();await Frame();
             var search=Children<TextBox>(HomeSurface).Single(t=>AutomationProperties.GetName(t)=="Buscar título o capítulo");
             search.Text="bosque";await Frame();Check(Children<ListBox>(HomeSurface).Single().Items.Count==1,"Search filters episodes");
             ShowStudioHome();await Frame();Check(Children<ListBox>(HomeSurface).Single().Items.Count==1,"Returning preserves the search");

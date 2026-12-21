@@ -71,14 +71,14 @@ public partial class MainWindow
     {
         var configured = await account.CreateQaProject(token);
         if (!Guid.TryParse(configured.Id, out var project) || configured.Storage_state != "ready")
-            throw new IOException("El proyecto QA no qued� listo.");
+            throw new IOException("El proyecto QA no quedó listo.");
         var document = new ScriptProject
         {
             Title = "Guion de mantenimiento QA", Authors = "Infinity Maintenance", Season = 1, Episode = "01",
             Identity = new() {ProjectId = project, Category = ScriptCategory.Episode, Season = 1, Episode = "01"},
             Scenes = [new Scene
             {
-                Heading = "INT. SALA DE PRUEBAS � D�A",
+                Heading = "INT. SALA DE PRUEBAS — DÍA",
                 Blocks = [new() {Kind = BlockKind.Action, Text = "Prueba Windows"}, new() {Kind = BlockKind.Action, Text = "Antes de MCP"}]
             }]
         };
@@ -91,7 +91,7 @@ public partial class MainWindow
         HideHome();
         var published = await account.PublishDocument(project, document.Id, editable, word, null, token);
         if (published.Document_id != document.Id.ToString())
-            throw new IOException("La publicaci�n no conserv� el identificador del guion.");
+            throw new IOException("La publicación no conservó el identificador del guion.");
         var ids = new Journey(project, document.Id, document.Scenes[0].Blocks[0].Id, document.Scenes[0].Blocks[1].Id);
         await File.WriteAllTextAsync(Path.Combine(folder, "journey.json"),
             JsonSerializer.Serialize(ids, new JsonSerializerOptions(JsonSerializerDefaults.Web)), token);
@@ -109,7 +109,7 @@ public partial class MainWindow
             document.Episode != "01" || document.Season != 1 || blocks.Count != 2 ||
             blocks[0].Id != ids.FirstBlock || blocks[0].Text != "Cambio Android QA" ||
             blocks[1].Id != ids.SecondBlock || blocks[1].Text != "Cambio MCP QA" || word.Length == 0)
-            throw new IOException("La reapertura no conserv� numeraci�n, contenido o identificadores.");
+            throw new IOException("La reapertura no conservó numeración, contenido o identificadores.");
         var editable = Path.Combine(folder, "qa-verified.cgs.json");
         await File.WriteAllBytesAsync(editable, bytes, token);
         if (!OpenProject(editable, quiet: true))

@@ -385,8 +385,9 @@ public partial class MainWindow : Window
         }
         catch(Exception ex){nextLock?.Dispose();if(!quiet)Error("No se pudo abrir el proyecto. Puede estar abierto en otra ventana, dañado o ser incompatible. La copia .bak conserva el guardado anterior.",ex);return false;}
     }
-    private void Open_Click(object sender,RoutedEventArgs e)
-    {var dialog=new OpenFileDialog {Filter=SourceFilter,Title="Abrir en una pestaña nueva",Multiselect=true};if(dialog.ShowDialog(this)==true)foreach(var file in dialog.FileNames)OpenProject(file);}
+    private void Open_Click(object sender,RoutedEventArgs e)=>OpenFiles();
+    private bool OpenFiles()
+    {var dialog=new OpenFileDialog {Filter=SourceFilter,Title="Abrir en una pestaña nueva",Multiselect=true};if(dialog.ShowDialog(this)!=true)return false;var opened=false;foreach(var file in dialog.FileNames)opened|=OpenProject(file);return opened;}
     private void New_Click(object sender,RoutedEventArgs e)
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
