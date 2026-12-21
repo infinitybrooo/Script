@@ -10,14 +10,15 @@ mkdirSync(output, { recursive: true });
 const checks = [];
 // Peticiones a la API en orden, sin los archivos estáticos ni los UUID aleatorios, para compararlas entre versiones.
 const baseline = process.env.ADMIN_UI_BASELINE && resolve(process.env.ADMIN_UI_BASELINE);
-function requestLog(name, requests) {
+function requestLog(name, requests, baselineName = name) {
   const text = requests.filter(r => !r.path.startsWith('/admin')).map(r =>
     r.method + ' ' + r.path + ' ' + JSON.stringify(r.body ?? null).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<uuid>')).join('\n') + '\n';
   const file = 'requests-' + name.replace(/[^\w-]+/g, '_') + '.log';
+  const baseFile = 'requests-' + baselineName.replace(/[^\w-]+/g, '_') + '.log';
   writeFileSync(join(output, file), text);
   if (baseline) {
     let before = '';
-    try { before = readFileSync(join(baseline, file), 'utf8'); } catch { /* sin línea base */ }
+    try { before = readFileSync(join(baseline, baseFile), 'utf8'); } catch { /* sin línea base */ }
     if (before === text) report('PASS', 'mismas peticiones y orden que la línea base · ' + file);
     else report('FAILED', 'peticiones distintas de la línea base · ' + file);
   }
@@ -40,7 +41,7 @@ const sections = {
 };
 
 async function keyboard(page) {
-  for (const selector of ['#logout', ...Object.keys(sections).map(key => '[data-section="' + key + '"]'), '#refresh']) {
+  for (const selector of ['#account-menu', ...Object.keys(sections).map(key => '[data-section="' + key + '"]'), '#refresh']) {
     await page.keyboard.press('Tab');
     assert.equal(await page.locator(selector + ':focus').count(), 1, selector);
   }
@@ -325,6 +326,74 @@ async function section(page, key) {
   await page.waitForSelector('[data-section="' + key + '"][aria-current="page"]');
 }
 
+async function appearance(browser) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', locale: 'es-MX', colorScheme: 'dark' });
+  page.setDefaultTimeout(5000);
+  const requests = [];
+  page.on('request', r => { if (!r.url().includes('/admin')) requests.push(r.method() + ' ' + new URL(r.url()).pathname); });
+  const root = () => page.evaluate(() => [...document.documentElement.classList].filter(name => name !== 'tema-fade').sort().join(' '));
+  const color = name => page.evaluate(n => getComputedStyle(document.documentElement).getPropertyValue(n).trim().toUpperCase(), name);
+  try {
+    await installAdmin(page, { empty: false, errors: [], faults: {} });
+    await page.goto(origin + '/admin');
+    await page.locator('#account-name').waitFor();
+    await check('PT sin preferencia guardada: Sistema (oscuro del equipo) y Lavanda', async () => {
+      assert.equal(await root(), 'e-lavanda t-oscuro');
+      assert.equal(await color('--accent'), '#C9ACFA');
+    });
+    await check('PT Sistema sigue prefers-color-scheme en caliente', async () => {
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.waitForFunction(() => document.documentElement.classList.contains('t-claro'));
+      assert.equal(await color('--bg'), '#F6F5F9');
+      assert.equal(await color('--accent'), '#6C45C4');
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForFunction(() => document.documentElement.classList.contains('t-oscuro'));
+    });
+    await check('PT el menú de cuenta cambia tema y énfasis, y los guarda solo en localStorage', async () => {
+      const before = requests.length;
+      await page.click('#account-menu');
+      await page.locator('#account-panel').waitFor();
+      await page.getByRole('radio', { name: 'Claro' }).click();
+      await page.getByRole('radio', { name: 'Coral' }).click();
+      assert.equal(await root(), 'e-coral t-claro');
+      assert.equal(await color('--accent'), '#B2441F');
+      assert.equal(await page.getByRole('radio', { name: 'Claro' }).getAttribute('aria-checked'), 'true');
+      assert.equal(await page.evaluate(() => localStorage.getItem('infinity-admin-tema') + '/' + localStorage.getItem('infinity-admin-enfasis')), 'claro/coral');
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('infinity-admin-tema')), null);
+      assert.deepEqual(requests.slice(before), [], 'cambiar la apariencia no debe pedir nada al servidor');
+      await page.keyboard.press('Escape');
+      await page.locator('#account-panel').waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('#account-menu:focus').count(), 1);
+    });
+    await check('PT la preferencia se aplica antes del primer pintado al recargar', async () => {
+      await page.addInitScript(() => {
+        new MutationObserver((_, observer) => {
+          if (!document.body) return;
+          window.claseAlCrearBody = document.documentElement.className.trim().split(/\s+/).sort().join(' ');
+          observer.disconnect();
+        }).observe(document, { childList: true, subtree: true });
+      });
+      await page.reload();
+      await page.locator('#account-name').waitFor();
+      assert.equal(await page.evaluate(() => window.claseAlCrearBody), 'e-coral t-claro');
+    });
+    await check('PT con menos movimiento no hay animaciones ni transiciones', async () => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.click('#account-menu');
+      const motion = await page.evaluate(() => {
+        const style = getComputedStyle(document.getElementById('account-panel'));
+        return style.animationName + '|' + getComputedStyle(document.querySelector('#account-menu')).transitionDuration;
+      });
+      assert.equal(motion, 'none|0s');
+      await page.keyboard.press('Escape');
+    });
+  } catch (error) {
+    report('FAILED', 'PT apariencia ' + error.message);
+  } finally {
+    await page.close();
+  }
+}
+
 async function failures(browser) {
   await scenario(browser, '401 sesión vencida lleva al inicio de sesión', { '/v1/admin/users': { status: 401 } }, async page => {
     await page.locator('#login').waitFor({ state: 'visible' });
@@ -388,9 +457,15 @@ async function failures(browser) {
   });
 }
 
-async function run(browser, viewport, empty) {
-  const label = viewport.width + 'x' + viewport.height + (empty ? '-vacio' : '-datos');
+// theme: preferencia guardada en el navegador antes de abrir el panel (sin etiqueta = la predeterminada).
+async function run(browser, viewport, empty, theme) {
+  const plain = viewport.width + 'x' + viewport.height + (empty ? '-vacio' : '-datos');
+  const label = plain + (theme ? '-' + theme.tag : '');
   const page = await browser.newPage({ viewport, serviceWorkers: 'block', timezoneId: 'America/Mexico_City', locale: 'es-MX' });
+  if (theme) await page.addInitScript(([mode, accent]) => {
+    localStorage.setItem('infinity-admin-tema', mode);
+    localStorage.setItem('infinity-admin-enfasis', accent);
+  }, [theme.mode, theme.accent]);
   page.setDefaultTimeout(5000);
   let current = label;
   const errors = [];
@@ -421,6 +496,14 @@ async function run(browser, viewport, empty) {
         await keyboard(page);
         report('PASS', current);
       }
+      if (key === 'overview' && theme) {
+        await page.click('#account-menu');
+        await page.locator('#account-panel').waitFor();
+        assert.equal(await page.getByRole('radio', { name: theme.mode === 'claro' ? 'Claro' : 'Oscuro' }).getAttribute('aria-checked'), 'true');
+        await capture('menu-cuenta');
+        await page.keyboard.press('Escape');
+        await page.locator('#account-panel').waitFor({ state: 'hidden' });
+      }
       if (!empty && viewport.width === 1440 && ['users', 'production', 'invitations', 'permissions'].includes(key)) {
         try {
           await observe(page, fixture, key);
@@ -432,7 +515,7 @@ async function run(browser, viewport, empty) {
   } catch (error) {
     report('FAILED', current + ' ' + error.message);
   } finally {
-    if (fixture) requestLog(label, fixture.requests);
+    if (fixture) requestLog(label, fixture.requests, plain);
     await page.close();
     for (const error of new Set(errors)) report('FAILED', label + ' ' + error);
   }
@@ -444,7 +527,10 @@ try {
   console.log('Edge ' + browser.version());
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     for (const empty of [false, true]) await run(browser, viewport, empty);
+    await run(browser, viewport, false, { tag: 'claro-coral', mode: 'claro', accent: 'coral' });
+    await run(browser, viewport, false, { tag: 'oscuro-lavanda', mode: 'oscuro', accent: 'lavanda' });
   }
+  await appearance(browser);
   await failures(browser);
 } catch (error) {
   report('FAILED', error.message);
