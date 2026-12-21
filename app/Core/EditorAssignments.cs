@@ -9,9 +9,9 @@ public sealed class EditorAssignments
     public string[] Removed { get; }
     public string[] Kept { get; }
 
-    public EditorAssignments(IEnumerable<WorkflowPerson?>? team,IEnumerable<string?>? saved,IEnumerable<string?>? selected)
+    public EditorAssignments(IEnumerable<WorkflowPerson?>? team,IEnumerable<string?>? saved,IEnumerable<string?>? selected,IReadOnlyDictionary<string,string>? known=null)
     {
-        ApprovalEditors=(saved??[]).OfType<string>().ToArray();
+        ApprovalEditors=(saved??[]).OfType<string>().Distinct().ToArray();
         var chosen=(selected??[]).OfType<string>().ToArray();
         Added=chosen.Except(ApprovalEditors).ToArray();
         Removed=ApprovalEditors.Except(chosen).ToArray();
@@ -21,8 +21,11 @@ public sealed class EditorAssignments
         var available=people.Select(p=>p.Sub).ToHashSet();
         var savedMissing=ApprovalEditors.Except(available).ToArray();
         var missing=savedMissing.Concat(Added.Except(available)).ToArray();
-        var suffixes=DistinctLabels.Suffixes(missing);
-        var all=people.Concat(missing.Select((sub,i)=>new WorkflowPerson(sub,"Cuenta no disponible "+suffixes[i]))).ToArray();
+        // Una cuenta guardada que existe pero ya no es editora se nombra; solo sin datos queda «Cuenta no disponible».
+        string? Known(string sub)=>savedMissing.Contains(sub)&&known!=null&&known.TryGetValue(sub,out var name)&&!string.IsNullOrWhiteSpace(name)?name:null;
+        var unknown=missing.Where(sub=>Known(sub)==null).ToArray();
+        var suffixes=DistinctLabels.Suffixes(unknown);
+        var all=people.Concat(missing.Select(sub=>new WorkflowPerson(sub,Known(sub) is {} name?name+" · ya no es editor":"Cuenta no disponible "+suffixes[Array.IndexOf(unknown,sub)]))).ToArray();
         var labels=DistinctLabels.For(all,p=>p.Name,p=>p.Sub);
         var labeled=all.Select((p,i)=>p with {Name=labels[i]}).ToArray();
         Options=labeled[..(people.Length+savedMissing.Length)];
