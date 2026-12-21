@@ -83,6 +83,64 @@ let latestLoad = 0;
 let data = {};
 let driveReturn = '';
 
+// Misma regla que app/Core/DistinctLabels.cs: un correo no sirve de nombre y los homónimos llevan el final de su ID.
+const safeLabel = value => !value || /^[^\s@]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+$/u.test(value) ? '' : value;
+
+function idSuffixes(ids) {
+  const values = ids.map(safeLabel);
+  const result = new Array(ids.length);
+  let pending = values.map((_, index) => index);
+  for (let length = 4; pending.length; length++) {
+    for (const i of pending) result[i] = values[i] === '' ? '#' + (i + 1) : '…' + values[i].slice(Math.max(0, values[i].length - length));
+    pending = pending.filter(i => values[i].length > length && pending.filter(j => result[j] === result[i]).length > 1);
+  }
+  return result;
+}
+
+function distinctLabels(rows) {
+  const names = rows.map(row => safeLabel(row.name));
+  const used = new Set(), pending = [];
+  const claim = value => !used.has(value) && Boolean(used.add(value));
+  const groupBy = (indexes, key) => {
+    const groups = new Map();
+    for (const i of indexes) groups.set(key(i), [...(groups.get(key(i)) || []), i]);
+    return groups;
+  };
+  for (const [name, indexes] of groupBy(names.keys(), i => names[i])) {
+    if (indexes.length === 1 && name !== '') used.add(name);
+    else pending.push(...indexes);
+  }
+  for (const i of pending) if (names[i] === '') names[i] = 'Sin nombre';
+  const duplicates = [];
+  for (const indexes of groupBy(pending, i => names[i]).values()) {
+    if (indexes.length > 1 || !claim(names[indexes[0]])) duplicates.push(...indexes);
+  }
+  const suffixes = idSuffixes(duplicates.map(i => rows[i].id));
+  duplicates.forEach((i, j) => {
+    const basis = names[i] + ' · cuenta ' + suffixes[j];
+    let candidate = basis;
+    for (let number = 2; !claim(candidate); number++) candidate = basis + ' (' + number + ')';
+    names[i] = candidate;
+  });
+  return names;
+}
+
+// Equipo de editores con nombres distinguibles; las cuentas guardadas que ya no están en el equipo siguen en la lista.
+function editorChoices(team, saved, known = new Map()) {
+  const people = [...new Map(team.map(person => [person.sub, person])).values()];
+  const missing = saved.filter(sub => !people.some(person => person.sub === sub));
+  const unknown = missing.filter(sub => !known.get(sub));
+  const suffixes = idSuffixes(unknown);
+  const all = [...people.map(person => ({ id: person.sub, name: person.name })),
+    ...missing.map(sub => ({ id: sub, name: known.get(sub) ? known.get(sub) + ' · ya no es editor' : 'Cuenta no disponible ' + suffixes[unknown.indexOf(sub)] }))];
+  const labels = distinctLabels(all);
+  return all.map((person, i) => [person.id, labels[i]]);
+}
+
+function listNames(names) {
+  return names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' y ' + names.at(-1);
+}
+
 function element(tag, text, className) {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -220,7 +278,7 @@ async function refresh(success = '') {
     overview: ['users', 'projects', 'permissions', 'invitations', 'readiness', 'drive/status'],
     users: ['users'],
     projects: ['projects'],
-    production: ['projects', '/v1/production', '/v1/production/requests'],
+    production: ['projects', 'users', '/v1/production', '/v1/production/requests'],
     permissions: ['permissions', 'users', 'projects'],
     invitations: ['invitations'],
     events: ['events', 'users', 'projects'],
@@ -591,7 +649,7 @@ function productionDetails(project) {
       ]);
       if (load !== loadNumber || !detail.isConnected) return;
       detail.replaceChildren();
-      renderChapterWorkflow(detail, path, basis, requests, editors, showChapter);
+      renderChapterWorkflow(detail, path, basis, requests, editors, showChapter, project);
     } catch (error) {
       if (load === loadNumber && detail.isConnected) detail.replaceChildren(element('p', message(error), 'negative'));
     }
@@ -601,19 +659,22 @@ function productionDetails(project) {
   chapter.addEventListener('change', showChapter);
 }
 
-function renderChapterWorkflow(root, path, basis, requests, editors, reload) {
+function renderChapterWorkflow(root, path, basis, requests, editors, reload, project) {
   const stage = basis.workflow?.stage;
+  const saved = basis.workflow?.editors ?? [];
   const info = group(root, 'Etapa y editores');
   info.append(element('p', stages[stage] || 'Sin incorporar'));
   if (!basis.capabilities?.admin || !basis.hash) return;
-  const selected = select('editor', editors.map(person => [person.sub, person.name]));
+  const choices = editorChoices(editors, saved, new Map((data.users || []).map(user => [user.sub, user.display_name])));
+  const names = new Map(choices);
+  const selected = select('editor', choices);
   selected.multiple = true;
-  for (const option of selected.options) option.selected = basis.workflow?.editors.includes(option.value) ?? false;
+  for (const option of selected.options) option.selected = saved.includes(option.value);
   let retry;
-  async function decide(action, target, reason, request) {
+  async function decide(action, target, reason, request, assigned = Array.from(selected.selectedOptions, option => option.value)) {
     const command = {
       expectedWorkflowVersion: basis.workflow?.version ?? 0, expectedRevision: basis.revision, expectedHash: basis.hash,
-      stage: target, editors: Array.from(selected.selectedOptions, option => option.value), reason, request,
+      stage: target, editors: assigned, reason, request,
     };
     const key = JSON.stringify([action, command]);
     if (retry?.key !== key) retry = { key, requestId: crypto.randomUUID() };
@@ -625,7 +686,19 @@ function renderChapterWorkflow(root, path, basis, requests, editors, reload) {
   if (stage) stageFields.unshift(field('Etapa de destino', select('stage', Object.entries(stages), stage)));
   const reason = () => Object.assign(element('textarea'), { name: 'reason', maxLength: 3000, rows: 2 });
   form(info, [...stageFields, field('Motivo (opcional)', reason())], stage ? 'Guardar etapa y editores' : 'Incorporar como Borrador', async fields => {
-    await decide(stage ? 'transition' : 'enroll', fields.get('stage') || 'draft', fields.get('reason'));
+    const target = fields.get('stage') || 'draft';
+    const chosen = Array.from(selected.selectedOptions, option => option.value);
+    const added = chosen.filter(sub => !saved.includes(sub)), removed = saved.filter(sub => !chosen.includes(sub));
+    if (added.length || removed.length) {
+      let text = stage === target ? '¿Aplicar asignaciones en ' + stages[target] + '?'
+        : '¿Cambiar de ' + (stages[stage] || 'Sin incorporar') + ' a ' + stages[target] + '?';
+      if (added.length) text += (added.length === 1 ? '\nSe agrega ' : '\nSe agregan ') + listNames(added.map(sub => names.get(sub)));
+      if (added.length) text += '.';
+      if (removed.length) text += (removed.length === 1 ? '\nSe quita ' : '\nSe quitan ') + listNames(removed.map(sub => names.get(sub))) + '.';
+      if (!chosen.length) text += '\nSin editores asignados.';
+      if (!confirm(text)) return;
+    }
+    await decide(stage ? 'transition' : 'enroll', target, fields.get('reason'));
   });
   const inbox = group(root, 'Solicitudes pendientes');
   const waiting = requests.filter(item => item.status === 'pending');
@@ -635,7 +708,12 @@ function renderChapterWorkflow(root, path, basis, requests, editors, reload) {
     request.append(element('p', item.reason));
     const fresh = item.version === basis.workflow?.version && item.revision === basis.revision && item.hash === basis.hash;
     if (fresh) form(request, [], 'Aprobar solicitud', async () => {
-      if (confirm('¿Aprobar el cambio de etapa a ' + stages[item.target] + '?')) await decide('approve', item.target, undefined, item.id);
+      const chosen = Array.from(selected.selectedOptions, option => option.value);
+      let text = '¿Aprobar el cambio a ' + stages[item.target] + ' en ' + project.name + '?\n';
+      text += !saved.length ? 'Sin editores asignados.'
+        : (saved.length === 1 ? 'Se conserva el editor ' : 'Se conservan los editores ') + listNames(saved.map(sub => names.get(sub))) + '.';
+      if (chosen.length !== saved.length || chosen.some(sub => !saved.includes(sub))) text += '\nLos cambios de editores sin aplicar no se guardarán.';
+      if (confirm(text)) await decide('approve', item.target, undefined, item.id, saved);
     }, 'secondary');
     else request.append(element('p', 'El capítulo cambió desde que se envió la solicitud.', 'muted'));
     const refusal = reason();
@@ -681,7 +759,16 @@ function permissionForm(permission) {
     const sub = permission?.user_sub || values.get('sub');
     const projectId = permission?.project_id || values.get('projectId');
     const role = values.get('role') || null;
-    if (!role && !confirm('¿Retirar a esta cuenta el acceso al proyecto?')) return;
+    const previous = data.permissions.find(item => item.project_id === projectId && item.user_sub === sub)?.role;
+    const levels = ['reader', 'commenter', 'editor'];
+    if (previous && levels.indexOf(role ?? '') < levels.indexOf(previous)) {
+      const account = data.users.find(user => user.sub === sub), project = data.projects.find(item => item.id === projectId);
+      const text = (role ? '¿Bajar el permiso de ' : '¿Retirar el acceso de ') + (account?.display_name || sub) +
+        (account?.email ? ' (' + account.email + ')' : '') + (role ? ' en ' : ' al proyecto ') + (project?.name || projectId) + '?\n' +
+        'Rol anterior: ' + roles[previous] + '. Rol nuevo: ' + (role ? roles[role] : 'ninguno') + '.\n' +
+        'Para recuperarlo, vuelve a asignar el permiso en Permisos.';
+      if (!confirm(text)) return;
+    }
     await api('/v1/admin/permission', 'PATCH', { projectId, sub, role });
     if (currentSection === 'permissions') {
       creating = false;
@@ -699,6 +786,9 @@ function invitationForm() {
   ], 'Autorizar invitación', async fields => {
     const email = fields.get('email').trim().toLowerCase(), role = fields.get('role');
     if (role === 'administrator' && !confirm('¿Autorizar a ' + email + ' como administrador de todo el estudio?')) return;
+    const known = (data.invitations || []).find(item => item.email === email && item.status === 'pending');
+    if (known && !confirm('¿Sustituir la invitación de ' + email + '?\nRol anterior: ' + roles[known.role] + '. Rol nuevo: ' + roles[role] +
+      '.\nEl plazo de 30 días vuelve a empezar.')) return;
     await api('/v1/admin/invitations', 'POST', { email, role });
     if (currentSection === 'invitations') {
       creating = false;

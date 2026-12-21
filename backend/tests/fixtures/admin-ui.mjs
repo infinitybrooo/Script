@@ -28,10 +28,14 @@ export function adminData(empty = false) {
   const request = { id: 'sol1', status: 'pending', target: 'review', reason: 'Listo para revisión.',
     actorName: 'Luz Díaz', version: workflow.version, revision: basis.revision, hash: basis.hash };
   return {
-    users: empty ? [] : ['Luz Díaz', 'Ana Peña'].map((display_name, i) => {
-      const sub = i ? 'ana' : 'luz';
-      return { sub, display_name, email: sub + '@example.test', active: true, role: 'editor', verified_at: 1797500000 };
-    }),
+    users: empty ? [] : [
+      ...['Luz Díaz', 'Ana Peña'].map((display_name, i) => {
+        const sub = i ? 'ana' : 'luz';
+        return { sub, display_name, email: sub + '@example.test', active: true, role: 'editor', verified_at: 1797500000 };
+      }),
+      // Cuenta inactiva y sin rol de editor: sirve para un editor guardado que ya no es editor.
+      { sub: 'retirado', display_name: 'Rosa Gil', email: 'rosa@example.test', active: false, role: 'reader', verified_at: 1797500000 },
+    ],
     projects: empty ? [] : [{ id: 'orbita', name: 'Órbita', provider: 'GoogleDrive', storage_state: 'ready',
       drive_folder_id: 'carpeta', drive_folder_name: 'Órbita', folders: [{ path: 'Temporada 1' }] }],
     permissions: empty ? [] : [{ project_id: 'orbita', user_sub: 'luz', role: 'editor' }],
@@ -108,8 +112,17 @@ function respond(data, method, path, body) {
     if (method !== 'POST' || !path.startsWith(base + '/')) continue;
     const decision = path.slice(base.length + 1);
     if (!['reject', 'approve', 'transition', 'enroll'].includes(decision)) break;
+    // Validaciones equivalentes a src/workflow-store.ts.
+    if (typeof body.requestId !== 'string' || !body.requestId) throw new Error('Falta requestId en ' + decision);
+    if (decision === 'reject' && !String(body.reason ?? '').trim()) throw new Error('Rechazo sin motivo');
+    if (decision !== 'reject') {
+      if (!Array.isArray(body.editors) || new Set(body.editors).size !== body.editors.length) throw new Error('Editores duplicados o ausentes');
+      if (!['draft', 'review', 'preliminary', 'final'].includes(body.stage)) throw new Error('Etapa inválida ' + body.stage);
+    }
     if (decision === 'approve' || decision === 'reject') {
       const request = requests.find(r => r.id === body.request && r.status === 'pending');
+      if (!request) throw new Error('Solicitud no pendiente ' + body.request);
+      if (decision === 'approve' && body.stage !== request.target) throw new Error('La etapa aprobada no es la solicitada');
       request.status = decision === 'approve' ? 'approved' : 'rejected';
       if (decision === 'reject') return {};
     }
@@ -122,10 +135,10 @@ function respond(data, method, path, body) {
 // faults admite ruta, "MÉTODO /ruta" o "*" y { status, error, offline, delayMs } por caso.
 export async function installAdmin(page, { empty, data = adminData(empty), faults = {}, errors = [] } = {}) {
   const headers = readHeaders();
-  const requests = [], dialogs = [];
+  const requests = [], dialogs = [], answer = { accept: true };
   page.on('dialog', async dialog => {
     dialogs.push(dialog.message());
-    await dialog.accept();
+    await (answer.accept ? dialog.accept() : dialog.dismiss());
   });
   page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
   page.on('pageerror', error => errors.push(error.message));
@@ -174,5 +187,5 @@ export async function installAdmin(page, { empty, data = adminData(empty), fault
     errors.push('WebSocket bloqueado: ' + socket.url());
     return socket.close();
   });
-  return { data, requests, dialogs, errors, faults };
+  return { data, requests, dialogs, answer, errors, faults };
 }
