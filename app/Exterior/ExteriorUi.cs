@@ -16,7 +16,13 @@ internal static class ExteriorUi
     // Palette keys return a live brush that StudioThemeService updates in place; anything else is a fixed color.
     internal static Brush Brush(string key)=>Array.IndexOf(StudioThemeService.Keys,key)>=0&&Application.Current?.Resources[key] is SolidColorBrush?StudioThemeService.Held(key):
         new SolidColorBrush((Color)ColorConverter.ConvertFromString(Colors.GetValueOrDefault(key,key)));
-    internal static void Apply(FrameworkElement view){if(view is Control c){c.Background=Brush("AppBackground");c.Foreground=Brush("Ink");c.FontFamily=StudioAppearance.Font;c.FontSize=15;}if(view is UserControl)UiMotion.Attach(view); }
+    // W-12: a window asked for more than the work area offers shrinks to fit; its content scrolls instead of leaving actions off screen.
+    internal static void Fit(Window window){
+        var area=SystemParameters.WorkArea;
+        if(window.Height>area.Height-24){window.Height=Math.Max(300,area.Height-24);if(window.MinHeight>window.Height)window.MinHeight=window.Height;}
+        if(window.Width>area.Width-24){window.Width=Math.Max(360,area.Width-24);if(window.MinWidth>window.Width)window.MinWidth=window.Width;}
+    }
+    internal static void Apply(FrameworkElement view){if(view is Window fitted)Fit(fitted);if(view is Control c){c.Background=Brush("AppBackground");c.Foreground=Brush("Ink");c.FontFamily=StudioAppearance.Font;c.FontSize=15;}if(view is UserControl)UiMotion.Attach(view); }
     internal static TextBlock Text(string value,int size=15,bool muted=false)=>new(){Text=value,FontSize=size,FontFamily=StudioAppearance.Font,FontWeight=size>=26?FontWeights.Bold:size>=16?FontWeights.SemiBold:FontWeights.Normal,Foreground=Brush(muted?"Muted":"Ink"),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,6)};
     internal static void Label(Panel parent,string value,int size=15,bool muted=false)=>parent.Children.Add(Text(value,size,muted));
     internal static UIElement Icon(Symbol symbol,int size=20)=>new Wpf.Ui.Controls.SymbolIcon{Symbol=symbol,FontSize=size,Foreground=Brush("Accent"),VerticalAlignment=VerticalAlignment.Center};

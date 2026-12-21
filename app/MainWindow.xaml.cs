@@ -291,17 +291,25 @@ public partial class MainWindow : Window
             BlockKind.SequenceStart or BlockKind.SequenceEnd=>"Delimita una secuencia. Sus acciones y diálogos siguen siendo elementos independientes.",
             BlockKind.Note=>"Nota de trabajo. Se conserva en el proyecto y queda fuera de Word/PDF y del conteo.",_=>"Acción o indicación observable. Cada bloque se conserva con una identidad propia al guardar." };
     }
+    // The status bar names the chapter, never the internal .cgs.json file.
+    internal static string ChapterLabel(ScriptProject project)=>project.Title+(string.IsNullOrWhiteSpace(project.Episode)?"":$" · T{project.Identity?.Season??project.Season} · E{project.Episode}");
     private void RenderStats()
     {
         if(_characters==null)return;
         var stats=ScriptStatistics.Calculate(_project,_characters);
         StatsSummary.Text=$"{stats.Sum(s=>s.Spoken)} parlamentos hablados · {stats.Sum(s=>s.Words)} palabras\n{stats.Sum(s=>s.Thoughts)} pensamientos audibles · {stats.Sum(s=>s.Songs)} cantos · {stats.Sum(s=>s.Written)} mensajes";
+        StatsSummary.FontSize=13;
         StatsHost.Children.Clear();
         foreach(var row in stats)
         {
             var panel=new StackPanel { Margin=new Thickness(0,0,0,12) };
-            panel.Children.Add(new TextBlock { Text=$"{row.Name}    {row.Spoken}",FontWeight=FontWeights.SemiBold });
-            panel.Children.Add(new TextBlock {Text=$"{row.Words} palabras · {row.Scenes} escenas con voz",FontSize=11,Foreground=(Brush)FindResource("Muted")});
+            // Name on the left and its count labelled on the right, so the figure is never a bare number.
+            var head=new DockPanel();
+            var count=new TextBlock { Text=row.Spoken==1?"1 parlamento":$"{row.Spoken} parlamentos",Margin=new Thickness(12,0,0,0),Foreground=(Brush)FindResource("Muted") };
+            DockPanel.SetDock(count,Dock.Right);head.Children.Add(count);
+            head.Children.Add(new TextBlock { Text=row.Name,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis });
+            panel.Children.Add(head);
+            panel.Children.Add(new TextBlock {Text=$"{row.Words} palabras · {row.Scenes} escenas con voz",FontSize=12,Foreground=(Brush)FindResource("Muted")});
             StatsHost.Children.Add(panel);
         }
         if(stats.Count==0)StatsHost.Children.Add(new TextBlock {Text="El guion todavía no tiene diálogos.",TextWrapping=TextWrapping.Wrap,Foreground=(Brush)FindResource("Muted")});
@@ -380,7 +388,7 @@ public partial class MainWindow : Window
         try
         {
             nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;if(candidate.Identity?.ProjectId is Guid studioId&&!RequireStudioProject(studioId,!quiet)){nextLock.Dispose();return false;}
-            var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+Path.GetFileName(path)};
+            var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+ChapterLabel(candidate)};
             AttachSession(next);Remember(next);if(!_verificationMode)ReviewOpenedDocument(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
         }
         catch(Exception ex){nextLock?.Dispose();if(!quiet)Error("No se pudo abrir el proyecto. Puede estar abierto en otra ventana, dañado o ser incompatible. La copia .bak conserva el guardado anterior.",ex);return false;}
