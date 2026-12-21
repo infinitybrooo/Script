@@ -23,6 +23,21 @@ test('native callback returns no session in URI and proof-bound delivery survive
  }finally{f.db.close();}
 });
 
+test('la página de retorno de Google móvil usa la página de resultado común sin cambiar estado ni cabeceras',async()=>{
+ const f=await setup();
+ try{
+  const s=await f.start();
+  const ok=await f.call('/v1/drive/oauth/callback?'+new URLSearchParams({state:s.url.searchParams.get('state')!,code:'fixture'}));
+  const html=await ok.text();
+  f.identity.nonce=s.url.searchParams.get('nonce')!;
+  assert.equal(ok.headers.get('Cache-Control'),'no-store');assert.equal(ok.headers.get('Referrer-Policy'),'no-referrer');assert.equal(ok.headers.get('X-Content-Type-Options'),'nosniff');
+  const csp=ok.headers.get('Content-Security-Policy')!;assert.match(csp,/default-src 'none'/);assert.match(csp,/font-src 'self'/);assert.match(csp,/script-src 'nonce-[^']+'/);assert.doesNotMatch(csp,/https?:/);
+  assert.ok(ok.status===400||ok.status===200);assert.match(html,/GOOGLE EN EL MÓVIL/);assert.match(html,/role="status"/);assert.match(html,/Puedes cerrar esta pestaña\./);
+  const gone=await f.call('/v1/drive/oauth/callback?'+new URLSearchParams({state:'mobile.'+'a'.repeat(64),code:'x'}));
+  assert.equal(gone.status,400);const failed=await gone.text();assert.match(failed,/No se completó el acceso/);assert.match(failed,/Acceso fallido|tone-bad/);
+ }finally{f.db.close();}
+});
+
 test('authentication throttling is atomic, scoped and expires without storing raw IP',async t=>{
  const f=await setup();
  try{

@@ -47,3 +47,21 @@ test('administrator revoked during Google exchange cannot commit a new Drive gra
   assert.ok(result.headers.get('Location')!.endsWith('failed'));assert.equal(f.db.prepare('SELECT refresh_encrypted FROM drive_connection').get()!.refresh_encrypted,original);assert.equal(f.db.prepare("SELECT count(*) n FROM admin_events WHERE action='drive.connected'").get()!.n,0);
  }finally{f.db.close();}
 });
+test('el retorno web de Drive usa la página de resultado común con la misma política y estado',async()=>{
+ const f=await fixture();try{
+  const start=await f.call('/v1/admin/drive/authorize',{legacyRead:false});const url=new URL((await start.json() as any).url);
+  const state=url.searchParams.get('state')!;
+  const bad=await driveCallback(new Request(callback+'?state='+state+'&error=access_denied'),f.env,async()=>({}) as any,async()=>Response.json({}));
+  assert.equal(bad.status,400);assert.equal(bad.headers.get('Cache-Control'),'no-store');assert.equal(bad.headers.get('Referrer-Policy'),'no-referrer');assert.equal(bad.headers.get('Content-Security-Policy'),"default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; frame-ancestors 'none'");
+  const html=await bad.text();assert.match(html,/DRIVE DEL ESTUDIO/);assert.match(html,/No se completó la conexión/);assert.match(html,/role="status"/);assert.doesNotMatch(html,/<script/);
+ }finally{f.db.close();}
+});
+test('el retorno web de Drive conectado muestra «Drive conectado»',async()=>{
+ const f=await fixture();try{
+  const start=await f.call('/v1/admin/drive/authorize',{legacyRead:false});const url=new URL((await start.json() as any).url);
+  const identity={sub:'official',email:'studio@example.test',email_verified:true,nonce:url.searchParams.get('nonce')!};
+  const http:typeof fetch=async()=>Response.json({id_token:'fixture',refresh_token:'fake-renewal',scope:'openid email https://www.googleapis.com/auth/drive.file'});
+  const ok=await driveCallback(new Request(callback+'?state='+url.searchParams.get('state')+'&code=fake'),f.env,async()=>identity,http);
+  assert.equal(ok.status,200);const html=await ok.text();assert.match(html,/<h1>Drive conectado<\/h1>/);assert.match(html,/tone-ok/);
+ }finally{f.db.close();}
+});

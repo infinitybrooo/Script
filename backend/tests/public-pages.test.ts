@@ -17,3 +17,12 @@ test('public pages do not echo OAuth data and do not accept form posts',async()=
 test('public information does not match protected APIs or authorization callbacks',()=>{
  for(const path of ['/mcp','/oauth/token','/v1/projects','/v1/admin/drive/status','/v1/drive/oauth/callback','/privacy/other'])assert.equal(publicPages(new Request('https://test'+path)),null);
 });
+test('las páginas públicas marcan la sección actual, usan la fuente del mismo origen y no cargan recursos externos',async()=>{
+ for(const [path,label] of [['/','Inicio'],['/privacy','Privacidad'],['/terms','Términos']] as const){
+  const r=publicPages(new Request('https://test'+path))!;const html=await r.text();
+  assert.match(html,new RegExp(`<a href="${path}" aria-current="page">[\\s\\S]*?<span>${label}</span>`));assert.equal((html.match(/aria-current="page"/g)??[]).length,1);
+  assert.match(r.headers.get('Content-Security-Policy')!,/font-src 'self'/);assert.match(r.headers.get('Content-Security-Policy')!,/img-src 'self'/);
+  assert.doesNotMatch(html,/(?:src|href)="https?:\/\/(?!developers\.google\.com|myaccount\.google\.com|infinity-script-api-staging)/);assert.doesNotMatch(html,/<link[^>]+stylesheet/);
+  assert.match(html,/prefers-color-scheme:light/);assert.match(html,/infinitybrooothers@gmail\.com/);
+ }
+});
