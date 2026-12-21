@@ -9,6 +9,7 @@
     "check": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts tests/preview-client.test.mjs",
     "test:admin-ui": "node tests/run-admin-ui.mjs",
+    "test:admin-perf": "node tests/admin-search-perf.mjs",
     "test:rollback": "node tests/run-local-integrations.mjs --rollback",
     "test:integration": "node tests/run-local-integrations.mjs",
     "db:local": "wrangler d1 migrations apply infinity-script-staging --local"

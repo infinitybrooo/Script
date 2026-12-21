@@ -128,7 +128,19 @@ async function refresh(success = '') {
   }
 }
 
+// Los registros y su texto de búsqueda se calculan una vez por consulta, no en cada pulsación (P-09).
+let recordCache = { key: '', sources: [], records: [] };
 function recordData() {
+  const section = state.currentSection;
+  const sources = [state.data[section === 'production' ? 'projects' : section], state.data.users, state.data.projects];
+  if (recordCache.key === section && sources.every((source, i) => source === recordCache.sources[i])) return recordCache.records;
+  const records = buildRecords();
+  for (const record of records) record.text = searchText(record);
+  recordCache = { key: section, sources, records };
+  return records;
+}
+
+function buildRecords() {
   const records = state.data[state.currentSection === 'production' ? 'projects' : state.currentSection] || [];
   switch (state.currentSection) {
     case 'users': return records.map(r => ({ key: r.sub, name: r.display_name, caption: r.email, value: r }));
@@ -148,7 +160,7 @@ function renderRegistry(records) {
   const list = find('records');
   list.replaceChildren();
   const term = find('filter').value.trim().toLocaleLowerCase();
-  const matches = records.filter(record => searchText(record).includes(term));
+  const matches = records.filter(record => record.text.includes(term));
   find('create').disabled = !state.data[state.currentSection] || state.loading;
   const primary = state.currentSection === 'production' ? 'projects' : state.currentSection;
   if (state.failures[primary]) {
@@ -171,23 +183,33 @@ function renderRegistry(records) {
   if (state.currentSection === 'events' && records.length) {
     list.append(element('li', 'Últimos 100 eventos. Busca por responsable o proyecto.', 'note'));
   }
+  const rows = document.createDocumentFragment();
   for (const record of matches) {
     const item = element('li');
-    const trigger = button(undefined, async () => {
-      if ((record.key !== state.selected || state.creating) && !await confirmDiscard()) return;
-      state.creating = false;
-      state.selected = record.key;
-      state.detailOpen = true;
-      render();
-      if (matchMedia('(max-width: 790px)').matches) find('content').focus();
-      else find('records').querySelector('[aria-current=true]')?.focus();
-    });
+    const trigger = element('button');
+    trigger.type = 'button';
+    rowRecords.set(trigger, record);
     trigger.append(element('span', record.name, 'record-title'), element('small', record.caption));
     if (record.key === state.selected && !state.creating) trigger.setAttribute('aria-current', 'true');
     item.append(trigger);
-    list.append(item);
+    rows.append(item);
   }
+  list.append(rows);
 }
+
+// Un solo manejador para todas las filas: montar 1.000 botones con su propio manejador era lo más caro de cada pulsación.
+const rowRecords = new WeakMap();
+find('records').addEventListener('click', async event => {
+  const record = rowRecords.get(event.target.closest('button'));
+  if (!record) return;
+  if ((record.key !== state.selected || state.creating) && !await confirmDiscard()) return;
+  state.creating = false;
+  state.selected = record.key;
+  state.detailOpen = true;
+  render();
+  if (matchMedia('(max-width: 790px)').matches) find('content').focus();
+  else find('records').querySelector('[aria-current=true]')?.focus();
+});
 
 // Una ficha que la búsqueda dejó fuera se ve pero no se puede usar; lo escrito se conserva.
 const searchText = record => (record.name + ' ' + record.caption + ' ' + (record.search || '')).toLocaleLowerCase();
@@ -200,7 +222,7 @@ function syncExcluded() {
   const term = find('filter').value.trim().toLocaleLowerCase();
   const records = recordData();
   const shown = !state.creating && records.some(record => record.key === state.selected);
-  const excluded = shown && !searchText(records.find(record => record.key === state.selected)).includes(term);
+  const excluded = shown && !records.find(record => record.key === state.selected).text.includes(term);
   for (const control of node.querySelectorAll('input, select, textarea, button')) {
     if (excluded && !control.disabled) {
       control.disabled = true;
