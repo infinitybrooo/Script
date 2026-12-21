@@ -3,6 +3,7 @@ import type {JWTPayload} from "jose";
 import {ApiError,hash,jsonBody,randomToken} from "./security";
 import {now,response,type User} from "./administration";
 import {googleCallbackUrl} from './service-origin';
+import {resultPage,icon,policy} from './web-frame';
 const fileScope="https://www.googleapis.com/auth/drive.file";
 const readScope="https://www.googleapis.com/auth/drive.readonly";
 type Verify=(token:string,clientId:string)=>Promise<JWTPayload>;
@@ -69,7 +70,10 @@ export async function driveAccess(env:Env,googleFetch:typeof fetch):Promise<stri
 function completePage(ok:boolean,mobile=false,admin=false):Response {
   if(admin)return new Response(null,{status:303,headers:{Location:'/admin?drive='+(ok?'connected':'failed'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   if(mobile)return new Response(null,{status:302,headers:{Location:'studio.infinitybrothers.script.auth://complete?drive_status='+(ok?'connected':'failed'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
-  return new Response("<!doctype html><meta charset='utf-8'><title>Drive del estudio · Infinity Brothers</title><h1>"+(ok?"Drive autorizado":"No se completó la conexión")+"</h1><p>Vuelve al editor y pulsa Actualizar para comprobar el estado. No se ha convertido ni modificado ningún documento.</p>",{status:ok?200:400,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'","X-Content-Type-Options":"nosniff"}});
+  const html=resultPage(ok
+    ?{origin:'DRIVE DEL ESTUDIO',title:'Drive conectado',lead:'La autorización quedó guardada. No se ha convertido ni modificado ningún documento.',after:'Vuelve al editor y pulsa Actualizar para comprobar el estado.',tone:'ok',glyph:icon.cloudOk(36)}
+    :{origin:'DRIVE DEL ESTUDIO',title:'No se completó la conexión',lead:'El Drive del estudio sigue sin conectar. No se ha convertido ni modificado ningún documento.',after:'Vuelve al editor y pulsa Actualizar. Si sigue igual, pide ayuda a administración.',tone:'bad',glyph:icon.cloudBad(36)});
+  return new Response(html,{status:ok?200:400,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":policy("frame-ancestors 'none'"),"X-Content-Type-Options":"nosniff"}});
 }
 export async function driveCallback(request:Request,env:Env,verify:Verify,googleFetch:typeof fetch):Promise<Response> {
   if(!configured(env))throw new ApiError(503,"drive_not_configured");

@@ -5,6 +5,7 @@ import {now,response} from './administration';
 import {seal,unseal} from './drive';
 import {issueSession} from './session';
 import {googleCallbackUrl} from './service-origin';
+import {resultPage,icon,policy} from './web-frame';
 type Login={id:string;verifier_encrypted:string;nonce_hash:string;result_encrypted:string|null;error:string|null};
 const hex=/^[a-f0-9]{64}$/;
 export async function mobileAuth(request:Request,env:Env,path:string):Promise<Response|null>{
@@ -65,5 +66,8 @@ function page(ok:boolean,id?:string){
  const nonce=crypto.randomUUID();
  const destination=id?'studio.infinitybrothers.script.auth://complete?'+new URLSearchParams({login_id:id,status:ok?'complete':'failed'}):null;
  if(destination)return new Response(null,{status:302,headers:{Location:destination,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
- return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Infinity Script</title><body style="background:#141519;color:#f1f0f5;font:18px system-ui;padding:32px"><h1>${ok?'Acceso completado':'No se completó el acceso'}</h1><p>Vuelve a Infinity Script. Si esta pestaña permanece abierta, puedes cerrarla.</p><script nonce="${nonce}">window.close()</script></body></html>`,{status:ok?200:400,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':`default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}'; frame-ancestors 'none'`,'X-Content-Type-Options':'nosniff'}});
+ const html=resultPage(ok
+  ?{origin:'GOOGLE EN EL MÓVIL',title:'Acceso completado',lead:'Ya iniciaste sesión con tu cuenta de Google.',after:'Vuelve a Infinity Script en tu teléfono; la app continúa sola.',tone:'ok',glyph:icon.userOk(36),head:''}
+  :{origin:'GOOGLE EN EL MÓVIL',title:'No se completó el acceso',lead:'No pudimos confirmar tu cuenta de Google.',after:'Vuelve a Infinity Script y toca Iniciar sesión para intentarlo otra vez.',tone:'bad',glyph:icon.userBad(36)}).replace('</body>',`<script nonce="${nonce}">window.close()</script></body>`);
+ return new Response(html,{status:ok?200:400,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':policy(`script-src 'nonce-${nonce}'; frame-ancestors 'none'`),'X-Content-Type-Options':'nosniff'}});
 }
