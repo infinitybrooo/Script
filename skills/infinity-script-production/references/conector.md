@@ -24,11 +24,11 @@ read_script devuelve escenas paginadas, claves/revisiones de bloque y fingerprin
 
 ## Formato y exportación
 
-Tipos nativos de bloque: Action, Dialogue, Hud, Subjective, Screen, ObjectText, Sound, Note, Imported, Transition, SequenceStart, SequenceEnd, Camera. Conserva Cue, SpeakerCue y ExportStyle cuando correspondan; no elimines metadatos desconocidos de una revisión existente sin comprobar su función.
+Tipos nativos de bloque: Action, Dialogue, Hud, Subjective, Screen, ObjectText, Sound, Note, Imported, Transition, SequenceStart, SequenceEnd, Camera, SecondaryHeading, Intercut, Montage, Flashback, ReturnToPresent, InsertShot. Conserva Cue, SpeakerCue y ExportStyle cuando correspondan; no elimines metadatos desconocidos de una revisión existente sin comprobar su función.
 
 El servidor devuelve los enlaces de editable/Word. La generación Word del backend utiliza el formato de producción existente. Cuando se prepare un Word fuera del servidor, valida la maquetación con las herramientas de documentos y deja clara la diferencia entre entrega local y publicación registrada.
 
-## MCP 1.15 y catálogo de producción
+## Catálogo de producción (desde MCP 1.15; vigente en 1.20.0)
 
 | Operación | Contrato |
 | --- | --- |
@@ -69,3 +69,18 @@ Para cambiar el personaje de un parlamento usa `assign_speaker` o una reasignaci
 1. Consulta `script_outline` con `includeMetadata: true`. Para simular en `import_script_markdown`, envía el maestro aprobado una sola vez junto con las bases vigentes, `dryRun: true` y `reusePreview: true`. Conserva el `previewId` y revisa conteos, advertencias y hablantes. Esta opción guarda temporalmente el maestro y la conversión en la sala privada durante 30 minutos. Admite cuatro previas activas por cuenta y capítulo.
 2. Si hay ambigüedades, confirma las fichas con el autor. Envía a la misma herramienta solo projectId, documentId, previewId, un requestId nuevo, `dryRun: true` y speakerMap. La nueva previa sustituye a la anterior. Revisa su resultado.
 3. Con autorización y `readyToImport: true`, confirma enviando solo projectId, documentId, el último previewId y otro requestId UUID. No repitas el Markdown. Si se pierde una respuesta reintenta esa operación con los mismos argumentos y UUID. Ante una previa vencida o cambios del catálogo, documento o workflow, relee y vuelve a simular. Si el registro se completó y falta Drive, usa `save_script`.
+
+La simulación con solo `dryRun: true` sigue disponible, pero no devuelve un `previewId` confirmable. Si `workflowVersion` es nulo, omite `expectedWorkflowVersion`.
+
+| Error de `import_script_markdown` | Acción |
+| --- | --- |
+| `ambiguous_speakers` | Revisa los candidatos con el autor y reintenta con `speakerMap` (sobre la previa, sin reenviar el maestro) |
+| `invalid_speaker_map` | Comprueba los ID de ficha con `project_characters` |
+| `preview_missing_or_expired` | Relee las bases con `script_outline` y vuelve a simular |
+| `preview_integrity_failed` | Descarta la previa y vuelve a simular |
+| `preview_catalog_changed` | Revisa las fichas y vuelve a simular |
+| `preview_basis_changed`, `document_changed_read_again`, `revision_conflict_read_again` | Relee el documento y compara antes de volver a simular |
+| `preview_already_applied` | Consulta `script_request_status` con el requestId original; no confirmes otra vez |
+| `preview_not_ready` | Resuelve las incidencias de la previa (p. ej., ambigüedades) |
+| `too_many_active_previews` | Reutiliza la previa vigente o espera su caducidad (30 min) |
+| `operation_id_reused` | El UUID ya se usó con otros argumentos: comprueba la operación original |
