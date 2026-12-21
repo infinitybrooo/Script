@@ -69,6 +69,19 @@ const errors = {
   network: 'No se pudo conectar con Infinity Script. Vuelve a intentarlo.',
 };
 const sessionKey = 'infinity-admin-session';
+const required = {
+  overview: [], users: ['users'], projects: ['projects'], permissions: ['permissions', 'users', 'projects'],
+  production: ['projects', '/v1/production', '/v1/production/requests'], invitations: ['invitations'], events: ['events'],
+};
+const resources = {
+  overview: ['users', 'projects', 'permissions', 'invitations', 'readiness', 'drive/status'],
+  users: ['users'],
+  projects: ['projects'],
+  production: ['projects', 'users', '/v1/production', '/v1/production/requests'],
+  permissions: ['permissions', 'users', 'projects'],
+  invitations: ['invitations'],
+  events: ['events', 'users', 'projects'],
+};
 const stages = { draft: 'Borrador', review: 'Revisión', preliminary: 'Preliminar', final: 'Final' };
 const loginKey = 'infinity-admin-login';
 const dateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
@@ -81,6 +94,7 @@ let loading = false;
 let saving = false;
 let latestLoad = 0;
 let data = {};
+let failures = {};
 let driveReturn = '';
 
 // Misma regla que app/Core/DistinctLabels.cs: un correo no sirve de nombre y los homónimos llevan el final de su ID.
@@ -165,6 +179,13 @@ function message(error) {
   return errors[error.code] || 'No se pudo completar la operación. Vuelve a intentarlo.';
 }
 
+// Sin conexión, permiso denegado y error del servidor se dicen distinto; nunca como «vacío».
+function failureText(error) {
+  if (error.code === 'network') return 'Sin conexión con Infinity Script. Revisa tu red.';
+  if (error.status === 403 && !errors[error.code]) return 'Esta cuenta no tiene permiso para consultar esto.';
+  return errors[error.code] || 'No se pudo consultar. Vuelve a intentarlo.';
+}
+
 async function api(path, method = 'GET', body) {
   const headers = new Headers();
   if (session?.token) headers.set('Authorization', 'Bearer ' + session.token);
@@ -183,7 +204,7 @@ async function api(path, method = 'GET', body) {
     if (session && (result.status === 401 || value.error === 'administrator_required')) {
       showLogin();
     }
-    throw Object.assign(new Error(value.error), { code: value.error });
+    throw Object.assign(new Error(value.error), { code: value.error, status: result.status });
   }
   return value;
 }
@@ -194,6 +215,7 @@ function showLogin() {
   latestLoad++;
   loading = false;
   data = {};
+  failures = {};
   selected = null;
   creating = false;
   find('records').replaceChildren();
@@ -254,6 +276,7 @@ function selectSection() {
   if (!session) return;
   currentSection = sectionFromUrl();
   data = {};
+  failures = {};
   selected = null;
   creating = false;
   find('filter').value = '';
@@ -271,36 +294,65 @@ function selectSection() {
   refresh();
 }
 
+async function fetchPaths(paths) {
+  const results = await Promise.allSettled(paths.map(path => api(path.startsWith('/') ? path : '/v1/admin/' + path)));
+  return paths.map((path, index) => results[index].status === 'fulfilled'
+    ? { path, value: results[index].value } : { path, error: results[index].reason });
+}
+
 async function refresh(success = '') {
   const request = ++latestLoad;
-  const section = currentSection;
-  const resources = {
-    overview: ['users', 'projects', 'permissions', 'invitations', 'readiness', 'drive/status'],
-    users: ['users'],
-    projects: ['projects'],
-    production: ['projects', 'users', '/v1/production', '/v1/production/requests'],
-    permissions: ['permissions', 'users', 'projects'],
-    invitations: ['invitations'],
-    events: ['events', 'users', 'projects'],
-  };
   loading = true;
   status('Consultando el estudio…');
-  if (!Object.keys(data).length) render();
-  try {
-    const values = await Promise.all(resources[section].map(path => api(path.startsWith('/') ? path : '/v1/admin/' + path)));
-    if (request !== latestLoad) return;
-    data = Object.fromEntries(resources[section].map((path, index) => [path, values[index]]));
-    loading = false;
+  if (!Object.keys(data).length && !Object.keys(failures).length) render();
+  const results = await fetchPaths(resources[currentSection]);
+  const failed = results.filter(result => result.error);
+  if (request !== latestLoad && (session || !failed.length)) return;
+  loading = false;
+  if (!session) return status(failureText(failed[0].error), 'negative');
+  data = {};
+  failures = {};
+  for (const result of results) {
+    if (result.error) failures[result.path] = result.error;
+    else data[result.path] = result.value;
+  }
+  render();
+  if (!failed.length) {
     status(success || driveReturn || 'Datos actualizados', success ? 'positive' : '');
     driveReturn = '';
-    render();
-  } catch (error) {
-    if (request !== latestLoad && session) return;
-    loading = false;
-    data = {};
-    if (session) render();
-    status(success ? success + ' No se pudo actualizar la vista.' : message(error), 'negative');
+  } else {
+    status((success ? success + ' ' : '') + (failed.length === results.length ? failureText(failed[0].error) : 'Algunos datos no se pudieron consultar.'), 'negative');
   }
+}
+
+// Reintenta solo los recursos que fallaron, sin tocar los que ya cargaron.
+async function retryPaths(paths) {
+  const request = latestLoad;
+  status('Consultando el estudio…');
+  const results = await fetchPaths(paths);
+  if (request !== latestLoad) {
+    const failed = results.find(result => result.error);
+    if (!session && failed) status(failureText(failed.error), 'negative');
+    return;
+  }
+  for (const result of results) {
+    if (result.error) failures[result.path] = result.error;
+    else {
+      data[result.path] = result.value;
+      delete failures[result.path];
+    }
+  }
+  render();
+  const failed = results.find(result => result.error);
+  status(failed ? failureText(failed.error) : 'Datos actualizados', failed ? 'negative' : '');
+}
+
+function failureBlock(root, paths) {
+  const pending = paths.filter(path => failures[path]);
+  const box = element('div', undefined, 'failure');
+  box.append(element('p', failureText(failures[pending[0]]), 'negative'), button('Reintentar', () => retryPaths(pending), 'secondary'));
+  root.append(box);
+  return box;
 }
 
 function recordData() {
@@ -322,6 +374,13 @@ function renderRegistry(records) {
   const term = find('filter').value.trim().toLocaleLowerCase();
   const matches = records.filter(record => (record.name + ' ' + record.caption).toLocaleLowerCase().includes(term));
   find('create').disabled = !data[currentSection] || loading;
+  const primary = currentSection === 'production' ? 'projects' : currentSection;
+  if (failures[primary]) {
+    const item = element('li', undefined, 'empty-records');
+    item.append(element('span', failureText(failures[primary]), 'negative'), button('Reintentar', () => retryPaths([primary]), 'secondary'));
+    list.append(item);
+    return;
+  }
   if (!matches.length) list.append(element('li', loading ? 'Cargando…' : term ? 'Sin resultados' : 'Sin registros', 'empty-records'));
   for (const record of matches) {
     const item = element('li');
@@ -412,24 +471,33 @@ function form(root, fields, label, submit, className = 'primary') {
 }
 
 function overview() {
-  const ready = data.readiness;
-  if (!ready) return paper('Administración del estudio', loading ? 'Consultando el estudio…' : 'Usa Actualizar para volver a consultar el estudio.');
+  if (loading && !Object.keys(data).length && !Object.keys(failures).length) return paper('Administración del estudio', 'Consultando el estudio…');
   const root = paper('Administración del estudio', 'Cuentas, proyectos y acceso al espacio de trabajo.');
   const counts = [
-    ['users', data.users.filter(user => user.active).length, 'Usuarios activos'],
-    ['projects', data.projects.length, 'Proyectos registrados'],
-    ['permissions', data.permissions.length, 'Permisos asignados'],
-    ['invitations', data.invitations.filter(item => item.status === 'pending').length, 'Invitaciones pendientes'],
+    ['users', data.users?.filter(user => user.active).length, 'Usuarios activos'],
+    ['projects', data.projects?.length, 'Proyectos registrados'],
+    ['permissions', data.permissions?.length, 'Permisos asignados'],
+    ['invitations', data.invitations?.filter(item => item.status === 'pending').length, 'Invitaciones pendientes'],
   ];
   const cards = element('div', undefined, 'overview-grid');
   for (const [key, number, label] of counts) {
+    if (failures[key]) {
+      const card = element('div', undefined, 'failed');
+      card.append(element('strong', '—'), element('span', label));
+      failureBlock(card, [key]);
+      cards.append(card);
+      continue;
+    }
     const card = button(undefined, () => navigate(key));
-    card.append(element('strong', number), element('span', label));
+    card.append(element('strong', number ?? '…'), element('span', label));
     cards.append(card);
   }
   root.append(cards);
-  const drive = data['drive/status'];
   const connection = group(root, 'Estado del estudio');
+  if (['readiness', 'drive/status'].some(path => failures[path])) return failureBlock(connection, ['readiness', 'drive/status']);
+  const ready = data.readiness;
+  const drive = data['drive/status'];
+  if (!ready || !drive) return;
   rows(connection, [
     ['Google Drive', drive.connected ? 'Conectado' : drive.retryable ? 'Temporalmente no disponible' : drive.configured ? 'Pendiente de conexión' : 'Sin configurar'],
     ['Cuenta de Drive', drive.connection?.email || (drive.configured ? drive.expectedAccount : null)],
@@ -611,13 +679,17 @@ function productionDetails(project) {
     save.disabled = enabled.disabled = false;
   }).catch(error => { if (policy.isConnected) policy.append(element('p', message(error), 'negative')); });
 
-  const chapters = data['/v1/production'].filter(chapter => chapter.projectId === project.id);
-  const pending = new Map();
-  for (const item of data['/v1/production/requests']) {
-    if (item.chapter.projectId === project.id && item.request.status === 'pending') {
-      pending.set(item.chapter.documentId, (pending.get(item.chapter.documentId) || 0) + 1);
+  let chapters, pending;
+  function readBoard() {
+    chapters = data['/v1/production'].filter(chapter => chapter.projectId === project.id);
+    pending = new Map();
+    for (const item of data['/v1/production/requests']) {
+      if (item.chapter.projectId === project.id && item.request.status === 'pending') {
+        pending.set(item.chapter.documentId, (pending.get(item.chapter.documentId) || 0) + 1);
+      }
     }
   }
+  readBoard();
   const section = group(root, 'Capítulos');
   if (!chapters.length) {
     section.append(element('p', 'Este proyecto todavía no tiene capítulos en el estudio.', 'muted'));
@@ -628,14 +700,38 @@ function productionDetails(project) {
   const detail = element('div');
   section.append(field('Filtrar etapa', filter), field('Capítulo', chapter), detail);
   let loadNumber = 0;
-  function listChapters() {
+  function listChapters(keep = '') {
     chapter.replaceChildren(new Option('Elige un capítulo', ''));
     const collator = new Intl.Collator('es', { numeric: true });
-    for (const item of chapters.filter(item => !filter.value || (item.stage || 'unmanaged') === filter.value)
+    for (const item of chapters.filter(item => !filter.value || (item.stage || 'unmanaged') === filter.value || item.documentId === keep)
       .sort((a, b) => a.season - b.season || collator.compare(a.episode || '', b.episode || '') || collator.compare(a.title, b.title))) {
       const requests = pending.get(item.documentId) || 0;
       chapter.append(new Option(`T${item.season} · ${item.episode || '—'} · ${item.title} · ${stages[item.stage] || 'Sin incorporar'}${requests ? ' · Pendientes: ' + requests : ''}`, item.documentId));
     }
+    chapter.value = keep;
+  }
+  let lastFocus;
+  detail.addEventListener('focusin', event => {
+    lastFocus = { name: event.target.name || '', text: event.target.tagName === 'BUTTON' ? event.target.textContent : '' };
+  });
+  // Tras una decisión se vuelve a consultar el tablero para que el selector no muestre datos viejos.
+  async function reloadBoard() {
+    const keep = chapter.value, focus = lastFocus;
+    const [board, requests] = await Promise.allSettled([api('/v1/production'), api('/v1/production/requests')]);
+    if (!detail.isConnected) return;
+    if (board.status === 'fulfilled' && requests.status === 'fulfilled') {
+      data['/v1/production'] = board.value;
+      data['/v1/production/requests'] = requests.value;
+      readBoard();
+      listChapters(keep);
+    } else {
+      status('La decisión se guardó, pero no se pudo actualizar la lista de capítulos.', 'negative');
+    }
+    await showChapter();
+    if (!detail.isConnected) return;
+    const same = control => focus && (focus.name || focus.text) && control.name === focus.name &&
+      (control.tagName !== 'BUTTON' || control.textContent === focus.text);
+    ([...detail.querySelectorAll('button, select, textarea, input')].find(same) ?? chapter).focus();
   }
   async function showChapter() {
     const load = ++loadNumber;
@@ -649,7 +745,7 @@ function productionDetails(project) {
       ]);
       if (load !== loadNumber || !detail.isConnected) return;
       detail.replaceChildren();
-      renderChapterWorkflow(detail, path, basis, requests, editors, showChapter, project);
+      renderChapterWorkflow(detail, path, basis, requests, editors, reloadBoard, project);
     } catch (error) {
       if (load === loadNumber && detail.isConnected) detail.replaceChildren(element('p', message(error), 'negative'));
     }
@@ -812,20 +908,50 @@ function invitationDetails(invitation) {
 
 function eventDetails(event) {
   const root = paper(actions[event.action] || event.action, date(event.at));
-  const actor = data.users.find(user => user.sub === event.actor_sub);
-  const target = data.users.find(user => user.sub === event.target_sub) || data.projects.find(project => project.id === event.target_sub);
+  const actor = (data.users || []).find(user => user.sub === event.actor_sub);
+  const target = (data.users || []).find(user => user.sub === event.target_sub) || (data.projects || []).find(project => project.id === event.target_sub);
   rows(group(root, 'Registro de actividad'), [
     ['Cuenta', actor?.display_name || event.actor_sub],
     ['Referencia', target?.display_name || target?.name || event.target_sub],
   ]);
 }
 
+// Una ficha que la búsqueda dejó fuera se ve pero no se puede usar; lo escrito se conserva.
+function syncExcluded() {
+  const content = find('content');
+  content.querySelector('.excluded-note')?.remove();
+  const node = content.querySelector('.paper');
+  if (!node || currentSection === 'overview') return;
+  const term = find('filter').value.trim().toLocaleLowerCase();
+  const records = recordData();
+  const shown = !creating && records.some(record => record.key === selected);
+  const excluded = shown && !(records.find(record => record.key === selected).name + ' ' + records.find(record => record.key === selected).caption).toLocaleLowerCase().includes(term);
+  for (const control of node.querySelectorAll('input, select, textarea, button')) {
+    if (excluded && !control.disabled) {
+      control.disabled = true;
+      control.dataset.excluded = 'true';
+    } else if (!excluded && control.dataset.excluded) {
+      control.disabled = false;
+      delete control.dataset.excluded;
+    }
+  }
+  node.inert = excluded;
+  if (excluded) content.prepend(element('p', 'Esta ficha no coincide con la búsqueda. Borra la búsqueda para volver a editarla.', 'note excluded-note'));
+}
+
 function render() {
+  renderSection();
+  syncExcluded();
+}
+
+function renderSection() {
   if (currentSection === 'overview') return overview();
   const records = recordData();
   if (!creating && !records.some(record => record.key === selected)) selected = records[0]?.key || null;
   renderRegistry(records);
-  if (!data[currentSection === 'production' ? 'projects' : currentSection]) return paper(sections[currentSection].title, loading ? 'Consultando el estudio…' : 'Usa Actualizar para volver a consultar esta sección.');
+  const blocked = required[currentSection].filter(path => failures[path]);
+  if (blocked.length) return failureBlock(paper(sections[currentSection].title, 'No se pudo consultar esta sección.'), blocked);
+  if (required[currentSection].some(path => !data[path])) return paper(sections[currentSection].title, loading ? 'Consultando el estudio…' : 'Usa Actualizar para volver a consultar esta sección.');
   if (creating) return { projects: projectForm, invitations: invitationForm, permissions: permissionForm }[currentSection]();
   const current = records.find(record => record.key === selected)?.value;
   if (!current) return paper(sections[currentSection].title, 'Todavía no hay registros en esta sección.');
@@ -838,7 +964,10 @@ find('navigation').addEventListener('click', event => {
   if (item) navigate(item.dataset.section);
 });
 find('refresh').addEventListener('click', () => refresh());
-find('filter').addEventListener('input', () => renderRegistry(recordData()));
+find('filter').addEventListener('input', () => {
+  renderRegistry(recordData());
+  syncExcluded();
+});
 find('create').addEventListener('click', () => {
   creating = true;
   render();

@@ -58,6 +58,9 @@ h2{font-size:17px;font-weight:600}
 .record-title{font-weight:600}
 .records small{font-size:12px}
 .empty-records{padding:8px;color:var(--muted)}
+.empty-records button{display:block;margin-top:6px}
+.failure{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.failure p{margin:0}
 .content{min-width:0;padding:clamp(18px,4vw,48px)}
 .paper{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,3vw,34px);max-width:880px;margin-inline:auto}
 .paper>header{padding-bottom:19px;border-bottom:1px solid var(--line)}
@@ -76,6 +79,8 @@ h2{font-size:17px;font-weight:600}
 .overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:20px}
 .overview-grid button{text-align:left;display:grid;gap:3px;background:var(--raised);border-color:var(--line);padding:12px 14px}
 .overview-grid button:hover{background:var(--hover)}
+.overview-grid .failed{display:grid;gap:3px;background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+.overview-grid .failed .failure{margin-top:4px}
 .overview-grid strong{font-size:22px;color:var(--accent)}
 .note{margin-top:10px;color:var(--muted)}
 .positive{color:var(--good)}

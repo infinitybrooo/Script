@@ -64,11 +64,18 @@ async function visit(page, key, empty, capture) {
 
 async function observe(page, fixture, key) {
   const { requests, dialogs } = fixture;
-  if (key === 'users') {
+  if (key === 'users') await check('P-03 la ficha excluida por la búsqueda no es accionable y vuelve con lo escrito', async () => {
+    const controls = '#content :is(input, select, textarea, button):enabled';
+    await page.fill('#content input[name=name]', 'Nombre editado');
     await page.fill('#filter', 'sin-coincidencias');
-    const editable = await page.locator('#content input[name=name]:enabled').count() > 0;
-    report('KNOWN', 'P-03 ' + await page.innerText('#records') + ' · ficha anterior editable=' + editable);
-  }
+    assert.equal(await page.innerText('#records'), 'Sin resultados');
+    assert.match(await page.locator('#content .excluded-note').innerText(), /no coincide con la búsqueda/);
+    assert.equal(await page.locator(controls).count(), 0);
+    await page.fill('#filter', '');
+    assert.equal(await page.locator('#content .excluded-note').count(), 0);
+    assert.equal(await page.inputValue('#content input[name=name]'), 'Nombre editado');
+    assert.ok(await page.locator(controls).count() > 0);
+  });
   if (key === 'production') await production(page, fixture);
   if (key === 'invitations') await invitations(page, fixture);
   if (key === 'permissions') await permissions(page, fixture);
@@ -99,6 +106,10 @@ const body = sent => {
   return rest;
 };
 const pickEditors = (page, values) => page.selectOption('[name=editor]', values);
+const resetChapterKeepFilter = async page => {
+  await page.selectOption('[name=chapter]', 'cap1');
+  await page.getByRole('button', { name: 'Aprobar solicitud' }).waitFor();
+};
 const resetChapter = async page => {
   await page.selectOption('[name=chapter]', '');
   await page.selectOption('[name=chapter]', 'cap1');
@@ -127,6 +138,13 @@ async function production(page, fixture) {
     assert.deepEqual(basis.workflow, { version: 2, stage: 'review', editors: ['luz'] });
     assert.equal(requests[0].status, 'approved');
   });
+  await check('P-02 tras aprobar se actualizan etapa y pendientes del selector y se conserva el contexto', async () => {
+    await page.waitForFunction(() => /· Revisión$/.test(document.querySelector('[name=chapter] option[value=cap1]')?.textContent ?? ''));
+    assert.equal(await page.inputValue('[name=chapter]'), 'cap1');
+    assert.equal(await page.inputValue('[name=stageFilter]'), '');
+    assert.equal(await page.textContent('#page-title'), 'Órbita');
+    await page.waitForFunction(() => document.activeElement?.name === 'chapter');
+  });
   await check('P-01 editor ausente y homónimos se distinguen y se conservan al aprobar', async () => {
     basis.workflow.editors = ['luz', 'baja-9999', 'retirado'];
     fixture.data.users.push({ sub: 'ana2', display_name: 'Ana Peña', email: 'ana2@example.test', active: true, role: 'editor', verified_at: 1797500000 });
@@ -153,6 +171,7 @@ async function production(page, fixture) {
     const accepted = await attempt(page, fixture, true, save);
     assert.deepEqual(body(accepted.sent[0]), { expectedWorkflowVersion: 3, expectedRevision: 3, expectedHash: 'ensayo-3',
       stage: 'preliminary', editors: ['ana', 'ana2'], reason: '' });
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Guardar etapa y editores');
   });
   await check('P-01 aprobar sin editores guardados envía [] y rechazar envía el cuerpo esperado', async () => {
     basis.workflow.editors = [];
@@ -173,6 +192,20 @@ async function production(page, fixture) {
     assert.deepEqual(body(rejected.sent[0]), { expectedWorkflowVersion: 5, expectedRevision: 3, expectedHash: 'ensayo-3',
       editors: [], reason: 'No procede.', request: 'sol4' });
     assert.equal(requests.find(r => r.id === 'sol4').status, 'rejected');
+    await page.waitForFunction(() => !/Pendientes/.test(document.querySelector('[name=chapter] option[value=cap1]')?.textContent ?? ''));
+    assert.match(await page.textContent('[name=chapter] option[value=cap1]'), /· Final$/);
+  });
+  await check('P-02 el capítulo sigue elegido aunque su etapa ya no coincida con el filtro', async () => {
+    await page.selectOption('[name=stageFilter]', 'final');
+    await page.selectOption('[name=chapter]', 'cap1');
+    requests.push({ id: 'sol5', status: 'pending', target: 'preliminary', reason: 'Ajuste.', actorName: 'Luz Díaz',
+      version: basis.workflow.version, revision: basis.revision, hash: basis.hash });
+    await resetChapterKeepFilter(page);
+    await attempt(page, fixture, true, approve);
+    await page.waitForFunction(() => /· Preliminar$/.test(document.querySelector('[name=chapter] option[value=cap1]')?.textContent ?? ''));
+    assert.equal(await page.inputValue('[name=stageFilter]'), 'final');
+    assert.equal(await page.inputValue('[name=chapter]'), 'cap1');
+    assert.match(await page.textContent('#content .paper'), /Preliminar/);
   });
   await check('Paridad de etiquetas con app/Core/DistinctLabels.cs', () => {
     const source = readFileSync(new URL('../assets/admin-ui/admin.js', import.meta.url), 'utf8');
@@ -251,6 +284,94 @@ async function permissions(page, fixture) {
   });
 }
 
+async function scenario(browser, name, faults, test, { slow = false } = {}) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', timezoneId: 'America/Mexico_City', locale: 'es-MX' });
+  page.setDefaultTimeout(5000);
+  const errors = [];
+  try {
+    const fixture = await installAdmin(page, { errors, faults: { ...faults } });
+    await page.goto(origin + '/admin');
+    await test(page, fixture);
+    assert.deepEqual(errors, [], 'errores inesperados');
+    if (!slow) assert.ok(fixture.expected.length > 0, 'el fallo provocado no llegó a ocurrir');
+    report('PASS', 'fallo ' + name);
+  } catch (error) {
+    report('FAILED', 'fallo ' + name + ' · ' + error.message.split('\n')[0]);
+  } finally {
+    await page.close();
+  }
+}
+
+const counts = page => page.locator('.overview-grid strong').allTextContents();
+const retry = page => page.getByRole('button', { name: 'Reintentar' });
+async function section(page, key) {
+  await page.click('[data-section="' + key + '"]');
+  await page.waitForSelector('[data-section="' + key + '"][aria-current="page"]');
+}
+
+async function failures(browser) {
+  await scenario(browser, '401 sesión vencida lleva al inicio de sesión', { '/v1/admin/users': { status: 401 } }, async page => {
+    await page.locator('#login').waitFor({ state: 'visible' });
+    await page.getByText('Inicia sesión para continuar.').waitFor();
+  });
+  await scenario(browser, '403 sin rol de administrador lleva al inicio de sesión', { '/v1/admin/users': { status: 403 } }, async page => {
+    await page.locator('#login').waitFor({ state: 'visible' });
+    await page.getByText('Esta cuenta necesita el rol de administrador.').waitFor();
+  });
+  await scenario(browser, '403 permiso denegado en un bloque no vacía los demás', { '/v1/admin/invitations': { status: 403, error: 'forbidden' } }, async page => {
+    await page.getByText('Esta cuenta no tiene permiso para consultar esto.').waitFor();
+    assert.deepEqual(await counts(page), ['2', '1', '1', '—']);
+    assert.equal(await retry(page).count(), 1);
+  });
+  await scenario(browser, '409 al aprobar muestra el aviso y conserva la ficha', { 'POST /v1/projects/orbita/documents/cap1/workflow/approve': { status: 409 } }, async page => {
+    await section(page, 'production');
+    await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+    await page.selectOption('[name=chapter]', 'cap1');
+    await page.getByRole('button', { name: 'Aprobar solicitud' }).click();
+    await page.locator('#status').getByText('Cambió la revisión del capítulo.', { exact: false }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Aprobar solicitud' }).count(), 1);
+  });
+  await scenario(browser, '429 en Usuarios se distingue de un vacío y se recupera con Reintentar', { '/v1/admin/users': { status: 429 } }, async (page, fixture) => {
+    await section(page, 'users');
+    await page.locator('#records').getByText('Hubo demasiados intentos.', { exact: false }).waitFor();
+    assert.equal(await page.locator('#records').getByText('Sin registros').count(), 0);
+    delete fixture.faults['/v1/admin/users'];
+    await retry(page).first().click();
+    await page.locator('#records button').filter({ hasText: 'Luz Díaz' }).waitFor();
+  });
+  await scenario(browser, '500 en un recurso de Inicio no vacía los demás y se reintenta', { '/v1/admin/projects': { status: 500 } }, async (page, fixture) => {
+    await page.getByText('No se pudo consultar. Vuelve a intentarlo.').waitFor();
+    assert.deepEqual(await counts(page), ['2', '—', '1', '1']);
+    assert.ok(await page.getByText('Google Drive', { exact: true }).count() > 0);
+    assert.equal(await retry(page).count(), 1);
+    delete fixture.faults['/v1/admin/projects'];
+    await retry(page).click();
+    await page.waitForFunction(() => document.querySelectorAll('.overview-grid strong')[1]?.textContent === '1');
+    assert.deepEqual(await counts(page), ['2', '1', '1', '1']);
+  });
+  await scenario(browser, 'sin red en Invitaciones no se presenta como vacío', { '/v1/admin/invitations': { offline: true } }, async (page, fixture) => {
+    await section(page, 'invitations');
+    await page.locator('#records').getByText('Sin conexión con Infinity Script.', { exact: false }).waitFor();
+    assert.equal(await page.locator('#records').getByText('Sin registros').count(), 0);
+    delete fixture.faults['/v1/admin/invitations'];
+    await retry(page).first().click();
+    await page.locator('#records button').filter({ hasText: 'sol@example.test' }).waitFor();
+  });
+  await scenario(browser, 'lentitud muestra Cargando y no Sin registros', { '/v1/admin/users': { delayMs: 1200 } }, async page => {
+    await section(page, 'users');
+    assert.equal(await page.locator('#records').innerText(), 'Cargando…');
+    await page.locator('#records button').filter({ hasText: 'Luz Díaz' }).waitFor();
+  }, { slow: true });
+  await scenario(browser, 'parcial en Estado del estudio conserva los conteos y ofrece Reintentar', { '/v1/admin/drive/status': { status: 500 } }, async (page, fixture) => {
+    await page.getByText('No se pudo consultar. Vuelve a intentarlo.').waitFor();
+    assert.deepEqual(await counts(page), ['2', '1', '1', '1']);
+    assert.equal(await retry(page).count(), 1);
+    delete fixture.faults['/v1/admin/drive/status'];
+    await retry(page).click();
+    await page.getByText('drive@example.test').waitFor();
+  });
+}
+
 async function run(browser, viewport, empty) {
   const label = viewport.width + 'x' + viewport.height + (empty ? '-vacio' : '-datos');
   const page = await browser.newPage({ viewport, serviceWorkers: 'block', timezoneId: 'America/Mexico_City', locale: 'es-MX' });
@@ -306,6 +427,7 @@ try {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     for (const empty of [false, true]) await run(browser, viewport, empty);
   }
+  await failures(browser);
 } catch (error) {
   report('FAILED', error.message);
 } finally {

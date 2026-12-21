@@ -133,14 +133,20 @@ function respond(data, method, path, body) {
 }
 
 // faults admite ruta, "MÉTODO /ruta" o "*" y { status, error, offline, delayMs } por caso.
-export async function installAdmin(page, { empty, data = adminData(empty), faults = {}, errors = [] } = {}) {
+// errors recoge solo lo inesperado; lo que provocan los faults queda en expected.
+export async function installAdmin(page, { empty, data = adminData(empty), faults = {}, errors = [], expected = [] } = {}) {
   const headers = readHeaders();
   const requests = [], dialogs = [], answer = { accept: true };
   page.on('dialog', async dialog => {
     dialogs.push(dialog.message());
     await (answer.accept ? dialog.accept() : dialog.dismiss());
   });
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+  page.on('console', msg => {
+    if (msg.type() !== 'error') return;
+    const path = (() => { try { return new URL(msg.location().url).pathname; } catch { return ''; } })();
+    const caused = /^Failed to load resource/.test(msg.text()) && expected.some(item => item.path === path);
+    (caused ? expected : errors).push(caused ? { console: msg.text(), path } : msg.text());
+  });
   page.on('pageerror', error => errors.push(error.message));
   await page.exposeFunction('reportViolation', message => errors.push(message));
   await page.addInitScript(({ origin, session }) => {
@@ -160,12 +166,12 @@ export async function installAdmin(page, { empty, data = adminData(empty), fault
       const fault = faults[method + ' ' + path] ?? faults[path] ?? (path.startsWith('/v1/') && faults['*']);
       if (fault?.delayMs) await delay(fault.delayMs);
       if (fault?.offline) {
-        errors.push('Sin red ' + path);
+        expected.push({ path, offline: true });
         return route.abort('internetdisconnected');
       }
       if (fault?.status) {
         const codes = { 401: 'session_required', 403: 'administrator_required', 409: 'workflow_basis_changed', 429: 'too_many_login_attempts' };
-        errors.push(fault.status + ' ' + path);
+        expected.push({ path, status: fault.status });
         return route.fulfill({ status: fault.status, json: { error: fault.error || codes[fault.status] || 'server_error' } });
       }
       if (method === 'GET' && (path === '/admin' || /^\/admin-ui\/[\w./-]+$/.test(path))) {
@@ -187,5 +193,5 @@ export async function installAdmin(page, { empty, data = adminData(empty), fault
     errors.push('WebSocket bloqueado: ' + socket.url());
     return socket.close();
   });
-  return { data, requests, dialogs, answer, errors, faults };
+  return { data, requests, dialogs, answer, errors, expected, faults };
 }
