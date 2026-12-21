@@ -107,7 +107,7 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
  void Add(View view,int row){shell.Add(view,0,row);}
 
  Grid? accountHost;
- void UpdateAccountHeader(){if(accountHost==null)return;accountHost.Clear();if(api.HasSession&&profile!=null){var avatar=new ImageButton{Source=profile.Picture_url??"circle_user_round.png",HeightRequest=40,WidthRequest=40,BackgroundColor=Raised,CornerRadius=20};SemanticProperties.SetDescription(avatar,"Cuenta de "+profile.DisplayName);avatar.Clicked+=async(_,_)=>await Run(Account);accountHost.Add(avatar);}else{var entry=Button("Entrar",Account);entry.FontSize=12;entry.Padding=new Thickness(10,0);accountHost.Add(entry);}}
+ void UpdateAccountHeader(){if(accountHost==null)return;accountHost.Clear();if(api.HasSession&&profile!=null){var avatar=new ImageButton{AutomationId="ibs_avatar",Source=profile.Picture_url??"circle_user_round.png",HeightRequest=40,WidthRequest=40,BackgroundColor=Raised,CornerRadius=20};SemanticProperties.SetDescription(avatar,"Cuenta de "+profile.DisplayName);avatar.Clicked+=async(_,_)=>await Run(Account);accountHost.Add(avatar);}else{var entry=Button("Entrar",Account);entry.FontSize=12;entry.Padding=new Thickness(10,0);accountHost.Add(entry);}}
  View Header(string title,bool back=true){var grid=new Grid{ColumnDefinitions={new(GridLength.Auto),new(GridLength.Star),new(GridLength.Auto),new(GridLength.Auto)},Padding=new Thickness(8,4),ColumnSpacing=4};grid.Add(Icon(back?"arrow_left":"library",back?"Biblioteca":"Inicio",()=>{Home();return Task.CompletedTask;}),0,0);var identity=new VerticalStackLayout{Spacing=2,VerticalOptions=LayoutOptions.Center};var titleLabel=Text(title,16,bold:true);titleLabel.MaxLines=1;titleLabel.LineBreakMode=LineBreakMode.TailTruncation;SemanticProperties.SetDescription(titleLabel,title);identity.Add(titleLabel);if(back&&workspace.Document?.Identity?.ProjectId!=null)identity.Add(WorkflowBadgeView());identity.Add(Text(api.HasSession?profile?.DisplayName??"Conectando al estudio":needsLogin?"Sesión finalizada · copia local":"Escritura local",11,Muted));grid.Add(identity,1,0);if(back)grid.Add(Icon("history","Historial y comentarios",ShowHistory),2,0);accountHost=new Grid{VerticalOptions=LayoutOptions.Center};grid.Add(accountHost,3,0);UpdateAccountHeader();return grid;}
 
  View Scroll(View content)=>new ScrollView{Content=content};
@@ -137,7 +137,7 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
      Clear("editor");
      saveLabel = new Label { TextColor = Muted, FontSize = 12 };
      Add(Header(Doc.Title), 0);
-     var main = new Grid { RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
+     var main = new Grid { AutomationId = "ibs_editor", RowDefinitions = { new(GridLength.Auto), new(GridLength.Star) } };
      var controls = new Grid
      {
          ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto), new(GridLength.Auto) },

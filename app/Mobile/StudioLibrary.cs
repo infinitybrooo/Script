@@ -89,6 +89,9 @@ public partial class WorkbenchPage
   actions.Add(OutsideButton("Personajes",()=>ProjectPeople(project)));
   actions.Add(OutsideButton("Buscar",()=>SeasonSearch(project)));
   actions.Add(OutsideButton("Actualizar",Load,"redo"));
+  ((View)actions.Children[0]).AutomationId="ibs_project_people";
+  ((View)actions.Children[1]).AutomationId="ibs_project_search";
+  ((View)actions.Children[2]).AutomationId="ibs_project_refresh";
   page.Appearing+=(_,_)=>{refreshVisibleProduction=Load;_ = Load();};
   page.Disappearing+=(_,_)=>{if(refreshVisibleProduction==Load)refreshVisibleProduction=null;};
   await Navigation.PushAsync(page);

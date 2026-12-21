@@ -15,7 +15,7 @@ public partial class WorkbenchPage
         var key=WorkflowOwner+":"+(local?"local":rows.FirstOrDefault()?.Project_id??"empty");
         var seasons=rows.Select(r=>r.Season).Distinct().ToList();
         var selected=outsideSeasons.TryGetValue(key,out var saved)&&seasons.Contains(saved)?saved:seasons.FirstOrDefault();
-        var root=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star)},ColumnDefinitions={new(GridLength.Star)},RowSpacing=14,ColumnSpacing=22,Padding=new Thickness(20,12,20,12)};
+        var root=new Grid{AutomationId="ibs_library",RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star)},ColumnDefinitions={new(GridLength.Star)},RowSpacing=14,ColumnSpacing=22,Padding=new Thickness(20,12,20,12)};
         var heading=new VerticalStackLayout{Spacing=5};
         var title=OutsideText("Temporada "+selected,35,false,true);heading.Add(title);
         var count=OutsideText("",14,true);heading.Add(count);root.Add(heading);

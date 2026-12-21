@@ -44,7 +44,7 @@ public partial class WorkbenchPage
  {
   if(accountPage!=null&&Navigation.NavigationStack.Contains(accountPage)){refreshAccountPage?.Invoke();return;}
   if(api.Session!=null&&!api.HasSession){api.Invalidate(api.Session);SessionEnded();}
-  var page=OutsidePage("Mi cuenta");accountPage=page;var body=new VerticalStackLayout{Spacing=16,Padding=20};
+  var page=OutsidePage("Mi cuenta");accountPage=page;var body=new VerticalStackLayout{AutomationId="ibs_account",Spacing=16,Padding=20};
   string status=needsLogin?"Tu sesión terminó. Entra de nuevo para continuar con el estudio.":"";
   void Render()
   {
