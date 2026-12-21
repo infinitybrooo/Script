@@ -42,6 +42,15 @@ static class EditorAssignmentsTests
         var remove = new EditorAssignments(team,["u3000"],[]);
         check(remove.Removed.SequenceEqual(["u3000"]) && !remove.Added.Any()
             && remove.ApplyConfirmation("review","final").EndsWith("Se quita Sol.\nSin editores asignados"), "C1 solo baja");
+        var known = new Dictionary<string,string>{["x1234"]="Mara Ruiz"};
+        var former = new EditorAssignments(team,["x1234","y5678"],["x1234"],known);
+        check(former.Options.Select(p=>p.Name).SequenceEqual(["Ana · cuenta …1000","Ana · cuenta …2000","Sol","Mara Ruiz · ya no es editor","Cuenta no disponible …5678"])
+            && former.ApprovalConfirmation("final").Contains("Mara Ruiz · ya no es editor y Cuenta no disponible …5678"), "C1c cuenta existente que ya no es editora");
+        var noData = new EditorAssignments(team,["x1234"],["x1234"],new Dictionary<string,string>());
+        check(noData.Options.Last().Name=="Cuenta no disponible …1234", "C1c sin datos conserva Cuenta no disponible");
+        var duplicated = new EditorAssignments(team,["x1234","u1000","x1234","u1000"],["u1000"]);
+        check(duplicated.ApprovalEditors.SequenceEqual(["x1234","u1000"]) && duplicated.Removed.SequenceEqual(["x1234"])
+            && duplicated.Options.Count(p=>p.Sub=="x1234")==1 && duplicated.Options.Last().Name=="Cuenta no disponible …1234", "C1c sub duplicado en saved se deduplica en orden");
         var empty = new EditorAssignments(null,null,null);
         var absent = new EditorAssignments([null],[null,"a1234","b1234"],["c9876",null]);
         check(absent.Options.Select(p=>p.Name).SequenceEqual(["Cuenta no disponible …a1234","Cuenta no disponible …b1234"])
