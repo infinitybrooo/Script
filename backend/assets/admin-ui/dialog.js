@@ -1,0 +1,71 @@
+import { button, element, icon } from './core.js';
+
+let counter = 0;
+const focusable = 'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
+
+// Diálogo propio de confirmación: role=dialog y aria-modal, foco atrapado, Esc cancela y el foco vuelve al botón de origen.
+// Devuelve null si se cancela, o { reason } si se confirma (reason solo cuando se pidió un motivo).
+export function confirmDialog({ title, lines = [], warning = [], confirm, tone = 'primary', mark = 'check', reason }) {
+  return new Promise(resolve => {
+    const opener = document.activeElement;
+    const id = 'dialog-' + ++counter;
+    const backdrop = element('div', undefined, 'dialog-backdrop');
+    const box = element('section', undefined, 'dialog');
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-labelledby', id + '-title');
+    box.setAttribute('aria-describedby', id + '-body');
+    const heading = element('h2');
+    heading.id = id + '-title';
+    heading.append(icon(mark), element('span', title));
+    const body = element('div', undefined, 'dialog-body');
+    body.id = id + '-body';
+    for (const line of lines) body.append(element('p', line));
+    for (const line of warning) {
+      const note = element('p', undefined, 'dialog-warning');
+      note.append(icon('alert'), element('span', line));
+      body.append(note);
+    }
+    let area;
+    if (reason) {
+      area = Object.assign(element('textarea'), { name: 'reason', maxLength: 3000, rows: 3, required: true });
+      const wrapper = element('label', undefined, 'field');
+      wrapper.append(element('span', reason), area);
+      body.append(wrapper);
+    }
+    const actions = element('div', undefined, 'dialog-actions');
+    const cancel = button('Cancelar', () => finish(null), 'secondary');
+    const accept = button(confirm, () => {
+      if (area && !area.reportValidity()) return;
+      finish({ reason: area?.value });
+    }, tone);
+    actions.append(accept, cancel);
+    box.append(heading, body, actions);
+    backdrop.append(box);
+
+    const others = [...document.body.children].filter(node => node.tagName !== 'SCRIPT').map(node => [node, node.inert]);
+    function finish(result) {
+      document.removeEventListener('focusin', keep, true);
+      backdrop.remove();
+      for (const [node, value] of others) node.inert = value;
+      setTimeout(() => { if (opener?.isConnected && !opener.disabled) opener.focus(); }, 0);
+      resolve(result);
+    }
+    // Si el foco se escapa del diálogo, vuelve al primer control.
+    function keep(event) {
+      if (!box.contains(event.target)) (area ?? cancel).focus();
+    }
+    box.addEventListener('keydown', event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(null); return; }
+      if (event.key !== 'Tab') return;
+      const items = [...box.querySelectorAll(focusable)];
+      const first = items[0], last = items.at(-1);
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+    document.body.append(backdrop);
+    for (const [node] of others) node.inert = true;
+    document.addEventListener('focusin', keep, true);
+    (area ?? cancel).focus();
+  });
+}

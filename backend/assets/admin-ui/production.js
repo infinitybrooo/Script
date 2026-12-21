@@ -1,5 +1,10 @@
-import { api, element, field, form, group, icon, input, message, notice, paper, rows, select, stages, state, status } from './core.js';
+import { api, element, field, form, group, icon, input, message, notice, paper, roles, select, stages, state, status } from './core.js';
+import { choiceGroup } from './controls.js';
+import { confirmDialog } from './dialog.js';
 import { editorChoices, listNames } from './labels.js';
+
+// Orden de las etapas en pantalla (vocabulario único): de Borrador a Final.
+const stageOrder = ['draft', 'preliminary', 'review', 'final'];
 
 export function productionDetails(project) {
   const root = paper(project.name, 'Etapas y solicitudes de esta producción');
@@ -36,9 +41,22 @@ export function productionDetails(project) {
     return;
   }
   const chapter = select('chapter', []);
-  const filter = select('stageFilter', [['', 'Todas las etapas'], ...Object.entries(stages), ['unmanaged', 'Sin incorporar']]);
+  const stageCounts = () => {
+    const counts = { '': chapters.length };
+    for (const item of chapters) counts[item.stage || 'unmanaged'] = (counts[item.stage || 'unmanaged'] || 0) + 1;
+    return counts;
+  };
+  const filter = choiceGroup({
+    name: 'stageFilter', label: 'Filtrar etapa', value: '', className: 'chips',
+    options: [{ value: '', label: 'Todas' },
+      ...stageOrder.map(key => ({ value: key, label: stages[key], icon: key, stage: key })),
+      { value: 'unmanaged', label: 'Sin incorporar', icon: 'none' }].map(option => ({ ...option, count: stageCounts()[option.value] || 0 })),
+    onChange: () => { listChapters(); showChapter(); },
+  });
+  const filterBox = element('div', undefined, 'field');
+  filterBox.append(element('span', 'Filtrar etapa'), filter);
   const detail = element('div');
-  section.append(field('Filtrar etapa', filter), field('Capítulo', chapter), detail);
+  section.append(filterBox, field('Capítulo', chapter), detail);
   let loadNumber = 0;
   function listChapters(keep = '') {
     chapter.replaceChildren(new Option('Elige un capítulo', ''));
@@ -63,6 +81,7 @@ export function productionDetails(project) {
       state.data['/v1/production'] = board.value;
       state.data['/v1/production/requests'] = requests.value;
       readBoard();
+      filter.counts(stageCounts());
       listChapters(keep);
     } else {
       status('La decisión se guardó, pero no se pudo actualizar la lista de capítulos.', 'negative');
@@ -91,7 +110,6 @@ export function productionDetails(project) {
     }
   }
   listChapters();
-  filter.addEventListener('change', () => { listChapters(); showChapter(); });
   chapter.addEventListener('change', showChapter);
 }
 
@@ -111,11 +129,25 @@ export function renderChapterWorkflow(root, path, basis, requests, editors, relo
   if (!basis.capabilities?.admin || !basis.hash) return;
   const choices = editorChoices(editors, saved, new Map((state.data.users || []).map(user => [user.sub, user.display_name])));
   const names = new Map(choices);
-  const selected = select('editor', choices);
-  selected.multiple = true;
-  for (const option of selected.options) option.selected = saved.includes(option.value);
+  const team = new Set(editors.map(person => person.sub));
+  const roleOf = new Map((state.data.users || []).map(user => [user.sub, user.role]));
+  const list = element('fieldset', undefined, 'editor-list');
+  list.append(element('legend', 'Editores asignados'), element('p', 'Marca a quién le toca editar este capítulo.', 'note'));
+  for (const [sub, name] of choices) {
+    const row = element('label', undefined, 'editor-item');
+    const box = Object.assign(element('input'), { type: 'checkbox', name: 'editor', value: sub, checked: saved.includes(sub) });
+    const text = element('span', undefined, 'editor-text');
+    text.append(element('span', name, 'editor-name'));
+    const role = element('small', undefined, team.has(sub) ? 'editor-role' : 'editor-role editor-away');
+    if (team.has(sub)) role.append(icon('user'), roles[roleOf.get(sub)] || roles.editor);
+    else role.append(icon('alert'), 'Ya no está en el equipo');
+    text.append(role);
+    row.append(box, text);
+    list.append(row);
+  }
+  const chosenNow = () => Array.from(list.querySelectorAll('input:checked'), box => box.value);
   let retry;
-  async function decide(action, target, reason, request, assigned = Array.from(selected.selectedOptions, option => option.value)) {
+  async function decide(action, target, reason, request, assigned = chosenNow()) {
     const command = {
       expectedWorkflowVersion: basis.workflow?.version ?? 0, expectedRevision: basis.revision, expectedHash: basis.hash,
       stage: target, editors: assigned, reason, request,
@@ -128,21 +160,31 @@ export function renderChapterWorkflow(root, path, basis, requests, editors, relo
     await reload();
     notice('Decisión de producción confirmada.');
   }
-  const stageFields = [field('Editores asignados', selected)];
-  if (stage) stageFields.unshift(field('Etapa de destino', select('stage', Object.entries(stages), stage)));
+  const stageFields = [list];
+  if (stage) {
+    const destination = element('div', undefined, 'field');
+    destination.append(element('span', 'Etapa de destino'), choiceGroup({
+      name: 'stage', label: 'Etapa de destino', value: stage, className: 'destination',
+      options: stageOrder.map(key => ({ value: key, label: stages[key], icon: key, stage: key, note: key === stage ? 'actual' : undefined })),
+    }));
+    stageFields.unshift(destination);
+  }
   const reason = () => Object.assign(element('textarea'), { name: 'reason', maxLength: 3000, rows: 2 });
   form(info, [...stageFields, field('Motivo (opcional)', reason())], stage ? 'Guardar etapa y editores' : 'Incorporar como Borrador', async fields => {
     const target = fields.get('stage') || 'draft';
-    const chosen = Array.from(selected.selectedOptions, option => option.value);
+    const chosen = chosenNow();
     const added = chosen.filter(sub => !saved.includes(sub)), removed = saved.filter(sub => !chosen.includes(sub));
     if (added.length || removed.length) {
-      let text = stage === target ? '¿Aplicar asignaciones en ' + stages[target] + '?'
-        : '¿Cambiar de ' + (stages[stage] || 'Sin incorporar') + ' a ' + stages[target] + '?';
-      if (added.length) text += (added.length === 1 ? '\nSe agrega ' : '\nSe agregan ') + listNames(added.map(sub => names.get(sub)));
-      if (added.length) text += '.';
-      if (removed.length) text += (removed.length === 1 ? '\nSe quita ' : '\nSe quitan ') + listNames(removed.map(sub => names.get(sub))) + '.';
-      if (!chosen.length) text += '\nSin editores asignados.';
-      if (!confirm(text)) return;
+      const lines = [];
+      if (added.length) lines.push((added.length === 1 ? 'Se agrega ' : 'Se agregan ') + listNames(added.map(sub => names.get(sub))) + '.');
+      if (removed.length) lines.push((removed.length === 1 ? 'Se quita ' : 'Se quitan ') + listNames(removed.map(sub => names.get(sub))) + '.');
+      if (!chosen.length) lines.push('Sin editores asignados.');
+      const same = stage === target;
+      const answer = await confirmDialog({
+        title: same ? '¿Aplicar asignaciones en ' + stages[target] + '?' : '¿Cambiar de ' + (stages[stage] || 'Sin incorporar') + ' a ' + stages[target] + '?',
+        lines, confirm: same ? 'Aplicar asignaciones' : 'Cambiar a ' + stages[target], mark: 'review',
+      });
+      if (!answer) return;
     }
     await decide(stage ? 'transition' : 'enroll', target, fields.get('reason'));
   });
@@ -150,22 +192,46 @@ export function renderChapterWorkflow(root, path, basis, requests, editors, relo
   const waiting = requests.filter(item => item.status === 'pending');
   if (!waiting.length) inbox.append(element('p', 'No hay solicitudes pendientes.', 'muted'));
   for (const item of waiting) {
-    const request = group(inbox, (item.actorName || 'Colaborador') + ' · ' + stages[item.target]);
-    request.append(element('p', item.reason));
+    const card = element('article', undefined, 'request-card');
+    const who = item.actorName || 'Colaborador';
+    const title = element('h3');
+    title.append(icon('clock'), 'Solicitud pendiente');
+    const line = element('p', undefined, 'request-who');
+    const target = element('span', undefined, 'stage-chip stage-' + item.target);
+    target.append(icon(item.target), stages[item.target]);
+    line.append(element('strong', who), ' pide pasar a ', target);
+    card.append(title, line);
+    if (item.reason) card.append(element('p', 'Motivo: «' + item.reason + '»', 'request-reason'));
+    const actions = element('div', undefined, 'request-actions');
     const fresh = item.version === basis.workflow?.version && item.revision === basis.revision && item.hash === basis.hash;
-    if (fresh) form(request, [], 'Aprobar solicitud', async () => {
-      const chosen = Array.from(selected.selectedOptions, option => option.value);
-      let text = '¿Aprobar el cambio a ' + stages[item.target] + ' en ' + project.name + '?\n';
-      text += !saved.length ? 'Sin editores asignados.'
-        : (saved.length === 1 ? 'Se conserva el editor ' : 'Se conservan los editores ') + listNames(saved.map(sub => names.get(sub))) + '.';
-      if (chosen.length !== saved.length || chosen.some(sub => !saved.includes(sub))) text += '\nLos cambios de editores sin aplicar no se guardarán.';
-      if (confirm(text)) await decide('approve', item.target, undefined, item.id, saved);
-    }, 'secondary');
-    else request.append(element('p', 'El capítulo cambió desde que se envió la solicitud.', 'muted'));
-    const refusal = reason();
-    refusal.required = true;
-    form(request, [field('Motivo del rechazo', refusal)], 'Rechazar solicitud', async fields => {
-      await decide('reject', undefined, fields.get('reason'), item.id);
+    if (fresh) {
+      const approve = form(actions, [], 'Aprobar solicitud', async () => {
+        const chosen = chosenNow();
+        const warning = [];
+        if (chosen.length !== saved.length || chosen.some(sub => !saved.includes(sub))) warning.push('Los cambios de editores sin aplicar no se guardarán.');
+        const answer = await confirmDialog({
+          title: '¿Aprobar el cambio a ' + stages[item.target] + ' en ' + project.name + '?',
+          lines: [!saved.length ? 'Sin editores asignados.'
+            : (saved.length === 1 ? 'Se conserva el editor ' : 'Se conservan los editores ') + listNames(saved.map(sub => names.get(sub))) + '.'],
+          warning, confirm: 'Aprobar y pasar a ' + stages[item.target], mark: 'check',
+        });
+        if (answer) await decide('approve', item.target, undefined, item.id, saved);
+      }, 'primary');
+      approve.querySelector('button').prepend(icon('check'));
+    } else {
+      const stale = element('p', undefined, 'request-stale');
+      stale.append(icon('alert'), 'El capítulo cambió desde que se envió la solicitud.');
+      card.append(stale);
+    }
+    const reject = form(actions, [], 'Rechazar con motivo', async () => {
+      const answer = await confirmDialog({
+        title: '¿Rechazar la solicitud de ' + who + ' para pasar a ' + stages[item.target] + '?',
+        lines: [], reason: 'Motivo del rechazo', confirm: 'Rechazar solicitud', tone: 'danger', mark: 'close',
+      });
+      if (answer) await decide('reject', undefined, answer.reason, item.id);
     }, 'danger');
+    reject.querySelector('button').prepend(icon('close'));
+    card.append(actions);
+    inbox.append(card);
   }
 }

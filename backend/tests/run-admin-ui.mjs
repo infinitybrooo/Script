@@ -72,6 +72,12 @@ async function visit(page, key, empty, capture) {
     await capture(key);
     await approve.scrollIntoViewIfNeeded();
     await capture('solicitud');
+    await approve.click();
+    await page.locator('section.dialog').waitFor();
+    await page.waitForTimeout(350);
+    await capture('dialogo');
+    await page.keyboard.press('Escape');
+    await page.locator('section.dialog').waitFor({ state: 'detached' });
   } else {
     await capture(key);
   }
@@ -115,12 +121,36 @@ async function attempt(page, { requests, dialogs, answer }, accept, click, path)
   return { dialog: dialogs.join(' | '), sent: requests.slice(first).filter(r => r.method !== 'GET' && (!path || r.path.endsWith(path))) };
 }
 
+// Responde al diálogo propio de producción: acepta, cancela o pulsa Esc, y devuelve su texto y las peticiones nuevas.
+async function attemptDialog(page, { requests, dialogs }, mode, click, { reason } = {}) {
+  const first = requests.length;
+  dialogs.length = 0;
+  await click();
+  const dialog = page.locator('section.dialog');
+  await dialog.waitFor();
+  const text = await dialog.innerText();
+  assert.equal(await dialog.getAttribute('aria-modal'), 'true');
+  assert.deepEqual(dialogs, [], 'no debe usarse window.confirm');
+  if (reason !== undefined) await dialog.getByLabel('Motivo del rechazo').fill(reason);
+  if (mode === 'accept') await dialog.locator('.dialog-actions button').first().click();
+  else if (mode === 'cancel') await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  else await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  await page.waitForTimeout(mode === 'accept' ? 400 : 150);
+  return { dialog: text, sent: requests.slice(first).filter(r => r.method !== 'GET') };
+}
+
 const body = sent => {
   const { requestId, ...rest } = sent.body;
   assert.match(requestId ?? 'sin', /^[0-9a-f-]{36}$|^sin$/);
   return rest;
 };
-const pickEditors = (page, values) => page.selectOption('[name=editor]', values);
+// Marca solo las casillas indicadas (por ID de cuenta) y deja sin marcar el resto.
+const pickEditors = async (page, values) => {
+  for (const box of await page.locator('[name=editor]').all()) await box.setChecked(values.includes(await box.inputValue()));
+};
+const checkedEditors = page => page.locator('.editor-item:has(input:checked) .editor-name').allTextContents();
+const filterChip = (page, name) => page.locator('[aria-label="Filtrar etapa"] [role=radio]').filter({ hasText: name });
 const resetChapterKeepFilter = async page => {
   await page.selectOption('[name=chapter]', 'cap1');
   await page.getByRole('button', { name: 'Aprobar solicitud' }).waitFor();
@@ -128,7 +158,7 @@ const resetChapterKeepFilter = async page => {
 const resetChapter = async page => {
   await page.selectOption('[name=chapter]', '');
   await page.selectOption('[name=chapter]', 'cap1');
-  await page.locator('[name=editor]').waitFor();
+  await page.locator('[name=editor]').first().waitFor();
 };
 
 async function production(page, fixture) {
@@ -137,16 +167,17 @@ async function production(page, fixture) {
   const save = () => page.getByRole('button', { name: 'Guardar etapa y editores' }).click();
   await check('P-01 aprobar cancelando no envía y conserva la selección', async () => {
     await pickEditors(page, ['ana']);
-    const cancel = await attempt(page, fixture, false, approve);
+    const cancel = await attemptDialog(page, fixture, 'cancel', approve);
     assert.deepEqual(cancel.sent, []);
-    assert.deepEqual(await page.locator('[name=editor] option:checked').allTextContents(), ['Ana Peña']);
+    assert.deepEqual(await checkedEditors(page), ['Ana Peña']);
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Aprobar solicitud');
     assert.match(cancel.dialog, /Revisión/);
     assert.match(cancel.dialog, /Órbita/);
     assert.match(cancel.dialog, /Se conserva el editor Luz Díaz\./);
     assert.match(cancel.dialog, /no se guardarán/);
   });
   await check('P-01 aprobar envía los editores guardados y no la marca sin aplicar', async () => {
-    const accepted = await attempt(page, fixture, true, approve);
+    const accepted = await attemptDialog(page, fixture, 'accept', approve);
     assert.equal(accepted.sent.length, 1);
     assert.deepEqual(body(accepted.sent[0]), { expectedWorkflowVersion: 1, expectedRevision: 3, expectedHash: 'ensayo-3',
       stage: 'review', editors: ['luz'], request: 'sol1' });
@@ -166,10 +197,11 @@ async function production(page, fixture) {
     requests.push({ id: 'sol2', status: 'pending', target: 'preliminary', reason: 'Siguiente etapa.', actorName: 'Luz Díaz',
       version: basis.workflow.version, revision: basis.revision, hash: basis.hash });
     await resetChapter(page);
-    const labels = await page.locator('[name=editor] option').allTextContents();
+    const labels = await page.locator('.editor-item .editor-name').allTextContents();
     assert.deepEqual(labels, ['Luz Díaz', 'Ana Peña · cuenta …ana', 'Ana Peña · cuenta …ana2', 'Cuenta no disponible …9999', 'Rosa Gil · ya no es editor']);
-    assert.deepEqual(await page.locator('[name=editor] option:checked').allTextContents(), ['Luz Díaz', 'Cuenta no disponible …9999', 'Rosa Gil · ya no es editor']);
-    const accepted = await attempt(page, fixture, true, approve);
+    assert.deepEqual(await checkedEditors(page), ['Luz Díaz', 'Cuenta no disponible …9999', 'Rosa Gil · ya no es editor']);
+    assert.deepEqual(await page.locator('.editor-item .editor-role').allTextContents(), ['Editor', 'Editor', 'Editor', 'Ya no está en el equipo', 'Ya no está en el equipo']);
+    const accepted = await attemptDialog(page, fixture, 'accept', approve);
     assert.match(accepted.dialog, /Preliminar/);
     assert.match(accepted.dialog, /Se conservan los editores Luz Díaz, Cuenta no disponible …9999 y Rosa Gil · ya no es editor\./);
     assert.deepEqual(body(accepted.sent[0]), { expectedWorkflowVersion: 2, expectedRevision: 3, expectedHash: 'ensayo-3',
@@ -178,12 +210,12 @@ async function production(page, fixture) {
   await check('P-01 guardar etapa y editores confirma altas y bajas, cancelar no envía', async () => {
     await resetChapter(page);
     await pickEditors(page, ['ana', 'ana2']);
-    const cancel = await attempt(page, fixture, false, save);
+    const cancel = await attemptDialog(page, fixture, 'cancel', save);
     assert.deepEqual(cancel.sent, []);
     assert.match(cancel.dialog, /Se agregan Ana Peña · cuenta …ana y Ana Peña · cuenta …ana2\./);
     assert.match(cancel.dialog, /Se quitan Luz Díaz, Cuenta no disponible …9999 y Rosa Gil · ya no es editor\./);
-    assert.deepEqual(await page.locator('[name=editor] option:checked').allTextContents(), ['Ana Peña · cuenta …ana', 'Ana Peña · cuenta …ana2']);
-    const accepted = await attempt(page, fixture, true, save);
+    assert.deepEqual(await checkedEditors(page), ['Ana Peña · cuenta …ana', 'Ana Peña · cuenta …ana2']);
+    const accepted = await attemptDialog(page, fixture, 'accept', save);
     assert.deepEqual(body(accepted.sent[0]), { expectedWorkflowVersion: 3, expectedRevision: 3, expectedHash: 'ensayo-3',
       stage: 'preliminary', editors: ['ana', 'ana2'], reason: '' });
     await page.waitForFunction(() => document.activeElement?.textContent === 'Guardar etapa y editores');
@@ -194,7 +226,7 @@ async function production(page, fixture) {
       version: basis.workflow.version, revision: basis.revision, hash: basis.hash });
     await resetChapter(page);
     await pickEditors(page, ['ana']);
-    const accepted = await attempt(page, fixture, true, approve);
+    const accepted = await attemptDialog(page, fixture, 'accept', approve);
     assert.match(accepted.dialog, /Sin editores asignados\./);
     assert.match(accepted.dialog, /no se guardarán/);
     assert.deepEqual(body(accepted.sent[0]), { expectedWorkflowVersion: 4, expectedRevision: 3, expectedHash: 'ensayo-3',
@@ -202,8 +234,29 @@ async function production(page, fixture) {
     requests.push({ id: 'sol4', status: 'pending', target: 'draft', reason: 'Volver.', actorName: 'Luz Díaz',
       version: basis.workflow.version, revision: basis.revision, hash: basis.hash });
     await resetChapter(page);
-    await page.getByLabel('Motivo del rechazo').fill('No procede.');
-    const rejected = await attempt(page, fixture, true, () => page.getByRole('button', { name: 'Rechazar solicitud' }).click());
+    const reject = () => page.getByRole('button', { name: 'Rechazar con motivo' }).click();
+    // Accesibilidad del diálogo: Esc cancela y el foco vuelve al botón; el foco no sale con Tab; sin motivo no se rechaza.
+    const escaped = await attemptDialog(page, fixture, 'escape', reject);
+    assert.deepEqual(escaped.sent, []);
+    await page.waitForFunction(() => document.activeElement?.textContent === 'Rechazar con motivo');
+    await reject();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    assert.notEqual(await dialog.getAttribute('aria-labelledby'), null);
+    for (let i = 0; i < 6; i++) {
+      await page.keyboard.press(i % 2 ? 'Shift+Tab' : 'Tab');
+      assert.equal(await page.evaluate(() => document.activeElement.closest('section.dialog') !== null), true, 'foco fuera del diálogo');
+    }
+    const before = requests.length;
+    await dialog.getByRole('button', { name: 'Rechazar solicitud' }).click();
+    assert.equal(await dialog.count(), 1, 'sin motivo no se cierra');
+    assert.equal(requests.slice(before).filter(r => r.method !== 'GET').length, 0);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    const cancelled = await attemptDialog(page, fixture, 'cancel', reject, { reason: 'No procede.' });
+    assert.deepEqual(cancelled.sent, []);
+    assert.equal(requests.find(r => r.id === 'sol4').status, 'pending');
+    const rejected = await attemptDialog(page, fixture, 'accept', reject, { reason: 'No procede.' });
     assert.deepEqual(body(rejected.sent[0]), { expectedWorkflowVersion: 5, expectedRevision: 3, expectedHash: 'ensayo-3',
       editors: [], reason: 'No procede.', request: 'sol4' });
     assert.equal(requests.find(r => r.id === 'sol4').status, 'rejected');
@@ -211,16 +264,23 @@ async function production(page, fixture) {
     assert.match(await page.textContent('[name=chapter] option[value=cap1]'), /· Final$/);
   });
   await check('P-02 el capítulo sigue elegido aunque su etapa ya no coincida con el filtro', async () => {
-    await page.selectOption('[name=stageFilter]', 'final');
+    await filterChip(page, 'Final').click();
     await page.selectOption('[name=chapter]', 'cap1');
     requests.push({ id: 'sol5', status: 'pending', target: 'preliminary', reason: 'Ajuste.', actorName: 'Luz Díaz',
       version: basis.workflow.version, revision: basis.revision, hash: basis.hash });
     await resetChapterKeepFilter(page);
-    await attempt(page, fixture, true, approve);
+    await attemptDialog(page, fixture, 'accept', approve);
     await page.waitForFunction(() => /· Preliminar$/.test(document.querySelector('[name=chapter] option[value=cap1]')?.textContent ?? ''));
     assert.equal(await page.inputValue('[name=stageFilter]'), 'final');
     assert.equal(await page.inputValue('[name=chapter]'), 'cap1');
     assert.match(await page.textContent('#content .paper'), /Preliminar/);
+  });
+  await check('P3b filtros con recuento y destino como opciones con las cuatro etapas', async () => {
+    assert.match(await filterChip(page, 'Todas').innerText(), /\d/);
+    assert.deepEqual(await page.locator('[aria-label="Etapa de destino"] [role=radio] .choice-label').allTextContents(), ['Borrador', 'Preliminar', 'Revisión', 'Final']);
+    assert.equal(await page.locator('[aria-label="Etapa de destino"] [aria-checked=true]').count(), 1);
+    assert.equal(await page.locator('select[name=stageFilter], select[multiple]').count(), 0);
+    assert.ok(await page.locator('#content .stage-chip svg').count() > 0);
   });
   await check('Paridad de etiquetas con app/Core/DistinctLabels.cs', () => {
     const source = readFileSync(new URL('../assets/admin-ui/labels.js', import.meta.url), 'utf8');
@@ -436,6 +496,7 @@ async function layout(browser) {
       await page.waitForSelector('[name=draft]:enabled');
       await page.selectOption('[name=chapter]', 'cap1');
       await page.getByRole('button', { name: 'Aprobar solicitud' }).click();
+      await page.locator('section.dialog .dialog-actions button').first().click();
       const notice = page.locator('#content .notice');
       await notice.waitFor();
       assert.match(await notice.innerText(), /Decisión de producción confirmada/);
@@ -465,6 +526,7 @@ async function failures(browser) {
     await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
     await page.selectOption('[name=chapter]', 'cap1');
     await page.getByRole('button', { name: 'Aprobar solicitud' }).click();
+    await page.locator('section.dialog .dialog-actions button').first().click();
     await page.locator('#status').getByText('Cambió la revisión del capítulo.', { exact: false }).waitFor();
     assert.equal(await page.getByRole('button', { name: 'Aprobar solicitud' }).count(), 1);
   });

@@ -196,3 +196,58 @@ button,input,select{transition:background-color 120ms cubic-bezier(.2,0,0,1),bor
 .account-panel{animation:mv-dialogo 240ms cubic-bezier(.33,1,.68,1) both}
 .account-panel.closing{animation:mv-dialogo-sale 140ms cubic-bezier(.32,0,.67,0) both}
 @media (prefers-reduced-motion:reduce){.tema-fade,.tema-fade *,*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Producción (maquetas admin/Etapas y MovilFicha): filtros y destino como opciones, editores como casillas, solicitudes como tarjetas. */
+.choice-group{display:flex;flex-wrap:wrap;gap:8px}
+.choice{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--target);padding:0 14px;border-color:var(--control);background:transparent;font-size:14px}
+.choice .icon{width:16px;height:16px;color:var(--stage,var(--muted))}
+.choice-count{min-width:22px;padding:0 6px;border-radius:999px;background:var(--raised);color:var(--muted);font-size:.8125rem;text-align:center}
+.choice[aria-checked=true]{border-color:var(--accent);background:var(--selected);box-shadow:inset 0 -3px 0 var(--accent);font-weight:600}
+.choice[aria-checked=true] .choice-count{background:var(--surface);color:var(--ink)}
+.choice-group.destination{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.choice-group.destination .choice{display:grid;grid-template-columns:auto;justify-items:center;align-content:center;gap:0;padding:6px 8px}
+.choice-group.destination .choice .icon{display:none}
+.choice-note{display:block;color:var(--muted);font-size:.75rem;font-weight:400}
+.editor-list{display:grid;gap:8px;margin:12px 0 0;padding:0;border:0;min-width:0}
+.editor-list legend{padding:0;color:var(--muted)}
+.editor-list .note{margin:0 0 4px}
+.editor-item{display:flex;align-items:center;gap:12px;min-height:var(--target);padding:8px 12px;border:1px solid var(--control);border-radius:var(--radius-control);cursor:pointer}
+.editor-item:hover{background:var(--hover)}
+.editor-item:has(:checked){border-color:var(--accent);background:var(--selected)}
+.editor-item:has(:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.editor-item input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.editor-text{display:grid;min-width:0}
+.editor-name{overflow-wrap:anywhere}
+.editor-role{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:.8125rem}
+.editor-role .icon{width:14px;height:14px}
+.editor-away{color:var(--pendiente)}
+.request-card{display:grid;gap:8px;margin-top:12px;padding:14px 16px;border:1px solid var(--pendiente);border-left-width:4px;border-radius:var(--radius-panel);background:var(--raised)}
+.request-card h3{display:flex;align-items:center;gap:8px;margin:0;font-size:1.0625rem}
+.request-card h3 .icon{color:var(--pendiente)}
+.request-card p{margin:0}
+.request-who{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.request-reason{color:var(--muted);overflow-wrap:anywhere}
+.request-stale{display:flex;align-items:center;gap:6px;color:var(--pendiente)}
+.request-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.request-actions form{margin-top:0}
+.request-actions button{display:inline-flex;align-items:center;gap:6px}
+.dialog-backdrop{position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:16px;background:var(--veil)}
+.dialog{width:min(480px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:20px;border:1px solid var(--line);border-radius:var(--radius-panel);background:var(--raised);box-shadow:0 12px 40px rgba(0,0,0,.45);animation:mv-dialogo 240ms cubic-bezier(.33,1,.68,1) both}
+.dialog h2{display:flex;align-items:flex-start;gap:10px;margin:0 0 12px;font-size:1.1875rem}
+.dialog h2 .icon{margin-top:2px;color:var(--accent)}
+.dialog-body{display:grid;gap:10px}
+.dialog-body p{margin:0;overflow-wrap:anywhere}
+.dialog-warning{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border:1px solid var(--pendiente);border-radius:var(--radius-control);background:color-mix(in srgb,var(--pendiente) 14%,var(--raised))}
+.dialog-warning .icon{margin-top:2px;color:var(--pendiente)}
+.dialog textarea{width:100%}
+.dialog-actions{display:flex;flex-direction:row-reverse;flex-wrap:wrap;gap:10px;margin-top:18px}
+.dialog-actions button{flex:1 1 auto}
+@media (max-width:640px){
+  .choice-group.destination{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dialog-backdrop{align-items:end;padding:0}
+  .dialog{width:100%;border-radius:var(--radius-panel) var(--radius-panel) 0 0;padding-bottom:24px;animation-name:mv-hoja}
+  .dialog-actions{flex-direction:column}
+}
+@keyframes mv-hoja{from{opacity:.3;transform:translateY(24px)}}
+.choice-group.destination .choice{width:100%}
+.field>.choice-group{margin-bottom:12px}
