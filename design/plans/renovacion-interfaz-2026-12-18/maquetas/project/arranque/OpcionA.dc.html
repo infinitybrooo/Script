@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Opción A · Página de guion</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--sombra:rgba(0,0,0,.5);--op-pila-a:.35;--op-pila-b:.3;--op-pila-c:.24}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--sombra:rgba(27,26,34,.16);--op-pila-a:.85;--op-pila-b:.75;--op-pila-c:.65}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+.mv-raiz{transition:background-color 240ms,color 240ms,border-color 240ms}
+.mv-salida{transition:opacity 180ms cubic-bezier(.32,0,.67,0)}
+.btn-demo{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.btn-demo:hover{background:var(--hover)!important}
+.btn-demo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mv-texto-fase{transition:opacity 220ms cubic-bezier(.33,1,.68,1)}
+@keyframes mv-fundido{from{opacity:0}}
+@keyframes mv-sube{from{opacity:0;transform:translateY(6px)}}
+@keyframes mv-sube-titulo{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-entra-vista{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-hoja{
+0%{opacity:0;transform:translate(0px,28px) rotate(0deg) scale(1) rotateX(8deg);animation-timing-function:cubic-bezier(.33,1,.68,1)}
+25%{opacity:1;transform:translate(0px,0px) rotate(0deg) scale(1) rotateX(0deg);animation-timing-function:linear}
+62.5%{opacity:1;transform:translate(0px,0px) rotate(0deg) scale(1) rotateX(0deg);animation-timing-function:cubic-bezier(.65,0,.35,1)}
+}
+@keyframes mv-tapa{from{transform:scaleX(1)}}
+@keyframes mv-cursor{0%{opacity:0;transform:translateX(0)}3%{opacity:1;transform:translateX(0)}94%{opacity:1;transform:translateX(var(--w))}100%{opacity:0;transform:translateX(var(--w))}}
+@keyframes mv-respira{from{transform:translateY(0)}to{transform:translateY(-7px)}}
+@keyframes mv-logo-entra{from{opacity:0;transform:translateY(16px) scale(.96)}}
+@keyframes mv-traza{0%{stroke-dashoffset:1;opacity:1;animation-timing-function:cubic-bezier(.45,0,.25,1)}70%{stroke-dashoffset:0;opacity:1;animation-timing-function:linear}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes mv-halo{0%{stroke-dashoffset:1;opacity:.18;animation-timing-function:cubic-bezier(.45,0,.25,1)}70%{stroke-dashoffset:0;opacity:.18;animation-timing-function:linear}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes mv-barra-entra{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-escribe{0%{stroke-dashoffset:1;opacity:1;animation-timing-function:cubic-bezier(.45,0,.25,1)}58%{stroke-dashoffset:0;opacity:1;animation-timing-function:linear}84%{stroke-dashoffset:0;opacity:1;animation-timing-function:linear}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes mv-cierra{from{stroke-dashoffset:1}}
+@keyframes mv-check{from{stroke-dashoffset:1}}
+@keyframes mv-parpadeo{from{opacity:1}to{opacity:.25}}
+.mv-hoja{animation:mv-hoja 1600ms backwards}
+.mv-tapa{position:absolute;left:-1px;top:0;right:-1px;bottom:0;background:var(--surface);transform:scaleX(0);transform-origin:100% 50%;animation-name:mv-tapa;animation-timing-function:linear;animation-fill-mode:backwards}
+.mv-cursor{position:absolute;left:-1px;top:4px;width:2px;height:20px;border-radius:1px;background:var(--accent);opacity:0;transform:translateX(var(--w));animation-name:mv-cursor;animation-timing-function:linear;animation-fill-mode:backwards}
+.mv-pila{animation:mv-fundido 700ms cubic-bezier(.33,1,.68,1) 1000ms backwards}
+.mv-resp{animation:mv-respira 7s ease-in-out infinite alternate}
+.mv-logo{animation:mv-logo-entra 500ms cubic-bezier(.33,1,.68,1) 1000ms backwards}
+.mv-trazo{animation:mv-traza 700ms linear 1040ms backwards}
+.mv-halo{animation:mv-halo 700ms linear 1040ms backwards}
+.mv-titulo{animation:mv-sube-titulo 240ms cubic-bezier(.33,1,.68,1) 1120ms backwards}
+.mv-estudio{animation:mv-sube 220ms cubic-bezier(.33,1,.68,1) 1190ms backwards}
+.mv-lema{animation:mv-sube 220ms cubic-bezier(.33,1,.68,1) 1250ms backwards}
+.mv-paginas{animation:mv-barra-entra 260ms cubic-bezier(.33,1,.68,1) 1300ms backwards}
+.mv-pie{animation:mv-fundido 220ms cubic-bezier(.33,1,.68,1) 1380ms backwards}
+.mv-traza-act{animation:mv-escribe 2200ms infinite}
+.mv-cierra{animation:mv-cierra 300ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-check{animation:mv-check 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-caret{animation:mv-parpadeo 1100ms ease-in-out infinite alternate}
+.mv-entra{animation:mv-entra-vista 180ms cubic-bezier(.33,1,.68,1) backwards}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}.mv-traza-act{stroke-dasharray:.05 .04!important;stroke-dashoffset:0!important}}
+</style>
+</helmet>
+<div class="{{ claseRaiz }}" data-ciclo="{{ ciclo }}" style="position:relative; width:1440px; height:900px; box-sizing:border-box; overflow:hidden; background:var(--bg); color:var(--ink); font-family:'Instrument Sans', sans-serif; font-size:15px;">
+
+  <sc-if value="{{ montado }}" hint-placeholder-val="{{ true }}">
+  <div class="mv-salida" style="{{ estiloEscena }}">
+
+    <!-- Pila de páginas: las hojas que quedan como ambiente -->
+    <div aria-hidden="true" style="position:absolute; left:0; top:0; width:1440px; height:900px; overflow:hidden; perspective:1400px;">
+
+      <div class="mv-resp" style="position:absolute; left:440px; top:100px; width:560px; height:700px; perspective:1400px; animation-duration:7.4s; animation-delay:1600ms;">
+        <div class="mv-pila" style="position:absolute; left:0; top:0; width:560px; height:700px; box-sizing:border-box; border:1px solid var(--line); border-radius:6px; background:var(--surface); box-shadow:0 14px 32px var(--sombra); opacity:var(--op-pila-b); transform:translate(540px,-190px) rotate(5deg) scale(.46) rotateX(0deg);">
+          <div style="position:absolute; left:52px; top:60px; width:150px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:52px; top:96px; width:300px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:52px; top:126px; width:250px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:190px; top:172px; width:70px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:110px; top:202px; width:200px; height:8px; border-radius:4px; background:var(--line);"></div>
+        </div>
+      </div>
+
+      <div class="mv-resp" style="position:absolute; left:440px; top:100px; width:560px; height:700px; perspective:1400px; animation-duration:8.6s; animation-delay:1900ms;">
+        <div class="mv-pila" style="position:absolute; left:0; top:0; width:560px; height:700px; box-sizing:border-box; border:1px solid var(--line); border-radius:6px; background:var(--surface); box-shadow:0 14px 32px var(--sombra); opacity:var(--op-pila-c); transform:translate(520px,190px) rotate(-4deg) scale(.4) rotateX(0deg);">
+          <div style="position:absolute; left:52px; top:60px; width:180px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:52px; top:96px; width:280px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:52px; top:126px; width:220px; height:8px; border-radius:4px; background:var(--line);"></div>
+        </div>
+      </div>
+
+      <div class="mv-resp" style="position:absolute; left:440px; top:100px; width:560px; height:700px; perspective:1400px; animation-duration:9.2s; animation-delay:2200ms;">
+        <div class="mv-pila" style="position:absolute; left:0; top:0; width:560px; height:700px; box-sizing:border-box; border:1px solid var(--line); border-radius:6px; background:var(--surface); box-shadow:0 14px 32px var(--sombra); opacity:var(--op-pila-c); transform:translate(-500px,250px) rotate(6deg) scale(.4) rotateX(0deg);">
+          <div style="position:absolute; left:52px; top:60px; width:120px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:52px; top:96px; width:290px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:52px; top:126px; width:260px; height:8px; border-radius:4px; background:var(--line);"></div>
+          <div style="position:absolute; left:190px; top:172px; width:70px; height:8px; border-radius:4px; background:var(--line);"></div>
+        </div>
+      </div>
+
+      <!-- La hoja que se escribe: se endereza, se llena y se retira -->
+      <div class="mv-resp" style="position:absolute; left:440px; top:100px; width:560px; height:700px; perspective:1400px; animation-duration:7.8s; animation-delay:1600ms;">
+        <div class="mv-hoja" style="position:absolute; left:0; top:0; width:560px; height:700px; box-sizing:border-box; padding:88px 72px; border:1px solid var(--line); border-radius:6px; background:var(--surface); box-shadow:0 22px 48px var(--sombra); font-family:'Courier New', Courier, monospace; font-size:16px; line-height:28px; color:var(--ink); opacity:var(--op-pila-a); transform:translate(-520px,-150px) rotate(-6deg) scale(.5) rotateX(0deg);">
+          <div style="position:absolute; right:32px; top:28px; font-size:14px; line-height:16px; color:var(--muted);">1.</div>
+
+          <div style="position:relative; width:192px; height:28px; font-weight:700; color:var(--ink); white-space:nowrap;">INT. ESTUDIO — NOCHE<div class="mv-tapa" style="animation-delay:300ms; animation-duration:160ms;"></div><div class="mv-cursor" style="--w:192px; animation-delay:300ms; animation-duration:160ms;"></div></div>
+
+          <div style="position:relative; margin-top:28px; width:268.8px; height:28px; color:var(--ink); white-space:nowrap;">Una lámpara sigue encendida.<div class="mv-tapa" style="animation-delay:480ms; animation-duration:200ms;"></div><div class="mv-cursor" style="--w:268.8px; animation-delay:480ms; animation-duration:200ms;"></div></div>
+          <div style="position:relative; width:316.8px; height:28px; color:var(--ink); white-space:nowrap;">Alguien escribe la primera línea.<div class="mv-tapa" style="animation-delay:650ms; animation-duration:220ms;"></div><div class="mv-cursor" style="--w:316.8px; animation-delay:650ms; animation-duration:220ms;"></div></div>
+
+          <div style="position:relative; margin-top:28px; margin-left:170px; width:86.4px; height:28px; font-weight:700; color:var(--ink); white-space:nowrap;">LA AUTORA<div class="mv-tapa" style="animation-delay:880ms; animation-duration:80ms;"></div><div class="mv-cursor" style="--w:86.4px; animation-delay:880ms; animation-duration:80ms;"></div></div>
+          <div style="position:relative; margin-left:72px; width:201.6px; height:28px; color:var(--ink); white-space:nowrap;">Toda historia empieza<div class="mv-tapa" style="animation-delay:960ms; animation-duration:130ms;"></div><div class="mv-cursor" style="--w:201.6px; animation-delay:960ms; animation-duration:130ms;"></div></div>
+          <div style="position:relative; margin-left:72px; width:240px; height:28px; color:var(--ink); white-space:nowrap;">con una página en blanco.<div class="mv-tapa" style="animation-delay:1070ms; animation-duration:150ms;"></div><div class="mv-cursor" style="--w:240px; animation-delay:1070ms; animation-duration:150ms;"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Composición central -->
+    <div role="img" aria-label="Inicio de Infinity Script" style="position:absolute; left:0; top:190px; width:1440px; display:flex; flex-direction:column; align-items:center;">
+      <div style="position:relative; width:420px; height:237px;">
+        <img class="mv-logo" src="/_blob/790e577b6fcc7ffcea2f24902af41837" alt="Logo de Infinity Brothers Studios" style="position:absolute; left:0; top:0; width:420px; height:237px; display:block;">
+        <svg width="420" height="237" viewBox="0 0 284 160" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute; left:0; top:0;">
+          <path class="mv-halo" pathLength="1" d="M142,92 C110,34 25,34 25,90 C25,146 110,146 142,92 C174,48 244,48 244,94 C244,140 174,140 142,92" style="stroke:var(--accent); stroke-width:11; opacity:0; stroke-dasharray:1 3; stroke-dashoffset:0;"/>
+          <path class="mv-trazo" pathLength="1" d="M142,92 C110,34 25,34 25,90 C25,146 110,146 142,92 C174,48 244,48 244,94 C244,140 174,140 142,92" style="stroke:var(--accent); stroke-width:3; opacity:0; stroke-dasharray:1 3; stroke-dashoffset:0;"/>
+        </svg>
+      </div>
+      <div class="mv-titulo" style="margin-top:20px; font-size:35px; font-weight:700; line-height:42px; color:var(--ink); text-align:center;">Infinity Script</div>
+      <div class="mv-estudio" style="margin-top:10px; font-size:10px; font-weight:600; line-height:14px; letter-spacing:1.2px; color:var(--accent); text-align:center;">INFINITY BROTHERS STUDIOS</div>
+      <div class="mv-lema" style="margin-top:18px; font-size:15px; line-height:20px; color:var(--muted); text-align:center;">Un espacio para tus historias.</div>
+
+      <!-- Barra de carga: paginación de tres páginas, una por fase real -->
+      <div class="mv-paginas" role="progressbar" aria-label="Preparando Infinity Script" aria-valuetext="{{ textoActual }}" style="margin-top:44px; width:692px;">
+        <div style="display:flex; gap:16px;">
+          <sc-for list="{{ fases }}" as="f" hint-placeholder-count="3">
+            <div style="width:220px;">
+              <div style="display:flex; align-items:center; gap:8px; height:24px;">
+                <sc-if value="{{ f.hecha }}" hint-placeholder-val="{{ false }}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-check" pathLength="1" d="M4 12.5l5 5L20 6.5" style="stroke-dasharray:1 1; stroke-dashoffset:0;"/></svg>
+                </sc-if>
+                <sc-if value="{{ f.activa }}" hint-placeholder-val="{{ false }}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+                </sc-if>
+                <sc-if value="{{ f.pendiente }}" hint-placeholder-val="{{ false }}">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--control)" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/></svg>
+                </sc-if>
+                <span style="{{ f.estiloEtiqueta }}">{{ f.etiqueta }}</span>
+                <span style="position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap;">{{ f.estadoTexto }}</span>
+                <sc-if value="{{ f.activa }}" hint-placeholder-val="{{ false }}">
+                  <span class="mv-caret" aria-hidden="true" style="width:2px; height:16px; border-radius:1px; background:var(--accent);"></span>
+                </sc-if>
+              </div>
+              <svg width="220" height="6" viewBox="0 0 220 6" fill="none" aria-hidden="true" style="display:block; margin-top:8px;">
+                <path d="M2 3 H218" stroke="var(--line)" stroke-width="2" stroke-linecap="round"/>
+                <path class="{{ f.claseTraza }}" pathLength="1" d="M2 3 H218" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" style="{{ f.estiloTraza }}"/>
+              </svg>
+            </div>
+          </sc-for>
+        </div>
+        <div aria-live="polite" style="position:relative; margin-top:18px; height:20px;">
+          <sc-for list="{{ fases }}" as="f" hint-placeholder-count="3">
+            <div class="mv-texto-fase" style="{{ f.estiloTexto }}">{{ f.texto }}</div>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+    <div class="mv-pie" style="position:absolute; left:0; width:1440px; bottom:20px; text-align:center; font-size:9px; line-height:12px; letter-spacing:1px; color:var(--muted);">CREADO PARA CONTAR HISTORIAS</div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ nota }}" hint-placeholder-val="{{ false }}">
+  <div class="mv-entra" style="position:absolute; left:0; top:0; width:1440px; height:900px; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:600; color:var(--ink);">Aquí aparece la biblioteca</div>
+  </sc-if>
+
+  <!-- Controles de demostración (no forman parte de la composición) -->
+  <div style="position:absolute; right:24px; bottom:24px; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+    <div style="font-size:12px; line-height:16px; color:var(--muted);">Entrada 1,6 s · salida 180 ms</div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn-demo" onClick="{{ reproducir }}" style="height:44px; padding:0 14px; border:1.5px solid var(--control); border-radius:8px; background:var(--surface); color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Reproducir</button>
+      <button type="button" class="btn-demo" onClick="{{ salir }}" style="height:44px; padding:0 14px; border:1.5px solid var(--control); border-radius:8px; background:var(--surface); color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Salir</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.iniciar(); }
+  componentWillUnmount() { this.limpiar(); }
+  pausar(fn, ms) { (this.temporizadores = this.temporizadores || []).push(setTimeout(fn, ms)); }
+  limpiar() { (this.temporizadores || []).forEach(clearTimeout); this.temporizadores = []; }
+  iniciar() {
+    this.pausar(() => this.setState({ fase: 2 }), 1400);
+    this.pausar(() => this.setState({ fase: 3 }), 2600);
+    this.pausar(() => this.setState({ fase: 4 }), 3800);
+  }
+  reproducir() {
+    this.limpiar();
+    this.setState({ ciclo: (this.state.ciclo ?? 0) + 1, montado: false, saliendo: false, nota: false, fase: 1 });
+    this.pausar(() => { this.setState({ montado: true }); this.iniciar(); }, 60);
+  }
+  salir() {
+    if (this.state.saliendo || this.state.nota) return;
+    this.limpiar();
+    this.setState({ saliendo: true });
+    this.pausar(() => this.setState({ montado: false, saliendo: false, nota: true }), 180);
+  }
+  renderVals() {
+    const st = this.state;
+    const fase = st.fase ?? 1;
+    const datos = [
+      { etiqueta: '1 · Espacio', texto: 'Preparando tu espacio de escritura…' },
+      { etiqueta: '2 · Cuenta', texto: 'Recuperando tu cuenta…' },
+      { etiqueta: '3 · Biblioteca', texto: 'Abriendo tu biblioteca y borradores…' }
+    ];
+    const fases = datos.map((d, i) => {
+      const n = i + 1;
+      const hecha = fase > n, activa = fase === n;
+      const actual = activa || (fase === 4 && n === 3);
+      return {
+        etiqueta: d.etiqueta,
+        texto: d.texto,
+        hecha: hecha,
+        activa: activa,
+        pendiente: fase < n,
+        estadoTexto: hecha ? 'hecha' : (activa ? 'en curso' : 'pendiente'),
+        estiloEtiqueta: 'font-size:15px; line-height:20px; font-weight:' + (activa ? 600 : 500) + '; color:' + (fase < n ? 'var(--muted)' : 'var(--ink)') + ';',
+        claseTraza: activa ? 'mv-traza-act' : (hecha ? 'mv-cierra' : ''),
+        estiloTraza: 'stroke-dasharray:1 1; stroke-dashoffset:0; opacity:' + (fase < n ? 0 : 1) + ';',
+        estiloTexto: 'position:absolute; left:0; top:0; width:692px; text-align:center; font-size:13px; line-height:18px; color:var(--muted); opacity:' + (actual ? 1 : 0) + ';'
+      };
+    });
+    return {
+      ciclo: st.ciclo ?? 0,
+      montado: st.montado ?? true,
+      nota: st.nota ?? false,
+      claseRaiz: 'mv-raiz t-' + (st.tema ?? this.props.tema ?? 'oscuro') + ' e-' + (st.enfasis ?? this.props.enfasis ?? 'lavanda'),
+      estiloEscena: 'position:absolute; left:0; top:0; width:1440px; height:900px; opacity:' + (st.saliendo ? 0 : 1) + ';',
+      fases: fases,
+      textoActual: fase === 4 ? 'Listo' : datos[fase - 1].texto,
+      reproducir: () => this.reproducir(),
+      salir: () => this.salir()
+    };
+  }
+}
+</script>
+</body>
+</html>

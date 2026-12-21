@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Opción B · Cinta infinita</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62)}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40)}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+.mv-raiz{transition:background-color 240ms,color 240ms,border-color 240ms}
+.mv-salida{transition:opacity 180ms cubic-bezier(.32,0,.67,0)}
+.mv-relleno{transition:opacity 240ms cubic-bezier(.33,1,.68,1)}
+.mv-fase{transition:opacity 220ms cubic-bezier(.33,1,.68,1)}
+.btn-demo{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.btn-demo:hover{background:var(--hover)!important}
+.btn-demo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mv-pista{stroke:var(--line)}
+.mv-relleno,.mv-corre,.mv-cinta,.mv-halo,.mv-grande-trazo{stroke:var(--accent)}
+.mv-punto-c{fill:var(--accent)}
+@keyframes mv-fundido{from{opacity:0}}
+@keyframes mv-sube{from{opacity:0;transform:translateY(6px)}}
+@keyframes mv-mascara{from{transform:translateY(100%)}}
+@keyframes mv-entra-vista{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-revela{from{opacity:0;transform:scale(.97);clip-path:circle(0% at 50% 57.5%)}}
+@keyframes mv-punto{0%{opacity:0;transform:scale(.6);animation-timing-function:cubic-bezier(.33,1,.68,1)}30%{opacity:1;transform:scale(1);animation-timing-function:cubic-bezier(.45,0,.25,1)}60%{opacity:1;transform:scale(1.15);animation-timing-function:cubic-bezier(.32,0,.67,0)}100%{opacity:0;transform:scale(1.15)}}
+@keyframes mv-cinta{0%{stroke-dashoffset:var(--d0);opacity:var(--o);animation-timing-function:cubic-bezier(.45,0,.25,1)}63%{stroke-dashoffset:var(--d1);opacity:var(--o)}100%{stroke-dashoffset:var(--d1);opacity:0}}
+@keyframes mv-gira{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}
+@keyframes mv-corre{0%{stroke-dashoffset:var(--a);opacity:0}18%{opacity:1}82%{opacity:1}100%{stroke-dashoffset:var(--b);opacity:0}}
+.mv-punto{animation:mv-punto 560ms linear backwards;transform-box:fill-box;transform-origin:center}
+.mv-cinta{animation:mv-cinta 1160ms linear backwards}
+.mv-ci1{animation-delay:200ms}
+.mv-ci2{animation-delay:310ms}
+.mv-ci3{animation-delay:420ms}
+.mv-grande{animation:mv-fundido 900ms cubic-bezier(.33,1,.68,1) 300ms backwards}
+.mv-gira{animation:mv-gira 150s linear infinite;transform-origin:142px 92px}
+.mv-logo{animation:mv-revela 500ms cubic-bezier(.33,1,.68,1) 900ms backwards}
+.mv-titulo-m{animation:mv-mascara 360ms cubic-bezier(.33,1,.68,1) 1000ms backwards}
+.mv-estudio{animation:mv-sube 240ms cubic-bezier(.33,1,.68,1) 1060ms backwards}
+.mv-lema{animation:mv-sube 240ms cubic-bezier(.33,1,.68,1) 1120ms backwards}
+.mv-barra{animation:mv-sube 240ms cubic-bezier(.33,1,.68,1) 1180ms backwards}
+.mv-pie{animation:mv-fundido 240ms cubic-bezier(.33,1,.68,1) 1240ms backwards}
+.mv-corre{animation:mv-corre 1200ms cubic-bezier(.45,0,.55,1) infinite}
+.mv-entra{animation:mv-entra-vista 180ms cubic-bezier(.33,1,.68,1) backwards}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}.mv-corre{stroke-dasharray:.29 3!important;opacity:.55!important}.mv-c1{stroke-dashoffset:-.02!important}.mv-c2{stroke-dashoffset:-.353!important}.mv-c3{stroke-dashoffset:-.687!important}}
+</style>
+</helmet>
+<div class="{{ claseRaiz }}" data-ciclo="{{ ciclo }}" style="position:relative; width:1440px; height:900px; box-sizing:border-box; overflow:hidden; background:var(--bg); color:var(--ink); font-family:'Instrument Sans', sans-serif; font-size:15px;">
+
+  <sc-if value="{{ montado }}" hint-placeholder-val="{{ true }}">
+  <div class="mv-salida" style="{{ estiloEscena }}">
+
+    <!-- Secundaria: infinito enorme y tenue que gira en contramovimiento -->
+    <svg class="mv-grande" width="994" height="560" viewBox="0 0 284 160" fill="none" aria-hidden="true" style="position:absolute; left:223px; top:39px; opacity:.05; transform-origin:50% 57.5%;">
+      <g class="mv-gira"><path class="mv-grande-trazo" d="M142,92 C110,34 25,34 25,90 C25,146 110,146 142,92 C174,48 244,48 244,94 C244,140 174,140 142,92" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </svg>
+
+    <div role="img" aria-label="Inicio de Infinity Script" style="position:absolute; left:480px; top:225px; width:480px; display:flex; flex-direction:column; align-items:center;">
+      <div style="position:relative; width:420px; height:236.6px;">
+        <img class="mv-logo" src="/_blob/790e577b6fcc7ffcea2f24902af41837" alt="Logo de Infinity Brothers Studios" style="position:absolute; left:0; top:0; width:420px; height:236.6px; display:block; clip-path:circle(80% at 50% 57.5%);">
+        <!-- Primaria: punto de luz y tres cintas -->
+        <svg width="420" height="236.6" viewBox="0 0 284 160" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="position:absolute; left:0; top:0;">
+          <path class="mv-halo mv-cinta mv-ci3" pathLength="1" d="M142,92 C110,34 25,34 25,90 C25,146 110,146 142,92 C174,48 244,48 244,94 C244,140 174,140 142,92" stroke-width="9.47" style="opacity:0; stroke-dasharray:1 3; stroke-dashoffset:0; --d0:1; --d1:0; --o:.2;"/>
+          <path class="mv-cinta mv-ci2" pathLength="1" d="M142,92 C110,34 25,34 25,90 C25,146 110,146 142,92 C174,48 244,48 244,94 C244,140 174,140 142,92" stroke-width="4.06" style="opacity:0; stroke-dasharray:.86 3; stroke-dashoffset:-.07; --d0:-1; --d1:-.07; --o:.4;"/>
+          <path class="mv-cinta mv-ci1" pathLength="1" d="M142,92 C110,34 25,34 25,90 C25,146 110,146 142,92 C174,48 244,48 244,94 C244,140 174,140 142,92" stroke-width="1.35" style="opacity:0; stroke-dasharray:1 3; stroke-dashoffset:0; --d0:1; --d1:0; --o:1;"/>
+          <g class="mv-punto" style="opacity:0;"><circle class="mv-punto-c" cx="142" cy="92" r="9" style="opacity:.2;"/><circle class="mv-punto-c" cx="142" cy="92" r="3.5"/></g>
+        </svg>
+      </div>
+      <div style="margin-top:14px; height:64px; overflow:hidden;">
+        <div class="mv-titulo-m" style="font-size:52px; font-weight:700; line-height:64px; letter-spacing:-.5px; color:var(--ink); text-align:center; white-space:nowrap;">Infinity Script</div>
+      </div>
+      <div class="mv-estudio" style="margin-top:6px; font-size:11px; font-weight:600; line-height:14px; letter-spacing:1.6px; color:var(--accent); text-align:center;">INFINITY BROTHERS STUDIOS</div>
+      <div class="mv-lema" style="margin-top:14px; font-size:16px; line-height:20px; color:var(--muted); text-align:center;">Un espacio para tus historias.</div>
+
+      <!-- Barra de carga: un pequeño infinito en tres tramos, uno por fase -->
+      <div class="mv-barra" role="progressbar" aria-label="Preparando Infinity Script" aria-valuetext="{{ valorTexto }}" style="margin-top:30px; display:flex; align-items:center; gap:16px; width:420px; height:56px;">
+        <svg width="128" height="53" viewBox="0 0 96 40" fill="none" aria-hidden="true" style="flex:none;">
+          <path class="mv-pista" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" style="stroke-dasharray:.29 3; stroke-dashoffset:-.02;"/>
+          <path class="mv-pista" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" style="stroke-dasharray:.29 3; stroke-dashoffset:-.353;"/>
+          <path class="mv-pista" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" style="stroke-dasharray:.29 3; stroke-dashoffset:-.687;"/>
+          <path class="mv-relleno" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" stroke-dasharray=".29 3" stroke-dashoffset="-.02" style="{{ tramo1.relleno }}"/>
+          <path class="mv-relleno" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" stroke-dasharray=".29 3" stroke-dashoffset="-.353" style="{{ tramo2.relleno }}"/>
+          <path class="mv-relleno" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" stroke-dasharray=".29 3" stroke-dashoffset="-.687" style="{{ tramo3.relleno }}"/>
+          <path class="mv-corre mv-c1" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" stroke-dasharray=".09 3" stroke-dashoffset="-.02" style="{{ tramo1.corre }}"/>
+          <path class="mv-corre mv-c2" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" stroke-dasharray=".09 3" stroke-dashoffset="-.353" style="{{ tramo2.corre }}"/>
+          <path class="mv-corre mv-c3" pathLength="1" d="M48,20 C38,4 6,4 6,20 C6,36 38,36 48,20 C58,4 90,4 90,20 C90,36 58,36 48,20" stroke-width="3" stroke-linecap="round" stroke-dasharray=".09 3" stroke-dashoffset="-.687" style="{{ tramo3.corre }}"/>
+        </svg>
+        <div style="flex:1; min-width:0;">
+          <div aria-live="polite" style="position:relative; height:20px;">
+            <sc-for list="{{ fases }}" as="f" hint-placeholder-count="4">
+              <div class="mv-fase" aria-hidden="{{ f.oculto }}" style="{{ f.estilo }}">{{ f.texto }}</div>
+            </sc-for>
+          </div>
+          <div style="margin-top:2px; font-size:12px; line-height:16px; color:var(--muted);">{{ contador }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="mv-pie" style="position:absolute; left:0; width:1440px; bottom:28px; text-align:center; font-size:10px; line-height:12px; letter-spacing:1.2px; color:var(--muted);">CREADO PARA CONTAR HISTORIAS</div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ nota }}" hint-placeholder-val="{{ false }}">
+  <div class="mv-entra" style="position:absolute; left:0; top:0; width:1440px; height:900px; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:600; color:var(--ink);">Aquí aparece la biblioteca</div>
+  </sc-if>
+
+  <!-- Controles de demostración (no forman parte de la composición) -->
+  <div style="position:absolute; right:24px; bottom:24px; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+    <div style="font-size:12px; line-height:16px; color:var(--muted);">Entrada 1,5 s · salida 180 ms · fases a 1,4 s, 2,6 s y 3,8 s</div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn-demo" onClick="{{ reproducir }}" style="height:44px; padding:0 14px; border:1.5px solid var(--control); border-radius:8px; background:var(--surface); color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Reproducir</button>
+      <button type="button" class="btn-demo" onClick="{{ salir }}" style="height:44px; padding:0 14px; border:1.5px solid var(--control); border-radius:8px; background:var(--surface); color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Salir</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  componentDidMount() { if (!this.arrancado) this.iniciar(0); }
+  componentWillUnmount() { this.limpiar(); }
+  pausar(fn, ms) { (this.temporizadores = this.temporizadores || []).push(setTimeout(fn, ms)); }
+  limpiar() { (this.temporizadores || []).forEach(clearTimeout); this.temporizadores = []; }
+  iniciar(desfase) {
+    this.arrancado = true;
+    this.pausar(() => this.setState({ fase: 2 }), desfase + 1400);
+    this.pausar(() => this.setState({ fase: 3 }), desfase + 2600);
+    this.pausar(() => this.setState({ fase: 4 }), desfase + 3800);
+  }
+  reproducir() {
+    this.limpiar();
+    this.setState({ ciclo: (this.state.ciclo ?? 0) + 1, montado: false, saliendo: false, nota: false, fase: 1 });
+    this.pausar(() => this.setState({ montado: true }), 60);
+    this.iniciar(60);
+  }
+  salir() {
+    if (this.state.saliendo || this.state.nota) return;
+    this.limpiar();
+    this.setState({ saliendo: true });
+    this.pausar(() => this.setState({ montado: false, saliendo: false, nota: true }), 180);
+  }
+  renderVals() {
+    if (!this.arrancado) this.iniciar(0);
+    const st = this.state;
+    const fase = st.fase ?? 1;
+    const textos = ['Preparando tu espacio de escritura…', 'Recuperando tu cuenta…', 'Abriendo tu biblioteca y borradores…', 'Tu biblioteca está lista.'];
+    const tramo = (i, a, b) => ({
+      relleno: 'opacity:' + (fase > i ? 1 : 0) + ';',
+      corre: 'display:' + (fase === i ? 'inline' : 'none') + '; --a:' + a + '; --b:' + b + ';'
+    });
+    const tema = st.tema ?? this.props.tema ?? 'oscuro';
+    const enf = st.enfasis ?? this.props.enfasis ?? 'lavanda';
+    return {
+      claseRaiz: 'mv-raiz t-' + tema + ' e-' + enf,
+      ciclo: st.ciclo ?? 0,
+      montado: st.montado ?? true,
+      nota: st.nota ?? false,
+      estiloEscena: 'position:absolute; left:0; top:0; width:1440px; height:900px; opacity:' + (st.saliendo ? 0 : 1) + ';',
+      tramo1: tramo(1, '-.02', '-.22'),
+      tramo2: tramo(2, '-.353', '-.553'),
+      tramo3: tramo(3, '-.687', '-.887'),
+      fases: textos.map((t, i) => ({
+        texto: t,
+        oculto: fase === i + 1 ? 'false' : 'true',
+        estilo: 'position:absolute; left:0; top:0; width:100%; font-size:14px; font-weight:500; line-height:20px; white-space:nowrap; color:var(--ink); opacity:' + (fase === i + 1 ? 1 : 0) + ';'
+      })),
+      contador: Math.min(fase, 3) + ' de 3',
+      valorTexto: textos[fase - 1] + ' ' + Math.min(fase, 3) + ' de 3',
+      reproducir: () => this.reproducir(),
+      salir: () => this.salir()
+    };
+  }
+}
+</script>
+</body>
+</html>

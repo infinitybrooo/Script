@@ -244,7 +244,7 @@
    "w": 1440,
    "h": 900,
    "page": "arranque",
-   "title": "Arranque · Windows",
+   "title": "Arranque · primera propuesta",
    "is_interactive": true
   },
   "arranque/Android.dc.html": {
@@ -253,7 +253,7 @@
    "w": 390,
    "h": 844,
    "page": "arranque",
-   "title": "Arranque · Android",
+   "title": "Arranque Android · primera propuesta",
    "is_interactive": true
   },
   "web/Hoy.dc.html": {
@@ -290,6 +290,33 @@
    "page": "dependientes",
    "title": "Retornos de Google y Drive",
    "is_interactive": true
+  },
+  "arranque/OpcionA.dc.html": {
+   "x": 0,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "page": "arranque",
+   "title": "Opción A · Página de guion",
+   "is_interactive": true
+  },
+  "arranque/OpcionB.dc.html": {
+   "x": 1520,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "page": "arranque",
+   "title": "Opción B · Cinta infinita",
+   "is_interactive": true
+  },
+  "arranque/OpcionC.dc.html": {
+   "x": 3040,
+   "y": 1020,
+   "w": 1440,
+   "h": 900,
+   "page": "arranque",
+   "title": "Opción C · Claqueta y montaje",
+   "is_interactive": true
   }
  },
  "order": [
@@ -321,7 +348,10 @@
   "web/Hoy.dc.html",
   "web/Publica.dc.html",
   "web/Consentimiento.dc.html",
-  "web/Retornos.dc.html"
+  "web/Retornos.dc.html",
+  "arranque/OpcionA.dc.html",
+  "arranque/OpcionB.dc.html",
+  "arranque/OpcionC.dc.html"
  ],
  "notes": {},
  "designSystems": []
