@@ -6,14 +6,12 @@ namespace CheatGuys.Script;
 public partial class MainWindow
 {
     Border? startupOverlay;
-    TextBlock? startupMessage;
     StudioStartupView? startupVisual;
 
     internal void BeginStartupScreen()
     {
         if(startupOverlay!=null)return;
         startupVisual=new StudioStartupView();
-        startupMessage=startupVisual.Status;
         startupOverlay=new Border{Child=startupVisual,Background=ExteriorUi.Brush("AppBackground")};
         Panel.SetZIndex(startupOverlay,1000);
         var root=(Grid)Content;
@@ -29,7 +27,7 @@ public partial class MainWindow
                 library.RefreshAfterBackgroundSync();
         } catch(Exception ex) { System.Diagnostics.Debug.WriteLine(ex.GetType().Name); }
     }
-    void StartupStatus(string value){if(startupMessage!=null)startupMessage.Text=value;}
+    void StartupStatus(string value)=>startupVisual?.SetStatus(value);
     async Task EndStartupScreen()
     {
         var overlay=startupOverlay;var visual=startupVisual;
@@ -42,7 +40,7 @@ public partial class MainWindow
         {
             visual?.Dispose();
             ((Grid)Content).Children.Remove(overlay);
-            startupOverlay=null;startupMessage=null;startupVisual=null;
+            startupOverlay=null;startupVisual=null;
         }
     }
 }
