@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Diálogo · Windows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+
+.b:hover{background:var(--hover) !important}
+.p:hover{background:color-mix(in srgb, var(--accent) 86%, var(--ink)) !important}
+.b:focus-visible,.p:focus-visible,.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+@keyframes mv-k-entra{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-k-enfasis{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-k-velo{from{opacity:0}}
+@keyframes mv-k-dialogo{from{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-dialogo-b{from{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-sale{to{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-fundido-a{from{opacity:.3}}
+@keyframes mv-k-fundido-b{from{opacity:.3}}
+@keyframes mv-k-destello-a{from{background-color:var(--selected)}}
+@keyframes mv-k-destello-b{from{background-color:var(--selected)}}
+.mv-entra{animation:mv-k-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:30ms}.mv-d2{animation-delay:60ms}.mv-d3{animation-delay:90ms}.mv-d4{animation-delay:120ms}.mv-d5{animation-delay:150ms}
+.mv-aviso{animation:mv-k-enfasis 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-velo{animation:mv-k-velo 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo{animation:mv-k-dialogo 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo-b{animation:mv-k-dialogo-b 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-sale{animation:mv-k-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+.mv-fundido-a{animation:mv-k-fundido-a 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-fundido-b{animation:mv-k-fundido-b 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-destello-a{animation:mv-k-destello-a 600ms ease-out backwards}
+.mv-destello-b{animation:mv-k-destello-b 600ms ease-out backwards}
+.mv-rapido,.b,.p{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-indicador{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+.mv-barra{transform-origin:left center;transition:transform 450ms cubic-bezier(.33,1,.68,1)}
+.mv-marca{stroke-dasharray:24;transition:stroke-dashoffset 120ms cubic-bezier(.2,0,0,1)}
+.mv-caja{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.mv-casilla-input:focus-visible + .mv-caja{outline:2px solid var(--accent);outline-offset:2px}
+
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="width:1100px;height:860px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative;transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease">
+<div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:var(--bar);border-bottom:1px solid var(--line);padding-left:14px"><span style="font-size:13px;font-weight:500;color:var(--ink)">Infinity Script · Biblioteca</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
+<div style="flex:none;height:56px;box-sizing:border-box;padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;background:var(--bar);border-bottom:1px solid var(--line)">
+<div role="group" aria-label="Ejemplo de diálogo" style="display:flex;align-items:center;gap:12px">
+<span style="font-size:14px;color:var(--muted)">Ejemplo:</span>
+<div style="position:relative;display:flex;border:1px solid var(--control);border-radius:8px;overflow:hidden;background:var(--surface)">
+<span aria-hidden="true" class="mv-indicador" style="{{ estiloIndicador }}"></span>
+<sc-for list="{{ casos }}" as="c" hint-placeholder-count="3">
+<button class="b f" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}">{{ c.texto }}</button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{ hayResultado }}" hint-placeholder-val="{{ false }}">
+<div role="status" class="mv-aviso" style="display:flex;align-items:center;gap:12px;font-size:14px"><span style="display:flex;align-items:center;gap:8px;color:var(--info)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>{{ resultado }}</span><button class="b f" type="button" onClick="{{ reabrir }}" style="min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Mostrar de nuevo</button></div>
+</sc-if>
+</div>
+<div style="flex:1;min-height:0;position:relative;display:flex">
+<div aria-hidden="true" style="flex:1;display:flex;min-width:0">
+<div style="width:132px;flex:none;box-sizing:border-box;border-right:1px solid var(--line);padding:14px 10px"><div style="width:40px;height:40px;margin:0 auto 18px auto;border-radius:10px;background:var(--raised)"></div><div style="height:68px;border-radius:8px;background:var(--selected);margin-bottom:4px"></div><div style="height:68px"></div><div style="height:68px"></div></div>
+<div style="flex:1;min-width:0;padding:22px 32px">
+<p style="margin:0 0 4px 0;font-size:13px;color:var(--muted)">BIBLIOTECA · PRODUCCIÓN</p>
+<p style="margin:0 0 18px 0;font-size:32px;line-height:38px;font-weight:600">La última estación</p>
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:10px"><div style="display:flex;align-items:center;gap:16px;height:56px;box-sizing:border-box;padding:0 18px;border-bottom:1px solid var(--line)"><span style="width:76px;font-weight:600;color:var(--muted)">T1 · E01</span><span style="flex:1;font-size:16px;font-weight:500">Última llamada</span><span style="width:90px;height:24px;border-radius:12px;background:var(--hover)"></span></div><div style="display:flex;align-items:center;gap:16px;height:56px;box-sizing:border-box;padding:0 18px;border-bottom:1px solid var(--line)"><span style="width:76px;font-weight:600;color:var(--muted)">T1 · E02</span><span style="flex:1;font-size:16px;font-weight:500">El andén vacío</span><span style="width:90px;height:24px;border-radius:12px;background:var(--hover)"></span></div><div style="display:flex;align-items:center;gap:16px;height:56px;box-sizing:border-box;padding:0 18px;border-bottom:1px solid var(--line)"><span style="width:76px;font-weight:600;color:var(--muted)">T1 · E03</span><span style="flex:1;font-size:16px;font-weight:500">La señal</span><span style="width:90px;height:24px;border-radius:12px;background:var(--hover)"></span></div><div style="display:flex;align-items:center;gap:16px;height:56px;box-sizing:border-box;padding:0 18px;border-bottom:1px solid var(--line)"><span style="width:76px;font-weight:600;color:var(--muted)">T1 · E04</span><span style="flex:1;font-size:16px;font-weight:500">Equipaje sin dueño</span><span style="width:90px;height:24px;border-radius:12px;background:var(--hover)"></span></div><div style="display:flex;align-items:center;gap:16px;height:56px;box-sizing:border-box;padding:0 18px;border-bottom:1px solid var(--line)"><span style="width:76px;font-weight:600;color:var(--muted)">T1 · E05</span><span style="flex:1;font-size:16px;font-weight:500">El tren de las 4:10</span><span style="width:90px;height:24px;border-radius:12px;background:var(--hover)"></span></div></div>
+</div>
+</div>
+<sc-if value="{{ abierto }}" hint-placeholder-val="{{ false }}">
+<div class="{{ claseVelo }}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:var(--veil);display:flex;align-items:center;justify-content:center">
+<div class="{{ claseDialogo }}" role="alertdialog" aria-modal="true" aria-labelledby="dt" aria-describedby="dm" onKeyDown="{{ alTeclado }}" style="width:560px;box-sizing:border-box;background:var(--raised);border:1px solid var(--control);border-radius:10px;padding:24px;box-shadow:0 12px 40px rgba(0,0,0,.35)">
+<div style="display:flex;gap:16px;align-items:flex-start">
+<span aria-hidden="true" style="{{ estiloIcono }}"><sc-if value="{{ esConfirmar }}" hint-placeholder-val="{{ true }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></sc-if><sc-if value="{{ esError }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/></svg></sc-if><sc-if value="{{ esInfo }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></sc-if></span>
+<div style="flex:1;min-width:0">
+<h2 id="dt" style="margin:0 0 6px 0;font-size:20px;line-height:26px;font-weight:600">{{ titulo }}</h2>
+<p id="dm" style="margin:0;color:var(--muted);line-height:22px">{{ mensaje }}</p>
+<sc-if value="{{ esError }}" hint-placeholder-val="{{ false }}">
+<button class="b f" type="button" aria-expanded="{{ detalleAbierto }}" onClick="{{ alternarDetalle }}" style="margin:10px 0 0 -10px;min-height:44px;padding:0 10px;display:flex;align-items:center;gap:6px;background:transparent;color:var(--ink);border:0;border-radius:8px;font:inherit;font-weight:600;cursor:pointer">{{ textoDetalle }}<span style="{{ estiloChevron }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m6 9 6 6 6-6"/></svg></span></button>
+<sc-if value="{{ detalleAbierto }}" hint-placeholder-val="{{ false }}">
+<pre class="mv-entra" style="margin:2px 0 10px 0;box-sizing:border-box;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font-family:'Courier New',monospace;font-size:12px;line-height:18px;white-space:pre-wrap;color:var(--ink)">No se pudo sincronizar «T1 · E03 La señal».
+Código: DRIVE-503
+Solicitud: 7f3a…c91
+Hora: 21/12/2026 10:42</pre>
+</sc-if>
+<sc-if value="{{ copiado }}" hint-placeholder-val="{{ false }}"><p role="status" class="mv-entra" style="margin:6px 0 0 0;display:flex;align-items:center;gap:8px;color:var(--exito);font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Detalle copiado.</p></sc-if>
+</sc-if>
+</div>
+</div>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:22px">
+<span style="flex:none;white-space:nowrap;font-size:13px;color:var(--muted)">Esc para cancelar</span>
+<div style="display:flex;gap:10px;flex:none">
+<sc-if value="{{ esConfirmar }}" hint-placeholder-val="{{ true }}">
+<button class="b f" type="button" onClick="{{ cancelar }}" style="white-space:nowrap;min-height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Cancelar</button>
+<button class="b f" type="button" onClick="{{ noGuardar }}" style="white-space:nowrap;min-height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;background:var(--raised);color:var(--error);border:1px solid var(--error);border-radius:8px;font:inherit;font-weight:600;cursor:pointer">No guardar</button>
+<button class="p f" type="button" autofocus="autofocus" onClick="{{ guardar }}" style="white-space:nowrap;min-height:44px;padding:0 20px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Guardar</button>
+</sc-if>
+<sc-if value="{{ esError }}" hint-placeholder-val="{{ false }}">
+<button class="b f" type="button" onClick="{{ copiar }}" style="white-space:nowrap;min-height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copiar detalle</button>
+<button class="p f" type="button" autofocus="autofocus" onClick="{{ cerrarError }}" style="white-space:nowrap;min-height:44px;padding:0 20px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Cerrar</button>
+</sc-if>
+<sc-if value="{{ esInfo }}" hint-placeholder-val="{{ false }}">
+<button class="p f" type="button" autofocus="autofocus" onClick="{{ entendido }}" style="white-space:nowrap;min-height:44px;padding:0 20px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Entendido</button>
+</sc-if>
+</div>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":860},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  componentWillUnmount() {
+    clearTimeout(this._tm);
+  }
+  cerrar(resultado) {
+    if ((this.state || {}).fase === 'saliendo') { return; }
+    this.setState({ fase: 'saliendo', resultado: resultado, detalle: false, copiado: false });
+    clearTimeout(this._tm);
+    this._tm = setTimeout(() => this.setState({ fase: 'cerrado' }), 140);
+  }
+  renderVals() {
+    const claseTema = 't-' + ((this.state || {}).tema || (this.props || {}).tema || 'oscuro') + ' e-' + ((this.state || {}).enfasis || (this.props || {}).enfasis || 'lavanda');
+    const st = Object.assign({ caso: 'confirmar', fase: 'abierto', k: 0, resultado: '', detalle: false, copiado: false }, this.state || {});
+    const casos = [['confirmar', 'Confirmar'], ['error', 'Error'], ['info', 'Información']];
+    const idx = casos.map((c) => c[0]).indexOf(st.caso);
+    const lista = casos.map((c) => {
+      const activo = st.caso === c[0];
+      return {
+        texto: c[1], activo: activo,
+        estilo: 'position:relative;z-index:1;width:130px;min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;justify-content:center;border:0;background:transparent;font:inherit;cursor:pointer;' +
+          (activo ? 'color:var(--ink);font-weight:600' : 'color:var(--muted);font-weight:500'),
+        elegir: () => this.setState({ caso: c[0], fase: 'abierto', k: st.k + 1, resultado: '', detalle: false, copiado: false })
+      };
+    });
+    const datos = {
+      confirmar: { titulo: '¿Cerrar sin guardar?', mensaje: 'Hay cambios en «T1 · E03 La señal» que no se han guardado.', color: 'var(--pendiente)' },
+      error: { titulo: 'No se pudo sincronizar', mensaje: 'Tus cambios siguen en este equipo. Vuelve a intentarlo cuando haya conexión.', color: 'var(--error)' },
+      info: { titulo: 'Copia local guardada', mensaje: 'Se guardó una copia de «T1 · E03 La señal» en este equipo. Se sincronizará cuando vuelva la conexión.', color: 'var(--info)' }
+    };
+    const d = datos[st.caso];
+    const abierto = st.fase !== 'cerrado';
+    const alterna = st.k % 2 ? 'mv-dialogo' : 'mv-dialogo-b';
+    return {
+      claseTema: claseTema,
+      casos: lista,
+      estiloIndicador: 'position:absolute;left:0;top:0;bottom:0;width:130px;background:var(--selected);transform:translateX(' + (idx * 130) + 'px)',
+      abierto: abierto,
+      claseVelo: st.fase === 'saliendo' ? 'mv-sale' : 'mv-velo',
+      claseDialogo: st.fase === 'saliendo' ? 'mv-sale' : alterna,
+      titulo: d.titulo, mensaje: d.mensaje,
+      estiloIcono: 'flex:none;width:48px;height:48px;border-radius:24px;display:flex;align-items:center;justify-content:center;color:' + d.color + ';background:color-mix(in srgb, ' + d.color + ' 16%, var(--raised))',
+      esConfirmar: st.caso === 'confirmar', esError: st.caso === 'error', esInfo: st.caso === 'info',
+      detalleAbierto: st.detalle, copiado: st.copiado,
+      textoDetalle: st.detalle ? 'Ocultar detalle' : 'Ver detalle',
+      estiloChevron: 'display:flex;transition:transform 120ms cubic-bezier(.2,0,0,1);transform:rotate(' + (st.detalle ? 180 : 0) + 'deg)',
+      alternarDetalle: () => this.setState({ detalle: !st.detalle }),
+      copiar: () => this.setState({ copiado: true, detalle: true }),
+      guardar: () => this.cerrar('Elegiste Guardar.'),
+      noGuardar: () => this.cerrar('Elegiste No guardar.'),
+      cancelar: () => this.cerrar('Elegiste Cancelar.'),
+      cerrarError: () => this.cerrar('Cerraste el aviso de error.'),
+      entendido: () => this.cerrar('Cerraste el aviso.'),
+      alTeclado: (e) => { if (e && e.key === 'Escape') { this.cerrar('Esc: Cancelar.'); } },
+      hayResultado: st.fase === 'cerrado', resultado: st.resultado,
+      reabrir: () => this.setState({ fase: 'abierto', k: st.k + 1, resultado: '' })
+    };
+  }
+}
+</script>
+</body>
+</html>

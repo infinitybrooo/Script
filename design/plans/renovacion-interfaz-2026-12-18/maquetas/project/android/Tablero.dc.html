@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Gestión de etapas · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+button:hover{background-color:var(--hover)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
+.mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}.mv-d5{animation-delay:120ms}
+.mv-rapido{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-desliza{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+@keyframes mv-dibuja{from{stroke-dashoffset:24}}
+.mv-marca{stroke-dasharray:24;stroke-dashoffset:0;animation:mv-dibuja 120ms cubic-bezier(.2,0,0,1) backwards}
+@keyframes mv-detalle{from{opacity:.3;transform:translateX(24px)}}
+.mv-detalle{animation:mv-detalle 240ms cubic-bezier(.33,1,.68,1) backwards}
+@keyframes mv-sale{to{opacity:0;transform:translateX(24px)}}
+.mv-detalle-sale{animation:mv-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C;--kb:#2B2C31;--kb-line:#4A4B52;--kb-sug:#3A3B42;--kb-tecla:#4A4B53;--kb-accion:#5C5D66}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318;--kb:#D7D5DE;--kb-line:#C3C0CC;--kb-sug:#E6E4EB;--kb-tecla:#FFFFFF;--kb-accion:#BFBCC9}
+.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+*{transition:background-color 240ms,color 240ms,border-color 240ms}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="transition:background-color 240ms,color 240ms,border-color 240ms;position:relative;width:390px;height:844px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;overflow:hidden">
+
+  <div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;display:flex;flex-direction:column">
+    <header class="mv-entra mv-d1" style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
+      <button type="button" aria-label="Volver a Inicio" style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+      <span style="font-size:15px;font-weight:600;color:var(--muted)">La última estación</span>
+    </header>
+
+    <section class="mv-entra mv-d2" style="flex:none;box-sizing:border-box;padding:0 16px 10px 16px">
+      <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Gestión de etapas</h1>
+      <p style="margin:4px 0 0 0;font-size:14px;line-height:20px;color:var(--muted)">13 capítulos · 1 solicitud pendiente</p>
+    </section>
+
+    <div class="mv-entra mv-d3" style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px">
+      <label style="height:48px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;background:var(--surface);border:1px solid var(--control);border-radius:8px">
+        <svg style="stroke:var(--muted)" width="20" height="20" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" aria-label="Buscar capítulo o producción" placeholder="Buscar capítulo o producción" value="{{ consulta }}" onInput="{{ alEscribir }}" style="flex:1;min-width:0;height:44px;background:transparent;border:0;color:var(--ink);font-family:inherit;font-size:15px">
+      </label>
+    </div>
+
+    <section class="mv-entra mv-d4" aria-label="Filtros" style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px;display:flex;gap:8px">
+      <sc-for list="{{ filtros }}" as="c" hint-placeholder-count="3">
+        <button type="button" class="mv-rapido" onClick="{{ c.alTocar }}" aria-label="{{ c.etiquetaAria }}" style="{{ c.estilo }}">
+          <span style="flex:1;min-width:0;display:block;text-align:left">
+            <span style="display:block;font-size:11px;line-height:14px;font-weight:600;color:var(--muted)">{{ c.nombre }}</span>
+            <span style="display:block;font-size:14px;line-height:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.valor }}</span>
+          </span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
+      </sc-for>
+    </section>
+
+    <div role="tablist" aria-label="Vista" class="mv-entra mv-d5" style="position:relative;flex:none;box-sizing:border-box;margin:0 16px 4px 16px;height:48px;padding:3px;display:flex;gap:3px;background:var(--surface);border:1px solid var(--control);border-radius:10px">
+      <span class="mv-desliza" style="{{ estiloMarca }}"></span>
+      <sc-for list="{{ segmentos }}" as="s" hint-placeholder-count="2">
+        <button type="button" class="mv-rapido" role="tab" aria-selected="{{ s.aria }}" onClick="{{ s.alTocar }}" style="{{ s.estilo }}">
+          <sc-if value="{{ s.activo }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-marca" d="M20 6 9 17l-5-5"/></svg></sc-if>{{ s.nombre }}</button>
+      </sc-for>
+    </div>
+
+    <main style="flex:1;min-height:0;overflow-y:auto;padding:0 16px">
+      <sc-if value="{{ hayFilas }}" hint-placeholder-val="{{ true }}">
+        <ul style="margin:0;padding:0;list-style:none">
+          <sc-for list="{{ filas }}" as="f" hint-placeholder-count="4">
+            <li style="margin:0;border-bottom:1px solid var(--line)">
+              <button type="button" aria-label="{{ f.etiqueta }}" onClick="{{ f.alTocar }}" style="width:100%;min-height:80px;box-sizing:border-box;padding:8px 4px;display:flex;align-items:center;gap:8px;background:transparent;border:0;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer">
+                <span style="flex:1;min-width:0;display:block">
+                  <span style="display:block;font-size:16px;font-weight:600;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span style="color:var(--accent)">{{ f.codigo }}</span> {{ f.titulo }}</span>
+                  <sc-if value="{{ f.pendiente }}" hint-placeholder-val="{{ false }}">
+                    <span style="margin-top:4px;display:inline-flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;padding:0 8px;border-radius:12px;background:color-mix(in srgb, var(--pendiente) 14%, var(--surface));border:1px solid var(--pendiente);color:var(--pendiente);font-size:12px;font-weight:700"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>Solicitud pendiente</span>
+                  </sc-if>
+                </span>
+                <span style="{{ f.estiloInsignia }}">
+                  <sc-if value="{{ f.esBorrador }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></sc-if>
+                  <sc-if value="{{ f.esPreliminar }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></sc-if>
+                  <sc-if value="{{ f.esRevision }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></sc-if>
+                  <sc-if value="{{ f.esFinal }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></sc-if>
+                  {{ f.etapa }}
+                </span>
+                <svg style="stroke:var(--muted)" width="20" height="20" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </li>
+          </sc-for>
+        </ul>
+      </sc-if>
+      <sc-if value="{{ vacio }}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="margin-top:16px;box-sizing:border-box;padding:20px 16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;text-align:center;font-size:15px;line-height:22px">{{ mensajeVacio }}</div>
+      </sc-if>
+    </main>
+  </div>
+
+  <sc-if value="{{ enDetalle }}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-label="Detalle de la solicitud" class="{{ claseDetalle }}" style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;background:var(--bg);display:flex;flex-direction:column">
+      <header style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
+        <button type="button" aria-label="Volver a la lista" onClick="{{ alCerrar }}" style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+        <span style="font-size:15px;font-weight:600;color:var(--muted)">Gestión de etapas</span>
+      </header>
+      <section style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:0 16px">
+        <h2 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Solicitud pendiente</h2>
+        <p style="margin:4px 0 16px 0;font-size:16px;line-height:22px"><span style="color:var(--accent);font-weight:600">T1 · E02</span> El andén vacío</p>
+        <div style="box-sizing:border-box;padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+          <p style="margin:0 0 4px 0;font-size:12px;font-weight:600;color:var(--muted)">Cambio de etapa pedido</p>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span style="display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid var(--info);border-radius:13px;color:var(--info);font-size:12px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>Preliminar</span>
+            <svg style="stroke:var(--muted)" width="18" height="18" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+            <span style="display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid var(--pendiente);border-radius:13px;color:var(--pendiente);font-size:12px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Revisión</span>
+          </div>
+          <p style="margin:12px 0 4px 0;font-size:12px;font-weight:600;color:var(--muted)">Pedida por</p>
+          <p style="margin:0;font-size:15px;line-height:22px">Ana Ruiz · edición</p>
+          <p style="margin:12px 0 4px 0;font-size:12px;font-weight:600;color:var(--muted)">Nota</p>
+          <p style="margin:0;font-size:15px;line-height:22px">Terminé la pasada de diálogos. Falta que alguien lea la escena del andén.</p>
+        </div>
+        <p style="margin:12px 0 0 0;display:flex;align-items:center;gap:6px;font-size:13px;line-height:18px;color:var(--muted)"><svg style="stroke:var(--info)" width="16" height="16" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>Aprobar cambia solo la etapa y conserva los editores.</p>
+      </section>
+      <div style="flex:none;box-sizing:border-box;padding:12px 16px 16px 16px;background:var(--surface);border-top:1px solid var(--line)">
+        <button type="button" style="width:100%;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg>Revisar solicitud</button>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  componentWillUnmount() { if (this.tCierre) clearTimeout(this.tCierre); }
+  renderVals() {
+    const s = Object.assign({ vista: 'Capítulos', consulta: '', proyecto: 0, etapa: 0, temporada: 0, detalle: false }, this.state || {});
+    const proyectos = ['Todos', 'La última estación'];
+    const etapas = ['Todas', 'Borrador', 'Preliminar', 'Revisión', 'Final'];
+    const temporadas = ['Todas', 'Temporada 1', 'Temporada 2'];
+    const color = { 'Borrador': 'var(--borrador)', 'Preliminar': 'var(--preliminar)', 'Revisión': 'var(--revision)', 'Final': 'var(--final)' };
+    const datos = [
+      { t: 1, e: '01', titulo: 'Llegada de noche', etapa: 'Final', pendiente: false },
+      { t: 1, e: '02', titulo: 'El andén vacío', etapa: 'Preliminar', pendiente: true },
+      { t: 1, e: '03', titulo: 'El último vagón', etapa: 'Revisión', pendiente: false },
+      { t: 1, e: '04', titulo: 'Niebla en el cruce', etapa: 'Borrador', pendiente: false },
+      { t: 1, e: '05', titulo: 'Billete sin destino', etapa: 'Borrador', pendiente: false },
+      { t: 2, e: '01', titulo: 'La vía nueve', etapa: 'Borrador', pendiente: false }
+    ];
+    const q = s.consulta.trim().toLowerCase();
+    const filas = datos
+      .filter(d => s.vista === 'Capítulos' || d.pendiente)
+      .filter(d => s.etapa === 0 || d.etapa === etapas[s.etapa])
+      .filter(d => s.temporada === 0 || d.t === s.temporada)
+      .filter(d => q === '' || d.titulo.toLowerCase().includes(q))
+      .map(d => ({
+        codigo: 'T' + d.t + ' · E' + d.e,
+        titulo: d.titulo,
+        etapa: d.etapa,
+        pendiente: d.pendiente,
+        etiqueta: 'T' + d.t + ' · E' + d.e + ', ' + d.titulo + ', etapa ' + d.etapa + (d.pendiente ? ', solicitud pendiente' : ''),
+        alTocar: () => { if (d.pendiente) this.setState({ detalle: true }); },
+        esBorrador: d.etapa === 'Borrador',
+        esPreliminar: d.etapa === 'Preliminar',
+        esRevision: d.etapa === 'Revisión',
+        esFinal: d.etapa === 'Final',
+        estiloInsignia: 'flex:none;display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid ' + color[d.etapa] + ';border-radius:13px;color:' + color[d.etapa] + ';font-size:12px;font-weight:600'
+      }));
+    const chip = (nombre, valor, activo, alTocar) => ({
+      nombre: nombre, valor: valor, alTocar: alTocar,
+      etiquetaAria: nombre + ': ' + valor + '. Toca para cambiar',
+      estilo: 'flex:1 1 0;min-width:0;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 8px 0 10px;background:' + (activo ? 'var(--selected)' : 'var(--raised)') + ';color:var(--ink);border:1px solid ' + (activo ? 'var(--accent)' : 'var(--control)') + ';border-radius:8px;font-family:inherit;cursor:pointer'
+    });
+    const filtros = [
+      chip('Proyecto', proyectos[s.proyecto], s.proyecto !== 0, () => this.setState({ proyecto: (s.proyecto + 1) % proyectos.length })),
+      chip('Etapa', etapas[s.etapa], s.etapa !== 0, () => this.setState({ etapa: (s.etapa + 1) % etapas.length })),
+      chip('Temporada', temporadas[s.temporada], s.temporada !== 0, () => this.setState({ temporada: (s.temporada + 1) % temporadas.length }))
+    ];
+    const segmentos = ['Capítulos', 'Solicitudes'].map(n => {
+      const act = s.vista === n;
+      return {
+        nombre: n, activo: act, aria: act ? 'true' : 'false',
+        alTocar: () => this.setState({ vista: n }),
+        estilo: 'position:relative;z-index:1;flex:1;height:40px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:7px;background:transparent;color:' + (act ? 'var(--accent)' : 'var(--ink)') + ';font-family:inherit;font-size:15px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer'
+      };
+    });
+    const vacio = filas.length === 0;
+    const claseTema = 't-' + ((this.state || {}).tema ?? (this.props || {}).tema ?? 'oscuro') + ' e-' + ((this.state || {}).enfasis ?? (this.props || {}).enfasis ?? 'lavanda');
+    return {
+      claseTema: claseTema,
+      filtros, segmentos, filas,
+      hayFilas: !vacio, vacio: vacio,
+      mensajeVacio: s.vista === 'Solicitudes' ? 'No hay solicitudes pendientes con estos filtros.' : 'No hay capítulos con estos filtros.',
+      consulta: s.consulta,
+      alEscribir: (e) => this.setState({ consulta: e.target.value }),
+      enDetalle: s.detalle,
+      claseDetalle: s.salida ? 'mv-detalle-sale' : 'mv-detalle',
+      estiloMarca: 'position:absolute;left:3px;top:3px;width:173px;height:40px;box-sizing:border-box;border-radius:7px;background:var(--selected);box-shadow:inset 0 -3px 0 var(--accent);transform:translateX(' + (s.vista === 'Capítulos' ? 0 : 176.5) + 'px)',
+      alCerrar: () => {
+        if (this.tCierre) clearTimeout(this.tCierre);
+        this.setState({ salida: true });
+        this.tCierre = setTimeout(() => this.setState({ detalle: false, salida: false }), 140);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Retornos de conexión</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hv,.hp{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.hv:hover{background:var(--hover) !important}
+.hp:hover{background:color-mix(in srgb,var(--accent) 84%,var(--ink)) !important}
+a.lk{color:var(--accent);text-underline-offset:.2em}
+@keyframes mv-in{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-in-b{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-dlg{from{opacity:.3;transform:scale(.98)}}
+@keyframes mv-dlg-b{from{opacity:.3;transform:scale(.98)}}
+@keyframes mv-br{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.mv-entra{animation:mv-in 180ms cubic-bezier(.33,1,.68,1) both}
+.mv-entra-b{animation:mv-in-b 180ms cubic-bezier(.33,1,.68,1) both}
+.mv-dialogo{animation:mv-dlg 240ms cubic-bezier(.33,1,.68,1) both}
+.mv-dialogo-b{animation:mv-dlg-b 240ms cubic-bezier(.33,1,.68,1) both}
+.mv-brillo{position:relative;overflow:hidden}
+.mv-brillo::after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--ink) 14%,transparent),transparent);animation:mv-br 1400ms linear infinite}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="width:1440px;height:900px;box-sizing:border-box;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;font-size:15px;line-height:1.35;display:flex;flex-direction:column;transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease">
+<header style="height:72px;flex:none;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 48px;background:var(--bar);border-bottom:1px solid var(--line)">
+<div style="display:flex;align-items:center;gap:14px"><span style="display:flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><img src="/_blob/790e577b6fcc7ffcea2f24902af41837" alt="Infinity Script" height="28" style="display:block;height:28px;width:auto"></span><span style="font-weight:600;font-size:17px">Infinity Script</span></div>
+<div role="group" aria-label="Caso de ejemplo" style="display:flex;align-items:center;gap:8px"><span style="font-size:13px;color:var(--muted);margin-right:6px">Caso de ejemplo</span>
+<sc-for list="{{ casos }}" as="k" hint-placeholder-count="4"><button type="button" class="hv" aria-pressed="{{ k.pressed }}" onClick="{{ k.elegir }}" style="{{ k.estilo }}">{{ k.n }}</button></sc-for></div>
+</header>
+<main style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:24px">
+<div class="{{ entra }}" role="status" style="width:560px;box-sizing:border-box;padding:40px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:0 12px 40px var(--veil);text-align:center">
+<div style="display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin:0 auto 20px;border-radius:999px;border:1px solid {{ c.color }};background:color-mix(in srgb,{{ c.color }} 14%,var(--surface));color:{{ c.color }}"><sc-if value="{{ c.aOk }}" hint-placeholder-val="{{ false }}"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg></sc-if><sc-if value="{{ c.aErr }}" hint-placeholder-val="{{ false }}"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 8 5 5"/><path d="m22 8-5 5"/></svg></sc-if><sc-if value="{{ c.dOk }}" hint-placeholder-val="{{ false }}"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 0 1 0 9z"/><path d="m9 13 2 2 4-4"/></svg></sc-if><sc-if value="{{ c.dErr }}" hint-placeholder-val="{{ false }}"><svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M17.5 19H9a7 7 0 1 1 6.7-9h1.8a4.5 4.5 0 0 1 0 9z"/><path d="m10 11 4 4"/><path d="m14 11-4 4"/></svg></sc-if></div>
+<p style="margin:0 0 6px;font-size:13px;font-weight:600;letter-spacing:.1em;color:var(--muted)">{{ c.origen }}</p>
+<h1 style="margin:0 0 12px;font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.02em">{{ c.titulo }}</h1>
+<p style="margin:0 0 8px;font-size:16px;line-height:1.55">{{ c.frase }}</p>
+<p style="margin:0 0 26px;font-size:15px;line-height:1.6;color:var(--muted)">{{ c.despues }}</p>
+<div style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-bottom:24px">
+<button type="button" class="hp" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;box-sizing:border-box;border-radius:8px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;border:1px solid var(--accent);background:var(--accent);color:var(--on-accent)"><sc-if value="{{ c.reintentar }}" hint-placeholder-val="{{ false }}"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/></svg></sc-if><sc-if value="{{ c.volver }}" hint-placeholder-val="{{ true }}"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg></sc-if>{{ c.boton }}</button>
+<sc-if value="{{ c.reintentar }}" hint-placeholder-val="{{ false }}"><button type="button" class="hv" style="display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;box-sizing:border-box;border-radius:8px;font:inherit;font-size:15px;cursor:pointer;border:1px solid var(--control);background:var(--raised);color:var(--ink)"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M19 12H5"/><path d="m11 6-6 6 6 6"/></svg>Volver a la app</button></sc-if>
+</div>
+<p style="display:flex;align-items:center;justify-content:center;gap:8px;margin:0;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.8v.01"/></svg>Puedes cerrar esta pestaña.</p>
+</div></main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  claseTema() { const S = this.state || {}, P = this.props || {}; return 't-' + (S.tema || P.tema || 'oscuro') + ' e-' + (S.enfasis || P.enfasis || 'lavanda'); }
+  up(patch) { this.setState(Object.assign({}, this.state || {}, patch)); }
+  casos() {
+    return [
+      {id:'a-ok', n:'Acceso completado', origen:'GOOGLE EN EL MÓVIL', titulo:'Acceso completado', frase:'Ya iniciaste sesión con tu cuenta de Google.', despues:'Vuelve a Infinity Script en tu teléfono; la app continúa sola.', boton:'Volver a la app', color:'var(--exito)', aOk:true, aErr:false, dOk:false, dErr:false, reintentar:false},
+      {id:'a-err', n:'Acceso fallido', origen:'GOOGLE EN EL MÓVIL', titulo:'No se completó el acceso', frase:'No pudimos confirmar tu cuenta de Google.', despues:'Vuelve a Infinity Script y toca Iniciar sesión para intentarlo otra vez.', boton:'Intentar de nuevo', color:'var(--error)', aOk:false, aErr:true, dOk:false, dErr:false, reintentar:true},
+      {id:'d-ok', n:'Drive conectado', origen:'DRIVE DEL ESTUDIO', titulo:'Drive del estudio conectado', frase:'La autorización quedó guardada. No se convirtió ni modificó ningún documento.', despues:'Vuelve al editor y pulsa Actualizar para comprobar el estado.', boton:'Volver al editor', color:'var(--exito)', aOk:false, aErr:false, dOk:true, dErr:false, reintentar:false},
+      {id:'d-err', n:'Drive no conectado', origen:'DRIVE DEL ESTUDIO', titulo:'No se completó la conexión', frase:'El Drive del estudio sigue sin conectar. No se convirtió ni modificó ningún documento.', despues:'Vuelve al editor y pulsa Actualizar. Si sigue igual, pide ayuda a administración.', boton:'Intentar de nuevo', color:'var(--error)', aOk:false, aErr:false, dOk:false, dErr:true, reintentar:true}
+    ];
+  }
+  renderVals() {
+    const S = this.state || {};
+    const id = S.caso || 'a-ok';
+    const n = S.n || 0;
+    const self = this;
+    const lista = this.casos();
+    const c = Object.assign({}, lista.find(x => x.id === id));
+    c.volver = !c.reintentar;
+    const casos = lista.map(k => {
+      const on = k.id === id;
+      return {n: k.n, pressed: on ? 'true' : 'false',
+        estilo: 'display:flex;align-items:center;min-height:44px;padding:0 14px;box-sizing:border-box;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;color:var(--ink);border:1px solid ' + (on ? 'var(--accent)' : 'var(--control)') + ';background:' + (on ? 'var(--selected)' : 'transparent') + ';font-weight:' + (on ? '600' : '400'),
+        elegir: () => self.up({caso: k.id, n: n + 1})};
+    });
+    return {claseTema: this.claseTema(), casos: casos, c: c, entra: n % 2 ? 'mv-dialogo' : 'mv-dialogo-b'};
+  }
+}
+</script>
+</body>
+</html>
