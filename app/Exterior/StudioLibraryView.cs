@@ -63,7 +63,7 @@ internal sealed partial class StudioLibraryView:UserControl
     Border ProjectCard(StudioProject p,bool featured)=>ProductionCard(p,featured);
 
     void ProjectMenu(StudioProject p){if(_owner is MainWindow access&&!access.RequireStudioProject(p.ProjectId))return;var menu=new ContextMenu();var change=new MenuItem{Header="Cambiar carátula…"};change.Click+=(_,_)=>ChangeCover(p.ProjectId);menu.Items.Add(change);if(p.CoverImageBase64!=null){var remove=new MenuItem{Header="Quitar carátula"};remove.Click+=async(_,_)=>{_catalog.SetCover(p.ProjectId,null);Projects();if(_owner is MainWindow main)await main.SyncProjectCovers(p.ProjectId);};menu.Items.Add(remove);}menu.IsOpen=true;}
-    void Open(string path){if(_open(path))_dismiss();}
+    bool Open(string path){if(!_open(path))return false;_dismiss();return true;}
     internal void Library(Guid id)=>Library(id,true);
     void Library(Guid id,bool updateSearch)
     {

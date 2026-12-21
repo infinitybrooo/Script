@@ -55,10 +55,11 @@ internal sealed class FindReplaceWindow:Window
         var query=new TextBox {Margin=new Thickness(0,14,0,8)};System.Windows.Automation.AutomationProperties.SetName(query,"Texto a buscar");top.Children.Add(query);
         var replacement=new TextBox {Margin=new Thickness(0,0,0,8),ToolTip="Reemplazar por"};top.Children.Add(replacement);
         var match=new CheckBox {Content="Distinguir mayúsculas",Margin=new Thickness(0,4,0,10)};top.Children.Add(match);
-        var row=new WrapPanel();top.Children.Add(row);var find=new Button {Content="Buscar"};var all=new Button {Content="Reemplazar todas (se puede deshacer)"};row.Children.Add(find);row.Children.Add(all);
+        var row=new WrapPanel();top.Children.Add(row);var find=new Button {Content="Buscar"};var all=new Button {Content="Reemplazar todas (se puede deshacer)"};var go=new Button {Content="Ir al texto",IsEnabled=false};row.Children.Add(find);row.Children.Add(all);row.Children.Add(go);
         var status=new TextBlock {Margin=new Thickness(0,10,0,12)};top.Children.Add(status);var results=new ListBox();root.Children.Add(results);
-        void Search(){var hits=TextSearch.Find(project,query.Text,match.IsChecked==true);results.ItemsSource=hits.Select(h=>new ListBoxItem {Content=$"Escena {h.Scene+1} · "+h.Text.Replace('\n',' ')[..Math.Min(160,h.Text.Length)],Tag=h}).ToList();status.Text=$"{hits.Count} coincidencias (máximo mostrado: 5000). Doble clic para ir al texto.";}
+        var searched=0;void Search(){var hits=TextSearch.Find(project,query.Text,match.IsChecked==true);searched=query.Text.Length;results.ItemsSource=hits.Select(h=>new ListBoxItem {Content=$"Escena {h.Scene+1} · "+h.Text.Replace('\n',' ')[..Math.Min(160,h.Text.Length)],Tag=h}).ToList();status.Text=$"{hits.Count} coincidencias (máximo mostrado: 5000). Doble clic, Enter o «Ir al texto» para ir a la coincidencia.";}
         find.Click+=(_,_)=>Search();all.Click+=(_,_)=>{var count=replace(query.Text,replacement.Text,match.IsChecked==true);status.Text=$"{count} coincidencias reemplazadas. Puedes deshacer desde el editor.";results.ItemsSource=null;};
-        results.MouseDoubleClick+=(_,_)=>{if(results.SelectedItem is ListBoxItem {Tag:SearchHit hit}){var length=query.Text.Length;Close();navigate(hit,length);}};
+        void GoToMatch(){if(results.SelectedItem is ListBoxItem {Tag:SearchHit hit}){try{navigate(hit,searched);}catch(Exception){status.Text="No se pudo ir al texto. Busca de nuevo.";return;}Close();}}
+        results.MouseDoubleClick+=(_,_)=>GoToMatch();results.KeyDown+=(_,e)=>{if(e.Key==Key.Enter){e.Handled=true;GoToMatch();}};go.Click+=(_,_)=>GoToMatch();results.SelectionChanged+=(_,_)=>go.IsEnabled=results.SelectedItem is ListBoxItem;
     }
 }

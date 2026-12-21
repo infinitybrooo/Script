@@ -24,20 +24,24 @@ public partial class MainWindow
     }
 
     sealed record FormerAssignee(string Name){public override string ToString()=>Name+" (actual)";}
+    sealed record MemberOption(StudioMember Member,string Label){public override string ToString()=>Label;}
 
     Window ReviewWindow(SceneReviews service,ReviewBoard board,Func<bool> current,List<StudioMember>? members=null,string? me=null)
     {
         const string Nobody="Sin responsable";
         bool mineOnly=false;
+        // Same-name accounts get their role and an account suffix so each one can be told apart.
+        var memberLabels=members==null?[]:DistinctLabels.For(members,m=>m.Name,m=>m.Sub,m=>m.Role switch{"administrator"=>"administración","editor"=>"edición","commenter"=>"comentarios",_=>m.Role});
+        var memberOptions=members?.Select((m,i)=>new MemberOption(m,memberLabels[i])).ToList()??[];
         ComboBox MemberChoice(string? sub,string name=""){
-            var items=new List<object>{Nobody};items.AddRange(members!);
-            object? selected=members!.FirstOrDefault(m=>m.Sub==sub);
+            var items=new List<object>{Nobody};items.AddRange(memberOptions);
+            object? selected=memberOptions.FirstOrDefault(m=>m.Member.Sub==sub);
             // Someone without access, or a 1.10 free-text name: show it, and keep it unless another choice is made.
             if(selected==null&&name.Length>0){selected=new FormerAssignee(name);items.Insert(0,selected);}
             return new ComboBox{ItemsSource=items,SelectedItem=selected??Nobody,MinHeight=36,Margin=new Thickness(0,0,0,10)};
         }
         static ReviewAssignee Chosen(ComboBox choice)=>choice.SelectedItem switch{
-            StudioMember m=>ReviewAssignee.To(m),FormerAssignee=>throw new IOException("Elige a otra persona o «Sin responsable»."),_=>ReviewAssignee.Nobody};
+            MemberOption o=>ReviewAssignee.To(o.Member),FormerAssignee=>throw new IOException("Elige a otra persona o «Sin responsable»."),_=>ReviewAssignee.Nobody};
         var window=new Window{Title="Revisiones y observaciones",Width=760,Height=760,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         WindowTheme.Apply(window);ExteriorUi.Apply(window);
         var body=new StackPanel{Margin=new Thickness(24)};
@@ -148,13 +152,19 @@ public partial class MainWindow
                 }));
                 from.SelectionChanged+=(_,_)=>result.Children.Clear();to.SelectionChanged+=(_,_)=>result.Children.Clear();
                 body.Children.Add(result);
-            }else if(board.Revisions.Count==1)ExteriorUi.Label(body,board.Revisions[0].ToString(),14);
+            }else{
+                ExteriorUi.Label(body,"Comparar revisiones",19);
+                if(board.Revisions.Count==1)ExteriorUi.Label(body,board.Revisions[0].ToString(),14);
+                var missing=2-board.Revisions.Count;
+                ExteriorUi.Label(body,(missing==1?"Falta 1 revisión nombrada":"Faltan 2 revisiones nombradas")+" para comparar y ver el impacto en producción. "+
+                    (board.CanName?"Usa «Nombrar revisión compartida» para guardar un hito del guion actual.":"Pide a quien administra el estudio que nombre una revisión."),14,true);
+            }
             ExteriorUi.Label(body,"Observaciones por escena",19);
             if(board.CanComment){
                 body.Children.Add(text);if(newAssignee!=null){ExteriorUi.Label(body,"Responsable",13,true);body.Children.Add(newAssignee);}else body.Children.Add(person);body.Children.Add(link);
                 body.Children.Add(ActionButton("Añadir observación",async()=>{
                     if(string.IsNullOrWhiteSpace(text.Text))throw new IOException("Escribe una observación.");
-                    if(newAssignee!=null)await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,newAssignee.SelectedItem as StudioMember);
+                    if(newAssignee!=null)await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,(newAssignee.SelectedItem as MemberOption)?.Member);
                     else await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,person.Text);
                     text.Clear();person.Clear();if(newAssignee!=null)newAssignee.SelectedIndex=0;await Refresh();
                 }));
@@ -179,7 +189,10 @@ public partial class MainWindow
                 if(note.Locate(_project)>=0)actions.Children.Add(ActionButton("Ir al guion",()=>{
                     var index=note.Locate(_project);
                     if(index<0)throw new IOException("La referencia cambió. Actualiza la bandeja.");
-                    window.Close();_sceneIndex=index;_selected=note.BlockId??ActiveScene.Blocks.FirstOrDefault()?.Id;RenderAll();
+                    // The tray stays open if the script cannot be reached.
+                    try{_sceneIndex=index;_selected=note.BlockId??ActiveScene.Blocks.FirstOrDefault()?.Id;RenderAll();}
+                    catch(Exception){throw new IOException("No se pudo ir al guion. La bandeja sigue abierta.");}
+                    window.Close();
                     if(_selected is Guid target)FocusBlock(target);
                     return Task.CompletedTask;
                 }));

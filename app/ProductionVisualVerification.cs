@@ -94,9 +94,6 @@ public partial class MainWindow
             await frame();
         }
 
-        checks.Add("KNOWN W-01 Abrir aquí cierra la búsqueda antes de verificar la escena y el bloque.");
-        checks.Add("KNOWN W-03 Con cero o un hito desaparecen la comparación y el impacto sin explicación.");
-        checks.Add("KNOWN W-04 Ir a una coincidencia requiere doble clic. Enter no activa el salto.");
 
         var doc=project.Documents[0];
         var scene=_project.Scenes[0];
@@ -110,6 +107,7 @@ public partial class MainWindow
             _profile=new("fixture","Ensayo","administrator",true);
             _nativeAccountOverride=account;
             // ShowSeasonSearch runs a modal dispatcher. Drive only its owned window and propagate failures.
+            var openResult=true;
             var run=Dispatcher.InvokeAsync(async ()=>{
                 var window=OwnedWindows.Cast<Window>().Single(w=>w.Title=="Buscar en la temporada");
                 try{
@@ -137,11 +135,40 @@ public partial class MainWindow
                                 focus:result);
                         }
                     }
-                }finally{window.Close();}
+                    // W-01: Abrir aquí no cierra la búsqueda hasta llegar a la escena; si ya no existe, lo dice.
+                    fields[0].SelectedIndex=0;await frame();Controls<TextBox>(window).Single().Text="señal";fixture.State=0;Click(window,"Buscar");await frame();
+                    check(string.Equals(_session?.Path,doc.Location,StringComparison.OrdinalIgnoreCase),"W-01 el guion del resultado es el abierto");
+                    openResult=false;Click(window,"Abrir aquí");await frame();
+                    check(window.IsVisible&&Has(window,"No se abrió el guion")&&Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Abrir aquí")==1,"W-01 si el guion no se abre, la búsqueda conserva los resultados");openResult=true;
+                    var oldScene=scene.Id;scene.Id=Guid.NewGuid();
+                    try{Click(window,"Abrir aquí");await frame();check(window.IsVisible&&Has(window,"Esa escena ya no existe"),"W-01 una escena inexistente se avisa y conserva los resultados");
+                        check(Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Abrir aquí")==1,"W-01 los resultados siguen disponibles tras el aviso");}
+                    finally{scene.Id=oldScene;}
+                    Click(window,"Abrir aquí");await frame();check(!window.IsVisible,"W-01 llegar a la escena y al bloque cierra la búsqueda");
+                }finally{if(window.IsVisible)window.Close();}
             },DispatcherPriority.ApplicationIdle);
-            ShowSeasonSearch(project,_=>{});
+            ShowSeasonSearch(project,_=>openResult);
             await run.Task.Unwrap();
         }finally{_nativeAccountOverride=previous;_profile=profile;}
+
+        check(GoToSeasonHit(new SeasonHit(doc.DocumentId,1,doc.Episode!,doc.Title,scene.Id.ToString(),Guid.NewGuid().ToString(),"Escena 1","ELENA","x",null))==SeasonHitResult.BlockMissing
+            &&GoToSeasonHit(new SeasonHit(doc.DocumentId,1,doc.Episode!,doc.Title,Guid.NewGuid().ToString(),line.Id.ToString(),"Escena 1","ELENA","x",null))==SeasonHitResult.SceneMissing
+            &&GoToSeasonHit(new SeasonHit(doc.DocumentId,1,doc.Episode!,doc.Title,scene.Id.ToString(),line.Id.ToString(),"Escena 1","ELENA","x",null))==SeasonHitResult.Found,"W-01 el salto informa escena y bloque inexistentes");
+        // W-04: Enter, doble clic y el botón hacen lo mismo.
+        var needle=line.Text[..Math.Min(5,line.Text.Length)];
+        foreach(var how in new[]{"Enter","doble clic","botón"}){
+            var arrivals=0;var finder=new FindReplaceWindow(_project,(_,_,_)=>0,(_,_)=>arrivals++){Owner=this};
+            try{
+                finder.Show();await frame();Controls<TextBox>(finder).First().Text=needle;Click(finder,"Buscar");await frame();
+                var matches=Controls<ListBox>(finder).Single();
+                check(matches.Items.Count>0&&!ButtonNamed(finder,"Ir al texto").IsEnabled,"W-04 sin coincidencia elegida el botón espera");
+                matches.SelectedIndex=0;await frame();
+                if(how=="Enter")matches.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice,new System.Windows.Interop.HwndSource(new System.Windows.Interop.HwndSourceParameters("w04")),0,System.Windows.Input.Key.Enter){RoutedEvent=System.Windows.Input.Keyboard.KeyDownEvent});
+                else if(how=="doble clic")matches.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=Control.MouseDoubleClickEvent});
+                else Click(finder,"Ir al texto");
+                check(arrivals==1&&!finder.IsVisible,"W-04 "+how+" lleva a la coincidencia");
+            }finally{if(finder.IsVisible)finder.Close();}
+        }
 
         var board=await WorkflowFixtureService.ReviewFixture(_project).Read();
         var sources=board.Revisions.AsEnumerable().Reverse().Select(r=>new{id=r.Id,fingerprint=r.Fingerprint}).ToArray();
@@ -157,7 +184,7 @@ public partial class MainWindow
             try{
                 review.Show();
                 await Pair(review,$"{22+count}-hitos-{count}",()=>Has(review,sample.Summary)&&
-                    (count<2||ButtonNamed(review,"Impacto de producción").IsEnabled));
+                    (count>=2?ButtonNamed(review,"Impacto de producción").IsEnabled:Has(review,count==1?"Falta 1 revisión nombrada":"Faltan 2 revisiones nombradas")));
                 if(count<2)continue;
                 Click(review,"Impacto de producción");await frame();
                 var filter=Controls<ComboBox>(review).Single(c=>c.Items.Contains("Todo el reparto"));

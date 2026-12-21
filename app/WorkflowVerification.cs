@@ -25,7 +25,65 @@ public partial class MainWindow
    Check(visible.Contains("La estación de ensayo")&&!visible.Contains(chapter.Title),"El filtro de proyecto deja solo los capítulos de la producción seleccionada");
    board.Width=760;board.Height=620;await Capture(board,"02-tablero-compacto");board.Close();editor.Close();
    var detail=new WorkflowDetailWindow(service,chapter,_=>{}){Owner=this};opened.Add(detail);detail.Show();await detail.Reload();await Capture(detail,"04-administracion-permisos");detail.Close();
-   var request=(await service.WorkflowRequests(chapter.ProjectId,chapter.DocumentId)).Single();await service.ChangeWorkflow(chapter.ProjectId,chapter.DocumentId,"approve",WorkflowMutation.Create(basis,request.Target,request:request.Id));Check((await service.Workflow(chapter.ProjectId,chapter.DocumentId)).Workflow?.Stage=="review","Administration approves the requested stage through the same UI service contract");
+   {
+    // X-01: aprobar conserva los editores guardados; las marcas sin aplicar no se envían.
+    var target=rows[4];service.Role="administrator";var rec=new RecordingWorkflow(service);
+    var seed=await service.Workflow(target.ProjectId,target.DocumentId);
+    await service.ChangeWorkflow(target.ProjectId,target.DocumentId,"transition",WorkflowMutation.Create(seed,"draft",["u-2000","gone-1"]));
+    service.Role="editor";var asked=await service.Workflow(target.ProjectId,target.DocumentId);
+    await service.ChangeWorkflow(target.ProjectId,target.DocumentId,"request",WorkflowMutation.Create(asked,"review",reason:"Pasar a Preliminar."));service.Role="administrator";
+    async Task Settle(){for(var i=0;i<8;i++){await Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);await Task.Delay(60);}}
+    IEnumerable<T> Found<T>(DependencyObject parent) where T:DependencyObject
+    {if(parent is T match)yield return match;foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())foreach(var item in Found<T>(child))yield return item;}
+    var answers=new List<string>();var accept=false;
+    async Task<ListBox> Editors(WorkflowDetailWindow w){w.Confirm=text=>{answers.Add(text);return accept;};w.Show();await w.Reload();await Settle();return Found<ListBox>(w).Single();}
+    void Click(WorkflowDetailWindow w,string name)=>Found<Button>(w).First(x=>x.Content as string==name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    var first=new WorkflowDetailWindow(rec,target,_=>{}){Owner=this};opened.Add(first);var marks=await Editors(first);
+    var labels=marks.Items.Cast<WorkflowPerson>().Select(p=>p.Name).ToArray();
+    Check(labels.Distinct().Count()==labels.Length&&labels.Any(n=>n.StartsWith("Cuenta no disponible"))&&labels.Count(n=>n.StartsWith("Ana"))==2,"Editors with the same name are told apart and an absent account stays listed");
+    Check(marks.SelectedItems.Cast<WorkflowPerson>().Select(p=>p.Sub).OrderBy(x=>x).SequenceEqual(["gone-1","u-2000"]),"Saved editors, including the absent one, appear marked");
+    marks.SelectedItems.Clear();foreach(var person in marks.Items.Cast<WorkflowPerson>().Where(p=>p.Sub is "u-1000" or "u-3000"))marks.SelectedItems.Add(person);
+    var before=rec.Commands.Count;accept=false;Click(first,"Aprobar solicitud");await Settle();
+    Check(rec.Commands.Count==before&&answers.Count==1&&answers[0].Contains("Se conservan los editores")&&answers[0].Contains("Los cambios de editores sin aplicar no se guardarán."),"Cancelling the approval sends nothing and names who stays");
+    Check(marks.SelectedItems.Cast<WorkflowPerson>().Select(p=>p.Sub).OrderBy(x=>x).SequenceEqual(["u-1000","u-3000"]),"Cancelling keeps the unapplied marks");
+    accept=true;Click(first,"Aprobar solicitud");await Settle();
+    var approve=rec.Commands.Skip(before).Single();
+    Check(approve.Action=="approve"&&approve.Command.Stage=="review"&&approve.Command.Editors!.SequenceEqual(["u-2000","gone-1"]),"Approving sends only the saved editors, never the unapplied marks");
+    first.Close();
+    var applyWindow=new WorkflowDetailWindow(rec,target,_=>{}){Owner=this};opened.Add(applyWindow);marks=await Editors(applyWindow);
+    marks.SelectedItems.Clear();foreach(var person in marks.Items.Cast<WorkflowPerson>().Where(p=>p.Sub is "u-1000" or "gone-1"))marks.SelectedItems.Add(person);
+    answers.Clear();before=rec.Commands.Count;accept=false;Click(applyWindow,"Aplicar etapa y asignaciones");await Settle();
+    Check(rec.Commands.Count==before&&answers.Count==1&&answers[0].Contains("cuenta …1000")&&answers[0].Contains("cuenta …2000"),"Applying between same-name people names each one and waits for confirmation");
+    accept=true;Click(applyWindow,"Aplicar etapa y asignaciones");await Settle();
+    var apply=rec.Commands.Skip(before).Single();
+    Check(apply.Action=="transition"&&apply.Command.Editors!.OrderBy(x=>x).SequenceEqual(["gone-1","u-1000"]),"Apply stage and assignments is still the way to change editors");
+    applyWindow.Close();
+    // Rechazar con motivo y aprobar hacia Final, por la misma ventana.
+    var other=rows[8];service.Role="editor";var s0=await service.Workflow(other.ProjectId,other.DocumentId);
+    await service.ChangeWorkflow(other.ProjectId,other.DocumentId,"request",WorkflowMutation.Create(s0,"review",reason:"Primera solicitud."));service.Role="administrator";
+    var denied=(await service.WorkflowRequests(other.ProjectId,other.DocumentId)).Single(r=>r.Status=="pending");
+    var rejectWindow=new WorkflowDetailWindow(rec,other,_=>{}){Owner=this};opened.Add(rejectWindow);await Editors(rejectWindow);
+    Found<TextBox>(rejectWindow).First().Text="Falta continuidad.";before=rec.Commands.Count;Click(rejectWindow,"Rechazar con motivo");await Settle();
+    var rejected=rec.Commands.Skip(before).Single();
+    Check(rejected.Action=="reject"&&rejected.Command.Request==denied.Id&&rejected.Command.Reason=="Falta continuidad."&&rejected.Command.Stage==null,"Rejecting with a reason sends reject for that request");
+    rejectWindow.Close();
+    service.Role="editor";var s1=await service.Workflow(other.ProjectId,other.DocumentId);
+    await service.ChangeWorkflow(other.ProjectId,other.DocumentId,"request",WorkflowMutation.Create(s1,"final",reason:"Lista para entrega."));service.Role="administrator";
+    var finalWindow=new WorkflowDetailWindow(rec,other,_=>{}){Owner=this};opened.Add(finalWindow);await Editors(finalWindow);accept=true;answers.Clear();
+    async Task<bool> ApproveFinal(bool accepted){
+     var dialogs=0;DeliveryReviewWindow? last=null;var run=Dispatcher.InvokeAsync(()=>Click(finalWindow,"Aprobar solicitud"));
+     for(var i=0;i<60&&!run.Task.IsCompleted;i++){
+      if(Application.Current.Windows.OfType<DeliveryReviewWindow>().FirstOrDefault() is {} review&&review!=last){last=review;dialogs++;
+       var wanted=accepted?Found<Button>(review).FirstOrDefault(x=>x.Content is string s&&(s=="Continuar"||s.StartsWith("Confirmar pendientes"))):Found<Button>(review).First(x=>x.Content as string=="Cerrar");
+       if(wanted==null)return false;wanted.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+      await Task.Delay(50);}
+     await run.Task;await Settle();return dialogs==1;
+    }
+    before=rec.Commands.Count;
+    Check(await ApproveFinal(false)&&rec.Commands.Count==before,"Cancelling the delivery review of an approval to Final sends nothing");
+    Check(await ApproveFinal(true)&&rec.Commands.Skip(before).Single() is {Action:"approve",Command.Stage:"final"}&&answers.Count==2,"Approving to Final asks the delivery review once, after the confirmation, and then sends");
+    finalWindow.Close();
+   }
    _workflowTestPolicy=true;_profile=new("qa-editor","Ensayo","editor",true);_session.Project=DocumentWorkspaceFixture();_session.WorkflowOwner="qa-editor";_session.Workflow=new(true,new("final",3,[]),7,"hash",ProductionPolicy.Evaluate("editor","qa-editor",new(ProductionStage.Final,3,[])));RenderAll();Check(ScriptEditor.IsReadOnly&&HeadingInput.IsReadOnly&&!TypePicker.IsEnabled&&!CanWriteDocument(),"Final locks writing, headings and metadata without changing editor layout");
    var text=ProjectCodec.Encode(_project);Mutate(()=>_project.Title="Forbidden");Check(ProjectCodec.Encode(_project)==text,"Mutation commands cannot bypass the native read-only policy");
    _session.Workflow=_session.Workflow with{Workflow=new("draft",4,[]),Capabilities=ProductionPolicy.Evaluate("editor","qa-editor",new(ProductionStage.Draft,4,[]))};ApplyWorkflowEditorState();Check(!ScriptEditor.IsReadOnly&&CanWriteDocument(),"Returning to Draft restores the effective editor's writing controls");
@@ -48,4 +106,20 @@ public partial class MainWindow
   File.WriteAllLines(Path.Combine(folder,"checks.txt"),checks);
  }
  static ScriptProject DocumentWorkspaceFixture()=>new(){Title="El mapa del regreso · ensayo",Identity=new(){ProjectId=Guid.Parse(WorkflowFixtureService.Project),Category=ScriptCategory.Episode,Season=1,Episode="01"},Scenes=[new(){Heading="EXT. ESTACIÓN — AMANECER",Blocks=[new(){Text="La primera luz atraviesa el andén. Una señal anuncia el siguiente viaje."}]}]};
+
+ sealed class RecordingWorkflow(WorkflowFixtureService inner):IWorkflowService
+ {
+  internal readonly List<(string Action,WorkflowMutation Command)> Commands=[];
+  public string UserSub=>inner.UserSub;
+  public Task<DeliveryReviewSource> ReviewDelivery(string project,string document,CancellationToken ct=default)=>inner.ReviewDelivery(project,document,ct);
+  public Task<ProductionDeliveryStatus> Delivery(string project,string document,CancellationToken ct=default)=>inner.Delivery(project,document,ct);
+  public Task PublishDelivery(string project,string document,WorkflowSnapshot basis,CancellationToken ct=default)=>inner.PublishDelivery(project,document,basis,ct);
+  public Task<List<WorkflowChapter>> Production(CancellationToken ct=default)=>inner.Production(ct);
+  public Task<List<WorkflowInboxItem>> ProductionRequests(CancellationToken ct=default)=>inner.ProductionRequests(ct);
+  public Task<WorkflowSnapshot> Workflow(string project,string document,CancellationToken ct=default)=>inner.Workflow(project,document,ct);
+  public Task<List<WorkflowRequest>> WorkflowRequests(string project,string document,CancellationToken ct=default)=>inner.WorkflowRequests(project,document,ct);
+  public Task<List<WorkflowPerson>> WorkflowEditors(string project,CancellationToken ct=default)=>Task.FromResult(new List<WorkflowPerson>{new("u-1000","Ana"),new("u-2000","Ana"),new("u-3000","Sol")});
+  public Task<System.Text.Json.JsonElement> WorkflowEvents(string project,string document,CancellationToken ct=default)=>inner.WorkflowEvents(project,document,ct);
+  public Task<System.Text.Json.JsonElement> ChangeWorkflow(string project,string document,string action,WorkflowMutation command,CancellationToken ct=default){Commands.Add((action,command));return inner.ChangeWorkflow(project,document,action,command,ct);}
+ }
 }

@@ -8,7 +8,7 @@ namespace CheatGuys.Script;
 public partial class MainWindow
 {
     // Season-wide text search and character continuity, served by the studio (same rules as the MCP tools).
-    internal void ShowSeasonSearch(StudioProject project,Action<string> open)
+    internal void ShowSeasonSearch(StudioProject project,Func<string,bool> open)
     {
         var window=new Window{Title="Buscar en la temporada",Width=760,Height=780,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         WindowTheme.Apply(window);ExteriorUi.Apply(window);
@@ -58,8 +58,16 @@ public partial class MainWindow
                     card.Children.Add(ExteriorUi.Button("Abrir aquí",Symbol.Open24,()=>{
                         var doc=project.Documents.FirstOrDefault(d=>d.DocumentId==hit.DocumentId);
                         if(doc==null||!File.Exists(doc.Location)){MessageBox.Show(window,"Descarga primero este guion desde la biblioteca.","Buscar en la temporada");return;}
-                        window.Close();open(doc.Location);
-                        if(string.Equals(_session?.Path,doc.Location,StringComparison.OrdinalIgnoreCase))GoToSeasonHit(hit);
+                        if(!open(doc.Location)){status.Text="No se abrió el guion. Los resultados siguen aquí.";return;}
+                        if(string.Equals(_session?.Path,doc.Location,StringComparison.OrdinalIgnoreCase)){
+                            var arrived=GoToSeasonHit(hit);
+                            if(arrived!=SeasonHitResult.Found){
+                                status.Text=arrived==SeasonHitResult.SceneMissing?"Esa escena ya no existe en este guion. El guion quedó abierto; puedes elegir otro resultado.":
+                                    "Ese bloque ya no existe en la escena. El guion quedó abierto; puedes elegir otro resultado.";
+                                return;
+                            }
+                        }
+                        window.Close();
                     }));
                     results.Children.Add(ExteriorUi.Card(card));
                 }
@@ -113,12 +121,17 @@ public partial class MainWindow
         window.ShowDialog();
     }
 
-    void GoToSeasonHit(SeasonHit hit)
+    internal enum SeasonHitResult{Found,SceneMissing,BlockMissing}
+
+    internal SeasonHitResult GoToSeasonHit(SeasonHit hit)
     {
-        if(!Guid.TryParse(hit.SceneId,out var scene))return;
-        var index=_project.Scenes.FindIndex(s=>s.Id==scene);if(index<0)return;
-        _sceneIndex=index;_selected=Guid.TryParse(hit.BlockId,out var block)&&_project.Scenes[index].Blocks.Any(b=>b.Id==block)?block:_project.Scenes[index].Blocks.FirstOrDefault()?.Id;
+        if(!Guid.TryParse(hit.SceneId,out var scene))return SeasonHitResult.SceneMissing;
+        var index=_project.Scenes.FindIndex(s=>s.Id==scene);if(index<0)return SeasonHitResult.SceneMissing;
+        var wanted=Guid.TryParse(hit.BlockId,out var block);
+        if(wanted&&!_project.Scenes[index].Blocks.Any(b=>b.Id==block))return SeasonHitResult.BlockMissing;
+        _sceneIndex=index;_selected=wanted?block:_project.Scenes[index].Blocks.FirstOrDefault()?.Id;
         RenderAll();if(_selected is Guid target)FocusBlock(target);
+        return SeasonHitResult.Found;
     }
 
     sealed record CharacterChoice(Character Character){public override string ToString()=>Character.FullName.Length>0?Character.FullName:Character.Name;}
