@@ -4,6 +4,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using Symbol=Wpf.Ui.Controls.SymbolRegular;
@@ -102,9 +103,12 @@ internal sealed class EpisodeNumberWindow : Window
         var footer=new StackPanel();
         DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         var range=new WrapPanel{Margin=new Thickness(0,8,0,4)};
-        range.Children.Add(new TextBlock{Text="Desde",VerticalAlignment=VerticalAlignment.Center});range.Children.Add(start);
-        range.Children.Add(new TextBlock{Text="hasta",VerticalAlignment=VerticalAlignment.Center});range.Children.Add(end);
-        range.Children.Add(new TextBlock{Text="posiciones",VerticalAlignment=VerticalAlignment.Center});range.Children.Add(delta);
+        // Each number field is tied to its caption so assistive technology reads «Desde», «hasta» and «posiciones».
+        TextBlock Caption(string text,TextBox field){var label=new TextBlock{Text=text,VerticalAlignment=VerticalAlignment.Center};AutomationProperties.SetLabeledBy(field,label);AutomationProperties.SetName(field,text);return label;}
+        range.Children.Add(Caption("Desde",start));range.Children.Add(start);
+        range.Children.Add(Caption("hasta",end));range.Children.Add(end);
+        range.Children.Add(Caption("posiciones",delta));range.Children.Add(delta);
+        AutomationProperties.SetName(operations,"Operación del historial");AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
         range.Children.Add(ExteriorUi.Button("Desplazar intervalo",Symbol.ArrowRight24,Shift));
         range.Children.Add(ExteriorUi.Button("Crear provisional",Symbol.Add24,()=>{
             if(busy)return;

@@ -124,7 +124,7 @@ public partial class MainWindow
                         Controls<TextBox>(window).Single().Text=mode==0?"señal":"2";
                         for(int state=0;state<3;state++){
                             fixture.State=state;fixture.LastMode="";
-                            Click(window,"Buscar");
+                            Click(window,mode switch{1=>"Consultar continuidad",2=>"Calcular estadísticas",_=>"Buscar"});
                             await frame();
                             string expected=mode==2?state switch{0=>"1 réplica hablada",1=>"Sin episodios disponibles",_=>"Acceso denegado"}:
                                 state switch{0=>line.Text,1=>"Sin resultados.",_=>"No se pudo descargar"};
@@ -178,19 +178,20 @@ public partial class MainWindow
         var impact=new SceneReviews(body=>Task.FromResult(JsonSerializer.SerializeToElement(new{
             from=sources[0].id,to=sources[1].id,sources,changes,next=(string?)null
         })));
+        static string Hitos(ReviewBoard b)=>(b.Revisions.Count==1?"1 hito":$"{b.Revisions.Count} hitos")+" · "+(b.Pending==1?"1 pendiente":$"{b.Pending} pendientes");
         for(int count=0;count<=2;count++){
             var sample=board with{Revisions=board.Revisions.Take(count).ToList()};
             var review=ReviewWindow(impact,sample,()=>true);
             try{
                 review.Show();
-                await Pair(review,$"{22+count}-hitos-{count}",()=>Has(review,sample.Summary)&&
-                    (count>=2?ButtonNamed(review,"Impacto de producción").IsEnabled:Has(review,count==1?"Falta 1 revisión nombrada":"Faltan 2 revisiones nombradas")));
+                await Pair(review,$"{22+count}-hitos-{count}",()=>Has(review,Hitos(sample))&&
+                    (count>=2?ButtonNamed(review,"Calcular impacto").IsEnabled:Has(review,count==1?"Falta 1 hito":"Faltan 2 hitos")));
                 if(count<2)continue;
-                Click(review,"Impacto de producción");await frame();
+                Click(review,"Calcular impacto");await frame();
                 var filter=Controls<ComboBox>(review).Single(c=>c.Items.Contains("Todo el reparto"));
                 var other=changes[1].After!.Block.Text!;
                 await Pair(review,"25-impacto",()=>Has(review,"2 cambios")&&Has(review,line.Text)&&Has(review,other)&&
-                    ButtonNamed(review,"Exportar CSV").IsEnabled,focus:Controls<TextBlock>(review).Single(t=>t.Text.Contains(other)));
+                    ButtonNamed(review,"Exportar selección a CSV").IsEnabled,focus:Controls<TextBlock>(review).Single(t=>t.Text.Contains(other)));
                 filter.SelectedItem="ELENA";
                 await Pair(review,"26-impacto-elena",()=>Has(review,"1 cambio")&&Has(review,line.Text)&&!Has(review,other),focus:Controls<TextBlock>(review).Single(t=>t.Text.Contains(line.Text)));
             }finally{review.Close();}
