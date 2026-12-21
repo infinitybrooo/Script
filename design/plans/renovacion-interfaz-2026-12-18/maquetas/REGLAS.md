@@ -106,3 +106,32 @@ Las capturas, con `object-fit: contain`, y junto a cada una 2 a 4 etiquetas cort
 ## Al terminar
 
 Relee cada archivo como lo pintaría el navegador: suma alturas de bloques y comprueba que nada se sale del marco ni se encima; traza cada `{{hueco}}` a `renderVals()`; valida que no hay etiquetas sin cerrar (`python -c` con html.parser sirve). Informe en español de máximo 25 líneas: archivos, qué hallazgos cubre cada pantalla y qué decisiones de diseño debería confirmar Ramón.
+
+## Movimiento (segunda vuelta)
+
+Se extiende el gesto que la app ya tiene, sin inventar otro: `UiMotion.cs` (Windows) y `StudioMotion.cs` (Android) hacen aparecer las vistas de opacidad 0,3 a 1 subiendo 6 px en **180 ms, cubic-out**, y lo apagan si el sistema pide menos movimiento. El panel web hoy no tiene animación. No hay dependencias: todo es CSS (`transition` y `@keyframes` en `<helmet><style>`, que aquí SÍ se permite para movimiento) y estado que ya existe en `renderVals()`.
+
+| Token | Duración | Curva | Uso |
+|---|---|---|---|
+| rápido | 120 ms | `cubic-bezier(.2,0,0,1)` | hover, pulsación, chips, casillas, conmutadores |
+| estándar | 180 ms | `cubic-bezier(.33,1,.68,1)` (cubic-out) | entrada de vista: opacidad .3→1 y 6 px→0 (el gesto actual) |
+| énfasis | 240 ms | cubic-out | diálogos (escala .98→1 + opacidad), hojas inferiores (subir 24 px), avisos |
+| salida | 140 ms | `cubic-bezier(.32,0,.67,0)` (cubic-in) | cerrar diálogo u hoja |
+| confirmación | 600 ms, una vez | ease-out | destello suave de fondo #30283E→transparente en la fila que cambió de etapa |
+
+Momentos, de más a menos importantes (no animar nada más; menos es mejor):
+1. **Aprobar solicitud**: velo del diálogo aparece en 180 ms y el panel con énfasis; al confirmar, la insignia de etapa cambia con fundido cruzado, la fila destella una vez (confirmación) y el aviso de éxito entra desde 8 px abajo y se va solo a los 4 s.
+2. **Hojas inferiores (Android y móvil)**: suben 24 px con énfasis; el velo se oscurece a la vez.
+3. **Indicadores**: la marca de pestaña, segmentado y sección activa se DESLIZA a su nueva posición (transform, rápido); no salta.
+4. **«Cambios sin aplicar»**: aparece con el gesto estándar.
+5. **Casillas y chips**: la marca se dibuja (`stroke-dasharray`/`stroke-dashoffset`) en 120 ms; el fondo cambia con rápido.
+6. **Carga**: esqueleto con brillo lento (1,4 s, infinito) y barras de progreso; son lo único que se mueve solo.
+7. **Entrada de pantalla**: el gesto estándar al abrir cada pantalla, con cascada de 30 ms entre los 4–6 primeros bloques como máximo.
+8. Hover y foco: solo color y borde con rápido. Nada rebota, gira ni escala más de 1,02.
+
+Reglas que no se negocian:
+- Solo `opacity` y `transform` (y color/fondo en transiciones rápidas). Nunca animar `height`, `width`, `top` ni `margin`.
+- Cada elemento tiene su ASPECTO FINAL en su propio estilo; la animación solo describe el inicio en `from`. Nada empieza oculto para que una animación lo muestre.
+- Obligatorio al final del `<style>`: `@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}`. Con eso todo queda en su estado final, igual que `UiMotion.Enabled=false`.
+- El aviso que se va solo usa `setTimeout` guardado y limpiado en `componentWillUnmount`; con menos movimiento el aviso se queda hasta cerrarlo.
+- Una clase por elemento animado (`.mv-entra`, `.mv-hoja`, `.mv-dialogo`, `.mv-destello`…), definidas en `<helmet>`; el estado se cambia con una clase o un `style` calculado en `renderVals()`, nunca con manipulación del DOM.

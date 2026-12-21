@@ -16,11 +16,19 @@
 body{margin:0}
 button:hover{background-color:#2C2D36}
 button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+@keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
+.mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}.mv-d5{animation-delay:120ms}
+.mv-rapido{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-desliza{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+@keyframes mv-dibuja{from{stroke-dashoffset:24}}
+.mv-marca{stroke-dasharray:24;stroke-dashoffset:0;animation:mv-dibuja 120ms cubic-bezier(.2,0,0,1) backwards}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </helmet>
 <div style="width:390px;height:844px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;overflow:hidden;display:flex;flex-direction:column;padding-top:24px">
 
-  <header style="flex:none;height:56px;box-sizing:border-box;padding:0 8px 0 16px;display:flex;align-items:center;justify-content:space-between">
+  <header class="mv-entra mv-d1" style="flex:none;height:56px;box-sizing:border-box;padding:0 8px 0 16px;display:flex;align-items:center;justify-content:space-between">
     <div style="display:flex;align-items:center;gap:10px">
       <img src="/_blob/76560a3569cf30199bcfec459af35e34" alt="" style="display:block;width:32px;height:32px;object-fit:contain">
       <span style="font-size:20px;font-weight:600">Infinity</span>
@@ -30,12 +38,12 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
     </button>
   </header>
 
-  <section style="flex:none;box-sizing:border-box;padding:0 16px 10px 16px">
+  <section class="mv-entra mv-d2" style="flex:none;box-sizing:border-box;padding:0 16px 10px 16px">
     <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">La última estación</h1>
     <p style="margin:2px 0 0 0;font-size:14px;line-height:20px;color:#B9B5C3">13 capítulos · 2 temporadas</p>
   </section>
 
-  <section style="flex:none;box-sizing:border-box;padding:0 16px;display:flex;flex-wrap:wrap;gap:8px" aria-label="Acciones de la biblioteca">
+  <section class="mv-entra mv-d3" style="flex:none;box-sizing:border-box;padding:0 16px;display:flex;flex-wrap:wrap;gap:8px" aria-label="Acciones de la biblioteca">
     <button type="button" style="flex:1 1 150px;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Personajes</button>
     <button type="button" onClick="{{ alAbrirBusqueda }}" aria-pressed="{{ buscandoAria }}" style="flex:1 1 150px;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
@@ -44,22 +52,23 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Actualizar</button>
   </section>
 
-  <nav aria-label="Temporadas" style="flex:none;margin-top:8px;box-sizing:border-box;padding:0 16px;display:flex;border-bottom:1px solid #3C3B45">
+  <nav class="mv-entra mv-d4" aria-label="Temporadas" style="position:relative;flex:none;margin-top:8px;box-sizing:border-box;padding:0 16px;display:flex;border-bottom:1px solid #3C3B45">
     <sc-for list="{{ temporadas }}" as="t" hint-placeholder-count="2">
-      <button type="button" onClick="{{ t.alTocar }}" aria-current="{{ t.aria }}" style="{{ t.estilo }}">
+      <button type="button" class="mv-rapido" onClick="{{ t.alTocar }}" aria-current="{{ t.aria }}" style="{{ t.estilo }}">
         <sc-if value="{{ t.activa }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
         <span>{{ t.nombre }}</span>
         <span style="{{ t.estiloCuenta }}">{{ t.cuenta }}</span>
       </button>
     </sc-for>
+    <span class="mv-desliza" style="{{ estiloIndicador }}"></span>
   </nav>
 
   <section aria-label="Filtro por etapa" style="flex:none;box-sizing:border-box;padding:4px 16px;display:flex;align-items:flex-start;gap:8px">
     <span style="flex:none;height:48px;display:flex;align-items:center;font-size:13px;font-weight:600;color:#B9B5C3">Etapa</span>
     <div style="flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px">
       <sc-for list="{{ etapas }}" as="e" hint-placeholder-count="5">
-        <button type="button" onClick="{{ e.alTocar }}" aria-pressed="{{ e.aria }}" style="{{ e.estilo }}">
-          <sc-if value="{{ e.activa }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ e.nombre }}</button>
+        <button type="button" class="mv-rapido" onClick="{{ e.alTocar }}" aria-pressed="{{ e.aria }}" style="{{ e.estilo }}">
+          <sc-if value="{{ e.activa }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-marca" d="M20 6 9 17l-5-5"/></svg></sc-if>{{ e.nombre }}</button>
       </sc-for>
     </div>
   </section>
@@ -80,7 +89,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
     <span style="color:#B9B5C3">T1 · E04</span>
   </div>
 
-  <main style="flex:1;min-height:0;overflow-y:auto;padding:0 16px">
+  <main class="mv-entra mv-d5" style="flex:1;min-height:0;overflow-y:auto;padding:0 16px">
     <sc-if value="{{ hayFilas }}" hint-placeholder-val="{{ true }}">
       <ul style="margin:0;padding:0;list-style:none">
         <sc-for list="{{ filas }}" as="f" hint-placeholder-count="4">
@@ -104,7 +113,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
       </ul>
     </sc-if>
     <sc-if value="{{ vacio }}" hint-placeholder-val="{{ false }}">
-      <div role="status" style="margin-top:16px;box-sizing:border-box;padding:20px 16px;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;text-align:center">
+      <div role="status" class="mv-entra" style="margin-top:16px;box-sizing:border-box;padding:20px 16px;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;text-align:center">
         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8EC5FF" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
         <p style="margin:8px 0 12px 0;font-size:15px;line-height:22px">{{ mensajeVacio }}</p>
         <button type="button" onClick="{{ alLimpiar }}" style="height:48px;padding:0 20px;box-sizing:border-box;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">{{ textoLimpiar }}</button>
@@ -119,9 +128,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
     </button>
   </div>
 
-  <nav aria-label="Navegación principal" style="flex:none;height:72px;box-sizing:border-box;display:flex;background:#1B1D23;border-top:1px solid #3C3B45">
+  <nav aria-label="Navegación principal" style="position:relative;flex:none;height:72px;box-sizing:border-box;display:flex;background:#1B1D23;border-top:1px solid #3C3B45">
+    <span class="mv-desliza" style="{{ estiloPastillaNav }}"></span>
     <sc-for list="{{ navegacion }}" as="n" hint-placeholder-count="3">
-      <button type="button" onClick="{{ n.alTocar }}" aria-current="{{ n.aria }}" style="{{ n.estilo }}">
+      <button type="button" class="mv-rapido" onClick="{{ n.alTocar }}" aria-current="{{ n.aria }}" style="{{ n.estilo }}">
         <span style="{{ n.estiloPastilla }}">
           <sc-if value="{{ n.esInicio }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></svg></sc-if>
           <sc-if value="{{ n.esProduccion }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg></sc-if>
@@ -172,7 +182,7 @@ class Component extends DCLogic {
         activa: act,
         aria: act ? 'page' : 'false',
         alTocar: () => this.setState({ temporada: n }),
-        estilo: 'flex:1;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:' + (act ? '#30283E' : 'transparent') + ';color:' + (act ? '#C9ACFA' : '#B9B5C3') + ';border:0;border-bottom:3px solid ' + (act ? '#C9ACFA' : 'transparent') + ';font-family:inherit;font-size:15px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
+        estilo: 'flex:1;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:' + (act ? '#30283E' : 'transparent') + ';color:' + (act ? '#C9ACFA' : '#B9B5C3') + ';border:0;border-bottom:3px solid transparent;font-family:inherit;font-size:15px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
         estiloCuenta: 'font-size:12px;font-weight:600;min-width:20px;box-sizing:border-box;padding:1px 6px;border-radius:10px;text-align:center;background:' + (act ? '#C9ACFA' : '#24252E') + ';color:' + (act ? '#211333' : '#B9B5C3')
       };
     });
@@ -192,8 +202,8 @@ class Component extends DCLogic {
         nombre: nombre,
         aria: act ? 'page' : 'false',
         alTocar: () => this.setState({ nav: nombre }),
-        estilo: 'flex:1;height:72px;box-sizing:border-box;padding:6px 0 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:' + (act ? '#C9ACFA' : '#B9B5C3') + ';font-family:inherit;font-size:12px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
-        estiloPastilla: 'width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;background:' + (act ? '#30283E' : 'transparent') + ';border:1px solid ' + (act ? '#C9ACFA' : 'transparent'),
+        estilo: 'position:relative;z-index:1;flex:1;height:72px;box-sizing:border-box;padding:6px 0 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:' + (act ? '#C9ACFA' : '#B9B5C3') + ';font-family:inherit;font-size:12px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
+        estiloPastilla: 'width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;border:1px solid transparent',
         esInicio: false, esProduccion: false, esCuenta: false
       };
       o[clave] = true;
@@ -212,7 +222,10 @@ class Component extends DCLogic {
         textoLimpiar = 'Ver todas las etapas';
       }
     }
+    const iNav = ['Inicio', 'Producción', 'Cuenta'].indexOf(s.nav);
     return {
+      estiloIndicador: 'position:absolute;left:16px;bottom:0;width:179px;height:3px;background:#C9ACFA;transform:translateX(' + ((s.temporada - 1) * 100) + '%)',
+      estiloPastillaNav: 'position:absolute;left:37px;top:6px;width:56px;height:32px;box-sizing:border-box;border-radius:16px;background:#30283E;border:1px solid #C9ACFA;transform:translateX(' + (iNav * 130) + 'px)',
       temporadas, etapas, navegacion: nav, filas,
       hayFilas: !vacio, vacio: vacio,
       mensajeVacio: mensaje, textoLimpiar: textoLimpiar,

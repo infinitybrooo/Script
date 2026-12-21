@@ -16,31 +16,43 @@
 body{margin:0}
 button:hover{background-color:#2C2D36}
 button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+@keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
+.mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}.mv-d5{animation-delay:120ms}
+.mv-rapido{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-desliza{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+@keyframes mv-dibuja{from{stroke-dashoffset:24}}
+.mv-marca{stroke-dasharray:24;stroke-dashoffset:0;animation:mv-dibuja 120ms cubic-bezier(.2,0,0,1) backwards}
+@keyframes mv-detalle{from{opacity:.3;transform:translateX(24px)}}
+.mv-detalle{animation:mv-detalle 240ms cubic-bezier(.33,1,.68,1) backwards}
+@keyframes mv-sale{to{opacity:0;transform:translateX(24px)}}
+.mv-detalle-sale{animation:mv-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </helmet>
 <div style="position:relative;width:390px;height:844px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;overflow:hidden">
 
   <div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;display:flex;flex-direction:column">
-    <header style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
+    <header class="mv-entra mv-d1" style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
       <button type="button" aria-label="Volver a Inicio" style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:#EEEAF2;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
       <span style="font-size:15px;font-weight:600;color:#B9B5C3">La última estación</span>
     </header>
 
-    <section style="flex:none;box-sizing:border-box;padding:0 16px 10px 16px">
+    <section class="mv-entra mv-d2" style="flex:none;box-sizing:border-box;padding:0 16px 10px 16px">
       <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Gestión de etapas</h1>
       <p style="margin:4px 0 0 0;font-size:14px;line-height:20px;color:#B9B5C3">13 capítulos · 1 solicitud pendiente</p>
     </section>
 
-    <div style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px">
+    <div class="mv-entra mv-d3" style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px">
       <label style="height:48px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;background:#1B1D23;border:1px solid #75727F;border-radius:8px">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B9B5C3" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
         <input type="text" aria-label="Buscar capítulo o producción" placeholder="Buscar capítulo o producción" value="{{ consulta }}" onInput="{{ alEscribir }}" style="flex:1;min-width:0;height:44px;background:transparent;border:0;color:#EEEAF2;font-family:inherit;font-size:15px">
       </label>
     </div>
 
-    <section aria-label="Filtros" style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px;display:flex;gap:8px">
+    <section class="mv-entra mv-d4" aria-label="Filtros" style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px;display:flex;gap:8px">
       <sc-for list="{{ filtros }}" as="c" hint-placeholder-count="3">
-        <button type="button" onClick="{{ c.alTocar }}" aria-label="{{ c.etiquetaAria }}" style="{{ c.estilo }}">
+        <button type="button" class="mv-rapido" onClick="{{ c.alTocar }}" aria-label="{{ c.etiquetaAria }}" style="{{ c.estilo }}">
           <span style="flex:1;min-width:0;display:block;text-align:left">
             <span style="display:block;font-size:11px;line-height:14px;font-weight:600;color:#B9B5C3">{{ c.nombre }}</span>
             <span style="display:block;font-size:14px;line-height:18px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ c.valor }}</span>
@@ -50,10 +62,11 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
       </sc-for>
     </section>
 
-    <div role="tablist" aria-label="Vista" style="flex:none;box-sizing:border-box;margin:0 16px 4px 16px;height:48px;padding:3px;display:flex;gap:3px;background:#1B1D23;border:1px solid #75727F;border-radius:10px">
+    <div role="tablist" aria-label="Vista" class="mv-entra mv-d5" style="position:relative;flex:none;box-sizing:border-box;margin:0 16px 4px 16px;height:48px;padding:3px;display:flex;gap:3px;background:#1B1D23;border:1px solid #75727F;border-radius:10px">
+      <span class="mv-desliza" style="{{ estiloMarca }}"></span>
       <sc-for list="{{ segmentos }}" as="s" hint-placeholder-count="2">
-        <button type="button" role="tab" aria-selected="{{ s.aria }}" onClick="{{ s.alTocar }}" style="{{ s.estilo }}">
-          <sc-if value="{{ s.activo }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ s.nombre }}</button>
+        <button type="button" class="mv-rapido" role="tab" aria-selected="{{ s.aria }}" onClick="{{ s.alTocar }}" style="{{ s.estilo }}">
+          <sc-if value="{{ s.activo }}" hint-placeholder-val="{{ true }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-marca" d="M20 6 9 17l-5-5"/></svg></sc-if>{{ s.nombre }}</button>
       </sc-for>
     </div>
 
@@ -89,7 +102,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
   </div>
 
   <sc-if value="{{ enDetalle }}" hint-placeholder-val="{{ false }}">
-    <div role="dialog" aria-label="Detalle de la solicitud" style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;background:#111317;display:flex;flex-direction:column">
+    <div role="dialog" aria-label="Detalle de la solicitud" class="{{ claseDetalle }}" style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;background:#111317;display:flex;flex-direction:column">
       <header style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
         <button type="button" aria-label="Volver a la lista" onClick="{{ alCerrar }}" style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:#EEEAF2;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
         <span style="font-size:15px;font-weight:600;color:#B9B5C3">Gestión de etapas</span>
@@ -120,6 +133,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
+  componentWillUnmount() { if (this.tCierre) clearTimeout(this.tCierre); }
   renderVals() {
     const s = Object.assign({ vista: 'Capítulos', consulta: '', proyecto: 0, etapa: 0, temporada: 0, detalle: false }, this.state || {});
     const proyectos = ['Todos', 'La última estación'];
@@ -168,7 +182,7 @@ class Component extends DCLogic {
       return {
         nombre: n, activo: act, aria: act ? 'true' : 'false',
         alTocar: () => this.setState({ vista: n }),
-        estilo: 'flex:1;height:40px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:7px;background:' + (act ? '#30283E' : 'transparent') + ';color:' + (act ? '#C9ACFA' : '#EEEAF2') + ';font-family:inherit;font-size:15px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer;box-shadow:' + (act ? 'inset 0 -3px 0 #C9ACFA' : 'none')
+        estilo: 'position:relative;z-index:1;flex:1;height:40px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:7px;background:transparent;color:' + (act ? '#C9ACFA' : '#EEEAF2') + ';font-family:inherit;font-size:15px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer'
       };
     });
     const vacio = filas.length === 0;
@@ -179,7 +193,13 @@ class Component extends DCLogic {
       consulta: s.consulta,
       alEscribir: (e) => this.setState({ consulta: e.target.value }),
       enDetalle: s.detalle,
-      alCerrar: () => this.setState({ detalle: false })
+      claseDetalle: s.salida ? 'mv-detalle-sale' : 'mv-detalle',
+      estiloMarca: 'position:absolute;left:3px;top:3px;width:173px;height:40px;box-sizing:border-box;border-radius:7px;background:#30283E;box-shadow:inset 0 -3px 0 #C9ACFA;transform:translateX(' + (s.vista === 'Capítulos' ? 0 : 176.5) + 'px)',
+      alCerrar: () => {
+        if (this.tCierre) clearTimeout(this.tCierre);
+        this.setState({ salida: true });
+        this.tCierre = setTimeout(() => this.setState({ detalle: false, salida: false }), 140);
+      }
     };
   }
 }

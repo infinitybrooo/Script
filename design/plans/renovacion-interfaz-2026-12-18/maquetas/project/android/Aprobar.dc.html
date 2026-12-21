@@ -16,34 +16,46 @@
 body{margin:0}
 button:hover{background-color:#2C2D36}
 button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
+@keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
+.mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}
+.mv-rapido{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+@keyframes mv-dibuja{from{stroke-dashoffset:24}}
+.mv-marca{stroke-dasharray:24;stroke-dashoffset:0;animation:mv-dibuja 120ms cubic-bezier(.2,0,0,1) backwards}
+@keyframes mv-hoja{from{opacity:.3;transform:translateY(24px)}}
+.mv-hoja{animation:mv-hoja 240ms cubic-bezier(.33,1,.68,1) backwards}
+@keyframes mv-hoja-sale{to{opacity:.3;transform:translateY(24px)}}
+.mv-hoja-sale{animation:mv-hoja-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+@keyframes mv-velo{from{opacity:0}}
+.mv-velo{animation:mv-velo 180ms cubic-bezier(.33,1,.68,1) backwards}
+@keyframes mv-velo-sale{to{opacity:0}}
+.mv-velo-sale{animation:mv-velo-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+@keyframes mv-fundido{from{opacity:.2}}
+.mv-fundido{animation:mv-fundido 240ms cubic-bezier(.33,1,.68,1) backwards}
+@keyframes mv-aviso{from{opacity:0;transform:translateY(8px)}}
+.mv-aviso{animation:mv-aviso 240ms cubic-bezier(.33,1,.68,1) backwards}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </helmet>
 <div style="position:relative;width:390px;height:844px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;overflow:hidden">
 
   <div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;display:flex;flex-direction:column">
-    <header style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
+    <header class="mv-entra mv-d1" style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;gap:4px">
       <button type="button" aria-label="Volver a Gestión de etapas" style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:#EEEAF2;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
       <span style="font-size:15px;font-weight:600;color:#B9B5C3">Gestión de etapas</span>
     </header>
 
-    <section style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:0 16px 12px 16px">
+    <section class="mv-entra mv-d2" style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:0 16px 12px 16px">
       <p style="margin:0;font-size:14px;font-weight:600;line-height:20px;color:#C9ACFA">T1 · E02</p>
       <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">El andén vacío</h1>
       <div style="margin-top:10px;display:flex;align-items:center;gap:8px;font-size:13px;color:#B9B5C3">
         <span>Etapa actual</span>
-        <span style="{{ estiloEtapa }}">
+        <span class="{{ claseEtapa }}" style="{{ estiloEtapa }}">
           <sc-if value="{{ esPreliminar }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></sc-if>
           <sc-if value="{{ aprobada }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></sc-if>
           {{ etapaActual }}
         </span>
       </div>
-
-      <sc-if value="{{ aprobada }}" hint-placeholder-val="{{ false }}">
-        <div role="status" style="margin-top:12px;box-sizing:border-box;padding:12px;display:flex;gap:10px;background:#16241C;border:1px solid #7FD6A4;border-radius:10px">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FD6A4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-          <p style="margin:0;font-size:14px;line-height:20px"><strong style="font-weight:700;color:#7FD6A4">Solicitud aprobada.</strong> El capítulo pasó a Revisión y los editores guardados siguen igual.</p>
-        </div>
-      </sc-if>
       <sc-if value="{{ hayPendiente }}" hint-placeholder-val="{{ true }}">
         <div style="margin-top:12px;box-sizing:border-box;padding:12px;display:flex;gap:10px;background:#2A2418;border:1px solid #F2C07A;border-radius:10px">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F2C07A" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
@@ -56,10 +68,10 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
       <ul style="margin:0;padding:0;list-style:none;border:1px solid #3C3B45;border-radius:10px;overflow:hidden;background:#1B1D23">
         <sc-for list="{{ editores }}" as="p" hint-placeholder-count="4">
           <li style="margin:0;border-bottom:1px solid #3C3B45">
-            <label style="{{ p.estilo }}">
+            <label class="mv-rapido" style="{{ p.estilo }}">
               <input type="checkbox" checked="{{ p.marcado }}" onChange="{{ p.alCambiar }}" style="position:absolute;opacity:0;width:48px;height:48px;margin:0;left:0;top:0">
-              <span style="{{ p.estiloCaja }}">
-                <sc-if value="{{ p.marcado }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+              <span class="mv-rapido" style="{{ p.estiloCaja }}">
+                <sc-if value="{{ p.marcado }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-marca" d="M20 6 9 17l-5-5"/></svg></sc-if>
               </span>
               <span style="flex:1;min-width:0;display:block">
                 <span style="display:block;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap">{{ p.nombre }}</span>
@@ -74,7 +86,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
       </ul>
 
       <sc-if value="{{ hayCambios }}" hint-placeholder-val="{{ false }}">
-        <div role="status" style="margin-top:12px;box-sizing:border-box;padding:12px;background:#2A2418;border:1px solid #F2C07A;border-radius:10px">
+        <div role="status" class="mv-entra" style="margin-top:12px;box-sizing:border-box;padding:12px;background:#2A2418;border:1px solid #F2C07A;border-radius:10px">
           <p style="margin:0 0 10px 0;display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;font-weight:700;color:#F2C07A"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Cambios sin aplicar</p>
           <div style="display:flex;gap:8px">
             <button type="button" onClick="{{ alAplicar }}" style="flex:1;height:48px;box-sizing:border-box;background:#24252E;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer">Aplicar editores</button>
@@ -84,14 +96,23 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
       </sc-if>
     </section>
 
-    <div style="flex:none;box-sizing:border-box;padding:12px 16px 16px 16px;background:#1B1D23;border-top:1px solid #3C3B45">
+    <div class="mv-entra mv-d3" style="flex:none;box-sizing:border-box;padding:12px 16px 16px 16px;background:#1B1D23;border-top:1px solid #3C3B45">
       <button type="button" onClick="{{ alAbrir }}" aria-disabled="{{ ariaDeshabilitado }}" style="{{ estiloAprobar }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>{{ textoAprobar }}</button>
     </div>
   </div>
 
+
+      <sc-if value="{{ avisoVisible }}" hint-placeholder-val="{{ false }}">
+        <div role="status" class="mv-aviso" style="position:absolute;left:16px;right:16px;bottom:93px;z-index:2;box-sizing:border-box;padding:12px;display:flex;gap:10px;align-items:flex-start;background:#16241C;border:1px solid #7FD6A4;border-radius:10px">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7FD6A4" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+          <p style="margin:0;font-size:14px;line-height:20px"><strong style="font-weight:700;color:#7FD6A4">Solicitud aprobada.</strong> El capítulo pasó a Revisión y los editores guardados siguen igual.</p>
+          <button type="button" aria-label="Cerrar aviso" onClick="{{ alCerrarAviso }}" style="flex:none;width:48px;height:48px;margin:-12px -12px -12px 0;box-sizing:border-box;padding:0;border:0;border-radius:8px;background:transparent;color:#EEEAF2;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+        </div>
+      </sc-if>
+
   <sc-if value="{{ hojaAbierta }}" hint-placeholder-val="{{ false }}">
-    <div style="position:absolute;left:0;top:0;width:390px;height:844px;background:rgba(0,0,0,0.62)">
-      <div role="dialog" aria-modal="true" aria-label="Confirmar aprobación" style="position:absolute;left:0;bottom:0;width:390px;max-height:640px;box-sizing:border-box;display:flex;flex-direction:column;background:#24252E;border-top:1px solid #75727F;border-radius:16px 16px 0 0">
+    <div class="{{ claseVelo }}" style="position:absolute;left:0;top:0;width:390px;height:844px;background:rgba(0,0,0,0.62)">
+      <div role="dialog" aria-modal="true" aria-label="Confirmar aprobación" class="{{ claseHoja }}" style="position:absolute;left:0;bottom:0;width:390px;max-height:640px;box-sizing:border-box;display:flex;flex-direction:column;background:#24252E;border-top:1px solid #75727F;border-radius:16px 16px 0 0">
         <div style="flex:none;height:20px;display:flex;align-items:center;justify-content:center"><span style="width:36px;height:4px;border-radius:2px;background:#75727F"></span></div>
         <div style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:0 16px 8px 16px">
           <h2 style="margin:0 0 4px 0;font-size:22px;line-height:28px;font-weight:600">¿Aprobar la solicitud?</h2>
@@ -130,9 +151,22 @@ button:focus-visible,input:focus-visible{outline:2px solid #C9ACFA;outline-offse
 </x-dc>
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
+  componentWillUnmount() { if (this.tHoja) clearTimeout(this.tHoja); if (this.tAviso) clearTimeout(this.tAviso); }
+  cerrarHoja(extra, conAviso) {
+    if (this.tHoja) clearTimeout(this.tHoja);
+    this.setState({ salida: true });
+    this.tHoja = setTimeout(() => {
+      this.setState(Object.assign({ hoja: false, salida: false }, extra));
+      const menos = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (conAviso && !menos) {
+        if (this.tAviso) clearTimeout(this.tAviso);
+        this.tAviso = setTimeout(() => this.setState({ aviso: false }), 4000);
+      }
+    }, 140);
+  }
   renderVals() {
     const defecto = { elena: true, anaE: false, anaL: false, baja: true };
-    const s = Object.assign({ marcas: defecto, guardado: defecto, hoja: false, aprobada: false }, this.state || {});
+    const s = Object.assign({ marcas: defecto, guardado: defecto, hoja: false, salida: false, aprobada: false, aviso: false }, this.state || {});
     const personas = [
       { id: 'elena', nombre: 'Elena · edición', detalle: 'Cuenta …1190', rol: 'edición', baja: false },
       { id: 'anaE', nombre: 'Ana Ruiz · edición', detalle: 'Cuenta …2207', rol: 'edición', baja: false },
@@ -173,8 +207,13 @@ class Component extends DCLogic {
       estiloAprobar: 'width:100%;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;border:' + (s.aprobada ? '1px solid #7FD6A4' : '0') + ';background:' + (s.aprobada ? 'transparent' : '#C9ACFA') + ';color:' + (s.aprobada ? '#7FD6A4' : '#211333') + ';cursor:' + (s.aprobada ? 'default' : 'pointer'),
       alAbrir: () => { if (!s.aprobada) this.setState({ hoja: true }); },
       hojaAbierta: s.hoja,
-      alCancelar: () => this.setState({ hoja: false }),
-      alConfirmar: () => this.setState({ hoja: false, aprobada: true })
+      claseVelo: s.salida ? 'mv-velo-sale' : 'mv-velo',
+      claseHoja: s.salida ? 'mv-hoja-sale' : 'mv-hoja',
+      claseEtapa: s.aprobada ? 'mv-fundido' : '',
+      avisoVisible: s.aviso,
+      alCerrarAviso: () => this.setState({ aviso: false }),
+      alCancelar: () => this.cerrarHoja({}),
+      alConfirmar: () => this.cerrarHoja({ aprobada: true, aviso: true }, true)
     };
   }
 }

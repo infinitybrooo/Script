@@ -39,10 +39,10 @@ let html = readFileSync(file, 'utf8').replace(/<script src="\.\/support\.js"><\/
   .replace(/<\/?(x-dc|helmet)>/g, '').replace(/<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/, (_, js) => '<script type="text/plain" id="dclogic">' + js.replace(/<\//g,'<\\/') + '</script>');
 writeFileSync(out + '.html', html);
 const b = await chromium.launch({ channel: 'msedge', args: ['--allow-file-access-from-files'] });
-const p = await b.newPage({ viewport: { width: +w, height: +h } });
+const p = await b.newPage({ viewport: { width: +w, height: +h }, reducedMotion: process.env.MOV === 'reduce' ? 'reduce' : 'no-preference' });
 const errs = []; p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-await p.goto('file:///' + out.replace(/\\/g, '/') + '.html'); await p.evaluate(MINI); await p.evaluate(() => document.fonts.ready);
+await p.goto('file:///' + out.replace(/\\/g, '/') + '.html'); await p.evaluate(MINI); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(+(process.env.ESPERA||3000));
 const over = await p.evaluate(([W,H]) => [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > W + 1 || r.bottom > H + 1); }).slice(0, 8).map(e => e.tagName + ' ' + (e.textContent||'').trim().slice(0, 40)), [+w, +h]);
 const fuente = await p.evaluate(() => document.fonts.check('600 16px "Instrument Sans"'));
-await p.screenshot({ path: out }); await b.close();
+await p.screenshot({ path: out, animations: 'allow' }); await b.close();
 console.log(JSON.stringify({ fuente, desbordes: over, errores: errs.slice(0, 5) }));

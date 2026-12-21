@@ -20,21 +20,48 @@ body{margin:0}
 .f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
 button:disabled{cursor:not-allowed}
 input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
+@keyframes mv-k-entra{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-k-enfasis{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-k-velo{from{opacity:0}}
+@keyframes mv-k-dialogo{from{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-sale{to{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-fundido-a{from{opacity:.3}}
+@keyframes mv-k-fundido-b{from{opacity:.3}}
+@keyframes mv-k-destello-a{from{background-color:#30283E}}
+@keyframes mv-k-destello-b{from{background-color:#30283E}}
+.mv-entra{animation:mv-k-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:30ms}.mv-d2{animation-delay:60ms}.mv-d3{animation-delay:90ms}.mv-d4{animation-delay:120ms}.mv-d5{animation-delay:150ms}
+.mv-aviso{animation:mv-k-enfasis 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-velo{animation:mv-k-velo 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo{animation:mv-k-dialogo 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-sale{animation:mv-k-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+.mv-fundido-a{animation:mv-k-fundido-a 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-fundido-b{animation:mv-k-fundido-b 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-destello-a{animation:mv-k-destello-a 600ms ease-out backwards}
+.mv-destello-b{animation:mv-k-destello-b 600ms ease-out backwards}
+.mv-rapido,.b,.p{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-indicador{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+.mv-barra{transform-origin:left center;transition:transform 450ms cubic-bezier(.33,1,.68,1)}
+.mv-marca{stroke-dasharray:24;transition:stroke-dashoffset 120ms cubic-bezier(.2,0,0,1)}
+.mv-caja{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.mv-casilla-input:focus-visible + .mv-caja{outline:2px solid #C9ACFA;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </helmet>
 <div style="width:1100px;height:860px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative">
 <div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:#1B1D23;border-bottom:1px solid #3C3B45;padding-left:14px"><span style="font-size:13px;font-weight:500;color:#EEEAF2">Buscar en la temporada</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
 <main style="flex:1;min-height:0;box-sizing:border-box;padding:18px 24px 20px 24px;display:flex;flex-direction:column;gap:12px">
-<header style="flex:none">
+<header class="mv-entra" style="flex:none">
 <p style="margin:0 0 2px 0;font-size:13px;color:#B9B5C3">La última estación · 8 capítulos</p>
 <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Buscar en la temporada</h1>
 </header>
-<div role="tablist" aria-label="Qué quieres consultar" style="flex:none;display:flex;gap:6px;border-bottom:1px solid #3C3B45">
+<div role="tablist" aria-label="Qué quieres consultar" class="mv-entra mv-d1" style="position:relative;flex:none;display:flex;gap:6px;border-bottom:1px solid #3C3B45">
+<span aria-hidden="true" class="mv-indicador" style="{{ estiloIndicadorTab }}"></span>
 <sc-for list="{{ pestanas }}" as="t" hint-placeholder-count="3">
 <button class="b f" type="button" role="tab" aria-selected="{{ t.activa }}" onClick="{{ t.elegir }}" style="{{ t.estilo }}">{{ t.texto }}</button>
 </sc-for>
 </div>
-<section role="tabpanel" aria-label="{{ nombrePanel }}" style="flex:1;min-height:0;box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+<section class="mv-entra mv-d2" role="tabpanel" aria-label="{{ nombrePanel }}" style="flex:1;min-height:0;box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;display:flex;flex-direction:column;gap:12px">
 <div style="flex:none">
 <sc-if value="{{ esTexto }}" hint-placeholder-val="{{ true }}">
 <div style="display:flex;align-items:flex-end;gap:12px">
@@ -48,7 +75,7 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 <div style="flex:1;min-width:0"><span id="lper" style="display:block;font-size:13px;color:#B9B5C3;margin-bottom:4px">Personaje</span>
 <div role="group" aria-labelledby="lper" style="display:flex;gap:8px;flex-wrap:wrap">
 <sc-for list="{{ personajes }}" as="c" hint-placeholder-count="4">
-<button class="b f" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}"><sc-if value="{{ c.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ c.texto }}</button>
+<button class="b f mv-rapido" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}"><sc-if value="{{ c.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ c.texto }}</button>
 </sc-for>
 </div></div>
 <button class="p f" type="button" disabled="{{ buscando }}" onClick="{{ lanzar }}" style="min-height:44px;padding:0 20px;display:flex;align-items:center;gap:8px;background:#C9ACFA;color:#211333;border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="3"/><line x1="3" x2="9" y1="12" y2="12"/><line x1="15" x2="21" y1="12" y2="12"/></svg>Consultar continuidad</button>
@@ -65,7 +92,7 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 <div style="flex:none;box-sizing:border-box;padding:12px 14px;background:#24252E;border-radius:8px;display:flex;align-items:center;gap:14px">
 <div style="flex:1;min-width:0">
 <p role="status" style="margin:0 0 8px 0;font-weight:500">{{ textoProgreso }}</p>
-<div role="progressbar" aria-label="Avance de la consulta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ prog }}" style="height:8px;border-radius:4px;background:#3C3B45;overflow:hidden"><div style="{{ estiloBarra }}"></div></div>
+<div role="progressbar" aria-label="Avance de la consulta" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ prog }}" style="height:8px;border-radius:4px;background:#3C3B45;overflow:hidden"><div class="mv-barra" style="{{ estiloBarra }}"></div></div>
 </div>
 <button class="b f" type="button" onClick="{{ cancelar }}" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>Cancelar</button>
 </div>
@@ -85,8 +112,8 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 </div>
 <button class="b f" type="button" onClick="{{ r.ir }}" style="flex:none;min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Ir al texto<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
 </div>
-<sc-if value="{{ r.fallo }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin:8px 0 0 0;display:flex;align-items:center;gap:8px;color:#F2C07A;font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Ese bloque ya no existe en la versión actual. Sigues en los resultados.</p></sc-if>
-<sc-if value="{{ r.exito }}" hint-placeholder-val="{{ false }}"><p role="status" style="margin:8px 0 0 0;display:flex;align-items:center;gap:8px;color:#7FD6A4;font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>En la app se abriría el guion en esta escena.</p></sc-if>
+<sc-if value="{{ r.fallo }}" hint-placeholder-val="{{ false }}"><p role="alert" class="mv-entra" style="margin:8px 0 0 0;display:flex;align-items:center;gap:8px;color:#F2C07A;font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Ese bloque ya no existe en la versión actual. Sigues en los resultados.</p></sc-if>
+<sc-if value="{{ r.exito }}" hint-placeholder-val="{{ false }}"><p role="status" class="mv-entra" style="margin:8px 0 0 0;display:flex;align-items:center;gap:8px;color:#7FD6A4;font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>En la app se abriría el guion en esta escena.</p></sc-if>
 </li>
 </sc-for>
 </ul>
@@ -132,8 +159,8 @@ class Component extends DCLogic {
       const activa = st.tab === t[0];
       return {
         texto: t[1], activa: activa,
-        estilo: 'min-height:48px;padding:0 20px;border:0;border-radius:8px 8px 0 0;font:inherit;cursor:pointer;margin-bottom:-1px;' +
-          (activa ? 'background:#30283E;color:#EEEAF2;font-weight:600;border-bottom:3px solid #C9ACFA' : 'background:transparent;color:#B9B5C3;font-weight:500;border-bottom:3px solid transparent'),
+        estilo: 'position:relative;z-index:1;width:150px;min-height:48px;box-sizing:border-box;padding:0 20px;border:0;border-bottom:3px solid transparent;border-radius:8px 8px 0 0;background:transparent;font:inherit;cursor:pointer;margin-bottom:-1px;' +
+          (activa ? 'color:#EEEAF2;font-weight:600' : 'color:#B9B5C3;font-weight:500'),
         elegir: fijar({ tab: t[0], buscando: false, fallo: -1, ok: -1 })
       };
     });
@@ -202,7 +229,8 @@ class Component extends DCLogic {
       consulta: st.q, alEscribir: (e) => this.setState({ q: e && e.target ? e.target.value : '' }),
       personajes: personajes, resultados: resultados, continuidad: continuidad, estadisticas: estadisticas,
       buscando: st.buscando, prog: st.prog, textoProgreso: textoPor[st.tab],
-      estiloBarra: 'height:8px;border-radius:4px;background:#C9ACFA;width:' + st.prog + '%',
+      estiloBarra: 'height:8px;border-radius:4px;background:#C9ACFA;width:100%;transform:scaleX(' + (st.prog / 100) + ')',
+      estiloIndicadorTab: 'position:absolute;left:0;bottom:-1px;width:150px;height:48px;box-sizing:border-box;border-radius:8px 8px 0 0;background:#30283E;border-bottom:3px solid #C9ACFA;transform:translateX(' + (['texto', 'cont', 'est'].indexOf(st.tab) * 156) + 'px)',
       verTexto: st.tab === 'texto' && listo, verCont: st.tab === 'cont' && listo, verEst: st.tab === 'est' && listo,
       sinCalcular: st.tab === 'est' && !listo && !st.buscando,
       cuentaTexto: '5 resultados para «' + st.q + '»',

@@ -20,12 +20,38 @@ body{margin:0}
 .f:focus-visible{outline:2px solid #C9ACFA;outline-offset:2px}
 button:disabled{cursor:not-allowed}
 input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
+@keyframes mv-k-entra{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-k-enfasis{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-k-velo{from{opacity:0}}
+@keyframes mv-k-dialogo{from{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-sale{to{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-fundido-a{from{opacity:.3}}
+@keyframes mv-k-fundido-b{from{opacity:.3}}
+@keyframes mv-k-destello-a{from{background-color:#30283E}}
+@keyframes mv-k-destello-b{from{background-color:#30283E}}
+.mv-entra{animation:mv-k-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:30ms}.mv-d2{animation-delay:60ms}.mv-d3{animation-delay:90ms}.mv-d4{animation-delay:120ms}.mv-d5{animation-delay:150ms}
+.mv-aviso{animation:mv-k-enfasis 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-velo{animation:mv-k-velo 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo{animation:mv-k-dialogo 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-sale{animation:mv-k-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+.mv-fundido-a{animation:mv-k-fundido-a 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-fundido-b{animation:mv-k-fundido-b 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-destello-a{animation:mv-k-destello-a 600ms ease-out backwards}
+.mv-destello-b{animation:mv-k-destello-b 600ms ease-out backwards}
+.mv-rapido,.b,.p{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-indicador{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+.mv-barra{transform-origin:left center;transition:transform 450ms cubic-bezier(.33,1,.68,1)}
+.mv-marca{stroke-dasharray:24;transition:stroke-dashoffset 120ms cubic-bezier(.2,0,0,1)}
+.mv-caja{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.mv-casilla-input:focus-visible + .mv-caja{outline:2px solid #C9ACFA;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </helmet>
 <div style="width:1100px;height:860px;box-sizing:border-box;background:#111317;color:#EEEAF2;font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative">
 <div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:#1B1D23;border-bottom:1px solid #3C3B45;padding-left:14px"><span style="font-size:13px;font-weight:500;color:#EEEAF2">Revisiones · T1 · E03 La señal</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:#B9B5C3"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
 <main style="flex:1;min-height:0;box-sizing:border-box;padding:16px 24px 16px 24px;display:flex;flex-direction:column;gap:14px">
-<header style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex:none">
+<header class="mv-entra" style="display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex:none">
 <div>
 <p style="margin:0 0 2px 0;font-size:13px;color:#B9B5C3">T1 · E03 · La señal</p>
 <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Revisiones</h1>
@@ -40,10 +66,10 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 </div>
 </header>
 <sc-if value="{{ hayAviso }}" hint-placeholder-val="{{ false }}">
-<div role="status" style="flex:none;display:flex;align-items:center;gap:10px;min-height:40px;box-sizing:border-box;padding:6px 14px;background:#1B1D23;border:1px solid #7FD6A4;border-radius:8px"><span style="color:#7FD6A4;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><span style="font-weight:500">{{ aviso }}</span></div>
+<div role="status" class="mv-aviso" style="flex:none;display:flex;align-items:center;gap:10px;min-height:40px;box-sizing:border-box;padding:6px 14px;background:#1B1D23;border:1px solid #7FD6A4;border-radius:8px"><span style="color:#7FD6A4;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><span style="font-weight:500">{{ aviso }}</span></div>
 </sc-if>
 <div style="flex:1;min-height:0;display:flex;gap:16px">
-<section aria-labelledby="th" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;width:372px;flex:none;display:flex;flex-direction:column;min-height:0">
+<section class="mv-entra mv-d1" aria-labelledby="th" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;width:372px;flex:none;display:flex;flex-direction:column;min-height:0">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
 <h2 id="th" style="margin:0;font-size:20px;font-weight:600">Hitos</h2>
 <div style="display:flex;gap:8px">
@@ -59,7 +85,7 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 </ul>
 </section>
 <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:14px;min-height:0">
-<section aria-labelledby="tc" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;flex:none">
+<section class="mv-entra mv-d2" aria-labelledby="tc" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;flex:none">
 <h2 id="tc" style="margin:0 0 10px 0;font-size:20px;font-weight:600">Comparar</h2>
 <div style="display:flex;align-items:flex-end;gap:12px">
 <div style="flex:1;min-width:0"><span id="ldesde" style="display:block;font-size:13px;color:#B9B5C3;margin-bottom:4px">Desde</span>
@@ -82,7 +108,7 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 </sc-if>
 </section>
 <sc-if value="{{ conResultado }}" hint-placeholder-val="{{ true }}">
-<section aria-labelledby="ti" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;padding:12px 16px;flex:1;min-height:0;display:flex;flex-direction:column">
+<section class="mv-entra mv-d3" aria-labelledby="ti" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;padding:12px 16px;flex:1;min-height:0;display:flex;flex-direction:column">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px">
 <h2 id="ti" style="margin:0;font-size:20px;font-weight:600">Impacto de producción</h2>
 <button class="b f" type="button" onClick="{{ exportar }}" style="min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:600;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>{{ textoExportar }}</button>
@@ -94,9 +120,12 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 </div>
 <div role="group" aria-labelledby="tp" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
 <span id="tp" style="font-size:14px;color:#B9B5C3;font-weight:500">Personaje</span>
+<div style="position:relative;display:flex;gap:8px">
+<span aria-hidden="true" class="mv-indicador" style="{{ estiloIndicadorChip }}"></span>
 <sc-for list="{{ chips }}" as="c" hint-placeholder-count="3">
-<button class="b f" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}"><sc-if value="{{ c.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ c.texto }}</button>
+<button class="b f mv-rapido" type="button" aria-pressed="{{ c.activo }}" onClick="{{ c.elegir }}" style="{{ c.estilo }}"><sc-if value="{{ c.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ c.texto }}</button>
 </sc-for>
+</div>
 </div>
 <ul style="margin:0;padding:0;list-style:none;flex:1;min-height:0;overflow:auto">
 <sc-for list="{{ cambios }}" as="x" hint-placeholder-count="3">
@@ -110,11 +139,11 @@ input::placeholder,textarea::placeholder{color:#B9B5C3;opacity:1}
 </section>
 </sc-if>
 <sc-if value="{{ bloqueado }}" hint-placeholder-val="{{ false }}">
-<section style="flex:1;min-height:0;box-sizing:border-box;border:1px dashed #75727F;border-radius:10px;padding:18px;display:flex;align-items:center;gap:14px;color:#B9B5C3"><span style="display:flex"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg></span><span style="line-height:22px"><strong style="color:#EEEAF2;font-weight:600">Impacto de producción</strong><br>Aquí verás cuántos cambios, personajes y escenas se tocaron entre dos hitos.</span></section>
+<section class="mv-entra mv-d3" style="flex:1;min-height:0;box-sizing:border-box;border:1px dashed #75727F;border-radius:10px;padding:18px;display:flex;align-items:center;gap:14px;color:#B9B5C3"><span style="display:flex"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><line x1="18" x2="18" y1="20" y2="10"/><line x1="12" x2="12" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="14"/></svg></span><span style="line-height:22px"><strong style="color:#EEEAF2;font-weight:600">Impacto de producción</strong><br>Aquí verás cuántos cambios, personajes y escenas se tocaron entre dos hitos.</span></section>
 </sc-if>
 </div>
 </div>
-<section aria-labelledby="to" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;flex:none;padding:12px 18px">
+<section class="mv-entra mv-d4" aria-labelledby="to" style="box-sizing:border-box;background:#1B1D23;border:1px solid #3C3B45;border-radius:10px;padding:16px 18px;flex:none;padding:12px 18px">
 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
 <h2 id="to" style="margin:0;font-size:17px;font-weight:600">Observaciones</h2>
 <button class="b f" type="button" aria-pressed="{{ incluirResueltas }}" onClick="{{ alternarResueltas }}" style="min-height:44px;padding:0 14px;display:flex;align-items:center;gap:8px;background:#1B1D23;color:#EEEAF2;border:1px solid #75727F;border-radius:8px;font:inherit;font-weight:500;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>{{ textoResueltas }}</button>
@@ -151,11 +180,11 @@ class Component extends DCLogic {
         estilo: baseModo + (activo ? 'background:#30283E;color:#EEEAF2;font-weight:600' : 'background:#1B1D23;color:#B9B5C3;font-weight:500'),
         elegir: fijar({ n: m[0], aviso: '', escenas: false, abierto: '' }) };
     });
-    const baseChip = 'min-height:44px;padding:0 14px;display:flex;align-items:center;gap:6px;border-radius:22px;font:inherit;font-size:14px;cursor:pointer;';
+    const baseChip = 'position:relative;z-index:1;width:96px;min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:6px;border-radius:22px;background:transparent;font:inherit;font-size:14px;cursor:pointer;';
     const chips = ['Todos', 'Elena', 'Bruno'].map((n) => {
       const activo = st.filtro === n;
       return { texto: n, activo: activo,
-        estilo: baseChip + (activo ? 'background:#30283E;color:#EEEAF2;border:1px solid #C9ACFA;font-weight:600' : 'background:transparent;color:#EEEAF2;border:1px solid #75727F;font-weight:500'),
+        estilo: baseChip + (activo ? 'color:#EEEAF2;border:1px solid transparent;font-weight:600' : 'color:#EEEAF2;border:1px solid #75727F;font-weight:500'),
         elegir: fijar({ filtro: n }) };
     });
     const cambiosTodos = [
@@ -169,7 +198,9 @@ class Component extends DCLogic {
       { escena: '4 · EXT. VÍA 3', estado: 'Resuelta', texto: 'Ajustar el silbato del tren.', autor: 'Mara · Iván, 18/12/2026 17:02', res: true }
     ];
     const observaciones = obsTodas.filter((o) => st.resueltas || !o.res);
+    const posChip = ['Todos', 'Elena', 'Bruno'].indexOf(st.filtro);
     return {
+      estiloIndicadorChip: 'position:absolute;left:0;top:0;width:96px;height:44px;box-sizing:border-box;border-radius:22px;background:#30283E;border:1px solid #C9ACFA;transform:translateX(' + (posChip * 104) + 'px)',
       modos: modos, chips: chips, cambios: cambios, hitos: hitos, observaciones: observaciones,
       bloqueado: bloqueado, conResultado: !bloqueado,
       opcDesde: opc('desde', iD), opcHasta: opc('hasta', iH),
