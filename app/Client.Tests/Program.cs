@@ -149,6 +149,7 @@ await PendingDriveTests.Run(root,Check);
 SyncInventoryTests.Run(root,Check);
 await UsageTests.Run(Check);
 await SceneReviewTests.Run(Check);
+ChoiceTests.Run(Check);
 SeasonSearchTests.Run(Check);
 await DriveConflictTests.Run(Check,root);
 await SelectiveResolutionTests.Run(root,Check);

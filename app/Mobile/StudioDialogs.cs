@@ -26,12 +26,19 @@ public partial class WorkbenchPage
 {
  async Task<string> AskChoice(string title,string? cancel,string? destruction,params string[] buttons)
  {
-  var dialog=new StudioDialog<string>(title,null,cancel??"Cancelar");
-  if(buttons.Length>8){var search=new SearchBar{Placeholder="Buscar opción",TextColor=Ink,PlaceholderColor=Muted};dialog.Items.Add(search);var results=new VerticalStackLayout{Spacing=6};dialog.Items.Add(results);void Filter(){results.Clear();foreach(var value in buttons.Where(v=>v.Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase)))Add(results,value);}search.TextChanged+=(_,_)=>Filter();Filter();}
-  else foreach(var value in buttons)Add(dialog.Items,value);
-  void Add(VerticalStackLayout list,string value){var row=StudioDialog<string>.Command(value);row.HorizontalOptions=LayoutOptions.Fill;row.Clicked+=async(_,_)=>await dialog.Finish(value);list.Add(row);}
-  if(destruction!=null){var remove=StudioDialog<string>.Command(destruction);remove.TextColor=Color.FromArgb("#FFB4B4");remove.Clicked+=async(_,_)=>await dialog.Finish(destruction);dialog.Items.Add(remove);}
-  var back=StudioDialog<string>.Command(cancel??"Cancelar");back.Clicked+=async(_,_)=>await dialog.Finish(cancel??"Cancelar");Grid.SetColumnSpan(back,2);dialog.Actions.Add(back);return await dialog.Show(Navigation);
+  var index=await AskChoiceIndex(title,cancel,destruction,buttons);
+  return index>=0?buttons[index]:index==DestructionChoice?destruction!:cancel??"Cancelar";
+ }
+ const int DestructionChoice=-2;
+ // Devuelve la posición elegida (-1 si se cancela), así dos opciones con el mismo texto no se confunden.
+ async Task<int> AskChoiceIndex(string title,string? cancel,string? destruction,params string[] buttons)
+ {
+  var dialog=new StudioDialog<int>(title,null,-1);
+  if(buttons.Length>8){var search=new SearchBar{Placeholder="Buscar opción",TextColor=Ink,PlaceholderColor=Muted};dialog.Items.Add(search);var results=new VerticalStackLayout{Spacing=6};dialog.Items.Add(results);void Filter(){results.Clear();for(int i=0;i<buttons.Length;i++)if(buttons[i].Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase))Add(results,i);}search.TextChanged+=(_,_)=>Filter();Filter();}
+  else for(int i=0;i<buttons.Length;i++)Add(dialog.Items,i);
+  void Add(VerticalStackLayout list,int position){var row=StudioDialog<int>.Command(buttons[position]);row.HorizontalOptions=LayoutOptions.Fill;row.Clicked+=async(_,_)=>await dialog.Finish(position);list.Add(row);}
+  if(destruction!=null){var remove=StudioDialog<int>.Command(destruction);remove.TextColor=Color.FromArgb("#FFB4B4");remove.Clicked+=async(_,_)=>await dialog.Finish(DestructionChoice);dialog.Items.Add(remove);}
+  var back=StudioDialog<int>.Command(cancel??"Cancelar");back.Clicked+=async(_,_)=>await dialog.Finish(-1);Grid.SetColumnSpan(back,2);dialog.Actions.Add(back);return await dialog.Show(Navigation);
  }
  async Task<string?> AskText(string title,string message,string accept="Aceptar",string cancel="Cancelar",string? placeholder=null,int maxLength=-1,Keyboard? keyboard=null,string initialValue="")
  {

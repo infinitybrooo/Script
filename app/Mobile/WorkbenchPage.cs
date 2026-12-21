@@ -183,13 +183,16 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
   var document=Doc.Id;
   var production=Doc.Identity?.ProjectId!=null;
   var characters=CharacterHierarchy.Sort(DossierCast);
-  var names=characters.Select(c=>c.FullName+" · "+c.Name).ToArray();
   var create=production?"＋ Crear personaje de producción":"＋ Crear personaje para este guion";
   const string incidental="Hablante incidental sin ficha";
-  var options=production&&!api.HasSession?names:new[]{create}.Concat(names).ToArray();
-  if(active.Kind==BlockKind.Dialogue)options=new[]{incidental}.Concat(options).ToArray();
-  var choice=await AskChoice("Personaje del bloque","Cancelar",null,options);
+  var fixedOptions=new List<string>();
+  if(active.Kind==BlockKind.Dialogue)fixedOptions.Add(incidental);
+  if(!(production&&!api.HasSession))fixedOptions.Add(create);
+  var names=ChoiceLabels.Characters(characters,fixedOptions.ToArray());
+  var options=fixedOptions.Concat(names).ToArray();
+  var position=await AskChoiceIndex("Personaje del bloque","Cancelar",null,options);
   if(workspace.Document?.Id!=document||Active?.Id!=block)return;
+  var choice=position<0?null:position<fixedOptions.Count?fixedOptions[position]:null;
   if(choice==incidental){
    var cue=await AskText("Hablante incidental","Nombre que aparecerá en el diálogo","Asignar","Cancelar",
     maxLength:100,initialValue:DialoguePresentation.IncidentalName(active)??"");
@@ -197,7 +200,7 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
    Changed(p=>DialoguePresentation.SetIncidental(p,active,cue));RenderEditor();return;
   }
   if(choice==create){await CreateScriptCharacter(true);return;}
-  var index=Array.IndexOf(names,choice);
+  var index=position-fixedOptions.Count;
   if(index<0)return;
   Changed(p=>DialoguePresentation.SetSpeaker(Active!,characters[index].Id));RenderEditor();
  }

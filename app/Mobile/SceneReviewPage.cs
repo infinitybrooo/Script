@@ -21,9 +21,9 @@ public partial class WorkbenchPage
     {
         var mineOnly=false;
         async Task<ReviewAssignee?> PickMember(){
-            var labels=new List<string>{"Sin responsable"};labels.AddRange(members!.Select(m=>m.Name+" · "+(m.Role switch{"administrator"=>"Administración","editor"=>"Edición",_=>"Revisión"})));
-            var pick=await AskChoice("Responsable","Cancelar",null,labels.ToArray());
-            var index=pick==null?-1:labels.IndexOf(pick);
+            const string none="Sin responsable";
+            var labels=new List<string>{none};labels.AddRange(ChoiceLabels.Members(members!,none));
+            var index=await AskChoiceIndex("Responsable","Cancelar",null,labels.ToArray());
             return index<0?null:index==0?ReviewAssignee.Nobody:ReviewAssignee.To(members[index-1]);
         }
         var origin=Navigation.NavigationStack.LastOrDefault();
