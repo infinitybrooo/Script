@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Opción C · Claqueta y montaje</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--cinta:color-mix(in srgb,#000 30%,var(--bg))}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--cinta:var(--raised)}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+.mv-raiz{transition:background-color 240ms,color 240ms,border-color 240ms}
+.mv-salida{transition:opacity 180ms cubic-bezier(.32,0,.67,0)}
+.btn-demo{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.btn-demo:hover{background:var(--hover)!important}
+.btn-demo:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cl-trazo{fill:none;stroke:var(--muted);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.cl-fino{fill:none;stroke:var(--line);stroke-width:1.5;stroke-linecap:round}
+.cl-raya{fill:none;stroke:var(--accent);stroke-width:13;stroke-linecap:butt}
+.cl-dato{fill:var(--ink);font-family:'Instrument Sans',sans-serif;font-weight:600;font-size:12px;letter-spacing:1.2px}
+.cl-dato-g{fill:var(--ink);font-family:'Instrument Sans',sans-serif;font-weight:700;font-size:16px;letter-spacing:1px}
+.cl-clip{position:relative;box-sizing:border-box;height:30px;border:1.5px solid var(--line);border-radius:4px;overflow:hidden;background:var(--surface);transition:border-color 240ms cubic-bezier(.33,1,.68,1)}
+.cl-fill{position:absolute;left:0;top:0;width:100%;height:100%;background:var(--accent);transform-origin:left center;transition:transform 240ms cubic-bezier(.33,1,.68,1)}
+.cl-txt{position:relative;display:flex;align-items:center;justify-content:center;gap:6px;height:100%;font-size:12px;line-height:16px;transition:color 240ms cubic-bezier(.33,1,.68,1)}
+.cl-estado{position:absolute;left:0;top:0;width:100%;text-align:center;font-size:12px;line-height:16px;color:var(--muted);transition:opacity 240ms cubic-bezier(.33,1,.68,1),transform 240ms cubic-bezier(.33,1,.68,1)}
+@keyframes mv-fundido{from{opacity:0}}
+@keyframes mv-sube{from{opacity:0;transform:translateY(6px)}}
+@keyframes mv-bloque{from{opacity:0;transform:scaleX(1.04)}}
+@keyframes mv-faja-sup{from{transform:scaleY(7.57)}}
+@keyframes mv-faja-inf{from{transform:scaleY(7.57)}}
+@keyframes mv-golpe{0%{transform:translate(0,0)}20%{transform:translate(2px,-2px)}45%{transform:translate(-2px,1px)}70%{transform:translate(1px,1px)}100%{transform:translate(0,0)}}
+@keyframes mv-destello{0%{opacity:0}18%{opacity:.8}100%{opacity:0}}
+@keyframes mv-claqueta{0%{opacity:0;transform:translateX(-140px)}33%{opacity:1;transform:translateX(0);animation-timing-function:linear}62%{opacity:1;transform:translateX(0);animation-timing-function:cubic-bezier(.4,0,1,1)}100%{opacity:0;transform:translateX(-170px)}}
+@keyframes mv-brazo{0%,83.3%{transform:rotate(-18deg)}83.3%{animation-timing-function:cubic-bezier(.55,0,1,.6)}100%{transform:rotate(0deg)}}
+@keyframes mv-logo{0%{opacity:0;transform:translateX(300px)}47.9%{opacity:0;transform:translateX(300px)}49%{opacity:1;transform:translateX(300px)}60%{opacity:1;transform:translateX(300px);animation-timing-function:cubic-bezier(.4,0,.2,1)}100%{opacity:1;transform:translateX(0)}}
+@keyframes mv-cabezal-sup{0%{opacity:0;transform:translateX(0)}2%{opacity:1}96%{opacity:1}100%{opacity:0;transform:translateX(1430px)}}
+@keyframes mv-recorrido{0%{opacity:0;transform:scaleX(0)}2%{opacity:.55}96%{opacity:.55}100%{opacity:0;transform:scaleX(1)}}
+@keyframes mv-vaiven{from{transform:translateX(0)}to{transform:translateX(var(--recorrido))}}
+.mv-faja-sup{transform-origin:center top;animation:mv-faja-sup 380ms cubic-bezier(.4,0,.2,1) backwards}
+.mv-faja-inf{transform-origin:center bottom;animation:mv-faja-inf 380ms cubic-bezier(.4,0,.2,1) backwards}
+.mv-marcas{animation:mv-fundido 260ms cubic-bezier(.33,1,.68,1) 100ms backwards}
+.mv-golpe{animation:mv-golpe 130ms linear 720ms backwards}
+.mv-destello{animation:mv-destello 170ms linear 720ms backwards}
+.mv-claqueta{animation:mv-claqueta 1050ms cubic-bezier(.33,1,.68,1) 250ms backwards}
+.mv-brazo{transform-origin:10px 40px;animation:mv-brazo 720ms linear backwards}
+.mv-logo{animation:mv-logo 1500ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-titulo{animation:mv-bloque 420ms cubic-bezier(.33,1,.68,1) 1000ms backwards}
+.mv-estudio{animation:mv-sube 300ms cubic-bezier(.33,1,.68,1) 1090ms backwards}
+.mv-lema{animation:mv-sube 300ms cubic-bezier(.33,1,.68,1) 1170ms backwards}
+.mv-pie{animation:mv-fundido 300ms cubic-bezier(.33,1,.68,1) 1250ms backwards}
+.mv-cabezal-sup{animation:mv-cabezal-sup 36s linear 900ms infinite backwards}
+.mv-recorrido{transform-origin:left center;animation:mv-recorrido 36s linear 900ms infinite backwards}
+.mv-ticks{animation:mv-fundido 240ms cubic-bezier(.33,1,.68,1) 1250ms backwards}
+.mv-clip{animation:mv-sube 220ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-estado{animation:mv-sube 220ms cubic-bezier(.33,1,.68,1) 1340ms backwards}
+.mv-cab-entra{animation:mv-fundido 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-cabezal{transform:translateX(var(--mitad));animation:mv-vaiven 1100ms cubic-bezier(.45,0,.55,1) infinite alternate}
+.mv-entra{animation:mv-sube 180ms cubic-bezier(.33,1,.68,1) backwards}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseRaiz }}" data-ciclo="{{ ciclo }}" style="position:relative; width:1440px; height:900px; box-sizing:border-box; overflow:hidden; background:var(--bg); color:var(--ink); font-family:'Instrument Sans', sans-serif; font-size:15px;">
+
+  <sc-if value="{{ montado }}" hint-placeholder-val="{{ true }}">
+  <div class="mv-salida" style="{{ estiloEscena }}">
+   <div class="mv-golpe" style="position:absolute; left:0; top:0; width:1440px; height:900px;">
+
+    <!-- Franjas de formato panorámico: se abren hacia fuera -->
+    <div class="mv-faja-sup" aria-hidden="true" style="position:absolute; left:0; top:-4px; width:1440px; height:60px; background:var(--cinta); box-shadow:inset 0 -1px 0 var(--line);"></div>
+    <div class="mv-faja-inf" aria-hidden="true" style="position:absolute; left:0; bottom:-4px; width:1440px; height:60px; background:var(--cinta); box-shadow:inset 0 1px 0 var(--line);"></div>
+
+    <!-- Línea de tiempo superior: marcas, avance lento y cabezal fino -->
+    <div class="mv-marcas" aria-hidden="true" style="position:absolute; left:0; top:0; width:1440px; height:56px;">
+      <svg width="1440" height="56" viewBox="0 0 1440 56" fill="none" style="position:absolute; left:0; top:0;">
+        <line x1="0" y1="55" x2="1440" y2="55" style="stroke:var(--line); stroke-width:1;"/>
+        <line x1="0" y1="47" x2="1440" y2="47" style="stroke:var(--control); stroke-width:8; stroke-dasharray:1 11; opacity:.6;"/>
+        <line x1="0" y1="45" x2="1440" y2="45" style="stroke:var(--muted); stroke-width:12; stroke-dasharray:1.5 70.5; opacity:.8;"/>
+      </svg>
+      <div class="mv-recorrido" style="position:absolute; left:0; top:54px; width:1440px; height:2px; background:var(--accent); opacity:.55;"></div>
+      <svg class="mv-cabezal-sup" width="10" height="56" viewBox="0 0 10 56" fill="none" style="position:absolute; left:-5px; top:0;"><polygon points="0,0 10,0 10,6 5,12 0,6" style="fill:var(--accent);"/><line x1="5" y1="10" x2="5" y2="56" style="stroke:var(--accent); stroke-width:1.5;"/></svg>
+    </div>
+
+    <!-- Claqueta dibujada con trazos -->
+    <div class="mv-claqueta" aria-hidden="true" style="position:absolute; left:250px; top:206px; width:340px; height:196px; opacity:0;">
+      <svg width="340" height="196" viewBox="0 0 340 196" fill="none" style="position:absolute; left:0; top:0; overflow:visible;">
+        <defs>
+          <clipPath id="cl-base"><rect x="10" y="44" width="320" height="34" rx="3"/></clipPath>
+          <clipPath id="cl-arm"><rect x="10" y="6" width="320" height="34" rx="3"/></clipPath>
+        </defs>
+        <path d="{{ rayasBase }}" class="cl-raya" clip-path="url(#cl-base)"/>
+        <rect x="10" y="44" width="320" height="34" rx="3" class="cl-trazo"/>
+        <rect x="10" y="82" width="320" height="108" rx="4" class="cl-trazo"/>
+        <line x1="10" y1="130" x2="330" y2="130" class="cl-fino"/>
+        <line x1="172" y1="130" x2="172" y2="190" class="cl-fino"/>
+        <text x="26" y="112" class="cl-dato">PRODUCCIÓN · INFINITY SCRIPT</text>
+        <text x="26" y="166" class="cl-dato-g">ESCENA 01</text>
+        <text x="188" y="166" class="cl-dato-g">TOMA 01</text>
+        <g class="mv-brazo">
+          <path d="{{ rayasBrazo }}" class="cl-raya" clip-path="url(#cl-arm)"/>
+          <rect x="10" y="6" width="320" height="34" rx="3" class="cl-trazo"/>
+        </g>
+      </svg>
+    </div>
+
+    <!-- Logo: corte limpio a la derecha y deslizamiento al centro -->
+    <div class="mv-logo" style="position:absolute; left:510px; top:186px; width:420px; height:237px;">
+      <img src="/_blob/790e577b6fcc7ffcea2f24902af41837" alt="Logo de Infinity Brothers Studios" style="display:block; width:420px; height:auto;">
+    </div>
+
+    <!-- Título y cascada -->
+    <div style="position:absolute; left:420px; top:446px; width:600px; display:flex; flex-direction:column; align-items:center;">
+      <h1 class="mv-titulo" style="margin:0; font-size:48px; font-weight:700; line-height:56px; color:var(--ink); text-align:center;">Infinity Script</h1>
+      <div class="mv-estudio" style="margin-top:12px; font-size:11px; font-weight:600; line-height:14px; letter-spacing:1.6px; color:var(--accent); text-align:center;">INFINITY BROTHERS STUDIOS</div>
+      <div class="mv-lema" style="margin-top:16px; font-size:16px; line-height:20px; color:var(--muted); text-align:center;">Un espacio para tus historias.</div>
+    </div>
+
+    <!-- Carga: línea de montaje con tres clips -->
+    <div role="progressbar" aria-label="Preparando Infinity Script" aria-valuetext="{{ valorTexto }}" style="position:absolute; left:440px; top:618px; width:560px; height:96px;">
+      <svg class="mv-ticks" width="560" height="12" viewBox="0 0 560 12" fill="none" aria-hidden="true" style="position:absolute; left:0; top:0;">
+        <line x1="0" y1="6" x2="560" y2="6" style="stroke:var(--muted); stroke-width:12; stroke-dasharray:1.5 38.5; opacity:.7;"/>
+        <line x1="0" y1="8" x2="560" y2="8" style="stroke:var(--control); stroke-width:8; stroke-dasharray:1 7; opacity:.7;"/>
+      </svg>
+      <div style="position:absolute; left:0; top:16px; width:560px; height:30px; display:flex; gap:6px;">
+        <sc-for list="{{ clips }}" as="c" hint-placeholder-count="3">
+          <div class="cl-clip mv-clip" style="{{ c.estilo }}">
+            <div class="cl-fill" style="{{ c.estiloFill }}"></div>
+            <div class="cl-txt" style="{{ c.estiloTexto }}">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="{{ c.estiloIcono }}"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+              <span style="{{ c.estiloNombre }}">{{ c.nombre }}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+      <sc-if value="{{ cab1 }}" hint-placeholder-val="{{ true }}">
+        <div class="mv-cab-entra" aria-hidden="true" style="{{ extCab1 }}"><svg class="mv-cabezal" width="8" height="50" viewBox="0 0 8 50" fill="none" style="{{ estiloCab1 }}"><polygon points="0,0 8,0 8,4 4,9 0,4" style="fill:var(--accent);"/><line x1="4" y1="8" x2="4" y2="50" style="stroke:var(--accent); stroke-width:2;"/></svg></div>
+      </sc-if>
+      <sc-if value="{{ cab2 }}" hint-placeholder-val="{{ false }}">
+        <div class="mv-cab-entra" aria-hidden="true" style="{{ extCab2 }}"><svg class="mv-cabezal" width="8" height="50" viewBox="0 0 8 50" fill="none" style="{{ estiloCab2 }}"><polygon points="0,0 8,0 8,4 4,9 0,4" style="fill:var(--accent);"/><line x1="4" y1="8" x2="4" y2="50" style="stroke:var(--accent); stroke-width:2;"/></svg></div>
+      </sc-if>
+      <sc-if value="{{ cab3 }}" hint-placeholder-val="{{ false }}">
+        <div class="mv-cab-entra" aria-hidden="true" style="{{ extCab3 }}"><svg class="mv-cabezal" width="8" height="50" viewBox="0 0 8 50" fill="none" style="{{ estiloCab3 }}"><polygon points="0,0 8,0 8,4 4,9 0,4" style="fill:var(--accent);"/><line x1="4" y1="8" x2="4" y2="50" style="stroke:var(--accent); stroke-width:2;"/></svg></div>
+      </sc-if>
+      <div class="mv-estado" aria-live="polite" style="position:absolute; left:0; top:62px; width:560px; height:16px;">
+        <sc-for list="{{ estados }}" as="e" hint-placeholder-count="3">
+          <div class="cl-estado" aria-hidden="{{ e.oculto }}" style="{{ e.estilo }}">{{ e.texto }}</div>
+        </sc-for>
+      </div>
+    </div>
+
+    <!-- Pie dentro de la franja inferior -->
+    <div class="mv-pie" style="position:absolute; left:0; width:1440px; bottom:0; height:56px; display:flex; align-items:center; justify-content:center; font-size:10px; font-weight:500; line-height:12px; letter-spacing:2.4px; color:var(--muted);">CREADO PARA CONTAR HISTORIAS</div>
+
+    <!-- Destello del énfasis en el borde del encuadre al cerrar la claqueta -->
+    <div class="mv-destello" aria-hidden="true" style="position:absolute; left:0; top:0; width:1440px; height:900px; box-sizing:border-box; border:2px solid var(--accent); opacity:0; pointer-events:none;"></div>
+   </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ nota }}" hint-placeholder-val="{{ false }}">
+  <div class="mv-entra" style="position:absolute; left:0; top:0; width:1440px; height:900px; display:flex; align-items:center; justify-content:center; font-size:20px; font-weight:600; color:var(--ink);">Aquí aparece la biblioteca</div>
+  </sc-if>
+
+  <!-- Controles de demostración (no forman parte de la composición) -->
+  <div style="position:absolute; right:24px; bottom:68px; display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
+    <div style="font-size:12px; line-height:16px; color:var(--muted);">Entrada 1,5 s · salida 180 ms</div>
+    <div style="display:flex; gap:8px;">
+      <button type="button" class="btn-demo" onClick="{{ reproducir }}" style="height:44px; padding:0 14px; border:1.5px solid var(--control); border-radius:8px; background:var(--surface); color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg>Reproducir</button>
+      <button type="button" class="btn-demo" onClick="{{ salir }}" style="height:44px; padding:0 14px; border:1.5px solid var(--control); border-radius:8px; background:var(--surface); color:var(--ink); font-family:inherit; font-size:14px; font-weight:500; display:flex; align-items:center; gap:8px; cursor:pointer;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Salir</button>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  componentDidMount() { this.arrancar(0); }
+  componentWillUnmount() { this.limpiar(); }
+  pausar(fn, ms) { (this.temporizadores = this.temporizadores || []).push(setTimeout(fn, ms)); }
+  limpiar() { (this.temporizadores || []).forEach(clearTimeout); this.temporizadores = []; }
+  arrancar(base) {
+    this.pausar(() => this.setState({ fase: 2 }), base + 1400);
+    this.pausar(() => this.setState({ fase: 3 }), base + 2600);
+    this.pausar(() => this.setState({ fase: 4 }), base + 3800);
+  }
+  reproducir() {
+    this.limpiar();
+    this.setState({ ciclo: (this.state.ciclo ?? 0) + 1, montado: false, saliendo: false, nota: false, fase: 1 });
+    this.pausar(() => this.setState({ montado: true }), 60);
+    this.arrancar(60);
+  }
+  salir() {
+    if (this.state.saliendo || this.state.nota) return;
+    this.limpiar();
+    this.setState({ saliendo: true });
+    this.pausar(() => this.setState({ montado: false, saliendo: false, nota: true }), 180);
+  }
+  rayas(y0, h, desfase) {
+    let d = '';
+    for (let x = 10 - h + desfase; x < 330; x += 32) d += 'M' + x + ',' + (y0 + h) + ' l' + h + ',' + (-h) + ' ';
+    return d.trim();
+  }
+  renderVals() {
+    const st = this.state;
+    const fase = st.fase ?? 1;
+    const nombres = ['Espacio', 'Cuenta', 'Biblioteca'];
+    const anchos = [164, 136, 248];
+    const textos = ['Preparando tu espacio de escritura…', 'Recuperando tu cuenta…', 'Abriendo tu biblioteca y borradores…'];
+    const clips = nombres.map((nombre, i) => {
+      const hecho = fase > i + 1;
+      const enCurso = fase === i + 1;
+      return {
+        nombre,
+        estilo: 'width:' + anchos[i] + 'px; flex:none; animation-delay:' + (1250 + i * 40) + 'ms; border-color:' + (hecho || enCurso ? 'var(--accent)' : 'var(--line)') + ';',
+        estiloFill: 'transform:scaleX(' + (hecho ? 1 : 0) + ');',
+        estiloTexto: 'color:' + (hecho ? 'var(--on-accent)' : enCurso ? 'var(--ink)' : 'var(--muted)') + ';',
+        estiloNombre: 'font-weight:' + (hecho || enCurso ? 600 : 500) + ';',
+        estiloIcono: 'flex:none; transition:opacity 240ms cubic-bezier(.33,1,.68,1); opacity:' + (hecho ? 1 : 0) + ';'
+      };
+    });
+    const recorrido = (w) => '--recorrido:' + (w - 10) + 'px; --mitad:' + Math.round((w - 10) * 0.85) + 'px;';
+    const estados = textos.map((texto, i) => {
+      const activo = Math.min(fase, 3) === i + 1;
+      return {
+        texto,
+        oculto: activo ? 'false' : 'true',
+        estilo: 'opacity:' + (activo ? 1 : 0) + '; transform:translateY(' + (activo ? 0 : 4) + 'px);'
+      };
+    });
+    return {
+      ciclo: st.ciclo ?? 0,
+      montado: st.montado ?? true,
+      nota: st.nota ?? false,
+      claseRaiz: 'mv-raiz t-' + (st.tema ?? this.props.tema ?? 'oscuro') + ' e-' + (st.enfasis ?? this.props.enfasis ?? 'lavanda'),
+      estiloEscena: 'position:absolute; left:0; top:0; width:1440px; height:900px; opacity:' + (st.saliendo ? 0 : 1) + ';',
+      rayasBase: this.rayas(44, 34, 0),
+      rayasBrazo: this.rayas(6, 34, 16),
+      clips,
+      estados,
+      valorTexto: fase > 3 ? 'Todo listo' : 'Paso ' + fase + ' de 3: ' + textos[fase - 1],
+      cab1: fase === 1,
+      cab2: fase === 2,
+      cab3: fase === 3,
+      extCab1: 'position:absolute; left:1px; top:0; width:8px; height:50px; animation-delay:1250ms;',
+      extCab2: 'position:absolute; left:171px; top:0; width:8px; height:50px;',
+      extCab3: 'position:absolute; left:313px; top:0; width:8px; height:50px;',
+      estiloCab1: recorrido(anchos[0]),
+      estiloCab2: recorrido(anchos[1]),
+      estiloCab3: recorrido(anchos[2]),
+      reproducir: () => this.reproducir(),
+      salir: () => this.salir()
+    };
+  }
+}
+</script>
+</body>
+</html>

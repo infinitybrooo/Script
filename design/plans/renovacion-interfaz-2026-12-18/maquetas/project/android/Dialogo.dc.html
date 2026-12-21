@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Diálogo · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+button:hover{background-color:var(--hover)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
+.mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}.mv-d5{animation-delay:120ms}
+.mv-rapido{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+@keyframes mv-dibuja{from{stroke-dashoffset:24}}
+.mv-marca{stroke-dasharray:24;stroke-dashoffset:0;animation:mv-dibuja 120ms cubic-bezier(.2,0,0,1) backwards}
+@keyframes mv-dialogo{from{opacity:0;transform:scale(.98)}}
+.mv-dialogo{animation:mv-dialogo 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo-b{animation:mv-dialogo 240ms cubic-bezier(.33,1,.68,1) backwards}
+@keyframes mv-velo{from{opacity:0}}
+.mv-velo{animation:mv-velo 180ms cubic-bezier(.33,1,.68,1) backwards}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C;--kb:#2B2C31;--kb-line:#4A4B52;--kb-sug:#3A3B42;--kb-tecla:#4A4B53;--kb-accion:#5C5D66}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318;--kb:#D7D5DE;--kb-line:#C3C0CC;--kb-sug:#E6E4EB;--kb-tecla:#FFFFFF;--kb-accion:#BFBCC9}
+.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+*{transition:background-color 240ms,color 240ms,border-color 240ms}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="position:relative;width:390px;height:844px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;overflow:hidden;transition:background-color 240ms,color 240ms,border-color 240ms">
+
+  <div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding:80px 16px 0 16px">
+    <h1 class="mv-entra mv-d1" style="margin:0 0 12px 0;font-size:28px;line-height:34px;font-weight:600">Escena 4 · El andén</h1>
+    <div class="mv-entra mv-d2" style="box-sizing:border-box;padding:12px;margin-bottom:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:var(--accent)">Elena (principal)</p>
+      <p style="margin:0;font-size:15px;line-height:22px">No había nadie. Solo el reloj, atrasado como siempre.</p>
+    </div>
+    <div class="mv-entra mv-d3" style="box-sizing:border-box;padding:12px;margin-bottom:16px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+      <p style="margin:0 0 2px 0;font-size:12px;font-weight:700;color:var(--accent)">Bruno</p>
+      <p style="margin:0;font-size:15px;line-height:22px">Hoy no sale ninguno. Ve a casa.</p>
+    </div>
+    <sc-if value="{{ cerrado }}" hint-placeholder-val="{{ false }}">
+      <button type="button" onClick="{{ alMostrar }}" style="width:100%;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>Mostrar el diálogo otra vez</button>
+    </sc-if>
+  </div>
+
+  <sc-if value="{{ abierto }}" hint-placeholder-val="{{ true }}">
+    <div class="mv-velo" style="position:absolute;left:0;top:72px;width:390px;height:772px;background:var(--veil)"></div>
+    <div style="position:absolute;left:0;top:72px;width:390px;height:772px;box-sizing:border-box;padding:16px;display:flex;align-items:center">
+      <div role="alertdialog" aria-modal="true" aria-labelledby="titulo-dlg" class="{{ claseDialogo }}" style="width:100%;max-height:100%;box-sizing:border-box;display:flex;flex-direction:column;background:var(--raised);border:1px solid var(--control);border-radius:14px;overflow:hidden">
+        <div style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:20px 20px 8px 20px">
+          <span style="{{ estiloIcono }}">
+            <sc-if value="{{ esDestructivo }}" hint-placeholder-val="{{ true }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></sc-if>
+            <sc-if value="{{ esError }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></sc-if>
+            <sc-if value="{{ esInfo }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></sc-if>
+          </span>
+          <h2 id="titulo-dlg" style="margin:12px 0 6px 0;font-size:22px;line-height:28px;font-weight:600">{{ titulo }}</h2>
+          <p style="margin:0;font-size:15px;line-height:22px;color:var(--muted)">{{ mensaje }}</p>
+          <sc-if value="{{ hayDetalle }}" hint-placeholder-val="{{ false }}">
+            <div style="margin-top:12px;box-sizing:border-box;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px">
+              <p style="margin:0 0 2px 0;font-size:12px;line-height:16px;font-weight:700;color:var(--error)">Detalle</p>
+              <p style="margin:0;font-size:12px;line-height:18px;color:var(--muted)">No hay conexión con el Drive del estudio. Código SYNC-503. Intento 2 de 3.</p>
+            </div>
+          </sc-if>
+        </div>
+        <div style="flex:none;box-sizing:border-box;padding:12px 20px 20px 20px;display:flex;flex-direction:column;gap:8px">
+          <sc-for list="{{ acciones }}" as="a" hint-placeholder-count="2">
+            <button type="button" onClick="{{ alCerrar }}" class="mv-rapido" style="{{ a.estilo }}">
+              <sc-if value="{{ a.iDescartar }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg></sc-if>
+              <sc-if value="{{ a.iSeguir }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></sc-if>
+              <sc-if value="{{ a.iReintentar }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></sc-if>
+              <sc-if value="{{ a.iCerrar }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></sc-if>
+              <sc-if value="{{ a.iEntendido }}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+              {{ a.texto }}
+            </button>
+          </sc-for>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <div role="tablist" aria-label="Caso del diálogo" style="position:absolute;left:0;top:24px;width:390px;height:48px;box-sizing:border-box;padding:0 8px;display:flex;gap:4px;align-items:stretch;background:var(--bar);border-bottom:1px solid var(--line)">
+    <sc-for list="{{ casos }}" as="c" hint-placeholder-count="3">
+      <button type="button" role="tab" aria-selected="{{ c.aria }}" onClick="{{ c.alTocar }}" class="mv-rapido" style="{{ c.estilo }}">{{ c.nombre }}</button>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  componentWillUnmount() {}
+  renderVals() {
+    const st = this.state || {};
+    const claseTema = 't-' + (st.tema ?? (this.props || {}).tema ?? 'oscuro') + ' e-' + (st.enfasis ?? (this.props || {}).enfasis ?? 'lavanda');
+    const caso = st.caso ?? 'destructivo';
+    const abierto = st.abierto ?? true;
+    const primario = 'width:100%;flex:none;height:48px;white-space:nowrap;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer';
+    const secundario = 'width:100%;flex:none;height:48px;white-space:nowrap;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;color:var(--ink);border:1px solid var(--control);border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer';
+    const peligro = 'width:100%;flex:none;height:48px;white-space:nowrap;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:center;gap:8px;background:transparent;color:var(--error);border:1px solid var(--error);border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer';
+    const flags = (k) => ({ iDescartar: k === 'd', iSeguir: k === 's', iReintentar: k === 'r', iCerrar: k === 'c', iEntendido: k === 'e' });
+    const textos = {
+      destructivo: { titulo: '¿Descartar la observación?', mensaje: 'Se perderá lo que escribiste en la escena 4. No se puede deshacer.', color: 'var(--error)',
+        acciones: [Object.assign({ texto: 'Seguir editando', estilo: primario }, flags('s')), Object.assign({ texto: 'Descartar', estilo: peligro }, flags('d'))] },
+      error: { titulo: 'No se pudo guardar', mensaje: 'Tus cambios siguen guardados en este teléfono. Puedes intentarlo de nuevo.', color: 'var(--error)',
+        acciones: [Object.assign({ texto: 'Reintentar', estilo: primario }, flags('r')), Object.assign({ texto: 'Cerrar', estilo: secundario }, flags('c'))] },
+      info: { titulo: 'Sincronización lista', mensaje: 'Se actualizaron 13 capítulos desde el Drive del estudio.', color: 'var(--info)',
+        acciones: [Object.assign({ texto: 'Entendido', estilo: primario }, flags('e'))] }
+    };
+    const d = textos[caso];
+    const casos = [['destructivo', 'Confirmar'], ['error', 'Error'], ['info', 'Información']].map(([id, nombre]) => {
+      const act = caso === id;
+      return {
+        nombre: nombre, aria: act ? 'true' : 'false',
+        alTocar: () => this.setState({ caso: id, abierto: true, n: (st.n || 0) + 1 }),
+        estilo: 'flex:1;box-sizing:border-box;border:0;border-bottom:3px solid ' + (act ? 'var(--accent)' : 'transparent') + ';background:' + (act ? 'var(--selected)' : 'transparent') + ';color:' + (act ? 'var(--accent)' : 'var(--ink)') + ';font-family:inherit;font-size:14px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer'
+      };
+    });
+    return {
+      claseTema: claseTema,
+      abierto: abierto, cerrado: !abierto,
+      alCerrar: () => this.setState({ abierto: false }),
+      alMostrar: () => this.setState({ abierto: true, n: (st.n || 0) + 1 }),
+      claseDialogo: (st.n || 0) % 2 === 0 ? 'mv-dialogo' : 'mv-dialogo-b',
+      casos: casos, acciones: d.acciones, titulo: d.titulo, mensaje: d.mensaje,
+      esDestructivo: caso === 'destructivo', esError: caso === 'error', esInfo: caso === 'info',
+      hayDetalle: caso === 'error',
+      estiloIcono: 'width:48px;height:48px;box-sizing:border-box;border-radius:24px;display:flex;align-items:center;justify-content:center;color:' + d.color + ';border:1.5px solid ' + d.color + ';background:color-mix(in srgb, ' + d.color + ' 14%, var(--raised))'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Etapas · Windows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+.b:hover{background:var(--hover) !important}
+.p:hover{background:color-mix(in srgb, var(--accent) 86%, var(--ink)) !important}
+.b:focus-visible,.p:focus-visible,.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+@keyframes mv-k-entra{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-k-enfasis{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-k-velo{from{opacity:0}}
+@keyframes mv-k-dialogo{from{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-sale{to{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-fundido-a{from{opacity:.3}}
+@keyframes mv-k-fundido-b{from{opacity:.3}}
+@keyframes mv-k-destello-a{from{background-color:var(--selected)}}
+@keyframes mv-k-destello-b{from{background-color:var(--selected)}}
+.mv-entra{animation:mv-k-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:30ms}.mv-d2{animation-delay:60ms}.mv-d3{animation-delay:90ms}.mv-d4{animation-delay:120ms}.mv-d5{animation-delay:150ms}
+.mv-aviso{animation:mv-k-enfasis 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-velo{animation:mv-k-velo 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo{animation:mv-k-dialogo 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-sale{animation:mv-k-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+.mv-fundido-a{animation:mv-k-fundido-a 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-fundido-b{animation:mv-k-fundido-b 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-destello-a{animation:mv-k-destello-a 600ms ease-out backwards}
+.mv-destello-b{animation:mv-k-destello-b 600ms ease-out backwards}
+.mv-rapido,.b,.p{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-indicador{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+.mv-barra{transform-origin:left center;transition:transform 450ms cubic-bezier(.33,1,.68,1)}
+.mv-marca{stroke-dasharray:24;transition:stroke-dashoffset 120ms cubic-bezier(.2,0,0,1)}
+.mv-caja{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.mv-casilla-input:focus-visible + .mv-caja{outline:2px solid var(--accent);outline-offset:2px}
+
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="width:1100px;height:860px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative;transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease">
+<div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:var(--bar);border-bottom:1px solid var(--line);padding-left:14px"><span style="font-size:13px;font-weight:500;color:var(--ink)">Gestión de etapas</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
+<main style="flex:1;min-height:0;box-sizing:border-box;padding:18px 24px 20px 24px;display:flex;flex-direction:column;gap:12px">
+<header class="mv-entra" style="flex:none;display:flex;align-items:flex-end;justify-content:space-between;gap:16px">
+<div>
+<p style="margin:0 0 2px 0;font-size:13px;color:var(--muted)">La última estación</p>
+<h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Gestión de etapas</h1>
+</div>
+<span style="display:flex;align-items:center;gap:8px;height:32px;box-sizing:border-box;padding:0 12px;border:1px solid var(--control);border-radius:16px;font-size:14px;font-weight:500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>{{ textoSolicitudes }}</span>
+</header>
+<sc-if value="{{ hayAviso }}" hint-placeholder-val="{{ false }}">
+<div role="status" class="mv-aviso" style="flex:none;display:flex;align-items:center;gap:10px;min-height:44px;box-sizing:border-box;padding:0 6px 0 14px;background:var(--surface);border:1px solid var(--exito);border-radius:8px"><span style="color:var(--exito);display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span><span style="flex:1;font-weight:500">{{ aviso }}</span><button class="b f" type="button" aria-label="Cerrar aviso" onClick="{{ cerrarAviso }}" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:transparent;color:var(--muted);border:0;border-radius:8px;cursor:pointer"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+</sc-if>
+<div style="flex:1;min-height:0;display:flex;gap:16px">
+<div style="width:440px;flex:none;display:flex;flex-direction:column;gap:12px">
+<section class="mv-entra mv-d1" aria-labelledby="tcap" style="box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px">
+<p id="tcap" style="margin:0 0 4px 0;font-size:13px;color:var(--muted)">Capítulo seleccionado</p>
+<p style="margin:0 0 12px 0;font-size:20px;font-weight:600;line-height:26px">T1 · E02 El andén vacío</p>
+<div class="{{ claseDestello }}" style="display:flex;align-items:center;gap:10px;margin:-4px -8px 10px -8px;padding:4px 8px;border-radius:8px"><span style="font-size:14px;color:var(--muted)">Etapa actual</span><span class="{{ claseFundido }}" style="{{ estiloEtapa }}"><sc-if value="{{ esBorrador }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></sc-if><sc-if value="{{ esPreliminar }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg></sc-if><sc-if value="{{ esRevision }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg></sc-if><sc-if value="{{ esFinal }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></sc-if>{{ etapa }}</span></div>
+<p id="tmov" style="margin:0 0 6px 0;font-size:13px;color:var(--muted)">Pasar a la etapa</p>
+<div role="group" aria-labelledby="tmov" style="display:flex;flex-wrap:wrap;gap:8px">
+<sc-for list="{{ opciones }}" as="o" hint-placeholder-count="4">
+<button class="b f mv-rapido" type="button" aria-pressed="{{ o.activo }}" onClick="{{ o.elegir }}" style="{{ o.estilo }}"><sc-if value="{{ o.activo }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if>{{ o.texto }}</button>
+</sc-for>
+</div>
+</section>
+<section class="mv-entra mv-d2" aria-labelledby="tsol" style="box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;flex:1">
+<h2 id="tsol" style="margin:0 0 10px 0;font-size:20px;font-weight:600">Solicitud pendiente</h2>
+<sc-if value="{{ haySolicitud }}" hint-placeholder-val="{{ true }}">
+<p style="margin:0 0 6px 0;display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px"><span style="color:var(--pendiente);display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Bruno pide pasar a Revisión</p>
+<p style="margin:0 0 4px 0;font-size:13px;color:var(--muted)">Motivo · 20/12/2026 18:05</p>
+<p style="margin:0 0 12px 0;line-height:22px">«Ya cerré la pausa de la escena 3 y quiero lectura de mesa esta semana.»</p>
+<p style="margin:0 0 12px 0;font-size:13px;line-height:18px;color:var(--muted)">Aprobar cambia solo la etapa. Los editores ya guardados se conservan.</p>
+<button class="p f" type="button" onClick="{{ abrirModal }}" style="min-height:44px;padding:0 18px;display:flex;align-items:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Aprobar solicitud</button>
+</sc-if>
+<sc-if value="{{ sinSolicitud }}" hint-placeholder-val="{{ false }}">
+<p style="margin:0;color:var(--muted);line-height:22px">No hay solicitudes pendientes en este capítulo.</p>
+</sc-if>
+</section>
+</div>
+<section class="mv-entra mv-d3" aria-labelledby="ted" style="box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px 18px;flex:1;min-width:0;display:flex;flex-direction:column">
+<h2 id="ted" style="margin:0 0 4px 0;font-size:20px;font-weight:600">Editores asignados</h2>
+<p style="margin:0 0 12px 0;font-size:14px;color:var(--muted)">Quienes pueden editar este capítulo. Las personas con el mismo nombre se distinguen por su función.</p>
+<ul style="margin:0;padding:0;list-style:none;flex:1">
+<sc-for list="{{ personas }}" as="p" hint-placeholder-count="5">
+<li style="margin:0 0 6px 0"><label class="mv-rapido" style="{{ p.estilo }}"><input type="checkbox" class="mv-casilla-input" checked="{{ p.marcado }}" onClick="{{ p.alternar }}" style="position:absolute;left:12px;top:12px;width:20px;height:20px;margin:0;opacity:0;cursor:pointer"><span aria-hidden="true" class="mv-caja" style="{{ p.estiloCaja }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" style="stroke:var(--on-accent)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path class="mv-marca" style="{{ p.estiloMarca }}" d="M20 6 9 17l-5-5"/></svg></span><span style="flex:1;min-width:0"><span style="display:block;font-weight:500">{{ p.nombre }}</span><sc-if value="{{ p.ausente }}" hint-placeholder-val="{{ false }}"><span style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--pendiente);margin-top:2px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="17" x2="22" y1="8" y2="13"/><line x1="22" x2="17" y1="8" y2="13"/></svg>Ya no está en el equipo. Sigue asignada hasta que la quites.</span></sc-if></span></label></li>
+</sc-for>
+</ul>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)">
+<sc-if value="{{ sinAplicar }}" hint-placeholder-val="{{ false }}"><span role="status" class="mv-entra" style="display:flex;align-items:center;gap:8px;color:var(--pendiente);font-weight:600"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>Cambios sin aplicar</span></sc-if>
+<sc-if value="{{ todoAplicado }}" hint-placeholder-val="{{ true }}"><span style="display:flex;align-items:center;gap:8px;color:var(--muted)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg>Todo aplicado</span></sc-if>
+<button class="b f" type="button" disabled="{{ todoAplicado }}" onClick="{{ aplicar }}" style="{{ estiloAplicar }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m3 17 2 2 4-4"/><path d="m3 7 2 2 4-4"/><path d="M13 6h8"/><path d="M13 12h8"/><path d="M13 18h8"/></svg>Aplicar etapa y asignaciones</button>
+</div>
+</section>
+</div>
+</main>
+<sc-if value="{{ modal }}" hint-placeholder-val="{{ false }}">
+<div class="{{ claseVelo }}" style="position:absolute;left:0;top:0;right:0;bottom:0;background:var(--veil);display:flex;align-items:center;justify-content:center">
+<div class="{{ claseDialogo }}" role="dialog" aria-modal="true" aria-labelledby="tmod" style="width:560px;box-sizing:border-box;background:var(--raised);border:1px solid var(--control);border-radius:10px;padding:22px 24px">
+<h2 id="tmod" style="margin:0 0 12px 0;font-size:20px;line-height:26px;font-weight:600">Pasar “T1 · E02 El andén vacío” a Revisión</h2>
+<p style="margin:0 0 4px 0;font-size:13px;color:var(--muted)">Aprobar cambia solo la etapa.</p>
+<p style="margin:0 0 14px 0;line-height:22px"><strong style="font-weight:600">Quedan con edición:</strong> {{ quedan }}</p>
+<sc-if value="{{ sinAplicar }}" hint-placeholder-val="{{ false }}">
+<p role="alert" style="margin:0 0 14px 0;display:flex;align-items:flex-start;gap:10px;box-sizing:border-box;padding:10px 12px;background:var(--surface);border:1px solid var(--pendiente);border-radius:8px;color:var(--pendiente);font-weight:500;line-height:20px"><span style="margin-top:1px;display:flex"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>Tienes cambios de editores sin aplicar; no se guardarán al aprobar.</p>
+</sc-if>
+<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:6px">
+<button class="b f" type="button" onClick="{{ cancelarModal }}" style="min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:var(--surface);color:var(--ink);border:1px solid var(--control);border-radius:8px;font:inherit;font-weight:600;cursor:pointer">Cancelar</button>
+<button class="p f" type="button" onClick="{{ aprobar }}" style="min-height:44px;padding:0 18px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Aprobar y pasar a Revisión</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":860},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  componentWillUnmount() {
+    clearTimeout(this._ta);
+    clearTimeout(this._tm);
+  }
+  reducido() {
+    return typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+  avisar(texto) {
+    clearTimeout(this._ta);
+    this.setState({ aviso: texto });
+    // Con menos movimiento el aviso se queda hasta cerrarlo.
+    if (!this.reducido()) {
+      this._ta = setTimeout(() => this.setState({ aviso: '' }), 4000);
+    }
+  }
+  cerrarAviso() {
+    clearTimeout(this._ta);
+    this.setState({ aviso: '' });
+  }
+  cerrarModal(cambios, aviso) {
+    if ((this.state || {}).modal === 'saliendo') { return; }
+    this.setState(Object.assign({ modal: 'saliendo' }, cambios));
+    if (aviso) { this.avisar(aviso); }
+    clearTimeout(this._tm);
+    this._tm = setTimeout(() => this.setState({ modal: false }), 140);
+  }
+  renderVals() {
+    const claseTema = 't-' + ((this.state || {}).tema || (this.props || {}).tema || 'oscuro') + ' e-' + ((this.state || {}).enfasis || (this.props || {}).enfasis || 'lavanda');
+    const st = Object.assign({
+      etapa: 'Borrador', elegida: 'Borrador', solicitud: true, modal: false, aviso: '',
+      guardados: ['elena', 'ana-e', 'x4821'], marcados: ['elena', 'ana-e', 'x4821'], k: 0
+    }, this.state || {});
+    const fijar = (p) => () => this.setState(p);
+    const gente = [
+      { id: 'elena', nombre: 'Elena · edición', corto: 'Elena' },
+      { id: 'bruno', nombre: 'Bruno · edición', corto: 'Bruno' },
+      { id: 'ana-e', nombre: 'Ana Ruiz · edición', corto: 'Ana Ruiz (edición)' },
+      { id: 'ana-l', nombre: 'Ana Ruiz · lectura', corto: 'Ana Ruiz (lectura)' },
+      { id: 'x4821', nombre: 'Cuenta no disponible …4821', corto: 'Cuenta no disponible …4821', ausente: true }
+    ];
+    const igual = (a, b) => a.slice().sort().join('|') === b.slice().sort().join('|');
+    const sinAplicar = !igual(st.marcados, st.guardados) || st.elegida !== st.etapa;
+    const personas = gente.map((g) => {
+      const marcado = st.marcados.indexOf(g.id) >= 0;
+      return {
+        nombre: g.nombre, marcado: marcado, ausente: !!g.ausente,
+        estiloCaja: 'flex:none;width:20px;height:20px;box-sizing:border-box;border-radius:5px;display:flex;align-items:center;justify-content:center;' + (marcado ? 'background:var(--accent);border:1px solid var(--accent)' : 'background:transparent;border:1px solid var(--control)'),
+        estiloMarca: 'stroke-dashoffset:' + (marcado ? 0 : 24),
+        estilo: 'position:relative;display:flex;align-items:flex-start;gap:12px;min-height:44px;box-sizing:border-box;padding:10px 12px;border-radius:8px;cursor:pointer;' +
+          (g.ausente ? 'background:color-mix(in srgb, var(--pendiente) 10%, var(--surface));border:1px solid var(--pendiente)' : (marcado ? 'background:var(--selected);border:1px solid var(--line)' : 'background:var(--raised);border:1px solid var(--line)')),
+        alternar: () => this.setState({
+          marcados: marcado ? st.marcados.filter((m) => m !== g.id) : st.marcados.concat([g.id])
+        })
+      };
+    });
+    const baseChip = 'min-height:44px;padding:0 14px;display:flex;align-items:center;gap:6px;border-radius:22px;font:inherit;font-size:14px;cursor:pointer;';
+    const opciones = ['Borrador', 'Preliminar', 'Revisión', 'Final'].map((n) => {
+      const activo = st.elegida === n;
+      return {
+        texto: n + (st.etapa === n ? ' · actual' : ''), activo: activo,
+        estilo: baseChip + (activo ? 'background:var(--selected);color:var(--ink);border:1px solid var(--accent);font-weight:600' : 'background:transparent;color:var(--ink);border:1px solid var(--control);font-weight:500'),
+        elegir: fijar({ elegida: n })
+      };
+    });
+    const colorEtapa = {
+      Borrador: 'background:var(--hover);color:var(--muted)', Preliminar: 'background:color-mix(in srgb, var(--preliminar) 16%, var(--surface));color:var(--info)',
+      'Revisión': 'background:color-mix(in srgb, var(--revision) 16%, var(--surface));color:var(--pendiente)', Final: 'background:color-mix(in srgb, var(--final) 14%, var(--surface));color:var(--exito)'
+    };
+    const quedan = gente.filter((g) => st.guardados.indexOf(g.id) >= 0).map((g) => g.corto).join(', ');
+    return {
+      claseTema: claseTema,
+      personas: personas, opciones: opciones, sinAplicar: sinAplicar, todoAplicado: !sinAplicar,
+      etapa: st.etapa, esBorrador: st.etapa === 'Borrador', esPreliminar: st.etapa === 'Preliminar', esRevision: st.etapa === 'Revisión', esFinal: st.etapa === 'Final',
+      estiloEtapa: 'display:flex;align-items:center;gap:6px;height:28px;box-sizing:border-box;padding:0 10px;border-radius:14px;font-size:13px;font-weight:600;' + colorEtapa[st.etapa],
+      haySolicitud: st.solicitud, sinSolicitud: !st.solicitud,
+      textoSolicitudes: st.solicitud ? '1 solicitud' : 'Sin solicitudes',
+      modal: !!st.modal, quedan: quedan,
+      estiloAplicar: 'min-height:44px;padding:0 16px;display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:8px;font:inherit;font-weight:600;' +
+        (sinAplicar ? 'color:var(--ink);border:1px solid var(--control);cursor:pointer' : 'color:var(--muted);border:1px solid var(--line);opacity:.75'),
+      hayAviso: st.aviso !== '', aviso: st.aviso,
+      cerrarAviso: () => this.cerrarAviso(),
+      claseFundido: st.k > 0 ? (st.k % 2 ? 'mv-fundido-a' : 'mv-fundido-b') : '',
+      claseDestello: st.k > 0 ? (st.k % 2 ? 'mv-destello-a' : 'mv-destello-b') : '',
+      claseVelo: st.modal === 'saliendo' ? 'mv-sale' : 'mv-velo',
+      claseDialogo: st.modal === 'saliendo' ? 'mv-sale' : 'mv-dialogo',
+      abrirModal: fijar({ modal: 'abierto', aviso: '' }),
+      cancelarModal: () => this.cerrarModal({}),
+      aprobar: () => this.cerrarModal({ solicitud: false, etapa: 'Revisión', elegida: st.elegida === st.etapa ? 'Revisión' : st.elegida, k: st.k + 1 },
+        'T1 · E02 pasó a Revisión. Los editores guardados se conservaron.'),
+      aplicar: () => {
+        this.setState({ etapa: st.elegida, guardados: st.marcados.slice(), k: st.elegida !== st.etapa ? st.k + 1 : st.k });
+        this.avisar('Etapa y asignaciones aplicadas.');
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

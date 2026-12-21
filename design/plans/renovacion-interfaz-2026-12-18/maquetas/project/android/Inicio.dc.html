@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+button:hover{background-color:var(--hover)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
+.mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}.mv-d5{animation-delay:120ms}
+.mv-rapido{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-desliza{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+@keyframes mv-dibuja{from{stroke-dashoffset:24}}
+.mv-marca{stroke-dasharray:24;stroke-dashoffset:0;animation:mv-dibuja 120ms cubic-bezier(.2,0,0,1) backwards}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C;--kb:#2B2C31;--kb-line:#4A4B52;--kb-sug:#3A3B42;--kb-tecla:#4A4B53;--kb-accion:#5C5D66}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318;--kb:#D7D5DE;--kb-line:#C3C0CC;--kb-sug:#E6E4EB;--kb-tecla:#FFFFFF;--kb-accion:#BFBCC9}
+.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+*{transition:background-color 240ms,color 240ms,border-color 240ms}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="transition:background-color 240ms,color 240ms,border-color 240ms;width:390px;height:844px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;overflow:hidden;display:flex;flex-direction:column;padding-top:24px">
+
+  <header class="mv-entra mv-d1" style="flex:none;height:56px;box-sizing:border-box;padding:0 8px 0 16px;display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:10px">
+      <img src="/_blob/76560a3569cf30199bcfec459af35e34" alt="" style="display:block;width:32px;height:32px;object-fit:contain;border-radius:8px;background:var(--surface)">
+      <span style="font-size:20px;font-weight:600">Infinity</span>
+    </div>
+    <button type="button" aria-label="Cuenta: Mara R." style="width:48px;height:48px;box-sizing:border-box;padding:0;border:0;background:transparent;display:flex;align-items:center;justify-content:center;border-radius:24px;cursor:pointer">
+      <span style="width:36px;height:36px;border-radius:18px;background:var(--selected);border:1.5px solid var(--control);color:var(--ink);font-family:inherit;font-size:14px;font-weight:600;line-height:33px;text-align:center">MR</span>
+    </button>
+  </header>
+
+  <section class="mv-entra mv-d2" style="flex:none;box-sizing:border-box;padding:0 16px 10px 16px">
+    <h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">La última estación</h1>
+    <p style="margin:2px 0 0 0;font-size:14px;line-height:20px;color:var(--muted)">13 capítulos · 2 temporadas</p>
+  </section>
+
+  <section class="mv-entra mv-d3" style="flex:none;box-sizing:border-box;padding:0 16px;display:flex;flex-wrap:wrap;gap:8px" aria-label="Acciones de la biblioteca">
+    <button type="button" style="flex:1 1 150px;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--raised);color:var(--ink);border:1px solid var(--control);border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Personajes</button>
+    <button type="button" onClick="{{ alAbrirBusqueda }}" aria-pressed="{{ buscandoAria }}" style="flex:1 1 150px;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--raised);color:var(--ink);border:1px solid var(--control);border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Buscar</button>
+    <button type="button" style="flex:1 1 100%;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Actualizar</button>
+  </section>
+
+  <nav class="mv-entra mv-d4" aria-label="Temporadas" style="position:relative;flex:none;margin-top:8px;box-sizing:border-box;padding:0 16px;display:flex;border-bottom:1px solid var(--line)">
+    <sc-for list="{{ temporadas }}" as="t" hint-placeholder-count="2">
+      <button type="button" class="mv-rapido" onClick="{{ t.alTocar }}" aria-current="{{ t.aria }}" style="{{ t.estilo }}">
+        <sc-if value="{{ t.activa }}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></sc-if>
+        <span>{{ t.nombre }}</span>
+        <span style="{{ t.estiloCuenta }}">{{ t.cuenta }}</span>
+      </button>
+    </sc-for>
+    <span class="mv-desliza" style="{{ estiloIndicador }}"></span>
+  </nav>
+
+  <section aria-label="Filtro por etapa" style="flex:none;box-sizing:border-box;padding:4px 16px;display:flex;align-items:flex-start;gap:8px">
+    <span style="flex:none;height:48px;display:flex;align-items:center;font-size:13px;font-weight:600;color:var(--muted)">Etapa</span>
+    <div style="flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px">
+      <sc-for list="{{ etapas }}" as="e" hint-placeholder-count="5">
+        <button type="button" class="mv-rapido" onClick="{{ e.alTocar }}" aria-pressed="{{ e.aria }}" style="{{ e.estilo }}">
+          <sc-if value="{{ e.activa }}" hint-placeholder-val="{{ false }}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="mv-marca" d="M20 6 9 17l-5-5"/></svg></sc-if>{{ e.nombre }}</button>
+      </sc-for>
+    </div>
+  </section>
+
+  <sc-if value="{{ buscando }}" hint-placeholder-val="{{ false }}">
+    <div style="flex:none;box-sizing:border-box;padding:0 16px 8px 16px">
+      <label style="height:48px;box-sizing:border-box;display:flex;align-items:center;gap:8px;padding:0 4px 0 12px;background:var(--surface);border:1px solid var(--control);border-radius:8px">
+        <svg style="stroke:var(--muted)" width="20" height="20" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" aria-label="Buscar capítulo en la temporada" placeholder="Buscar capítulo" value="{{ consulta }}" onInput="{{ alEscribir }}" style="flex:1;min-width:0;height:44px;background:transparent;border:0;color:var(--ink);font-family:inherit;font-size:15px">
+        <button type="button" aria-label="Borrar búsqueda" onClick="{{ alBorrar }}" style="width:44px;height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted);display:flex;align-items:center;justify-content:center;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+      </label>
+    </div>
+  </sc-if>
+
+  <div style="flex:none;box-sizing:border-box;margin:0 16px 4px 16px;height:40px;padding:0 12px;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font-size:13px">
+    <svg style="stroke:var(--pendiente)" width="18" height="18" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+    <span style="font-weight:600;color:var(--pendiente)">Guardado local · pendiente</span>
+    <span style="color:var(--muted)">T1 · E04</span>
+  </div>
+
+  <main class="mv-entra mv-d5" style="flex:1;min-height:0;overflow-y:auto;padding:0 16px">
+    <sc-if value="{{ hayFilas }}" hint-placeholder-val="{{ true }}">
+      <ul style="margin:0;padding:0;list-style:none">
+        <sc-for list="{{ filas }}" as="f" hint-placeholder-count="4">
+          <li style="margin:0;border-bottom:1px solid var(--line)">
+            <button type="button" aria-label="{{ f.etiqueta }}" style="width:100%;min-height:72px;box-sizing:border-box;padding:8px 4px;display:flex;align-items:center;gap:8px;background:transparent;border:0;color:var(--ink);font-family:inherit;text-align:left;cursor:pointer">
+              <span style="flex:1;min-width:0;display:block">
+                <span style="display:block;font-size:13px;font-weight:600;color:var(--accent);line-height:18px">{{ f.codigo }}</span>
+                <span style="display:block;font-size:16px;font-weight:600;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ f.titulo }}</span>
+              </span>
+              <span style="{{ f.estiloInsignia }}">
+                <sc-if value="{{ f.esBorrador }}" hint-placeholder-val="{{ true }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></sc-if>
+                <sc-if value="{{ f.esPreliminar }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg></sc-if>
+                <sc-if value="{{ f.esRevision }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></sc-if>
+                <sc-if value="{{ f.esFinal }}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></sc-if>
+                {{ f.etapa }}
+              </span>
+              <svg style="stroke:var(--muted)" width="20" height="20" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </li>
+        </sc-for>
+      </ul>
+    </sc-if>
+    <sc-if value="{{ vacio }}" hint-placeholder-val="{{ false }}">
+      <div role="status" class="mv-entra" style="margin-top:16px;box-sizing:border-box;padding:20px 16px;background:var(--surface);border:1px solid var(--line);border-radius:10px;text-align:center">
+        <svg style="stroke:var(--info)" width="28" height="28" viewBox="0 0 24 24" fill="none"  stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/><path d="M8 11h6"/></svg>
+        <p style="margin:8px 0 12px 0;font-size:15px;line-height:22px">{{ mensajeVacio }}</p>
+        <button type="button" onClick="{{ alLimpiar }}" style="height:48px;padding:0 20px;box-sizing:border-box;background:var(--raised);color:var(--ink);border:1px solid var(--control);border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer">{{ textoLimpiar }}</button>
+      </div>
+    </sc-if>
+  </main>
+
+  <div style="flex:none;height:48px;box-sizing:border-box;padding:0 16px;display:flex;align-items:center;justify-content:space-between;border-top:1px dashed var(--line);background:var(--bg)">
+    <span style="font-size:12px;color:var(--muted)">Demostración · sin resultados</span>
+    <button type="button" role="switch" aria-checked="{{ demoAria }}" aria-label="Buscar «faro» en la temporada 1" onClick="{{ alDemo }}" style="{{ estiloDemo }}">
+      <span style="{{ estiloPerilla }}"></span>
+    </button>
+  </div>
+
+  <nav aria-label="Navegación principal" style="position:relative;flex:none;height:72px;box-sizing:border-box;display:flex;background:var(--surface);border-top:1px solid var(--line)">
+    <span class="mv-desliza" style="{{ estiloPastillaNav }}"></span>
+    <sc-for list="{{ navegacion }}" as="n" hint-placeholder-count="3">
+      <button type="button" class="mv-rapido" onClick="{{ n.alTocar }}" aria-current="{{ n.aria }}" style="{{ n.estilo }}">
+        <span style="{{ n.estiloPastilla }}">
+          <sc-if value="{{ n.esInicio }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M9 22V12h6v10"/></svg></sc-if>
+          <sc-if value="{{ n.esProduccion }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="18" rx="1"/><rect x="14" y="3" width="7" height="11" rx="1"/></svg></sc-if>
+          <sc-if value="{{ n.esCuenta }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg></sc-if>
+        </span>
+        <span>{{ n.nombre }}</span>
+      </button>
+    </sc-for>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = Object.assign({ temporada: 1, etapa: 'Todas', consulta: '', buscando: false, nav: 'Inicio' }, this.state || {});
+    const datos = [
+      { t: 1, e: '01', titulo: 'Llegada de noche', etapa: 'Final' },
+      { t: 1, e: '02', titulo: 'El andén vacío', etapa: 'Preliminar' },
+      { t: 1, e: '03', titulo: 'El último vagón', etapa: 'Revisión' },
+      { t: 1, e: '04', titulo: 'Niebla en el cruce', etapa: 'Borrador' },
+      { t: 1, e: '05', titulo: 'Billete sin destino', etapa: 'Borrador' },
+      { t: 2, e: '01', titulo: 'La vía nueve', etapa: 'Borrador' },
+      { t: 2, e: '02', titulo: 'Un nombre en la lista', etapa: 'Borrador' }
+    ];
+    const color = { 'Borrador': 'var(--borrador)', 'Preliminar': 'var(--preliminar)', 'Revisión': 'var(--revision)', 'Final': 'var(--final)' };
+    const q = s.consulta.trim().toLowerCase();
+    const filas = datos
+      .filter(d => d.t === s.temporada)
+      .filter(d => s.etapa === 'Todas' || d.etapa === s.etapa)
+      .filter(d => q === '' || d.titulo.toLowerCase().includes(q))
+      .map(d => ({
+        codigo: 'T' + d.t + ' · E' + d.e,
+        titulo: d.titulo,
+        etapa: d.etapa,
+        etiqueta: 'T' + d.t + ' · E' + d.e + ', ' + d.titulo + ', etapa ' + d.etapa,
+        esBorrador: d.etapa === 'Borrador',
+        esPreliminar: d.etapa === 'Preliminar',
+        esRevision: d.etapa === 'Revisión',
+        esFinal: d.etapa === 'Final',
+        estiloInsignia: 'flex:none;display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid ' + color[d.etapa] + ';border-radius:13px;color:' + color[d.etapa] + ';font-size:12px;font-weight:600'
+      }));
+    const cuenta = n => datos.filter(d => d.t === n).length;
+    const temporadas = [1, 2].map(n => {
+      const act = s.temporada === n;
+      return {
+        nombre: 'Temporada ' + n,
+        cuenta: String(cuenta(n)),
+        activa: act,
+        aria: act ? 'page' : 'false',
+        alTocar: () => this.setState({ temporada: n }),
+        estilo: 'flex:1;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;background:' + (act ? 'var(--selected)' : 'transparent') + ';color:' + (act ? 'var(--accent)' : 'var(--muted)') + ';border:0;border-bottom:3px solid transparent;font-family:inherit;font-size:15px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
+        estiloCuenta: 'font-size:12px;font-weight:600;min-width:20px;box-sizing:border-box;padding:1px 6px;border-radius:10px;text-align:center;background:' + (act ? 'var(--accent)' : 'var(--raised)') + ';color:' + (act ? 'var(--on-accent)' : 'var(--muted)')
+      };
+    });
+    const etapas = ['Todas', 'Borrador', 'Preliminar', 'Revisión', 'Final'].map(n => {
+      const act = s.etapa === n;
+      return {
+        nombre: n,
+        activa: act,
+        aria: act ? 'true' : 'false',
+        alTocar: () => this.setState({ etapa: n }),
+        estilo: 'flex:none;height:48px;box-sizing:border-box;display:flex;align-items:center;gap:4px;padding:0 12px;background:' + (act ? 'var(--selected)' : 'var(--raised)') + ';color:' + (act ? 'var(--accent)' : 'var(--ink)') + ';border:1px solid ' + (act ? 'var(--accent)' : 'var(--control)') + ';border-radius:8px;font-family:inherit;font-size:14px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer'
+      };
+    });
+    const nav = [['Inicio', 'esInicio'], ['Producción', 'esProduccion'], ['Cuenta', 'esCuenta']].map(([nombre, clave]) => {
+      const act = s.nav === nombre;
+      const o = {
+        nombre: nombre,
+        aria: act ? 'page' : 'false',
+        alTocar: () => this.setState({ nav: nombre }),
+        estilo: 'position:relative;z-index:1;flex:1;height:72px;box-sizing:border-box;padding:6px 0 0 0;display:flex;flex-direction:column;align-items:center;gap:2px;background:transparent;border:0;color:' + (act ? 'var(--accent)' : 'var(--muted)') + ';font-family:inherit;font-size:12px;font-weight:' + (act ? 700 : 500) + ';cursor:pointer',
+        estiloPastilla: 'width:56px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center;border:1px solid transparent',
+        esInicio: false, esProduccion: false, esCuenta: false
+      };
+      o[clave] = true;
+      return o;
+    });
+    const demo = s.consulta === 'faro';
+    const hayFiltroEtapa = s.etapa !== 'Todas';
+    const vacio = filas.length === 0;
+    let mensaje = '';
+    let textoLimpiar = 'Borrar búsqueda';
+    if (vacio) {
+      if (q !== '') {
+        mensaje = 'No hay capítulos con “' + s.consulta.trim() + '” en la temporada ' + s.temporada + '.';
+      } else {
+        mensaje = 'No hay capítulos en etapa ' + s.etapa + ' en la temporada ' + s.temporada + '.';
+        textoLimpiar = 'Ver todas las etapas';
+      }
+    }
+    const iNav = ['Inicio', 'Producción', 'Cuenta'].indexOf(s.nav);
+    const claseTema = 't-' + ((this.state || {}).tema ?? (this.props || {}).tema ?? 'oscuro') + ' e-' + ((this.state || {}).enfasis ?? (this.props || {}).enfasis ?? 'lavanda');
+    return {
+      claseTema: claseTema,
+      estiloIndicador: 'position:absolute;left:16px;bottom:0;width:179px;height:3px;background:var(--accent);transform:translateX(' + ((s.temporada - 1) * 100) + '%)',
+      estiloPastillaNav: 'position:absolute;left:37px;top:6px;width:56px;height:32px;box-sizing:border-box;border-radius:16px;background:var(--selected);border:1px solid var(--accent);transform:translateX(' + (iNav * 130) + 'px)',
+      temporadas, etapas, navegacion: nav, filas,
+      hayFilas: !vacio, vacio: vacio,
+      mensajeVacio: mensaje, textoLimpiar: textoLimpiar,
+      buscando: s.buscando, buscandoAria: s.buscando ? 'true' : 'false',
+      consulta: s.consulta,
+      alAbrirBusqueda: () => this.setState({ buscando: !s.buscando, consulta: s.buscando ? '' : s.consulta }),
+      alEscribir: (e) => this.setState({ consulta: e.target.value }),
+      alBorrar: () => this.setState({ consulta: '' }),
+      alLimpiar: () => this.setState(q !== '' ? { consulta: '' } : { etapa: 'Todas' }),
+      demoAria: demo ? 'true' : 'false',
+      alDemo: () => this.setState(demo ? { consulta: '', buscando: false } : { consulta: 'faro', buscando: true, temporada: 1, etapa: 'Todas' }),
+      estiloDemo: 'width:48px;height:48px;box-sizing:border-box;padding:0;border:0;background:transparent;position:relative;cursor:pointer',
+      estiloPerilla: 'position:absolute;left:4px;top:10px;width:40px;height:28px;box-sizing:border-box;border-radius:14px;border:1.5px solid ' + (demo ? 'var(--accent)' : 'var(--control)') + ';background:' + (demo ? 'var(--accent)' : 'var(--raised)') + ';background-image:radial-gradient(circle at ' + (demo ? '27px' : '11px') + ' 12px,' + (demo ? 'var(--on-accent)' : 'var(--muted)') + ' 8px,transparent 8.5px)'
+    };
+  }
+}
+</script>
+</body>
+</html>
