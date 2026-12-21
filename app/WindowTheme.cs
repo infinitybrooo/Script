@@ -12,7 +12,7 @@ static class WindowTheme
         window.SetResourceReference(Window.BackgroundProperty,"AppBackground");
         window.SetResourceReference(Window.ForegroundProperty,"Ink");
         window.FontFamily=StudioAppearance.Font;
-        window.FontSize=14;
+        window.FontSize=15;
         if(App.CheckMode)window.ShowActivated=false;
         var decoder=System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri("pack://application:,,,/Assets/infinity-script.ico"),System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
         void Icon(){var target=64*System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;window.Icon=decoder.Frames.OrderBy(f=>f.PixelWidth).FirstOrDefault(f=>f.PixelWidth>=target)??decoder.Frames.OrderByDescending(f=>f.PixelWidth).First();}

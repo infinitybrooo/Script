@@ -10,22 +10,6 @@ namespace CheatGuys.Script;
 
 internal sealed partial class StudioLibraryView
 {
-    UIElement LibraryOverview(IReadOnlyList<StudioProject> projects)
-    {
-        var metrics = new Grid { Margin = new Thickness(0, 3, 0, 22) };
-        for (var i = 0; i < 3; i++) metrics.ColumnDefinitions.Add(new());
-        var values = new[] { (projects.Count.ToString(), "PRODUCCIONES", Symbol.Board24), (projects.Sum(p => p.Documents.Count).ToString(), "GUIONES EN BIBLIOTECA", Symbol.Document24), (projects.Sum(p => p.Characters.Count(CharacterHierarchy.HasDossier)).ToString(), "PERSONAJES", Symbol.People24) };
-        for (var i = 0; i < values.Length; i++)
-        {
-            var (number, caption, symbol) = values[i];
-            var row = new DockPanel { Margin = new Thickness(0, 0, 12, 0) };
-            var tile = StudioAppearance.IconTile(Icon(symbol, 21)); tile.Margin = new Thickness(0, 0, 12, 0); DockPanel.SetDock(tile, Dock.Left); row.Children.Add(tile);
-            var labels = new StackPanel(); labels.Children.Add(Text(number, 26)); labels.Children.Add(Text(caption, 9, true)); row.Children.Add(labels);
-            Grid.SetColumn(row, i); metrics.Children.Add(row);
-        }
-        return metrics;
-    }
-
     Border ProductionCard(StudioProject project, bool featured)
     {
         var frame = new Grid();
@@ -37,7 +21,7 @@ internal sealed partial class StudioLibraryView
         {
             var placeholder = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
             var tile = StudioAppearance.IconTile(ProductionIcon(34), 68); tile.HorizontalAlignment = HorizontalAlignment.Center; placeholder.Children.Add(tile);
-            var caption = Text("SIN CARÁTULA", 8, true); caption.Margin = new Thickness(0, 18, 0, 0); caption.HorizontalAlignment = HorizontalAlignment.Center; placeholder.Children.Add(caption); cover.Child = placeholder;
+            var caption = Text("SIN CARÁTULA",12, true); caption.Margin = new Thickness(0, 18, 0, 0); caption.HorizontalAlignment = HorizontalAlignment.Center; placeholder.Children.Add(caption); cover.Child = placeholder;
         }
         frame.Children.Add(cover);
         var content = new StackPanel { Margin = new Thickness(featured ? 26 : 18, 20, 22, 16) }; Grid.SetColumn(content, 1); frame.Children.Add(content);

@@ -19,8 +19,8 @@ internal static class StudioUi
     }
     internal static Brush Brush(string key)=>ExteriorUi.Brush(key);
     internal static SymbolIcon Icon(SymbolRegular symbol,int size=21)=>new(){Symbol=symbol,FontSize=size,Foreground=Brush("Accent"),VerticalAlignment=VerticalAlignment.Center};
-    internal static TextBlock Text(string value,int size=14,bool muted=false)=>new(){Text=value,FontFamily=StudioAppearance.Font,FontWeight=size>=26?FontWeights.Bold:size>=17?FontWeights.SemiBold:FontWeights.Normal,FontSize=size,TextWrapping=TextWrapping.Wrap,Foreground=Brush(muted?"Muted":"Ink"),Margin=new Thickness(0,0,0,10)};
-    internal static void Label(Panel parent,string value,int size=14,bool muted=false)=>parent.Children.Add(Text(value,size,muted));
+    internal static TextBlock Text(string value,int size=15,bool muted=false)=>new(){Text=value,FontFamily=StudioAppearance.Font,FontWeight=size>=26?FontWeights.Bold:size>=17?FontWeights.SemiBold:FontWeights.Normal,FontSize=size,TextWrapping=TextWrapping.Wrap,Foreground=Brush(muted?"Muted":"Ink"),Margin=new Thickness(0,0,0,10)};
+    internal static void Label(Panel parent,string value,int size=15,bool muted=false)=>parent.Children.Add(Text(value,size,muted));
     internal static Border Card(UIElement content)=>new(){Child=content,Background=Brush("Panel"),BorderBrush=Brush("Line"),BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(12),Padding=new Thickness(20),Margin=new Thickness(0,0,0,16)};
     internal static System.Windows.Controls.Button Button(string title,SymbolRegular icon,Action action,bool primary=false)
     {

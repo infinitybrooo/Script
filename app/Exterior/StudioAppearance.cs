@@ -48,7 +48,7 @@ internal static class StudioAppearance
     {
         Background = ExteriorUi.Brush("Raised"), BorderBrush = ExteriorUi.Brush("Line"), BorderThickness = new Thickness(1),
         CornerRadius = new CornerRadius(7), Padding = new Thickness(9, 5, 9, 5), Margin = new Thickness(0, 0, 7, 5),
-        Child = new TextBlock { Text = value, FontSize = 10, FontWeight = FontWeights.SemiBold, Foreground = ExteriorUi.Brush(color) }
+        Child = new TextBlock { Text = value, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = ExteriorUi.Brush(color) }
     };
 
     internal static Border IconTile(UIElement icon, int size = 44) => new()

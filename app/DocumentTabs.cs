@@ -48,7 +48,7 @@ public partial class MainWindow
         {
             var header=new StackPanel {Orientation=Orientation.Horizontal};
             header.Children.Add(new TextBlock {Text=(session.Dirty?"● ":"")+session.Project.Title,MaxWidth=240,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center});
-            var close=new Button {Content="×",Padding=new Thickness(6,0,6,1),Margin=new Thickness(8,0,0,0),ToolTip="Cerrar pestaña · Ctrl+W"};
+            var close=new Button {Content="×",Padding=new Thickness(8,4,8,5),Margin=new Thickness(8,0,0,0),MinWidth=32,MinHeight=32,ToolTip="Cerrar pestaña · Ctrl+W"};
             System.Windows.Automation.AutomationProperties.SetName(close,"Cerrar "+session.Project.Title);
             close.Click+=(_,e)=>{e.Handled=true;CloseSession(session);};header.Children.Add(close);
             var tab=new TabItem {Header=header,Tag=session,ToolTip=session.Path};

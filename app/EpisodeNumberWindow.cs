@@ -76,9 +76,9 @@ internal sealed class EpisodeNumberWindow : Window
     readonly ComboBox operations=new(){MinWidth=380,Margin=new Thickness(0,8,12,8)};
     readonly CheckBox extras=new(){Content="Mover minisodios EXTRA vinculados",IsChecked=true,Margin=new Thickness(0,4,12,4)};
     readonly CheckBox scenes=new(){Content="Actualizar números de escena",IsChecked=true,Margin=new Thickness(0,4,12,4)};
-    readonly TextBox start=new(){Width=46,Text="7",Margin=new Thickness(4)};
-    readonly TextBox end=new(){Width=46,Text="23",Margin=new Thickness(4)};
-    readonly TextBox delta=new(){Width=46,Text="1",Margin=new Thickness(4)};
+    readonly TextBox start=new(){Width=64,MinHeight=44,Text="7",Margin=new Thickness(4)};
+    readonly TextBox end=new(){Width=64,MinHeight=44,Text="23",Margin=new Thickness(4)};
+    readonly TextBox delta=new(){Width=64,MinHeight=44,Text="1",Margin=new Thickness(4)};
     readonly CancellationTokenSource cancellation=new();
     List<Chapter> chapters=[];
     Guid? previewId,requestId,applyId;

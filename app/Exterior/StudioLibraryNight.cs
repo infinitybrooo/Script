@@ -14,7 +14,7 @@ internal sealed partial class StudioLibraryView
 {
     readonly Grid _nightLayout = new();
     readonly DockPanel _nightProject = new();
-    readonly TextBlock _nightLocation = Text("Biblioteca", 14, true);
+    readonly TextBlock _nightLocation = Text("Biblioteca",15, true);
     readonly Dictionary<Guid, string> _nightStages = [];
     AssignmentPage? _nightAssigned;
     Action? _nightFilter;
@@ -68,19 +68,22 @@ internal sealed partial class StudioLibraryView
             _nightLayout.ColumnDefinitions[1].Width=new GridLength(_nightProjectId==null?0:compact?190:280);
             _nightLayout.ColumnDefinitions[0].Width=new GridLength(compact?78:100);
             if(_nightCover!=null)_nightCover.MaxHeight=e.NewSize.Height<900?260:340;
-            foreach(var entry in _navigation){entry.Button.Padding=new Thickness(3,compact?6:9,3,compact?6:9);if(entry.Button.Content is StackPanel row)foreach(var label in row.Children.OfType<TextBlock>())label.FontSize=compact?11:12;}
+            foreach(var entry in _navigation){entry.Button.Padding=new Thickness(3,compact?6:9,3,compact?6:9);if(entry.Button.Content is StackPanel row)foreach(var label in row.Children.OfType<TextBlock>())label.FontSize=12;}
             search.Width=compact?250:330;
             toolbar.Margin=new Thickness(compact?22:30,14,compact?22:30,0);
         };
         return search;
     }
 
+    // Current section: a bar on the edge and an automation status, so selection is never conveyed by color alone.
+    void Current(Button button,bool active){button.BorderThickness=new Thickness(active?3:0,0,0,0);button.BorderBrush=Brush(active?"Accent":"#00000000");AutomationProperties.SetItemStatus(button,active?"Sección actual":"");}
+
     Button Rail(Panel parent,string title,Symbol symbol,Action run)
     {
         var button=Button(title,symbol,run);
         var content=new StackPanel { HorizontalAlignment=HorizontalAlignment.Center };
         content.Children.Add(Icon(symbol,22));
-        content.Children.Add(new TextBlock { Text=title,FontSize=11,Margin=new Thickness(0,6,0,0),TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap });
+        content.Children.Add(new TextBlock { Text=title,FontSize=12,Margin=new Thickness(0,6,0,0),TextAlignment=TextAlignment.Center,TextWrapping=TextWrapping.Wrap });
         button.Content=content; button.Padding=new Thickness(3,9,3,9);button.Margin=new Thickness(0,0,0,4);
         button.HorizontalContentAlignment=HorizontalAlignment.Stretch;button.Background=Brush("#00000000");button.BorderThickness=new Thickness(0);button.ToolTip=title;
         parent.Children.Add(button);_navigation.Add((button,title));
@@ -131,13 +134,13 @@ internal sealed partial class StudioLibraryView
             b.Content=n is int value?$"Temporada {value}":"Sin temporada";
             b.HorizontalAlignment=HorizontalAlignment.Stretch;b.FontSize=15;b.FontWeight=_state.Season==n?FontWeights.SemiBold:FontWeights.Normal;
             b.Background=Brush(_state.Tab=="Guiones"&&_state.Season==n?"Selected":"#00000000");
-            b.Foreground=Brush(_state.Tab=="Guiones"&&_state.Season==n?"Accent":"Muted");b.BorderThickness=new Thickness(0);
+            b.Foreground=Brush(_state.Tab=="Guiones"&&_state.Season==n?"Accent":"Muted");Current(b,_state.Tab=="Guiones"&&_state.Season==n);
             body.Children.Add(b);
         }
         body.Children.Add(new Border{Height=1,Background=Brush("Line"),Margin=new Thickness(0,18,0,14)});
         foreach(var name in new[]{"Personajes","Material de apoyo"}){
             var tab=name;var b=Button(tab,tab=="Personajes"?Symbol.People24:Symbol.BookOpen24,()=>{_state.Tab=tab;Library(project.ProjectId);});
-            b.BorderThickness=new Thickness(0);b.Background=Brush(_state.Tab==tab?"Selected":"#00000000");b.HorizontalAlignment=HorizontalAlignment.Stretch;body.Children.Add(b);
+            Current(b,_state.Tab==tab);b.Background=Brush(_state.Tab==tab?"Selected":"#00000000");b.HorizontalAlignment=HorizontalAlignment.Stretch;body.Children.Add(b);
         }
         if(project.StudioRegistered&&_owner is MainWindow searchOwner){
             var find=Button("Buscar en la temporada",Symbol.Search24,()=>searchOwner.ShowSeasonSearch(project,Open));

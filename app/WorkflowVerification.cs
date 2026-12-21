@@ -10,7 +10,7 @@ public partial class MainWindow
 {
  async Task VerifyWorkflow(string folder)
  {
-  Directory.CreateDirectory(folder);var checks=new List<string>();void Check(bool yes,string text){if(!yes)throw new IOException(text);checks.Add("PASS "+text);}
+  Directory.CreateDirectory(folder);var checks=new List<string>();void Check(bool yes,string text){if(!yes)throw new IOException(text);checks.Add("PASS "+text);File.AppendAllText(Path.Combine(folder,"progress.txt"),"PASS "+text+"\n");}
   async Task Capture(Window window,string name){await Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);await Task.Delay(150);window.UpdateLayout();var view=(FrameworkElement)VisualTreeHelper.GetChild(window,0);var bitmap=new RenderTargetBitmap((int)Math.Ceiling(view.ActualWidth),(int)Math.Ceiling(view.ActualHeight),96,96,PixelFormats.Pbgra32);var background=new DrawingVisual();using(var draw=background.RenderOpen())draw.DrawRectangle(window.Background,null,new Rect(0,0,bitmap.PixelWidth,bitmap.PixelHeight));bitmap.Render(background);bitmap.Render(view);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bitmap));using var output=File.Create(Path.Combine(folder,name+".png"));png.Save(output);}
   var opened=new List<Window>();try{
    var service=new WorkflowFixtureService();var rows=await service.Production();var chapter=rows[0];service.Role="editor";var basis=await service.Workflow(chapter.ProjectId,chapter.DocumentId);var command=WorkflowMutation.Create(basis,"review",reason:"Revisar continuidad antes de pasar a Preliminar.");await service.ChangeWorkflow(chapter.ProjectId,chapter.DocumentId,"request",command);await service.ChangeWorkflow(chapter.ProjectId,chapter.DocumentId,"request",command);Check((await service.ProductionRequests()).Count==1,"An identical request retry creates one pending item in the native service contract");
@@ -74,9 +74,12 @@ public partial class MainWindow
      var dialogs=0;DeliveryReviewWindow? last=null;var run=Dispatcher.InvokeAsync(()=>Click(finalWindow,"Aprobar solicitud"));
      for(var i=0;i<60&&!run.Task.IsCompleted;i++){
       if(Application.Current.Windows.OfType<DeliveryReviewWindow>().FirstOrDefault() is {} review&&review!=last){last=review;dialogs++;
-       var wanted=accepted?Found<Button>(review).FirstOrDefault(x=>x.Content is string s&&(s=="Continuar"||s.StartsWith("Confirmar pendientes"))):Found<Button>(review).First(x=>x.Content as string=="Cerrar");
-       if(wanted==null)return false;wanted.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
+       var wanted=accepted?Found<Button>(review).FirstOrDefault(x=>x.Content is string s&&(s=="Continuar"||s.StartsWith("Confirmar pendientes"))):null;
+       if(accepted&&wanted==null)return false;
+       // Cerrar is the IsCancel button: a raised Click event never runs its OnClick, so cancelling sets the result as Esc does.
+       if(wanted==null)review.DialogResult=false;else wanted.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));}
       await Task.Delay(50);}
+     if(!run.Task.IsCompleted){foreach(var stuck in Application.Current.Windows.OfType<DeliveryReviewWindow>().ToList())stuck.DialogResult=false;throw new IOException("The delivery review did not close; the dialog was released.");}
      await run.Task;await Settle();return dialogs==1;
     }
     before=rec.Commands.Count;
