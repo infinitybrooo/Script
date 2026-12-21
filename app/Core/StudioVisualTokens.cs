@@ -14,6 +14,11 @@ public static class StudioVisualTokens
     public const string Selected = "#30283E";
     public const string Line = "#3C3B45";
     public const string Hover = "#2C2D36";
+    public const string Control = "#75727F";
+    public const string Success = "#7FD6A4";
+    public const string Pending = "#F2C07A";
+    public const string Error = "#FF9C9C";
+    public const string Info = "#8EC5FF";
     public const double TitleSize = 35;
     public const double BodySize = 15;
     public const int PanelRadius = 10;
