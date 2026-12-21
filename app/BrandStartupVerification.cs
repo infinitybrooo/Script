@@ -27,7 +27,7 @@ public partial class MainWindow
             var destination=new Grid{Background=ExteriorUi.Brush("AppBackground")};
             var text=ExteriorUi.Text("Tu estudio de historias",30);text.HorizontalAlignment=HorizontalAlignment.Center;text.VerticalAlignment=VerticalAlignment.Center;destination.Children.Add(text);HomeSurface.Content=destination;
             var staticView=new StudioStartupView(false);ShellRoot.Children.Add(staticView);await Frame();
-            Check(staticView.Logo.Opacity==1&&staticView.ActiveStoryboards==0,"Reduced motion shows the complete brand without animation");
+            Check(staticView.Logo.Opacity==1&&staticView.ActiveStoryboards==0,"Reduced motion shows the complete brand without animation");staticView.Status.Text="Abriendo tu biblioteca y borradores…";await Frame();Check(staticView.Progress=="3 de 3","Reduced motion keeps the counter in step with the phase");Capture("inicio-reducido-windows.png");
             await staticView.LeaveAsync();staticView.Dispose();ShellRoot.Children.Remove(staticView);
             Check(staticView.IsDisposed,"Reduced-motion view disposes without waiting for a timer");
             view=new StudioStartupView(true);Panel.SetZIndex(view,1000);ShellRoot.Children.Add(view);await Frame();
@@ -43,7 +43,7 @@ public partial class MainWindow
             Check(faded,"Native frames include intermediate logo opacity");
             await view.EntranceCompleted.WaitAsync(TimeSpan.FromSeconds(3));
             Check(view.Logo.Opacity>.99&&(view.Logo.Clip as RectangleGeometry)?.Rect.Width>=283,"Entrance resolves at a fully revealed logo with an open clip");
-            view.Status.Text="Abriendo tu biblioteca y borradores…";Capture("inicio-windows.png");
+            view.Status.Text="Recuperando tu cuenta…";await Frame();Check(view.Progress=="2 de 3","Setting the account phase text shows 2 de 3");view.Status.Text="Abriendo tu biblioteca y borradores…";await Frame();Check(view.Progress=="3 de 3","Setting the library phase text shows 3 de 3");Capture("inicio-windows.png");
             Check(view.Status.Text.Contains("biblioteca"),"Loading message reflects the actual startup stage");
             var exit=view.LeaveAsync();await Task.Delay(100);await Frame();Capture("salida-windows.png");await exit.WaitAsync(TimeSpan.FromSeconds(2));
             Check(view.Opacity<.01,"Exit completes before the overlay is removed");
