@@ -39,7 +39,7 @@ static class SceneReviewTests
             }
         });
         var board=await service.Read();
-        check(board.Summary=="2 revisiones · 1 pendiente"&&board.Revisions[1].Id==first.Id,"Board loads all pages and counts open notes");
+        check(board.Summary=="2 hitos · 1 pendiente"&&board.Revisions[1].Id==first.Id,"Board loads all pages and counts open notes");
         var change=JsonSerializer.Serialize(new{blockId="block",facts=new[]{"modified"},characters=new[]{"A","B"},
             before=new{scene="old",number="3A",sceneIndex=2,block=new{Kind="Dialogue",Mode="VoiceOver",CharacterId="A",Text="=\"uno\"\ndos"}},
             after=new{scene="new",number="12",sceneIndex=11,block=new{Kind="Dialogue",Mode="Phone",CharacterId="B",Text="+tres"}},source="milestones",suggestion="Grabar"});
