@@ -110,7 +110,7 @@ public partial class MainWindow
         var current=project.CharacterRevisions.GetValueOrDefault(id);
         var text=current==draft.ExpectedRevision?"Hay un borrador local pendiente. ¿Abrirlo para continuar?"
             :$"El borrador local corresponde a la revisión {draft.ExpectedRevision}. La ficha del estudio está en la revisión {current}. ¿Abrir el borrador para revisarlo y, si es necesario, guardarlo sobre la revisión actual?";
-        return MessageBox.Show(this,text,"Borrador de ficha",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes
+        return StudioDialog.Show(this,text,"Borrador de ficha",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes
             ?project.Characters.Where(c=>c.Id!=id).Append(draft.Profile).ToList():project.Characters;
     }
     Action<Character>? CharacterEditor(StudioProject project)
@@ -163,7 +163,7 @@ public partial class MainWindow
             if(review.Questions.Count>0&&new ImportReviewWindow(review,cast.ToList()){Owner=this}.ShowDialog()!=true)return null;
         }
         else{OpenViewer(source);return null;}
-        if(doc.ImportWarnings.Count>0&&MessageBox.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\n¿Continuar creando una copia para revisar?","Revisar importación",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
+        if(doc.ImportWarnings.Count>0&&StudioDialog.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\n¿Continuar creando una copia para revisar?","Revisar importación",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
         if(doc.Identity==null){var used=doc.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();doc.Characters=doc.Characters.Concat(_baseCharacters.Where(c=>used.Contains(c.Id))).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();}
         doc.SourceFileName=Path.GetFileName(source);doc.SourceSha256=LinkedProject.Fingerprint(source);return doc;
     }
@@ -181,7 +181,7 @@ public partial class MainWindow
     {
         try
         {
-            var doc=ScreenplayAdapters.Read(path);if(MessageBox.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardará un editable independiente. ¿Continuar?","Importación experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
+            var doc=ScreenplayAdapters.Read(path);if(StudioDialog.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardará un editable independiente. ¿Continuar?","Importación experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
             doc.SourceFileName=Path.GetFileName(path);doc.SourceSha256=LinkedProject.Fingerprint(path);var review=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(review);return target!=null&&CommitImport(review,path,target);
         }
         catch(Exception ex){Error("No se pudo importar. El original se conserva.",ex);return false;}

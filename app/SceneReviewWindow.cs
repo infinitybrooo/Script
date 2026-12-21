@@ -9,7 +9,7 @@ public partial class MainWindow
 {
     async void ShowSceneReviews()
     {
-        if(_project.Identity?.ProjectId is not Guid project){MessageBox.Show(this,"Abre un guion del estudio.","Revisiones");return;}
+        if(_project.Identity?.ProjectId is not Guid project){StudioDialog.Show(this,"Abre un guion del estudio.","Revisiones");return;}
         var session=_session;
         var owner=_profile?.Sub;
         bool Current()=>_session==session&&owner!=null&&_profile?.Sub==owner&&session.Project.Identity?.ProjectId==project;
@@ -20,7 +20,7 @@ public partial class MainWindow
             List<StudioMember>? members=null;
             try{members=(await NativeAccount.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is IOException or System.Net.Http.HttpRequestException){}
             if(Current()&&IsVisible)ReviewWindow(service,board,Current,members,owner).ShowDialog();
-        }catch(Exception ex){if(Current()&&IsVisible)MessageBox.Show(this,ex.Message,"Revisiones");}
+        }catch(Exception ex){if(Current()&&IsVisible)StudioDialog.Show(this,ex.Message,"Revisiones");}
     }
 
     sealed record FormerAssignee(string Name){public override string ToString()=>Name+" (actual)";}
@@ -58,7 +58,7 @@ public partial class MainWindow
             if(!body.IsEnabled)return;
             body.IsEnabled=false;
             try{Check();await action();}
-            catch(Exception ex){if(window.IsVisible)MessageBox.Show(window,ex.Message,"Revisiones");}
+            catch(Exception ex){if(window.IsVisible)StudioDialog.Show(window,ex.Message,"Revisiones");}
             finally{body.IsEnabled=true;}
         },primary);
         async Task Refresh(){var latest=await service.Read();Check();board=latest;Render();}
@@ -138,9 +138,9 @@ public partial class MainWindow
                             room.Pending!=null||room.Bases.Count>0||room.Conflict||room.Rejection!=null)
                             throw new IOException("Espera la confirmación del estudio antes de restaurar.");
                         var what=scenes==null?$"todo el guion como estaba en «{a.Name}»":$"{scenes.Count} escena(s) como estaban en «{a.Name}»";
-                        if(MessageBox.Show(window,$"Se restaurará {what}. Antes se guardará un hito con la versión actual y nadie perderá el historial.","Restaurar revisión",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return;
+                        if(StudioDialog.Show(window,$"Se restaurará {what}. Antes se guardará un hito con la versión actual y nadie perderá el historial.","Restaurar revisión",MessageBoxButton.OKCancel,destructive:true)!=MessageBoxResult.OK)return;
                         var done=await service.Restore(board,a,scenes);Check();
-                        MessageBox.Show(window,$"Restauración registrada · {done.RestoredScenes} escena(s). Se guardó un hito previo.","Restaurar revisión");
+                        StudioDialog.Show(window,$"Restauración registrada · {done.RestoredScenes} escena(s). Se guardó un hito previo.","Restaurar revisión");
                         await Refresh();
                     }
                     if(picks.Count>0)result.Children.Add(ActionButton("Restaurar escenas seleccionadas",async()=>{

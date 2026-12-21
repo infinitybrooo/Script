@@ -225,7 +225,7 @@ internal sealed class EpisodeNumberWindow : Window
     async Task Apply()
     {
         if(!previewId.HasValue||receipt==null){status.Text="Completa la vista previa antes de aplicar.";return;}
-        if(MessageBox.Show(this,"¿Aplicar la correspondencia de la vista previa revisada?","Renumerar episodios",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(StudioDialog.Show(this,"¿Aplicar la correspondencia de la vista previa revisada?","Renumerar episodios",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         requestId=applyId??=Guid.NewGuid();
         var r=await Send("apply_episode_renumber",new {previewId,reviewReceipt=receipt,requestId});
         receipt=null;
@@ -262,7 +262,7 @@ internal sealed class EpisodeNumberWindow : Window
     async Task Cancel()
     {
         requestId=SelectedRequest();if(requestId==null)return;
-        if(MessageBox.Show(this,"¿Cancelar esta operación pendiente y liberar las salas?","Cancelar renumeración",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        if(StudioDialog.Show(this,"¿Cancelar esta operación pendiente y liberar las salas?","Cancelar renumeración",MessageBoxButton.YesNo,destructive:true)!=MessageBoxResult.Yes)return;
         DisplayStatus(await Send("cancel_episode_renumber",new {requestId}));
         await Resume(requestId);
     }

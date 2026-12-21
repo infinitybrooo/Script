@@ -269,7 +269,7 @@ internal sealed class CharacterPanel:UserControl
         try{_save!(updated,shared);_people[_people.FindIndex(c=>c.Id==updated.Id)]=updated;_active=updated;_unsaved.Remove(updated.Id);_pending=false;_editKey=null;_message=_project?.Identity?.ProjectId!=null?"Ficha guardada en el catálogo de producción.":shared?"Ficha guardada en este guion y en tu biblioteca.":"Ficha guardada en este guion.";RenderList(updated.Id);RenderDetail();return true;}catch(Exception ex){ShowError("No se pudo guardar: "+ex.Message);return false;}
     }
     private void ToggleFavorite(){var target=_active?.Id;if(target==null||_save==null||!CanLeave()||_active?.Id!=target)return;var c=Copy(_active);c.Favorite=!c.Favorite;Persist(c,false);}
-    private void ShowError(string message)=>MessageBox.Show(Window.GetWindow(this),message,"Ficha de personaje",MessageBoxButton.OK,MessageBoxImage.Information);
+    private void ShowError(string message)=>StudioDialog.Show(Window.GetWindow(this),message,"Ficha de personaje",MessageBoxButton.OK,MessageBoxImage.Information);
     private void DiscardEdit()
     {
         if(_pending){var decision=Decision();if(decision==PendingChoice.Cancel)return;if(decision==PendingChoice.Save){SaveDraft();return;}}DiscardCore();RenderList(_active?.Id);RenderDetail();

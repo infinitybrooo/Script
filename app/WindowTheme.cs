@@ -7,13 +7,21 @@ static class WindowTheme
 {
     [DllImport("dwmapi.dll")]
     static extern int DwmSetWindowAttribute(nint window,int attribute,ref int value,int size);
+    // Modo verificación: nada de activación, barra de tareas ni posición visible. La app normal no se toca.
+    internal static void Quiet(Window window)
+    {
+        if(!App.CheckMode)return;
+        void Place(){window.WindowStartupLocation=WindowStartupLocation.Manual;window.Left=-32000;window.Top=-32000;}
+        window.ShowActivated=false;window.ShowInTaskbar=false;Place();
+        window.SourceInitialized+=(_,_)=>Place();
+    }
     public static void Apply(Window window)
     {
         window.SetResourceReference(Window.BackgroundProperty,"AppBackground");
         window.SetResourceReference(Window.ForegroundProperty,"Ink");
         window.FontFamily=StudioAppearance.Font;
         window.FontSize=15;
-        if(App.CheckMode)window.ShowActivated=false;
+        Quiet(window);
         var decoder=System.Windows.Media.Imaging.BitmapDecoder.Create(new Uri("pack://application:,,,/Assets/infinity-script.ico"),System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
         void Icon(){var target=64*System.Windows.Media.VisualTreeHelper.GetDpi(window).DpiScaleX;window.Icon=decoder.Frames.OrderBy(f=>f.PixelWidth).FirstOrDefault(f=>f.PixelWidth>=target)??decoder.Frames.OrderByDescending(f=>f.PixelWidth).First();}
         Icon();window.DpiChanged+=(_,_)=>Icon();

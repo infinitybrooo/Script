@@ -29,7 +29,7 @@ internal sealed class LibraryMetadataWindow:Window
         if(source!=null&&suggestion!=null){var hint=ClassificationHints.Analyze(source,suggestion);_season.Text=hint.Season?.ToString()??"";_episode.Text=hint.Episode;_kind.SelectedValue=hint.Category??ScriptCategory.Unnumbered;panel.Children.Add(new TextBlock {Text=hint.Evidence,TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,0,0,12)});}
         Field("Título",_title);Field("Tipo",_kind);Field("Temporada · opcional",_season);Field("Episodio / número · opcional",_episode);
         var row=new WrapPanel {Margin=new Thickness(0,20,0,0)};panel.Children.Add(row);var save=new Button {Content="Confirmar y guardar copia",Style=(Style)FindResource("PrimaryButton")};row.Children.Add(save);var cancel=new Button {Content="Cancelar",IsCancel=true};row.Children.Add(cancel);
-        save.Click+=(_,_)=>{try{if(_season.Text.Length>0&&!int.TryParse(_season.Text,out _))throw new InvalidDataException("La temporada debe ser un número o quedar vacía.");StudioCatalog.Validate(DocumentTitle,Category,Season,Episode);DialogResult=true;}catch(Exception ex){MessageBox.Show(this,ex.Message);}};
+        save.Click+=(_,_)=>{try{if(_season.Text.Length>0&&!int.TryParse(_season.Text,out _))throw new InvalidDataException("La temporada debe ser un número o quedar vacía.");StudioCatalog.Validate(DocumentTitle,Category,Season,Episode);DialogResult=true;}catch(Exception ex){StudioDialog.Show(this,ex.Message);}};
     }
 }
 internal sealed class AssistedImportWindow:Window

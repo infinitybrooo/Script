@@ -11,7 +11,7 @@ public partial class App : Application
         CheckMode=e.Args.Any(a=>a.StartsWith("--verify-",StringComparison.Ordinal)||a is "--ui-self-test" or "--export-fixture" or "--export-project");
         DispatcherUnhandledException += (_, args) =>
         {
-            MessageBox.Show("No se pudo completar la operación. Conserva esta ventana y guarda una copia.\n\n" + args.Exception.Message, "CheatGuys Script", MessageBoxButton.OK, MessageBoxImage.Error);
+            StudioDialog.Show("No se pudo completar la operación. Conserva esta ventana y guarda una copia.\n\n" + args.Exception.Message, "CheatGuys Script", MessageBoxButton.OK, MessageBoxImage.Error);
             args.Handled = true;
         };
         StudioThemeService.Set(StudioThemeMode.Dark, StudioTheme.DefaultAccent);

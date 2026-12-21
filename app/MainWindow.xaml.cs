@@ -179,7 +179,7 @@ public partial class MainWindow : Window
     private string NewDraftPath() => DraftPath(_project);
     private FileStream LockFor(string path) => new(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     private void AcquireInitialLock() { _projectLock = LockFor(_path); }
-    private void Error(string message, Exception? ex = null) => MessageBox.Show(this, message + (ex == null ? "" : "\n\n" + ex.Message), "CheatGuys Script", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Error(string message, Exception? ex = null) => StudioDialog.Show(this, message + (ex == null ? "" : "\n\n" + ex.Message), "CheatGuys Script", MessageBoxButton.OK, MessageBoxImage.Warning);
     private void Capture(string? editKey = null)
     {
         if (editKey == null || _lastEditKey != editKey || (DateTime.UtcNow - _lastEdit).TotalSeconds > 1.4)
@@ -430,7 +430,7 @@ public partial class MainWindow : Window
     {
         if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}
         var reader=new FlowDocumentReader {Document=ScriptExport.Flow(_project,_characters),ViewingMode=FlowDocumentReaderViewingMode.Page,IsFindEnabled=true};
-        new Window {Title="Vista previa · "+_project.Title,Width=900,Height=800,Owner=this,Content=reader}.Show();
+        var preview=new Window {Title="Vista previa · "+_project.Title,Width=900,Height=800,Owner=this,Content=reader};WindowTheme.Quiet(preview);preview.Show();
     }
     private void GlobalKeys(object sender,KeyEventArgs e)
     {

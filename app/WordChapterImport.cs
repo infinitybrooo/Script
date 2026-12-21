@@ -59,7 +59,7 @@ public partial class MainWindow
         }
         if(!EnsureLiveConfirmed(session))return false;
         var before=ProjectCodec.Encode(session.Project);
-        if(!_verificationMode&&MessageBox.Show(this,$"¿Actualizar T{entry.Season:00} · Cap. {entry.Episode} · {entry.Title} con el contenido de {Path.GetFileName(source)}?\n\nSe conservarán su identificador y datos del capítulo. Se respaldará la versión anterior.",
+        if(!_verificationMode&&StudioDialog.Show(this,$"¿Actualizar T{entry.Season:00} · Cap. {entry.Episode} · {entry.Title} con el contenido de {Path.GetFileName(source)}?\n\nSe conservarán su identificador y datos del capítulo. Se respaldará la versión anterior.",
             "Confirmar actualización de capítulo",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return false;
         if(ProjectCodec.Encode(session.Project)!=before)throw new IOException("El capítulo cambió mientras confirmabas. Vuelve a importar para revisar la versión actual.");
         var folder=Path.Combine(Catalog.Root,"ImportBackups",entry.DocumentId.ToString());Directory.CreateDirectory(folder);

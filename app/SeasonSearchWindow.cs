@@ -57,7 +57,7 @@ public partial class MainWindow
                     ExteriorUi.Label(card,hit.Caption,14,true);ExteriorUi.Label(card,hit.Line,15);
                     card.Children.Add(ExteriorUi.Button("Abrir aquí",Symbol.Open24,()=>{
                         var doc=project.Documents.FirstOrDefault(d=>d.DocumentId==hit.DocumentId);
-                        if(doc==null||!File.Exists(doc.Location)){MessageBox.Show(window,"Descarga primero este guion desde la biblioteca.","Buscar en la temporada");return;}
+                        if(doc==null||!File.Exists(doc.Location)){StudioDialog.Show(window,"Descarga primero este guion desde la biblioteca.","Buscar en la temporada");return;}
                         if(!open(doc.Location)){status.Text="No se abrió el guion. Los resultados siguen aquí.";return;}
                         if(string.Equals(_session?.Path,doc.Location,StringComparison.OrdinalIgnoreCase)){
                             var arrived=GoToSeasonHit(hit);
@@ -75,11 +75,11 @@ public partial class MainWindow
                 if(page.Next is {} next){
                     var nextButton=ExteriorUi.Button("Más resultados",Symbol.ArrowDown24,async()=>await Page(next));nextButton.Tag="more";results.Children.Add(nextButton);
                 }
-            }catch(Exception ex){if(Current())MessageBox.Show(window,ex is IOException or ArgumentException?ex.Message:"No se pudo completar la búsqueda.","Buscar en la temporada");}
+            }catch(Exception ex){if(Current())StudioDialog.Show(window,ex is IOException or ArgumentException?ex.Message:"No se pudo completar la búsqueda.","Buscar en la temporada");}
             finally{body.IsEnabled=true;}
         }
         body.Children.Add(ExteriorUi.Button("Buscar",Symbol.Search24,async()=>{
-            if(season.SelectedIndex<0){MessageBox.Show(window,"Esta producción no tiene temporadas numeradas.","Buscar en la temporada");return;}
+            if(season.SelectedIndex<0){StudioDialog.Show(window,"Esta producción no tiene temporadas numeradas.","Buscar en la temporada");return;}
             var number=seasons[season.SelectedIndex];var id=(character.SelectedItem as CharacterChoice)?.Character.Id;
             if(!Current())return;
             if(mode.SelectedIndex==2){
@@ -114,7 +114,7 @@ public partial class MainWindow
                     if(!int.TryParse(through.Text,out var episode)||episode<1)throw new ArgumentException("Indica hasta qué episodio revisar.");
                     query=SeasonQuery.Continuity(id??"",number,episode);
                 }
-            }catch(ArgumentException ex){MessageBox.Show(window,ex.Message,"Buscar en la temporada");return;}
+            }catch(ArgumentException ex){StudioDialog.Show(window,ex.Message,"Buscar en la temporada");return;}
             await Page(null);
         },true));
         body.Children.Add(status);body.Children.Add(results);

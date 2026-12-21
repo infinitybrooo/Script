@@ -23,7 +23,7 @@ internal sealed class RecentDocumentRow:Button
   MetadataText=Text(metadata,12,true);MetadataText.TextWrapping=TextWrapping.Wrap;MetadataText.Margin=new Thickness(0);
   var info=new StackPanel{Margin=new Thickness(0,0,24,0)};info.Children.Add(TitleText);info.Children.Add(MetadataText);layout.Children.Add(info);
   StatusText=Text(status,12,true);StatusText.VerticalAlignment=VerticalAlignment.Center;StatusText.Margin=new Thickness(0);Grid.SetColumn(StatusText,1);layout.Children.Add(StatusText);
-  Content=layout;AutomationProperties.SetName(this,title);Click+=(_,_)=>{try{open();}catch(Exception ex){MessageBox.Show(Window.GetWindow(this),ex.Message,"No se completó la operación");}};
+  Content=layout;AutomationProperties.SetName(this,title);Click+=(_,_)=>{try{open();}catch(Exception ex){StudioDialog.Show(Window.GetWindow(this),ex.Message,"No se completó la operación");}};
   layout.SizeChanged+=(_,_)=>{var narrow=layout.ActualWidth<520;layout.ColumnDefinitions[1].Width=new GridLength(narrow?0:210);Grid.SetColumn(StatusText,narrow?0:1);Grid.SetRow(StatusText,narrow?1:0);StatusText.Margin=new Thickness(0,narrow?8:0,0,0);};
  }
 }

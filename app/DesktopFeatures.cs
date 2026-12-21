@@ -149,7 +149,7 @@ public partial class MainWindow
     private void RemoveScene_Click(object sender,RoutedEventArgs e)
     {
         if(_project.Scenes.Count<=1){Error("El guion debe conservar al menos una escena.");return;}
-        if(MessageBox.Show(this,$"¿Eliminar {ScriptText.Heading(_project,_sceneIndex)} y sus bloques? Puedes deshacerlo.","Eliminar escena",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(StudioDialog.Show(this,$"¿Eliminar {ScriptText.Heading(_project,_sceneIndex)} y sus bloques? Puedes deshacerlo.","Eliminar escena",MessageBoxButton.YesNo,MessageBoxImage.Question,destructive:true)!=MessageBoxResult.Yes)return;
         DeleteScene();
     }
     private void DeleteScene()=>Mutate(()=>{SceneEditing.Remove(_project,_sceneIndex);_sceneIndex=Math.Min(_sceneIndex,_project.Scenes.Count-1);_selected=null;});
