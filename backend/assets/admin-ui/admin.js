@@ -1,5 +1,5 @@
 import './apariencia.js';
-import { actions, api, button, date, element, failureBlock, failureText, fetchPaths, find, hooks, invitationStates, loginKey, message, navigate, paper, retryPaths, roles, sectionFromUrl, sections, sessionKey, showLogin, showWorkspace, state, status } from './core.js';
+import { actions, api, button, date, element, failureBlock, failureText, fetchPaths, find, hooks, icon, invitationStates, loginKey, message, navigate, paper, retryPaths, roles, sectionFromUrl, sections, sessionKey, showLogin, showWorkspace, state, status } from './core.js';
 import { overview } from './overview.js';
 import { userDetails } from './users.js';
 import { projectDetails, projectForm, providerName } from './projects.js';
@@ -57,6 +57,7 @@ function selectSection() {
   state.failures = {};
   state.selected = null;
   state.creating = false;
+  state.detailOpen = false;
   find('filter').value = '';
   const section = sections[state.currentSection];
   find('breadcrumb').textContent = 'Estudio / ' + section.title;
@@ -123,12 +124,23 @@ function renderRegistry(records) {
     list.append(item);
     return;
   }
-  if (!matches.length) list.append(element('li', state.loading ? 'Cargando…' : term ? 'Sin resultados' : 'Sin registros', 'empty-records'));
+  if (!matches.length) {
+    const item = element('li', undefined, 'empty-records');
+    if (state.loading) {
+      // Esqueleto con brillo lento: lo único que se mueve solo.
+      list.setAttribute('aria-busy', 'true');
+      item.append(element('span', 'Cargando…'));
+      for (let i = 0; i < 3; i++) item.append(element('span', undefined, 'skeleton'));
+    } else item.append(icon('inbox'), element('span', term ? 'Sin resultados' : 'Sin registros'));
+    list.append(item);
+  }
+  if (!state.loading) list.removeAttribute('aria-busy');
   for (const record of matches) {
     const item = element('li');
     const trigger = button(undefined, () => {
       state.creating = false;
       state.selected = record.key;
+      state.detailOpen = true;
       render();
       if (matchMedia('(max-width: 790px)').matches) find('content').focus();
       else find('records').querySelector('[aria-current=true]')?.focus();
@@ -163,9 +175,18 @@ function syncExcluded() {
   if (excluded) content.prepend(element('p', 'Esta ficha no coincide con la búsqueda. Borra la búsqueda para volver a editarla.', 'note excluded-note'));
 }
 
+// En pantallas estrechas se ve la lista o la ficha, no las dos: lista -> ficha -> volver. Sin registros o con fallo se ven juntas.
+function syncView() {
+  const area = find('work-area');
+  const hasRecords = state.currentSection !== 'overview' && recordData().length > 0 && !required[state.currentSection].some(path => state.failures[path]);
+  area.dataset.view = !hasRecords ? 'both' : state.detailOpen ? 'detail' : 'list';
+  find('back-to-list').hidden = !(state.detailOpen && hasRecords);
+}
+
 function render() {
   renderSection();
   syncExcluded();
+  syncView();
 }
 
 function renderSection() {
@@ -191,12 +212,19 @@ find('navigation').addEventListener('click', event => {
   if (item) navigate(item.dataset.section);
 });
 find('refresh').addEventListener('click', () => refresh());
+// La lista conserva su posición y la consulta mientras se ve la ficha; al volver, el foco regresa al registro abierto.
+find('back-to-list').addEventListener('click', () => {
+  state.detailOpen = false;
+  syncView();
+  (find('records').querySelector('[aria-current=true]') ?? find('filter')).focus();
+});
 find('filter').addEventListener('input', () => {
   renderRegistry(recordData());
   syncExcluded();
 });
 find('create').addEventListener('click', () => {
   state.creating = true;
+  state.detailOpen = true;
   render();
   find('content').querySelector('input, select')?.focus();
 });

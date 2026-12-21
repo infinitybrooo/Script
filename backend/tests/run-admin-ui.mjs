@@ -394,6 +394,58 @@ async function appearance(browser) {
   }
 }
 
+async function layout(browser) {
+  const open = async (viewport, hash) => {
+    const page = await browser.newPage({ viewport, serviceWorkers: 'block', locale: 'es-MX', timezoneId: 'America/Mexico_City' });
+    page.setDefaultTimeout(5000);
+    const fixture = await installAdmin(page, { empty: false, errors: [], faults: {} });
+    await page.goto(origin + '/admin#' + hash);
+    await page.locator('#status').getByText('Datos actualizados', { exact: true }).waitFor();
+    return { page, fixture };
+  };
+  await check('P-10 PC: lista y ficha se desplazan por separado y el pie queda a la vista', async () => {
+    const { page } = await open({ width: 1440, height: 500 }, 'users');
+    try {
+      const overflow = await page.evaluate(() => [...document.querySelectorAll('#registry, #content')].map(node => getComputedStyle(node).overflowY).join(','));
+      assert.equal(overflow, 'auto,auto');
+      const box = await page.locator('footer.statusbar').boundingBox();
+      assert.ok(box.y + box.height <= 500, 'el pie sale de la ventana');
+      assert.equal(await page.locator('#back-to-list').isVisible(), false);
+    } finally { await page.close(); }
+  });
+  await check('P-10 móvil: lista, ficha y volver conservan la consulta y el registro', async () => {
+    const { page } = await open({ width: 390, height: 844 }, 'users');
+    try {
+      assert.equal(await page.locator('#registry').isVisible(), true);
+      assert.equal(await page.locator('#content').isVisible(), false);
+      await page.fill('#filter', 'ana');
+      await page.locator('#records button').filter({ hasText: 'Ana Peña' }).click();
+      assert.equal(await page.locator('#registry').isVisible(), false);
+      assert.equal(await page.textContent('#page-title'), 'Ana Peña');
+      await page.getByRole('button', { name: 'Volver a la lista' }).click();
+      assert.equal(await page.locator('#registry').isVisible(), true);
+      assert.equal(await page.inputValue('#filter'), 'ana');
+      assert.equal(await page.locator('#records [aria-current=true]:focus').count(), 1);
+    } finally { await page.close(); }
+  });
+  await check('P3 aprobar: aviso con icono y cierre, el aviso se va solo y la sección de etapa destella', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
+    fixture.answer.accept = true;
+    try {
+      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
+      await page.waitForSelector('[name=draft]:enabled');
+      await page.selectOption('[name=chapter]', 'cap1');
+      await page.getByRole('button', { name: 'Aprobar solicitud' }).click();
+      const notice = page.locator('#content .notice');
+      await notice.waitFor();
+      assert.match(await notice.innerText(), /Decisión de producción confirmada/);
+      assert.equal(await page.locator('#content .stage-chip').count(), 1);
+      assert.equal(await page.locator('#content .mv-destello').count(), 1);
+      await notice.waitFor({ state: 'detached', timeout: 6000 });
+    } finally { await page.close(); }
+  });
+}
+
 async function failures(browser) {
   await scenario(browser, '401 sesión vencida lleva al inicio de sesión', { '/v1/admin/users': { status: 401 } }, async page => {
     await page.locator('#login').waitFor({ state: 'visible' });
@@ -531,6 +583,7 @@ try {
     await run(browser, viewport, false, { tag: 'oscuro-lavanda', mode: 'oscuro', accent: 'lavanda' });
   }
   await appearance(browser);
+  await layout(browser);
   await failures(browser);
 } catch (error) {
   report('FAILED', error.message);

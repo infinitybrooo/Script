@@ -1,4 +1,4 @@
-import { api, element, field, form, group, input, message, paper, rows, select, stages, state, status } from './core.js';
+import { api, element, field, form, group, icon, input, message, notice, paper, rows, select, stages, state, status } from './core.js';
 import { editorChoices, listNames } from './labels.js';
 
 export function productionDetails(project) {
@@ -95,11 +95,19 @@ export function productionDetails(project) {
   chapter.addEventListener('change', showChapter);
 }
 
+// Tras aprobar o decidir, la ficha recargada destella la sección de etapa una vez.
+let decided = false;
 export function renderChapterWorkflow(root, path, basis, requests, editors, reload, project) {
   const stage = basis.workflow?.stage;
   const saved = basis.workflow?.editors ?? [];
   const info = group(root, 'Etapa y editores');
-  info.append(element('p', stages[stage] || 'Sin incorporar'));
+  // La insignia de etapa lleva icono y palabra, y se funde al cambiar; la sección destella una vez tras una decisión.
+  const current = element('p');
+  const chip = element('span', undefined, 'stage-chip stage-' + (stage || 'none') + ' mv-fundido');
+  chip.append(icon(stage || 'none'), stages[stage] || 'Sin incorporar');
+  current.append(chip);
+  info.append(current);
+  if (decided) { decided = false; info.classList.add('mv-destello'); }
   if (!basis.capabilities?.admin || !basis.hash) return;
   const choices = editorChoices(editors, saved, new Map((state.data.users || []).map(user => [user.sub, user.display_name])));
   const names = new Map(choices);
@@ -116,7 +124,9 @@ export function renderChapterWorkflow(root, path, basis, requests, editors, relo
     if (retry?.key !== key) retry = { key, requestId: crypto.randomUUID() };
     await api(path + '/' + action, 'POST', { ...command, requestId: retry.requestId });
     status('Decisión de producción confirmada.', 'positive');
+    decided = true;
     await reload();
+    notice('Decisión de producción confirmada.');
   }
   const stageFields = [field('Editores asignados', selected)];
   if (stage) stageFields.unshift(field('Etapa de destino', select('stage', Object.entries(stages), stage)));

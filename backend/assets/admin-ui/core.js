@@ -87,6 +87,49 @@ export function element(tag, text, className) {
   return node;
 }
 
+// Iconos de trazo (estilo Lucide) para los estados; cada uno con su forma y siempre junto a una palabra.
+const iconPaths = {
+  alert: ['M12 3 2 20h20z', 'M12 10v4', 'M12 17.2v.01'],
+  offline: ['M2 8.8a15 15 0 0 1 4-2.5', 'M5 12.9a10 10 0 0 1 5-2.7', 'M8.5 16.4a5 5 0 0 1 7 0', 'M12 20v.01', 'm3 3 18 18'],
+  check: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'm8 12 3 3 5-6'],
+  inbox: ['M3 13h5l1.5 3h5L16 13h5', 'M5.5 5h13L21 13v6H3v-6z'],
+  close: ['M6 6l12 12', 'M18 6 6 18'],
+  back: ['M15 6l-6 6 6 6'],
+  draft: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
+  preliminary: ['M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z', 'M14 3v6h6', 'M8 13h8', 'M8 17h5'],
+  review: ['M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z'],
+  final: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'm8 12 3 3 5-6'],
+  none: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M8 12h8'],
+};
+export function icon(name) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [key, value] of Object.entries({ width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.75, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(key, value);
+  svg.classList.add('icon');
+  for (const d of iconPaths[name]) {
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', d);
+    svg.append(path);
+  }
+  return svg;
+}
+
+// Aviso de resultado en la ficha: entra con el gesto de aviso y se va solo a los 4 s (con menos movimiento se queda hasta cerrarlo).
+let noticeTimer;
+export function notice(text) {
+  clearTimeout(noticeTimer);
+  find('content').querySelector('.notice')?.remove();
+  const box = element('div', undefined, 'notice');
+  box.setAttribute('role', 'status');
+  const close = button(undefined, () => { clearTimeout(noticeTimer); box.remove(); }, 'icon-button');
+  close.setAttribute('aria-label', 'Cerrar aviso');
+  close.append(icon('close'));
+  box.append(icon('check'), element('span', text), close);
+  const paperNode = find('content').querySelector('.paper');
+  if (!paperNode) return;
+  paperNode.querySelector('header').after(box);
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) noticeTimer = setTimeout(() => box.remove(), 4000);
+}
+
 export function button(text, onClick, className) {
   const node = element('button', text, className);
   node.type = 'button';
@@ -199,7 +242,7 @@ export async function retryPaths(paths) {
 export function failureBlock(root, paths) {
   const pending = paths.filter(path => state.failures[path]);
   const box = element('div', undefined, 'failure');
-  box.append(element('p', failureText(state.failures[pending[0]]), 'negative'), button('Reintentar', () => retryPaths(pending), 'secondary'));
+  box.append(icon(state.failures[pending[0]].code === 'network' ? 'offline' : 'alert'), element('p', failureText(state.failures[pending[0]]), 'negative'), button('Reintentar', () => retryPaths(pending), 'secondary'));
   root.append(box);
   return box;
 }
