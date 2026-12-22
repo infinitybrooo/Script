@@ -91,7 +91,7 @@ public partial class WorkbenchPage
    },profile==null);entry.IsEnabled=login==null;body.Add(entry);
    if(login!=null)body.Add(OutsideAccountButton("Cancelar acceso",()=>{login.Cancel();return Task.CompletedTask;}));
    if(api.Session!=null)body.Add(OutsideAccountButton("Cerrar sesión",async()=>{await ClearAccount();status="Sesión cerrada. Tus borradores se conservan.";Render();}));
-   body.Add(OutsideButton("Actualizaciones",AndroidUpdates,"download"));
+   body.Add(OutsideButton("Apariencia",()=>Navigation.PushAsync(new AppearancePage())));body.Add(OutsideButton("Actualizaciones",AndroidUpdates,"download"));
    body.Add(OutsideButton("Copias de recuperación",Recovery,"history"));body.Add(OutsideButton("En este dispositivo",LocalLibrary,"library"));
    body.Add(OutsideAccountText("Tus archivos y el acceso al estudio se guardan por separado.",12,Muted));body.Add(OutsideAccountText("Infinity Script · Android "+AppInfo.Current.VersionString,11,Muted));
   }

@@ -5,6 +5,7 @@ static class ChoiceTests
 {
     public static void Run(Action<bool,string> check)
     {
+        check(ChoiceLabels.Count(1,"solicitud pendiente","solicitudes pendientes")=="1 solicitud pendiente"&&ChoiceLabels.Count(0,"capítulo","capítulos")=="0 capítulos"&&ChoiceLabels.Count(2,"capítulo","capítulos")=="2 capítulos","AT1: el resumen de producción concuerda en singular");
         // Dos integrantes con el mismo nombre y rol: el segundo sigue siendo el segundo.
         var members=new List<StudioMember>{new("sub-aaaa1111","Ana","editor"),new("sub-bbbb2222","Ana","editor"),new("sub-cccc3333","Sol","reviewer")};
         var labels=new[]{"Sin responsable"}.Concat(ChoiceLabels.Members(members,"Sin responsable")).ToArray();

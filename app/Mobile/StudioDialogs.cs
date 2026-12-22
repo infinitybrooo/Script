@@ -17,9 +17,23 @@ internal sealed class StudioDialog<T>:ContentPage
   var content=new VerticalStackLayout{Spacing=18};
   content.Add(new Label{Text="INFINITY SCRIPT",FontSize=10,TextColor=Color.FromArgb("#C2ACFF"),CharacterSpacing=1.2});
   var heading=new VerticalStackLayout{Spacing=8};heading.Add(new Label{Text=title,FontFamily="InstrumentSansSemiBold",FontSize=25,TextColor=Color.FromArgb("#EEEAF2")});if(!string.IsNullOrWhiteSpace(message))heading.Add(new Label{Text=message,FontSize=14,TextColor=Color.FromArgb("#B6B8C6")});content.Add(heading);content.Add(Items);
-  Scroller.Content=content;body.Add(Scroller,0,0);body.Add(Actions,0,1);StudioMotion.Attach(body);Content=body;
+  Scroller.Content=content;body.Add(Scroller,0,0);body.Add(Actions,0,1);Actions.SizeChanged+=(_,_)=>ArrangeActions();StudioMotion.Attach(body);Content=body;
  }
- internal static Button Command(string title,bool primary=false)=>new(){Text=title,FontSize=15,FontFamily="InstrumentSansSemiBold",TextColor=Color.FromArgb(primary?"#211334":"#EEEAF2"),BackgroundColor=Color.FromArgb(primary?"#C2ACFF":"#252831"),CornerRadius=10,MinimumHeightRequest=50,Padding=new Thickness(16,12)};
+ internal static Button Command(string title,bool primary=false)=>new(){Text=title,FontSize=15,FontFamily="InstrumentSansSemiBold",TextColor=Color.FromArgb(primary?"#211334":"#EEEAF2"),BackgroundColor=Color.FromArgb(primary?"#C2ACFF":"#252831"),CornerRadius=10,MinimumHeightRequest=50,Padding=new Thickness(16,12),LineBreakMode=LineBreakMode.WordWrap};
+ // Si una acción no cabe entera en media fila, todas se apilan a todo el ancho.
+ void ArrangeActions()
+ {
+  var buttons=Actions.Children.OfType<Button>().ToList();if(buttons.Count<2||Actions.Width<=0)return;
+  var half=(Actions.Width-Actions.ColumnSpacing)/2;
+  var stack=buttons.Any(b=>((IView)b).Measure(double.PositiveInfinity,double.PositiveInfinity).Width>half);
+  if(stack==(Actions.RowDefinitions.Count>1))return;
+  Actions.RowDefinitions.Clear();Actions.RowSpacing=8;
+  for(var i=0;i<buttons.Count;i++)
+  {
+   if(stack)Actions.RowDefinitions.Add(new(GridLength.Auto));
+   Grid.SetRow(buttons[i],stack?i:0);Grid.SetColumn(buttons[i],stack?0:i);Grid.SetColumnSpan(buttons[i],stack?2:1);
+  }
+ }
  internal async Task Finish(T value){if(closing)return;closing=true;try{if(Navigation.ModalStack.LastOrDefault()==this)await Navigation.PopModalAsync();result.TrySetResult(value);}catch(Exception ex){result.TrySetException(ex);}}
  internal async Task<T> Show(INavigation navigation){await navigation.PushModalAsync(this);return await result.Task;}
  protected override bool OnBackButtonPressed(){_ = Finish(cancelled);return true;}

@@ -4,6 +4,8 @@ namespace InfinityScript.Mobile;
 // Etiquetas de elección que nunca se repiten. La persona elige por posición, no por texto: dos cuentas o fichas iguales siguen siendo dos opciones.
 public static class ChoiceLabels
 {
+    public static string Count(int n,string one,string many)=>$"{n} {(n==1?one:many)}";
+
     public static string Role(string role)=>role switch{"administrator"=>"Administración","editor"=>"Edición",_=>"Revisión"};
 
     // Personas: nombre y rol; si siguen iguales, el final de la cuenta.
