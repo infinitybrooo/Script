@@ -78,7 +78,7 @@ public partial class MainWindow
    var previous=LocalStateFile.Read<ApiDocument>(session.Path+".api.json");
    var row=await (_apiAccountOverride??_identityAccount).PublishDocument(project.Value,id,cgs,word,previous?.Hash,CancellationToken.None,sharedFingerprint:signature,workflowVersion:session.Workflow?.Version,expectedSub:owner);
    LocalStateFile.Write(session.Path+".api.json",row);DriveCheckpointStore.Confirm(session.Path+".drive.json",snapshot,state,stamp,new(row.Hash,signature,row.Updated_at));
-   if(!state.Pending){session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");PendingDriveQueue.Complete(session.Path);session.SaveStatus=state.Label;Catalog.SetSyncState(project.Value,id,state.Label);}
+   if(!state.Pending)FinishDriveConfirmation(session,project.Value,state,cgs);
   }catch(Exception ex){
    var now=DateTimeOffset.UtcNow;var liveConflict=_live.GetValueOrDefault(id)?.Conflict==true;var conflict=liveConflict||ex is IOException&&ex.Message.StartsWith("El guion cambió en Drive",StringComparison.Ordinal);
    // Conflicts and permissions wait for a person; an expired sign-in waits for the account.
@@ -89,6 +89,11 @@ public partial class MainWindow
    else state.Failed(ex is System.Net.Http.HttpRequestException?"sin conexión; se reintentará":ex is IOException?ex.Message:"no se confirmó; se reintentará",now);
   }
   finally{state.End();try{foreach(var file in Directory.Exists(folder)?Directory.EnumerateFiles(folder):[])File.Delete(file);if(Directory.Exists(folder))Directory.Delete(folder);}catch(IOException){}catch(UnauthorizedAccessException){}RefreshDriveIndicator(session);RefreshLivePanel();}
+ }
+ void FinishDriveConfirmation(DocumentSession session,Guid project,DriveSaveState state,string cgs)
+ {
+  session.Project=ProjectStore.Read(cgs);session.Dirty=true;if(!SaveSession(session))throw new IOException("Drive confirmado; revisa la copia local");File.Delete(session.Path+".pending");File.Delete(session.Path+".conflict");PendingDriveQueue.Complete(session.Path);session.SaveStatus=state.Label;Catalog.SetSyncState(project,session.Project.Id,state.Label);
+  if(HomeSurface.Content is StudioLibraryView home)home.RefreshAfterBackgroundSync();
  }
  async Task ConnectOpenedStudio(DocumentSession session){try{await ConnectNativeScript(session);}catch(Exception ex){DriveState(session).Failed(ex is StudioSessionExpiredException?"inicia sesión de nuevo":"sin conexión; se reintentará",DateTimeOffset.UtcNow);RefreshDriveIndicator(session);}}
  void WaitForAutomaticDrive(DocumentSession session)

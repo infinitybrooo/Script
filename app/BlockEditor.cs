@@ -60,7 +60,7 @@ public partial class MainWindow
         box.GotKeyboardFocus+=(_,_)=>SelectBlock(block.Id);
         box.TextChanged+=(_,_)=>
         {
-            if(_rendering||!CanWriteDocument())return;
+            if(_rendering||!CanWriteDocument()||!DrawnCurrent)return;
             // Guardar en Drive cambia los objetos del guion sin redibujar: se busca siempre el bloque vigente.
             var current=ActiveScene.Blocks.FirstOrDefault(b=>b.Id==block.Id);if(current==null){RenderAll();return;}
             SelectBlock(block.Id);Capture(block.Id+field);current.SourceLines=null;update(current,box.Text);Changed();

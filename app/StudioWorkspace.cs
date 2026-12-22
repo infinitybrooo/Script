@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using CheatGuys.Script.Core;
+using EditingCommands=System.Windows.Documents.EditingCommands;
 
 namespace CheatGuys.Script;
 public partial class MainWindow
@@ -18,13 +19,24 @@ public partial class MainWindow
         _workspace=_preferences.View==2?"structure":"script";SyncWorkspaceTabs();
         SizeChanged+=(_,_)=>{ApplyPanelLayout();SizePaper();};
         // Pegar, arrastrar o componer con IME obliga a releer el documento completo.
-        TextCompositionManager.AddPreviewTextInputStartHandler(ScriptEditor,(_,e)=>{if(e.TextComposition is System.Windows.Documents.FrameworkTextComposition)_composing=true;});
+        TextCompositionManager.AddPreviewTextInputStartHandler(ScriptEditor,(_,e)=>{if(e.TextComposition is System.Windows.Documents.FrameworkTextComposition)_composing=true;if(!KeepFieldsApart())e.Handled=true;});
         TextCompositionManager.AddPreviewTextInputUpdateHandler(ScriptEditor,(_,e)=>{if(e.TextComposition is System.Windows.Documents.FrameworkTextComposition)_composing=true;});
         System.Windows.DataObject.AddPastingHandler(ScriptEditor,(_,e)=>
         {
             _readFull=true;
             if(e.DataObject.GetDataPresent(DataFormats.UnicodeText))e.DataObject=new DataObject(DataFormats.UnicodeText,e.DataObject.GetData(DataFormats.UnicodeText));
             else e.CancelCommand();
+        });
+        // Listas, sangrías y formato crean estructuras o estilos que el guion no guarda.
+        var blocked=new HashSet<ICommand>{EditingCommands.ToggleBullets,EditingCommands.ToggleNumbering,EditingCommands.IncreaseIndentation,EditingCommands.DecreaseIndentation,EditingCommands.ToggleBold,EditingCommands.ToggleItalic,EditingCommands.ToggleUnderline,EditingCommands.ToggleSubscript,EditingCommands.ToggleSuperscript,EditingCommands.IncreaseFontSize,EditingCommands.DecreaseFontSize,EditingCommands.AlignLeft,EditingCommands.AlignCenter,EditingCommands.AlignRight,EditingCommands.AlignJustify};
+        // Escribir, borrar, cortar o pegar sobre una selección entre campos la recorta antes.
+        var edits=new HashSet<string>{"Delete","Backspace","DeleteNextWord","DeletePreviousWord","EnterParagraphBreak","EnterLineBreak","Cut","Paste","Space","ShiftSpace"};
+        CommandManager.AddPreviewExecutedHandler(ScriptEditor,(_,e)=>e.Handled|=blocked.Contains(e.Command)||e.Command is RoutedCommand command&&edits.Contains(command.Name)&&!KeepFieldsApart());
+        TextCompositionManager.AddPreviewTextInputHandler(ScriptEditor,(_,e)=>{if(!KeepFieldsApart())e.Handled=true;});
+        // Arrastrar mueve el texto sin pasar por esas órdenes: entre campos no se permite.
+        System.Windows.DataObject.AddCopyingHandler(ScriptEditor,(_,e)=>
+        {
+            if(e.IsDragDrop&&ScriptEditor.Selection is var s&&s.Start.Paragraph!=s.End.Paragraph&&(s.Start.Paragraph?.Tag is not EditorPart {Field:"text"}||s.End.Paragraph?.Tag is not EditorPart {Field:"text"}))e.CancelCommand();
         });
         foreach(var k in Kinds.Where(k=>k.Key!=BlockKind.Imported)){var kind=k.Key;_paletteCommands.Add(("Insertar "+k.Value,()=>InsertKind(kind)));}
         foreach(var t in Transitions){var transition=t;_paletteCommands.Add(("Transición · "+t,()=>InsertTransition(transition)));}
@@ -96,8 +108,9 @@ public partial class MainWindow
             dialog.DialogResult=true;
         };
         dialog.Loaded+=(_,_)=>{input.Focus();input.SelectAll();};
-        if(dialog.ShowDialog()==true&&ReferenceEquals(Selected,block)&&CanWriteDocument())
-            Mutate(()=>DialoguePresentation.SetIncidental(_project,block,input.Text));
+        // Con el diálogo abierto el guion puede releerse: se busca el bloque por identidad.
+        if(dialog.ShowDialog()==true&&Selected is {Kind:BlockKind.Dialogue} current&&current.Id==block.Id&&CanWriteDocument())
+            Mutate(()=>DialoguePresentation.SetIncidental(_project,current,input.Text));
     }
     private void OpenDossier_Click(object sender,RoutedEventArgs e){_session.CharacterId=(CharacterPicker.SelectedItem as Character)?.Id;_session.CharacterPage="scene";_session.CharacterScroll=0;SetWorkspace("people");}
     private void Navigation_Click(object sender,RoutedEventArgs e){_navOpen=!_navOpen;if(_navOpen){_focus=false;if(ActualWidth<1280)_contextOpen=false;}ApplyPanelLayout();}

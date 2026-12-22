@@ -97,6 +97,7 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-workflow"){await VerifyWorkflow(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-ui-refresh"){await VerifyUiRefresh(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-document-tabs"){VerifyDocumentTabs(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-text-safety"){await VerifyTextSafety(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-typing-performance"){await VerifyTypingPerformance(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-studio-access"){await VerifyStudioAccess(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-word-chapter"){VerifyWordChapter(args[1]);Close();return;}
@@ -232,7 +233,11 @@ public partial class MainWindow : Window
     private void RenderAll()
     {
         _rendering = true;
+        try
+        {
         _sceneIndex = Math.Clamp(_sceneIndex,0,_project.Scenes.Count-1);
+        var caret=MarkCaret();
+        _drawn=null;_drawFailed=false;
         TitleInput.Text = _project.Title; EpisodeInput.Text = _project.Episode; SeasonPicker.SelectedItem = _project.Season;
         ApplyWorkflowEditorState();
         DocumentTitle.Text = _project.Title; Title = _project.Title + " — Infinity Brothers Script Editor · "+(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");
@@ -241,7 +246,11 @@ public partial class MainWindow : Window
         HeadingInput.Text = ActiveScene.Heading;
         if (Selected == null) _selected = ActiveScene.Blocks.FirstOrDefault()?.Id;
         RenderContinuous();RenderBlocks();RefreshSceneLabels();
-        SyncSelection(); _rendering = false;
+        _drawn=(_session,_project.Id,ActiveScene.Id);
+        if(caret!=null)RestoreCaret(caret);
+        SyncSelection();
+        }
+        finally{_rendering=false;if(_drawn==null)DrawFailed();}
         RenderStats();
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         RefreshTabs();ApplyView();UpdateConflict();
@@ -349,7 +358,7 @@ public partial class MainWindow : Window
     }
     private void Heading_Changed(object sender,TextChangedEventArgs e)
     {
-        if(_rendering||!CanWriteDocument())return;Capture("heading"+ActiveScene.Id);ActiveScene.Heading=HeadingInput.Text;ActiveScene.SourceHeading=null;
+        if(_rendering||!CanWriteDocument()||!DrawnCurrent)return;Capture("heading"+ActiveScene.Id);ActiveScene.Heading=HeadingInput.Text;ActiveScene.SourceHeading=null;
         _rendering=true;
         SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;
         _rendering=false;Changed();
@@ -394,9 +403,10 @@ public partial class MainWindow : Window
     {
         if(!CanWriteDocument())return;
         var from=redo?_redo:_undo;var to=redo?_undo:_redo;if(from.Count==0)return;
+        var writing=Writing;var before=_project;
         var revision=_project.Revision;to.Push(ProjectCodec.Encode(_project));_project=ProjectCodec.Decode(from.Pop());_project.Revision=revision;
-        _sceneIndex=Math.Clamp(_sceneIndex,0,_project.Scenes.Count-1);
-        _lastEditKey=null;Changed(true);
+        var (scene,gone)=SameScene(before,_sceneIndex,_project);_sceneIndex=scene;
+        _lastEditKey=null;Changed(true);if(gone&&writing)LeaveEditor();
     }
     private bool OpenProject(string path,bool quiet=false)
     {
