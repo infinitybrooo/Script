@@ -43,7 +43,7 @@ export async function mobileCallback(request:Request,env:Env,verify:(token:strin
  if(!/^mobile\.(?:app\.|admin\.)?[a-f0-9]{64}$/.test(state))throw new ApiError(400,'invalid_oauth_return');
  const row=await env.DB.prepare('UPDATE mobile_logins SET claimed=1 WHERE state_hash=? AND expires_at>? AND claimed=0 RETURNING *').bind(await hash(state),now()).first<Login>();
  const admin=state.startsWith('mobile.admin.');
- if(!row)return admin?adminReturn():page(false);
+ if(!row)return admin?adminReturn():page(false,undefined,state.startsWith('mobile.app.'));
  const finish=(ok:boolean)=>admin?adminReturn():page(ok,state.startsWith('mobile.app.')?row.id:undefined);
  try{
   const code=url.searchParams.get('code');if(!code||code.length>4096||url.searchParams.has('error'))throw new ApiError(401,'login_cancelled');
@@ -62,12 +62,13 @@ export async function mobileCallback(request:Request,env:Env,verify:(token:strin
 function adminReturn(){
  return new Response(null,{status:302,headers:{Location:'/admin?login=return','Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
 }
-function page(ok:boolean,id?:string){
+// opensApp: la app que inició el acceso admite el enlace de retorno, aunque la solicitud ya caducara.
+function page(ok:boolean,id?:string,opensApp=false){
  const nonce=crypto.randomUUID();
  const destination=id?'studio.infinitybrothers.script.auth://complete?'+new URLSearchParams({login_id:id,status:ok?'complete':'failed'}):null;
  if(destination)return new Response(null,{status:302,headers:{Location:destination,'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
  const html=resultPage(ok
   ?{origin:'GOOGLE EN EL MÓVIL',title:'Acceso completado',lead:'Ya iniciaste sesión con tu cuenta de Google.',after:'Vuelve a Infinity Script en tu teléfono; la app continúa sola.',tone:'ok',glyph:icon.userOk(36),head:''}
-  :{origin:'GOOGLE EN EL MÓVIL',title:'No se completó el acceso',lead:'No pudimos confirmar tu cuenta de Google.',after:'Vuelve a Infinity Script y toca Iniciar sesión para intentarlo otra vez.',tone:'bad',glyph:icon.userBad(36)}).replace('</body>',`<script nonce="${nonce}">window.close()</script></body>`);
+  :{origin:'GOOGLE EN EL MÓVIL',title:'No se completó el acceso',lead:'No pudimos confirmar tu cuenta de Google.',after:'Vuelve a Infinity Script y toca Iniciar sesión para intentarlo otra vez.',tone:'bad',glyph:icon.userBad(36),action:opensApp?{href:'studio.infinitybrothers.script.auth://complete?status=failed',label:'Volver a la app',glyph:icon.back()}:undefined}).replace('</body>',`<script nonce="${nonce}">window.close()</script></body>`);
  return new Response(html,{status:ok?200:400,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','Content-Security-Policy':policy(`script-src 'nonce-${nonce}'; frame-ancestors 'none'`),'X-Content-Type-Options':'nosniff'}});
 }

@@ -94,7 +94,8 @@ public partial class MainWindow
                 foreach(var success in new[]{true,false})
                 {
                     var title="Infinity Script · Acceso "+Guid.NewGuid().ToString("N");
-                    var page=StudioAccount.GoogleReturnPage(title,success);
+                    var page=StudioAccount.GoogleReturnPage(title,success,"clave");
+                    Check(page.Contains("href=\"/volver?k=clave\"")&&page.Contains("Volver a la app")&&page.Contains("href=\"/reintentar?k=clave\"")==!success&&!StudioAccount.GoogleReturnPage(title,success).Contains("<nav"),"Botones del retorno "+key+" "+success);
                     Check(page.Contains("<title>"+System.Net.WebUtility.HtmlEncode(title)+"</title>")&&!page.Contains("https:")&&!page.Contains("http:")&&!page.Contains("<button")&&page.Contains(success?"Acceso completado":"No se completó el acceso"),"Retorno local "+key+" "+success);
                     File.WriteAllText(Path.Combine(folder,(success?"Google-":"Error-")+key+".html"),page);
                 }

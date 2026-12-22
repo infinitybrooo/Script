@@ -34,7 +34,9 @@ test('la página de retorno de Google móvil usa la página de resultado común 
   const csp=ok.headers.get('Content-Security-Policy')!;assert.match(csp,/default-src 'none'/);assert.match(csp,/font-src 'self'/);assert.match(csp,/script-src 'nonce-[^']+'/);assert.doesNotMatch(csp,/https?:/);
   assert.ok(ok.status===400||ok.status===200);assert.match(html,/GOOGLE EN EL MÓVIL/);assert.match(html,/role="status"/);assert.match(html,/Puedes cerrar esta pestaña\./);
   const gone=await f.call('/v1/drive/oauth/callback?'+new URLSearchParams({state:'mobile.'+'a'.repeat(64),code:'x'}));
-  assert.equal(gone.status,400);const failed=await gone.text();assert.match(failed,/No se completó el acceso/);assert.match(failed,/Acceso fallido|tone-bad/);
+  assert.equal(gone.status,400);const failed=await gone.text();assert.match(failed,/No se completó el acceso/);assert.match(failed,/Acceso fallido|tone-bad/);assert.doesNotMatch(failed,/class="btn/);
+  const late=await f.call('/v1/drive/oauth/callback?'+new URLSearchParams({state:'mobile.app.'+'a'.repeat(64),code:'x'}));
+  assert.equal(late.status,400);const app=await late.text();assert.match(app,/href="studio\.infinitybrothers\.script\.auth:\/\/complete\?status=failed"/);assert.match(app,/Volver a la app/);assert.doesNotMatch(app,/login_id|session/);
  }finally{f.db.close();}
 });
 

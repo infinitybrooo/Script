@@ -13,6 +13,12 @@ namespace CheatGuys.Script;
 internal static class ExteriorUi
 {
     static readonly Dictionary<string,string> Colors=new(){["AppBackground"]=StudioVisualTokens.Background,["Panel"]=StudioVisualTokens.Surface,["Input"]=StudioVisualTokens.Raised,["Ink"]=StudioVisualTokens.Ink,["Muted"]=StudioVisualTokens.Muted,["Accent"]=StudioVisualTokens.Accent,["Line"]=StudioVisualTokens.Line,["ControlBorder"]="#696370",["Selected"]=StudioVisualTokens.Selected};
+    // Trae al frente la ventana que espera al navegador; si ya se cerró, la principal. Indica si la ventana sigue abierta.
+    internal static bool BringToFront(Window window,bool closed)
+    {
+        var target=closed?Application.Current?.MainWindow:window;if(target==null)return false;
+        if(target.WindowState==WindowState.Minimized)target.WindowState=WindowState.Normal;target.Activate();return !closed;
+    }
     // Palette keys return a live brush that StudioThemeService updates in place; anything else is a fixed color.
     internal static Brush Brush(string key)=>Array.IndexOf(StudioThemeService.Keys,key)>=0&&Application.Current?.Resources[key] is SolidColorBrush?StudioThemeService.Held(key):
         new SolidColorBrush((Color)ColorConverter.ConvertFromString(Colors.GetValueOrDefault(key,key)));

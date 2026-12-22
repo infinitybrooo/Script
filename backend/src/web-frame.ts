@@ -45,6 +45,7 @@ export const webCss=
  `.badge{box-sizing:content-box;display:flex;align-items:center;justify-content:center;width:72px;height:72px;margin:0 auto 20px;border-radius:999px;border:1px solid var(--tone);background:color-mix(in srgb,var(--tone) 14%,var(--surface));color:var(--tone)}`+
  `.tone-ok{--tone:var(--exito)}.tone-bad{--tone:var(--error)}.tone-wait{--tone:var(--pendiente);width:56px;height:56px;margin:0 0 16px}.card[role=alert] h1+p{margin-bottom:10px}.card p:last-child{margin-bottom:0}`+
  `.center .kicker{margin-bottom:6px}.center h1{margin-bottom:12px}.center h1+p{margin-bottom:8px}.card .close{line-height:1.35;display:flex;align-items:center;justify-content:center;gap:8px;margin:26px 0 0;padding-top:18px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}`+
+ `.center .actions{justify-content:center;margin:26px 0 24px}.center .btn.primary{flex:none}.card .actions+.close{margin-top:0}`+
  `@keyframes mv-dlg{from{opacity:.3;transform:scale(.98)}}@keyframes mv-in{from{opacity:.3;transform:translateY(6px)}}`+
  `@media(min-width:721px){.card .back{margin-top:24px;padding-top:15px;border-top:1px solid var(--line)}}`+
  `@media(min-width:721px) and (min-height:480px){body:has(.doc){height:100dvh}.top,.foot{flex:none}main.doc{min-height:0;overflow:auto}}`+
@@ -62,6 +63,8 @@ export const icon={
  shield:(s=18)=>svg('<path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/>',s),
  eye:(s=18)=>svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',s),
  globe:(s=18)=>svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>',s),
+ back:(s=18)=>svg('<path d="M19 12H5"/><path d="m11 6-6 6 6 6"/>',s),
+ retry:(s=18)=>svg('<path d="M20 11a8 8 0 0 0-14-4L4 9"/><path d="M4 4v5h5"/><path d="M4 13a8 8 0 0 0 14 4l2-2"/><path d="M20 20v-5h-5"/>',s),
  check:(s=18)=>svg('<path d="m5 12.5 4.5 4.5L19 7"/>',s),
  x:(s=18)=>svg('<path d="M6 6l12 12"/><path d="M18 6 6 18"/>',s),
  clock:(s=18)=>svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',s),
@@ -81,6 +84,7 @@ export function frame(o:{title:string;body:string;head?:string;description?:stri
 // Tarjeta centrada (consentimiento y retornos). `center` alinea el contenido al centro.
 export function card(inner:string,center=false,role?:string){return `<div class="stage"><main class="card${center?' center':''}"${role?` role="${role}"`:''}>${inner}</main></div>`;}
 // Resultado compartido de retornos (acceso móvil, Drive): insignia con color, icono y palabra.
-export function resultPage(o:{origin:string;title:string;lead:string;after:string;tone:'ok'|'bad';glyph:string;head?:string}){
- return frame({title:o.title,head:o.head,body:card(`<div class="badge tone-${o.tone}">${o.glyph}</div><p class="kicker">${esc(o.origin)}</p><h1>${esc(o.title)}</h1><p>${esc(o.lead)}</p><p class="soft">${esc(o.after)}</p><p class="close">${icon.info(16)}Puedes cerrar esta pestaña.</p>`,true,'status')});
+export function resultPage(o:{origin:string;title:string;lead:string;after:string;tone:'ok'|'bad';glyph:string;head?:string;action?:{href:string;label:string;glyph:string}}){
+ const actions=o.action?`<div class="actions"><a class="btn primary" rel="noreferrer" href="${esc(o.action.href)}">${o.action.glyph}${esc(o.action.label)}</a></div>`:'';
+ return frame({title:o.title,head:o.head,body:card(`<div class="badge tone-${o.tone}">${o.glyph}</div><p class="kicker">${esc(o.origin)}</p><h1>${esc(o.title)}</h1><p>${esc(o.lead)}</p><p class="soft">${esc(o.after)}</p>${actions}<p class="close">${icon.info(16)}Puedes cerrar esta pestaña.</p>`,true,'status')});
 }

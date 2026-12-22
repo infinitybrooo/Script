@@ -69,7 +69,8 @@ internal sealed class StudioAccountWindow:Window
         catch(Exception ex){if(!_closed.IsCancellationRequested)_status.Text=ex.Message;}
         finally{_busy=false;_actions.IsEnabled=true;_tabs.IsEnabled=true;_navigation.IsEnabled=true;}
     }
-    async Task SignIn(){using var timeout=CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);timeout.CancelAfter(TimeSpan.FromMinutes(3));_status.Text="Elige tu cuenta en el navegador…";await _account.SignIn(timeout.Token);await Refresh();}
+    async Task SignIn(){using var timeout=CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);timeout.CancelAfter(TimeSpan.FromMinutes(3));_status.Text="Elige tu cuenta en el navegador…";await _account.SignIn(timeout.Token,Returned);await Refresh();}
+    async void Returned(bool retry){if(ExteriorUi.BringToFront(this,_closed.IsCancellationRequested)&&retry)await Run(SignIn);}
     internal async Task Refresh()
     {
         var selected=(_tabs.SelectedItem as TabItem)?.Header?.ToString();_tabs.Items.Clear();_navigation.Children.Clear();_navButtons.Clear();

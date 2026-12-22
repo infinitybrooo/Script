@@ -33,8 +33,12 @@ internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? Next
 internal sealed record StudioApiError(string? Error);
 internal sealed partial class StudioAccount
 {
-    internal static string GoogleReturnPage(string pageTitle,bool success)
+    // key: clave de los enlaces que atiende ServeReturn; sin ella la página no ofrece botones.
+    internal static string GoogleReturnPage(string pageTitle,bool success,string? key=null)
     {
+        static string Action(string path,string key,string label,string icon,bool primary)=>$"""<a class="{(primary?"primary":"ghost")}" rel="noreferrer" href="/{path}?k={Uri.EscapeDataString(key)}"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="{icon}"/></svg>{label}</a>""";
+        const string back="M19 12H5 M11 6l-6 6 6 6",retry="M20 11a8 8 0 0 0-14-4L4 9 M4 4v5h5 M4 13a8 8 0 0 0 14 4l2-2 M20 20v-5h-5";
+        var actions=key==null?"":"<nav>"+(success?"":Action("reintentar",key,"Intentar de nuevo",retry,true))+Action("volver",key,"Volver a la app",back,success)+"</nav>";
         static string Embedded(string path)
         {
             using var input=System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/"+path))?.Stream;
@@ -68,6 +72,15 @@ internal sealed partial class StudioAccount
         strong{font-size:13px;font-weight:600;letter-spacing:.1em;color:{{theme.Muted}}}
         h1{margin:6px 0 12px;font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
         h1+p{margin-bottom:8px;color:{{theme.Ink}};font-size:16px;line-height:1.55}
+        nav{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:26px}
+        nav+footer{margin-top:24px}
+        a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:8px;text-decoration:none;transition:background-color 120ms}
+        a:focus-visible{outline:2px solid {{theme.Accent}};outline-offset:2px}
+        .primary{background:{{theme.Accent}};border:1px solid {{theme.Accent}};color:{{theme.OnAccent}};font-weight:600}
+        .primary:hover{background:color-mix(in srgb,{{theme.Accent}} 84%,{{theme.Ink}})}
+        .ghost{background:{{theme.Raised}};border:1px solid {{theme.Control}};color:{{theme.Ink}}}
+        .ghost:hover{background:{{theme.Hover}}}
+        @media(max-width:480px){a{width:100%} }
         footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:26px;padding-top:18px;border-top:1px solid {{theme.Line}};font-size:14px}
         @media(prefers-reduced-motion:no-preference){
           section{animation:enter 180ms cubic-bezier(.215,.61,.355,1)}
@@ -83,6 +96,7 @@ internal sealed partial class StudioAccount
         <h1>{{(success?"Acceso completado":"No se completó el acceso")}}</h1>
         <p>{{(success?"Ya iniciaste sesión con tu cuenta de Google.":"No pudimos confirmar tu cuenta de Google.")}}</p>
         <p>{{(success?"Vuelve a Infinity Script en Windows. La aplicación continúa automáticamente.":"Vuelve a Infinity Script en Windows para revisar el aviso e intentarlo de nuevo.")}}</p>
+        {{actions}}
         <footer><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-5 M12 7v.5"/></svg>Puedes cerrar esta pestaña.</footer>
         </section></main></body></html>
         """;
@@ -158,13 +172,36 @@ internal sealed partial class StudioAccount
     }
     internal async Task<StudioIdentity?> Current(CancellationToken token)
     {if(await Session()==null)return null;try{return await Request<StudioIdentity>(HttpMethod.Get,"v1/me",null,token);}catch(StudioSessionExpiredException){return null;}}
-    internal async Task SignIn(CancellationToken token)
+    CancellationTokenSource? _returnPage;
+    // Atiende los botones de la página de retorno: 204 deja la página quieta y el aviso llega a la ventana que inició el acceso.
+    internal static async Task ServeReturn(HttpListener listener,string key,bool canRetry,Func<bool,Task> returned,CancellationToken token)
     {
+        using var stop=token.Register(listener.Close);
+        try
+        {
+            while(true)
+            {
+                var context=await listener.GetContextAsync();var path=context.Request.Url?.AbsolutePath;
+                var retry=canRetry&&path=="/reintentar";var valid=context.Request.HttpMethod=="GET"&&context.Request.QueryString["k"]==key&&(retry||path=="/volver");
+                context.Response.StatusCode=valid?204:404;context.Response.Headers["Cache-Control"]="no-store";context.Response.Close();
+                if(!valid)continue;
+                await returned(retry);if(retry)return;
+            }
+        }
+        catch(Exception ex)when(ex is HttpListenerException or ObjectDisposedException or InvalidOperationException){}
+        finally{listener.Close();}
+    }
+    // onReturn(true) pide repetir el acceso; onReturn(false), traer la aplicación al frente.
+    internal async Task SignIn(CancellationToken token,Action<bool>? onReturn=null)
+    {
+        _returnPage?.Cancel();_returnPage=null;
         var client=await _store.GetAsync<ClientSecrets>("identity-client");if(client==null)throw new IOException("Primero importa el JSON del cliente OAuth Windows. Se protege para tu usuario y queda fuera de los guiones.");
         var challenge=await Request<LoginChallenge>(HttpMethod.Post,"v1/auth/challenge",new{},token,false);
         if(challenge.ClientId!=ExpectedClient||client.ClientId!=challenge.ClientId)throw new IOException("Configuración de identidad no coincidente.");
         var probe=new TcpListener(IPAddress.Loopback,0);probe.Start();var port=((IPEndPoint)probe.LocalEndpoint).Port;probe.Stop();
-        var redirect=$"http://127.0.0.1:{port}/";using var listener=new HttpListener();listener.Prefixes.Add(redirect);listener.Start();
+        var redirect=$"http://127.0.0.1:{port}/";var listener=new HttpListener();var serving=false;
+        try{
+        listener.Prefixes.Add(redirect);listener.Start();
         using var cancel=token.Register(()=>listener.Stop());
         static string B64(byte[] b)=>Convert.ToBase64String(b).TrimEnd('=').Replace('+','-').Replace('/','_');
         var verifier=B64(RandomNumberGenerator.GetBytes(32));var state=B64(RandomNumberGenerator.GetBytes(32));
@@ -177,8 +214,13 @@ internal sealed partial class StudioAccount
         var code=context.Request.QueryString["code"];
         var pageTitle="Infinity Script · Acceso "+Guid.NewGuid().ToString("N");
         async Task FinishPage(bool success){
-            var html=Encoding.UTF8.GetBytes(GoogleReturnPage(pageTitle,success));
+            var key=onReturn==null?null:B64(RandomNumberGenerator.GetBytes(32));
+            var html=Encoding.UTF8.GetBytes(GoogleReturnPage(pageTitle,success,key));
             context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=success?200:400;context.Response.Headers["Cache-Control"]="no-store";context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html);context.Response.Close();
+            if(key!=null){
+                var lifetime=_returnPage=new CancellationTokenSource(TimeSpan.FromMinutes(30));serving=true;
+                _=ServeReturn(listener,key,!success,async retry=>{await browser.CloseVerified(pageTitle);onReturn!(retry);},lifetime.Token);
+            }
             if(success)await browser.CloseVerified(pageTitle);
         }
         try{
@@ -190,6 +232,7 @@ internal sealed partial class StudioAccount
         await _store.StoreAsync("session",sessionResult);_session=sessionResult;
         }catch{await FinishPage(false);throw;}
         await FinishPage(true);
+        }finally{if(!serving)listener.Close();}
     }
     internal async Task SignOut(CancellationToken token)
     {try{if(await Session()!=null)await Request<JsonElement>(HttpMethod.Post,"v1/logout",new{},token);}finally{_session=null;await _store.DeleteAsync<StudioSession>("session");}}

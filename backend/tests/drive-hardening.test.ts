@@ -54,6 +54,7 @@ test('el retorno web de Drive usa la página de resultado común con la misma po
   const bad=await driveCallback(new Request(callback+'?state='+state+'&error=access_denied'),f.env,async()=>({}) as any,async()=>Response.json({}));
   assert.equal(bad.status,400);assert.equal(bad.headers.get('Cache-Control'),'no-store');assert.equal(bad.headers.get('Referrer-Policy'),'no-referrer');assert.equal(bad.headers.get('Content-Security-Policy'),"default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self'; frame-ancestors 'none'");
   const html=await bad.text();assert.match(html,/DRIVE DEL ESTUDIO/);assert.match(html,/No se completó la conexión/);assert.match(html,/role="status"/);assert.doesNotMatch(html,/<script/);
+  assert.match(html,/<a class="btn primary" rel="noreferrer" href="\/admin">/);assert.match(html,/Intentar desde el panel/);
  }finally{f.db.close();}
 });
 test('el retorno web de Drive conectado muestra «Drive del estudio conectado»',async()=>{

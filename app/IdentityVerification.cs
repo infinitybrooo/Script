@@ -71,6 +71,20 @@ public partial class MainWindow
             existingWizard.Loaded+=async(_,_)=>{try{var buttons=()=>Controls<Button>(existingWizard);buttons().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Elegir carpetas").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(Controls<RadioButton>(existingWizard).Count(r=>r.IsChecked==true)==1,"un proyecto vinculado selecciona únicamente reutilizar su carpeta existente");buttons().First(b=>System.Windows.Automation.AutomationProperties.GetName(b)=="Revisar estructura").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));await Dispatcher.InvokeAsync(()=>{},System.Windows.Threading.DispatcherPriority.ApplicationIdle);Check(sentSpec?.Mode=="existing"&&sentSpec.ParentId=="existing-root","organizar un proyecto vinculado conserva la raíz y no solicita crear otra");}catch(Exception ex){existingError=ex;}finally{existingWizard.Close();}};existingWizard.ShowDialog();if(existingError!=null)throw existingError;handler.Respond=null;
             handler.Responses["/v1/me"]="{\"sub\":\"reader\",\"displayName\":\"Lector\",\"role\":\"reader\",\"foundersReady\":false}";var before=handler.Calls;await view.Refresh();Check(view.AdminTabCount==1&&handler.Calls==before+1,"lector no muestra administración ni solicita listados administrativos");view.Close();
             var noSession=new StudioAccountWindow(new StudioAccount(Path.Combine(folder,"empty"),handler));await noSession.Refresh();Check(noSession.AdminTabCount==1&&noSession.StatusText.Contains("una sola vez")&&Equals(((TabItem)noSession.Sections.Items[0]).Header,"Mi cuenta"),"sin sesión solo se muestra el acceso a la cuenta y no la administración");noSession.Close();
+            {
+                var probe=new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback,0);probe.Start();var port=((System.Net.IPEndPoint)probe.LocalEndpoint).Port;probe.Stop();
+                var origin=$"http://127.0.0.1:{port}/";var listener=new System.Net.HttpListener();listener.Prefixes.Add(origin);listener.Start();
+                var calls=new List<bool>();var serving=StudioAccount.ServeReturn(listener,"clave",true,retry=>{calls.Add(retry);return Task.CompletedTask;},CancellationToken.None);
+                using var client=new HttpClient{Timeout=TimeSpan.FromSeconds(10)};async Task<int> Get(string path){using var r=await client.GetAsync(origin+path);return (int)r.StatusCode;}
+                Check(await Get("volver?k=otra")==404&&await Get("reintentar")==404&&await Get("?code=x&state=y")==404&&calls.Count==0,"el retorno local rechaza enlaces sin su clave");
+                using(var post=await client.PostAsync(origin+"volver?k=clave",null))Check((int)post.StatusCode==404&&calls.Count==0,"el retorno local solo admite GET");
+                Check(await Get("volver?k=clave")==204&&calls.SequenceEqual([false]),"Volver a la app avisa a la ventana y conserva la página");
+                Check(await Get("reintentar?k=clave")==204&&calls.SequenceEqual([false,true]),"Intentar de nuevo pide repetir el acceso");
+                await serving.WaitAsync(TimeSpan.FromSeconds(5));Check(!listener.IsListening,"el servidor local se cierra después de reintentar");
+                var second=new System.Net.HttpListener();second.Prefixes.Add(origin);second.Start();using var end=new CancellationTokenSource();
+                var done=StudioAccount.ServeReturn(second,"clave",false,_=>Task.CompletedTask,end.Token);Check(await Get("reintentar?k=clave")==404,"tras un acceso correcto no se admite reintentar");
+                end.Cancel();await done.WaitAsync(TimeSpan.FromSeconds(5));Check(!second.IsListening,"un acceso nuevo cierra el servidor local anterior");
+            }
             checks.Add($"RESULT: {checks.Count} identity checks passed.");
         }
         catch(Exception ex){checks.Add("FAILED: "+ex.Message);}
