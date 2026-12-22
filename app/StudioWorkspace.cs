@@ -31,7 +31,7 @@ public partial class MainWindow
         var blocked=new HashSet<ICommand>{EditingCommands.ToggleBullets,EditingCommands.ToggleNumbering,EditingCommands.IncreaseIndentation,EditingCommands.DecreaseIndentation,EditingCommands.ToggleBold,EditingCommands.ToggleItalic,EditingCommands.ToggleUnderline,EditingCommands.ToggleSubscript,EditingCommands.ToggleSuperscript,EditingCommands.IncreaseFontSize,EditingCommands.DecreaseFontSize,EditingCommands.AlignLeft,EditingCommands.AlignCenter,EditingCommands.AlignRight,EditingCommands.AlignJustify};
         // Escribir, borrar, cortar o pegar sobre una selección entre campos la recorta antes.
         var edits=new HashSet<string>{"Delete","Backspace","DeleteNextWord","DeletePreviousWord","EnterParagraphBreak","EnterLineBreak","Cut","Paste","Space","ShiftSpace"};
-        CommandManager.AddPreviewExecutedHandler(ScriptEditor,(_,e)=>e.Handled|=blocked.Contains(e.Command)||e.Command is RoutedCommand command&&edits.Contains(command.Name)&&!KeepFieldsApart());
+        CommandManager.AddPreviewExecutedHandler(ScriptEditor,(_,e)=>e.Handled|=blocked.Contains(e.Command)||e.Command is RoutedCommand command&&edits.Contains(command.Name)&&!KeepFieldsApart(command.Name));
         TextCompositionManager.AddPreviewTextInputHandler(ScriptEditor,(_,e)=>{if(!KeepFieldsApart())e.Handled=true;});
         // Arrastrar mueve el texto sin pasar por esas órdenes: entre campos no se permite.
         System.Windows.DataObject.AddCopyingHandler(ScriptEditor,(_,e)=>

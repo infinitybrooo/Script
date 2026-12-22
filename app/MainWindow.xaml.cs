@@ -283,7 +283,8 @@ public partial class MainWindow : Window
     private void SelectBlock(Guid id)
     {
         if (_selected==id) return;
-        _selected=id; var before=_rendering;_rendering=true;SyncSelection();_rendering=before;
+        _selected=id; var before=_rendering;_rendering=true;
+        try{SyncSelection();}finally{_rendering=before;}
     }
     private void SyncSelection()
     {
@@ -353,15 +354,18 @@ public partial class MainWindow : Window
     {
         if(_rendering || TitleInput==null || EpisodeInput==null||!CanWriteDocument())return;
         Capture("metadata");_project.Title=TitleInput.Text;_project.Episode=EpisodeInput.Text;
-        var rendering=_rendering;_rendering=true;SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;_rendering=rendering;
+        var rendering=_rendering;_rendering=true;
+        try{SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;}
+        finally{_rendering=rendering;}
         DocumentTitle.Text=_project.Title;Title=_project.Title+" — Infinity Brothers Script Editor · "+(Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"");Changed();
     }
     private void Heading_Changed(object sender,TextChangedEventArgs e)
     {
         if(_rendering||!CanWriteDocument()||!DrawnCurrent)return;Capture("heading"+ActiveScene.Id);ActiveScene.Heading=HeadingInput.Text;ActiveScene.SourceHeading=null;
         _rendering=true;
-        SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;
-        _rendering=false;Changed();
+        try{SceneList.ItemsSource=_project.Scenes.Select((s,i)=>$"{_project.Episode}.{i+1:00}   {s.Heading}").ToList();SceneList.SelectedIndex=_sceneIndex;}
+        finally{_rendering=false;}
+        _continuousStale=true;Changed();
     }
     private void Season_Changed(object sender,SelectionChangedEventArgs e) { if(_rendering||SeasonPicker.SelectedItem is not int season)return;Mutate(()=>_project.Season=season); }
     private void Scene_Changed(object sender,SelectionChangedEventArgs e) {if(_rendering||SceneList.SelectedIndex<0)return;_sceneIndex=SceneList.SelectedIndex;_selected=null;RenderAll();}

@@ -96,7 +96,8 @@ public partial class MainWindow
             _preferences.EditorView = _preferences.View;
         if (_preferences.View != 1 && ViewPicker.SelectedIndex != 1)
         {
-            var before=_rendering;_rendering=true;RenderContinuous();RenderBlocks();_rendering=before;
+            var before=_rendering;_rendering=true;
+            try{RenderContinuous();RenderBlocks();}finally{_rendering=before;}
         }
         _preferences.View=Math.Clamp(ViewPicker.SelectedIndex,0,3);if(_preferences.View is 0 or 3)_preferences.EditorView=_preferences.View;SetWorkspace(_preferences.View==2?"structure":"script");SavePreferences();
     }
@@ -112,6 +113,7 @@ public partial class MainWindow
     private void ApplyView()
     {
         if(Paper==null||_baseCharacters==null)return;
+        if(_workspace=="script"&&(_preferences.View==0&&_continuousStale||_preferences.View==3&&_blocksStale)){RenderAll();return;}
         var font=new FontFamily(_preferences.Font);var zoom=_preferences.Zoom/100d;
         SizePaper();
         Paper.LayoutTransform=new ScaleTransform(zoom,zoom);ZoomLabel.Content=$"{_preferences.Zoom} %";

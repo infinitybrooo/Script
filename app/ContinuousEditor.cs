@@ -69,6 +69,8 @@ public partial class MainWindow
     // Se compara por identidad: confirmar Drive sustituye el objeto del guion sin redibujar.
     private (DocumentSession Session,Guid Project,Guid Scene)? _drawn;
     private bool _drawFailed,_redrawing;
+    // Al escribir en una vista, la otra queda vieja: se redibuja antes de volver a enseñarla.
+    private bool _continuousStale,_blocksStale;
     private bool DrawnCurrent=>_drawn is {} d&&d.Session==_session&&d.Project==_project.Id&&_sceneIndex>=0&&_sceneIndex<_project.Scenes.Count&&d.Scene==ActiveScene.Id;
     private void DrawFailed()
     {
@@ -118,7 +120,7 @@ public partial class MainWindow
         {
             // El bloque ya no existe: final del anterior que quede o, si no, inicio del siguiente.
             var at=order.IndexOf(id);var previous=order.Take(Math.Max(0,at)).LastOrDefault(Exists);var next=order.Skip(at+1).FirstOrDefault(Exists);
-            (id,field,offset)=previous!=default?(previous,"text",int.MaxValue):next!=default?(next,"text",0):(ActiveScene.Id,"heading",0);
+            (id,field,offset)=previous!=default?(previous,"text",int.MaxValue):next!=default?(next,"text",0):ActiveScene.Blocks.Count>0?(ActiveScene.Blocks[0].Id,"text",0):(ActiveScene.Id,"heading",0);
             wasSelected=moved=true;
         }
         if(wasSelected&&id!=ActiveScene.Id)_selected=id;
@@ -149,14 +151,13 @@ public partial class MainWindow
     private void LeaveEditor(){if(!SceneList.Focus())Keyboard.ClearFocus();}
     // Una selección que empieza o acaba fuera del texto se recorta a los textos: ningún campo pasa a otro.
     // Devuelve false si no queda texto que editar; entonces no se toca nada.
-    private bool KeepFieldsApart()
+    private bool KeepFieldsApart(string? command=null)
     {
-        var selection=ScriptEditor.Selection;if(selection.IsEmpty)return true;
+        var selection=ScriptEditor.Selection;if(selection.IsEmpty)return !JoinsFields(command);
         var start=selection.Start;var end=selection.End;
         // Seleccionar todo deja los extremos fuera de cualquier párrafo.
         var first=start.Paragraph??start.GetInsertionPosition(LogicalDirection.Forward)?.Paragraph;var last=end.Paragraph??(end=end.GetInsertionPosition(LogicalDirection.Backward)??end).Paragraph;
         if(first==null||last==null)return false;
-        static bool IsText(Paragraph p)=>p.Tag is EditorPart {Field:"text"};
         if(first==last||IsText(first)&&IsText(last))return true;
         var parts=ScriptEditor.Document.Blocks.SelectMany(Paragraphs).ToList();
         // Seleccionar hasta el principio del renglón siguiente no lo incluye.
@@ -170,6 +171,18 @@ public partial class MainWindow
         if(!IsText(first))start=texts[0].ContentStart;
         if(!IsText(last))end=texts[^1].ContentEnd;
         selection.Select(start,end);return !selection.IsEmpty;
+    }
+    private static bool IsText(Paragraph p)=>p.Tag is EditorPart {Field:"text"};
+    // Sin selección, borrar en el borde de un campo une dos párrafos: solo se permite entre dos textos.
+    private bool JoinsFields(string? command)
+    {
+        var forward=command is "Delete" or "DeleteNextWord";
+        if(!forward&&command is not ("Backspace" or "DeletePreviousWord"))return false;
+        var caret=ScriptEditor.CaretPosition;var paragraph=caret.Paragraph;
+        if(paragraph==null||!new TextRange(forward?caret:paragraph.ContentStart,forward?paragraph.ContentEnd:caret).IsEmpty)return false;
+        var parts=ScriptEditor.Document.Blocks.SelectMany(Paragraphs).ToList();var at=parts.IndexOf(paragraph);
+        var other=at<0?null:parts.ElementAtOrDefault(at+(forward?1:-1));
+        return other!=null&&!(IsText(paragraph)&&IsText(other));
     }
     private void RenderContinuous()
     {
@@ -201,7 +214,7 @@ public partial class MainWindow
                 var body=MakeParagraph(b.Id,"text",b.Text,style);if(BlockPresentation.Resource(b.Kind)){body.Background=ExteriorUi.Brush("Raised");body.BorderBrush=ExteriorUi.Brush("Accent");body.BorderThickness=new Thickness(3,0,0,0);body.Padding=new Thickness(12,8,12,8);}if(b.Kind==BlockKind.Imported&&b.ExportStyle=="Action")Label(b,"SIN CLASIFICAR");doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
 
             }
-            ScriptEditor.Document=doc;
+            ScriptEditor.Document=doc;_continuousStale=false;
         }
         finally{_documentRendering=false;}
     }
@@ -227,7 +240,7 @@ public partial class MainWindow
             var p=paragraphs[index];var text=texts[index];var tag=p.Tag as EditorPart;
             if(tag?.Field=="heading")
             {if(text!=ActiveScene.Heading)updates.Add(()=>{ActiveScene.Heading=text;ActiveScene.SourceHeading=null;});continue;}
-            if(tag?.Field=="label"&&text.Length==0)continue;
+            if(tag?.Field=="label"&&string.IsNullOrWhiteSpace(text))continue;
             if(tag==null||tag.Field=="label"||!old.ContainsKey(tag.Id)||!seenFields.Add((tag.Id,tag.Field)))
             {
                 var added=new ScriptBlock {Kind=BlockKind.Action,Text=text};p.Tag=new EditorPart(added.Id,"text");old[added.Id]=added;next.Add(added);_textParagraphs[added.Id]=p;continue;
@@ -276,7 +289,7 @@ public partial class MainWindow
         _documentRendering=true;_rendering=true;
         try{HeadingInput.Text=ActiveScene.Heading;RefreshSceneLabels();}
         finally{_rendering=false;_documentRendering=false;}
-        Changed();RefreshSuggestions();
+        _blocksStale=true;Changed();RefreshSuggestions();
     }
     private void RefreshSceneLabels()
     {

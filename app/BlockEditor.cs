@@ -50,20 +50,21 @@ public partial class MainWindow
                 stack.Children.Add(new TextBlock {Text=b.Kind==BlockKind.Hud?"FIN DEL HUD":b.Kind==BlockKind.Subjective?"FIN DEL RECURSO SUBJETIVO":"FIN DEL INSERTO",FontSize=10,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(3,8,0,0)});
             if(b.Kind==BlockKind.Note)stack.Children.Add(new TextBlock {Text="Solo trabajo · no se exporta a Word/PDF",FontSize=10,Foreground=(Brush)FindResource("Muted"),Margin=new Thickness(3,8,0,0)});
         }
+        _blocksStale=false;
         ApplyBlockFont(new FontFamily(_preferences.Font));SyncBlockBorders();
     }
     private TextBox BlockInput(ScriptBlock block,string field,string text,Action<ScriptBlock,string> update)
     {
         var box=new TextBox {Text=text,Tag=new BlockField(block.Id,field),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalContentAlignment=VerticalAlignment.Top,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(3,6,3,6),FontSize=16,IsUndoEnabled=false,MinHeight=38,Margin=new Thickness(0)};
         System.Windows.Automation.AutomationProperties.SetName(box,Kinds.First(k=>k.Key==block.Kind).Value+" · "+(field=="text"?"Texto":field=="cue"?"Indicación":"Acotación"));
-        _blockInputs[(block.Id,field)]=box;box.IsReadOnly=!CanWriteDocument();
+        _blockInputs[(block.Id,field)]=box;box.IsReadOnly=!CanWriteDocument()||_drawFailed;
         box.GotKeyboardFocus+=(_,_)=>SelectBlock(block.Id);
         box.TextChanged+=(_,_)=>
         {
             if(_rendering||!CanWriteDocument()||!DrawnCurrent)return;
             // Guardar en Drive cambia los objetos del guion sin redibujar: se busca siempre el bloque vigente.
             var current=ActiveScene.Blocks.FirstOrDefault(b=>b.Id==block.Id);if(current==null){RenderAll();return;}
-            SelectBlock(block.Id);Capture(block.Id+field);current.SourceLines=null;update(current,box.Text);Changed();
+            SelectBlock(block.Id);Capture(block.Id+field);current.SourceLines=null;update(current,box.Text);_continuousStale=true;Changed();
         };
         return box;
     }

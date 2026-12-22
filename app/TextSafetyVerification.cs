@@ -352,6 +352,141 @@ public partial class MainWindow
                 ScriptEditor.BeginChange();paragraph.Inlines.Add(new LineBreak());paragraph.Inlines.Add(new Run("Segunda línea."));ScriptEditor.EndChange();await Idle();
                 Check(Find(b.Id)?.Text==B+"\nSegunda línea.",$"el salto de línea dentro de una lista se conserva · «{Find(b.Id)?.Text}»");
             });
+
+            // P1. Volver a enseñar una vista que quedó vieja la redibuja antes de poder escribir en ella.
+            async Task Found(string query)
+            {
+                _=Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle,()=>
+                {
+                    var dialog=Application.Current.Windows.OfType<FindReplaceWindow>().Single();var root=(DockPanel)dialog.Content;var top=root.Children.OfType<StackPanel>().Single();
+                    top.Children.OfType<TextBox>().First().Text=query;var buttons=top.Children.OfType<WrapPanel>().Single().Children.OfType<Button>().ToList();
+                    void Click(Button x)=>x.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                    Click(buttons[0]);root.Children.OfType<ListBox>().Single().SelectedIndex=0;Click(buttons[2]);
+                });
+                ShowFind();await Idle();
+            }
+            var routes=new (string Name,Action Leave)[]{("Personajes",()=>PeopleWorkspace_Click(this,new())),("Escenas",()=>StructureWorkspace_Click(this,new())),("Fuentes",()=>ReferenceWorkspace_Click(this,new()))};
+            foreach(var (name,leave) in routes)await Run("buscar y volver desde "+name,async()=>
+            {
+                await Fresh(3);await Found("segunda");await Type("X");var edited=Find(b.Id)!.Text;
+                leave();await Idle();ScriptWorkspace_Click(this,new());await Idle();
+                var box=_blockInputs[(b.Id,"text")];box.Text+=" +";
+                Check(_preferences.View==3&&edited!=B&&Find(b.Id)!.Text==edited+" +",$"Ir al texto, editar, {name} y Guion no pisa lo editado · «{Find(b.Id)!.Text}»");
+            });
+            await Run("lectura y bloques",async()=>
+            {
+                await Fresh(0);FocusContinuous(b.Id,"text",0);await Type("X");ViewPicker.SelectedIndex=1;await Idle();ViewPicker.SelectedIndex=3;await Idle();
+                _blockInputs[(b.Id,"text")].Text+=" +";
+                Check(Find(b.Id)!.Text=="X"+B+" +",$"continua, Lectura y Bloques no pisa lo editado · «{Find(b.Id)!.Text}»");
+            });
+            await Run("lectura y continua",async()=>
+            {
+                await Fresh(3);_blockInputs[(b.Id,"text")].Text="X"+B;ViewPicker.SelectedIndex=1;await Idle();ViewPicker.SelectedIndex=0;await Idle();
+                FocusContinuous(b.Id);await Type("+");
+                Check(Find(b.Id)!.Text=="X"+B+"+",$"Bloques, Lectura y continua no pisa lo editado · «{Find(b.Id)!.Text}»");
+            });
+
+            // P2. Sin selección, borrar en el borde de un campo no lo une con el vecino.
+            async Task Fields()
+            {
+                await Fresh();b.Kind=BlockKind.Dialogue;b.SpeakerCue="VECINA";b.Parenthetical="bajito";c.Kind=BlockKind.Screen;c.Cue="Pantalla de ensayo";RenderAll();await Idle();
+            }
+            string Model()=>ActiveScene.Heading+" / "+string.Join(" / ",ActiveScene.Blocks.Select(x=>x.SpeakerCue+"|"+x.Parenthetical.Trim('(',')')+"|"+x.Cue+"|"+x.Text));
+            List<Paragraph> Lines()=>ScriptEditor.Document.Blocks.OfType<Paragraph>().ToList();
+            foreach(var (name,command,forward) in new[]{("Supr",EditingCommands.Delete,true),("Ctrl+Supr",EditingCommands.DeleteNextWord,true),("Retroceso",EditingCommands.Backspace,false),("Ctrl+Retroceso",EditingCommands.DeletePreviousWord,false)})
+                await Run(name+" en el borde",async()=>
+                {
+                    await Fields();var fields=Lines().Select(p=>((EditorPart)p.Tag).Field).ToList();
+                    for(var i=0;i<fields.Count-1;i++)
+                    {
+                        if(fields[i]=="text"&&fields[i+1]=="text")continue;
+                        await Fields();var lines=Lines();var expected=Model();FocusContinuous(a.Id);
+                        ScriptEditor.CaretPosition=forward?lines[i].ContentEnd.GetInsertionPosition(LogicalDirection.Backward):lines[i+1].ContentStart.GetInsertionPosition(LogicalDirection.Forward);
+                        command.Execute(null,ScriptEditor);await Idle();
+                        Check(Model()==expected,$"{name} entre {fields[i]} y {fields[i+1]} no mueve texto · «{Model()}»");
+                    }
+                });
+            await Run("unir dos textos",async()=>
+            {
+                await Fresh();FocusContinuous(b.Id,"text",0);EditingCommands.Backspace.Execute(null,ScriptEditor);await Idle();
+                Check(string.Join("|",ActiveScene.Blocks.Select(x=>x.Text))==A+B+"|"+C,"Retroceso entre dos textos sigue uniéndolos");
+                await Fresh();FocusContinuous(a.Id);EditingCommands.Delete.Execute(null,ScriptEditor);await Idle();
+                Check(string.Join("|",ActiveScene.Blocks.Select(x=>x.Text))==A+B+"|"+C,"Supr entre dos textos sigue uniéndolos");
+            });
+
+            // Cortar, pegar y Mayús+Enter entre campos. El portapapeles real no se usa: se detiene la orden
+            // después de que el editor haya recortado la selección y se hace aquí el borrado o la sustitución.
+            foreach(var (name,command,text) in new[]{("cortar",ApplicationCommands.Cut,""),("pegar",ApplicationCommands.Paste,"PEGADO")})
+                await Run(name+" entre campos",async()=>
+                {
+                    await Fields();FocusContinuous(a.Id,"text",0);ScriptEditor.Selection.Select(At(b.Id,2,"speaker"),At(b.Id,6));await Idle();
+                    var reached=false;ExecutedRoutedEventHandler stop=(_,e)=>{if(e.Command==command){reached=true;e.Handled=true;}};
+                    CommandManager.AddPreviewExecutedHandler(ScriptEditor,stop);
+                    try{command.Execute(null,ScriptEditor);}finally{CommandManager.RemovePreviewExecutedHandler(ScriptEditor,stop);}
+                    if(reached)ScriptEditor.Selection.Text=text;await Idle();
+                    Check(reached&&Find(b.Id) is {SpeakerCue:"VECINA"} x&&x.Text==text+B[6..]&&ActiveScene.Heading==Heading,$"{name} desde el hablante solo toca el texto · «{Model()}»");
+                });
+            await Run("Mayús+Enter entre campos",async()=>
+            {
+                await Fields();FocusContinuous(a.Id,"text",0);ScriptEditor.Selection.Select(At(b.Id,2,"speaker"),At(b.Id,6));await Idle();EditingCommands.EnterLineBreak.Execute(null,ScriptEditor);await Idle();
+                Check(Find(b.Id) is {SpeakerCue:"VECINA"} x&&x.Text=="\n"+B[6..]&&ActiveScene.Heading==Heading,$"Mayús+Enter desde el hablante solo toca el texto · «{Model()}»");
+            });
+
+            // N1. Tras fallar dos veces el dibujado, las tarjetas que se creen después no se pueden editar.
+            await Run("tarjetas tras doble fallo",async()=>
+            {
+                await TwoScenes(3);Faulty(()=>SceneList.SelectedIndex=1);await Idle();await Idle();Healthy();
+                ViewPicker.SelectedIndex=0;await Idle();ViewPicker.SelectedIndex=3;await Idle();
+                var drawn=DrawnCurrent;
+                Check(drawn||_blockInputs.Values.All(x=>x.IsReadOnly),"no quedan tarjetas editables cuyo texto se ignore");
+                RenderAll();await Idle();Check(_blockInputs.Values.All(x=>!x.IsReadOnly),"un dibujado correcto devuelve las tarjetas editables");
+            });
+
+            // La etiqueta de un recurso se lee como un espacio: editar su escena no añade bloques.
+            foreach(var kind in new[]{BlockKind.Screen,BlockKind.Hud,BlockKind.Subjective,BlockKind.ObjectText,BlockKind.Imported})await Run("etiqueta de "+kind,async()=>
+            {
+                await Fresh();b.Kind=kind;if(kind==BlockKind.Imported)b.ExportStyle="Action";RenderAll();
+                var ids=ActiveScene.Blocks.Select(x=>x.Id).ToList();FocusContinuous(b.Id,"text",0);await Type("Z");
+                Check(ActiveScene.Blocks.Select(x=>x.Id).SequenceEqual(ids)&&Find(b.Id)!.Text=="Z"+B,$"editar una escena con {kind} no añade bloques · {ids.Count} y {ActiveScene.Blocks.Count}");
+            });
+
+            // N3. Todos los bloques sustituidos: al primer texto, nunca al encabezado.
+            foreach(var view in new[]{0,3})await Run("bloques sustituidos",async()=>
+            {
+                await Fresh(view);if(view==0)FocusContinuous(b.Id,"text",5);else FocusBlock(b.Id,"text",5);
+                var fresh=new ScriptBlock{Text="Texto nuevo."};await Remote(p=>p.Scenes[0].Blocks=[fresh]);
+                if(view==0)await Type("Z");else if(Keyboard.FocusedElement is TextBox box)box.SelectedText="Z";
+                Check(ActiveScene.Heading==Heading&&Find(fresh.Id)!.Text=="ZTexto nuevo.",$"bloques sustituidos en la vista {view}: se escribe al inicio del primer texto · «{ActiveScene.Heading}» «{Find(fresh.Id)!.Text}»");
+            });
+
+            // P4. Una excepción no deja el editor sordo.
+            async Task Survives(string name,Action<Action> attach,Action act)
+            {
+                await Fresh();var thrown=false;
+                void Boom(){throw new InvalidOperationException("fallo de ensayo");}
+                attach(Boom);try{act();}catch(InvalidOperationException){thrown=true;}
+                Check(thrown&&!_rendering,name+": se sigue leyendo lo escrito");_rendering=false;
+            }
+            await Run("P4 selección",async()=>
+            {
+                SelectionChangedEventHandler? handler=null;
+                await Survives("cambiar de bloque",boom=>{handler=(_,_)=>boom();b.Kind=BlockKind.Note;TypePicker.SelectionChanged+=handler;},()=>SelectBlock(b.Id));
+                TypePicker.SelectionChanged-=handler;
+            });
+            await Run("P4 datos",async()=>
+            {
+                await Survives("cambiar el título o episodio",boom=>SceneList.SelectionChanged+=Fail,()=>EpisodeInput.Text="7");SceneList.SelectionChanged-=Fail;
+            });
+            await Run("P4 encabezado",async()=>
+            {
+                await Survives("cambiar el encabezado",boom=>SceneList.SelectionChanged+=Fail,()=>HeadingInput.Text="INT. OTRO");SceneList.SelectionChanged-=Fail;
+            });
+            await Run("P4 vista",async()=>
+            {
+                TextChangedEventHandler? handler=null;
+                await Survives("cambiar de vista",boom=>{handler=(_,_)=>boom();ScriptEditor.TextChanged+=handler;},()=>ViewPicker.SelectedIndex=3);
+                ScriptEditor.TextChanged-=handler;
+            });
         }
         catch(Exception ex){checks.Add("FAILED "+ex);}
         _autosave.Stop();foreach(var session in _sessions)session.Dirty=false;
