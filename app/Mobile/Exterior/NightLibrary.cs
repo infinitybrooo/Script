@@ -149,7 +149,7 @@ public partial class WorkbenchPage
             for(var i=0;i<LibraryStages.Length;i++)
             {
                 var choice=i;var on=i==stage;
-                var chip=StudioKit.Action(LibraryStages[i],on?"ui_ok":null,ActionLook.Secondary,14);chip.Margin=new Thickness(0,0,4,4);chip.MinimumWidthRequest=48;
+                var chip=StudioKit.Action(LibraryStages[i],on?"ui_ok":null,ActionLook.Secondary,14);chip.Margin=new Thickness(0,0,4,4);chip.MinimumWidthRequest=48;chip.MinimumHeightRequest=50;
                 chip.FontFamily=on?"InstrumentSansBold":"InstrumentSansMedium";
                 if(on)chip.Paint(VisualElement.BackgroundColorProperty,"Selected").Paint(Microsoft.Maui.Controls.Button.TextColorProperty,"Accent").Paint(Microsoft.Maui.Controls.Button.BorderColorProperty,"Accent").Paint(StudioPaint.TintProperty,"Accent");
                 SemanticProperties.SetDescription(chip,"Etapa "+LibraryStages[i]+(on?", seleccionada":""));

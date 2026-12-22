@@ -56,7 +56,7 @@ public partial class WorkbenchPage
                 await service.Name(board,name);await Refresh();
             },primary:true));
             if(board.Revisions.Count>=2){
-                Picker Choice(string title,int index)=>new(){Title=title,ItemsSource=board.Revisions,SelectedIndex=index,
+                Picker Choice(string title,int index)=>new(){Title=title,ItemsSource=board.Revisions,SelectedIndex=index,MinimumHeightRequest=48,
                     FontSize=14};
                 var from=Choice("Desde",1);var to=Choice("Hasta",0);
                 body.Add(OutsideText("Comparar revisiones",18,false,true));
@@ -76,7 +76,7 @@ public partial class WorkbenchPage
                     labels.AddRange(actors.Select(Name));
                     var output=OutsidePage("Impacto de producción");
                     var panel=new VerticalStackLayout{Spacing=12,Padding=18};
-                    var filter=new Picker{Title="Filtrar por personaje",ItemsSource=labels,SelectedIndex=0};
+                    var filter=new Picker{Title="Filtrar por personaje",ItemsSource=labels,SelectedIndex=0,MinimumHeightRequest=48};
                     panel.Add(filter);
                     panel.Add(OutsideButton("Exportar CSV",async()=>{
                         Check();
