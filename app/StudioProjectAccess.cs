@@ -9,6 +9,7 @@ public partial class MainWindow
  readonly Dictionary<Guid,string> _studioRoles=[];
  bool StudioSessionValid(){try{return Task.Run(()=>NativeAccount.HasCurrentSession()).GetAwaiter().GetResult();}catch{return false;}}
  internal bool CanShowStudioProject(Guid id)=>StudioSessionValid()&&studioReadable.Contains(id);
+ internal bool KnowsStudioProject(Guid id)=>studioReadable.Contains(id);
  internal bool RequireStudioProject(Guid? id=null,bool notify=true){
   
   try{using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(12));var result=Task.Run(async()=>{var user=await NativeAccount.Current(timeout.Token);if(user==null)return (StudioIdentity?)null;var projects=await NativeAccount.Projects(timeout.Token);studioReadable.Clear();_studioRoles.Clear();foreach(var p in projects)if(Guid.TryParse(p.Id,out var key)){studioReadable.Add(key);if(p.Effective_role!=null)_studioRoles[key]=p.Effective_role;}return user;}).GetAwaiter().GetResult();_profile=result;if(result!=null&&(id==null||studioReadable.Contains(id.Value)))return true;}catch{ }

@@ -55,7 +55,8 @@ public partial class MainWindow
         Action<bool,string> check,List<string> checks)
     {
         IEnumerable<T> Controls<T>(Window window) where T:FrameworkElement=>children(window).OfType<T>().Where(c=>c.IsVisible);
-        bool Has(Window window,string text)=>Controls<TextBlock>(window).Any(t=>t.Text.Contains(text));
+        static string Displayed(TextBlock t)=>new System.Windows.Documents.TextRange(t.ContentStart,t.ContentEnd).Text;
+        bool Has(Window window,string text)=>Controls<TextBlock>(window).Any(t=>Displayed(t).Contains(text));
         Button ButtonNamed(Window window,string name)=>Controls<Button>(window).Single(b=>b.Content as string==name||AutomationProperties.GetName(b)==name);
         void Click(Window window,string name)=>ButtonNamed(window,name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
@@ -113,13 +114,14 @@ public partial class MainWindow
                 try{
                     await frame();
                     var fields=Controls<ComboBox>(window).ToArray();
-                    fields[1].SelectedIndex=0;
-                    fields[2].SelectedItem=fields[2].Items.OfType<CharacterChoice>().Single(c=>c.Character.Id=="visual-a");
+                    fields.Single(c=>AutomationProperties.GetName(c)=="Temporada").SelectedIndex=0;
+                    var personField=fields.Single(c=>AutomationProperties.GetName(c)=="Personaje");
+                    personField.SelectedItem=personField.Items.OfType<CharacterChoice>().Single(c=>c.Character.Id=="visual-a");
                     string[] modes=["search","continuity","usage"];
                     string[] names=["texto","continuidad","estadisticas"];
                     string[] suffix=["","-vacia","-error"];
                     for(int mode=0;mode<3;mode++){
-                        fields[0].SelectedIndex=mode;
+                        Click(window,new[]{"Texto","Continuidad","Estadísticas"}[mode]);
                         await frame();
                         Controls<TextBox>(window).Single().Text=mode==0?"señal":"2";
                         for(int state=0;state<3;state++){
@@ -128,23 +130,23 @@ public partial class MainWindow
                             await frame();
                             string expected=mode==2?state switch{0=>"1 réplica hablada",1=>"Sin episodios disponibles",_=>"Acceso denegado"}:
                                 state switch{0=>line.Text,1=>"Sin resultados.",_=>"No se pudo descargar"};
-                            var result=Controls<TextBlock>(window).FirstOrDefault(t=>t.Text.Contains(expected));
+                            var result=Controls<TextBlock>(window).FirstOrDefault(t=>Displayed(t).Contains(expected));
                             await Pair(window,$"{13+mode*3+state}-{names[mode]}{suffix[state]}",
                                 ()=>fixture.LastMode==modes[mode]&&Has(window,expected)&&
-                                    Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Abrir aquí")==((mode<2&&state==0)?1:0),
+                                    Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Ir al texto")==((mode<2&&state==0)?1:0),
                                 focus:result);
                         }
                     }
-                    // W-01: Abrir aquí no cierra la búsqueda hasta llegar a la escena; si ya no existe, lo dice.
-                    fields[0].SelectedIndex=0;await frame();Controls<TextBox>(window).Single().Text="señal";fixture.State=0;Click(window,"Buscar");await frame();
+                    // W-01: Ir al texto no cierra la búsqueda hasta llegar a la escena; si ya no existe, lo dice.
+                    Click(window,"Texto");await frame();Controls<TextBox>(window).Single().Text="señal";fixture.State=0;Click(window,"Buscar");await frame();
                     check(string.Equals(_session?.Path,doc.Location,StringComparison.OrdinalIgnoreCase),"W-01 el guion del resultado es el abierto");
-                    openResult=false;Click(window,"Abrir aquí");await frame();
-                    check(window.IsVisible&&Has(window,"No se abrió el guion")&&Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Abrir aquí")==1,"W-01 si el guion no se abre, la búsqueda conserva los resultados");openResult=true;
+                    openResult=false;Click(window,"Ir al texto");await frame();
+                    check(window.IsVisible&&Has(window,"No se abrió el guion")&&Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Ir al texto")==1,"W-01 si el guion no se abre, la búsqueda conserva los resultados");openResult=true;
                     var oldScene=scene.Id;scene.Id=Guid.NewGuid();
-                    try{Click(window,"Abrir aquí");await frame();check(window.IsVisible&&Has(window,"Esa escena ya no existe"),"W-01 una escena inexistente se avisa y conserva los resultados");
-                        check(Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Abrir aquí")==1,"W-01 los resultados siguen disponibles tras el aviso");}
+                    try{Click(window,"Ir al texto");await frame();check(window.IsVisible&&Has(window,"Esa escena ya no existe"),"W-01 una escena inexistente se avisa y conserva los resultados");
+                        check(Controls<Button>(window).Count(b=>AutomationProperties.GetName(b)=="Ir al texto")==1,"W-01 los resultados siguen disponibles tras el aviso");}
                     finally{scene.Id=oldScene;}
-                    Click(window,"Abrir aquí");await frame();check(!window.IsVisible,"W-01 llegar a la escena y al bloque cierra la búsqueda");
+                    Click(window,"Ir al texto");await frame();check(!window.IsVisible,"W-01 llegar a la escena y al bloque cierra la búsqueda");
                 }finally{if(window.IsVisible)window.Close();}
             },DispatcherPriority.ApplicationIdle);
             ShowSeasonSearch(project,_=>openResult);
@@ -188,12 +190,12 @@ public partial class MainWindow
                     (count>=2?ButtonNamed(review,"Calcular impacto").IsEnabled:Has(review,count==1?"Falta 1 hito":"Faltan 2 hitos")));
                 if(count<2)continue;
                 Click(review,"Calcular impacto");await frame();
-                var filter=Controls<ComboBox>(review).Single(c=>c.Items.Contains("Todo el reparto"));
+                var filter=ButtonNamed(review,"ELENA");
                 var other=changes[1].After!.Block.Text!;
                 await Pair(review,"25-impacto",()=>Has(review,"2 cambios")&&Has(review,line.Text)&&Has(review,other)&&
-                    ButtonNamed(review,"Exportar selección a CSV").IsEnabled,focus:Controls<TextBlock>(review).Single(t=>t.Text.Contains(other)));
-                filter.SelectedItem="ELENA";
-                await Pair(review,"26-impacto-elena",()=>Has(review,"1 cambio")&&Has(review,line.Text)&&!Has(review,other),focus:Controls<TextBlock>(review).Single(t=>t.Text.Contains(line.Text)));
+                    ButtonNamed(review,"Exportar selección a CSV").IsEnabled,focus:Controls<TextBlock>(review).Single(t=>Displayed(t).Contains(other)));
+                filter.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await Pair(review,"26-impacto-elena",()=>Has(review,"1 cambio")&&Has(review,line.Text)&&!Has(review,other),focus:Controls<TextBlock>(review).Single(t=>Displayed(t).Contains(line.Text)));
             }finally{review.Close();}
         }
 
@@ -218,7 +220,7 @@ public partial class MainWindow
             await Pair(production,"29-solicitud",()=>Has(production,reason)&&Has(production,"Pendiente"),760,620);
             Click(production,"Revisar solicitud");await frame();
             var detail=production.OwnedWindows.OfType<WorkflowDetailWindow>().Single();
-            await Pair(detail,"30-detalle",()=>Has(detail,reason)&&Has(detail,"Pendiente")&&ButtonNamed(detail,"Aprobar solicitud").IsEnabled&&
+            await Pair(detail,"30-detalle",()=>Has(detail,reason)&&Has(detail,"Solicitud pendiente")&&ButtonNamed(detail,"Aprobar solicitud").IsEnabled&&
                 ButtonNamed(detail,"Rechazar con motivo").IsEnabled,550,520,ButtonNamed(detail,"Rechazar con motivo"));
         }finally{production.Close();}
     }

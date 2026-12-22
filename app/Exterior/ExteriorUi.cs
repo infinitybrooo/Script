@@ -44,6 +44,9 @@ internal sealed class ExteriorLibraryState
     internal Guid? Project;
     internal string Tab="Guiones",Search="",ProjectSearch="";
     internal int? Season;
+    internal Guid? LastProject;
+    internal bool WithoutSeason, AllProjects;
+    internal string Stage="Todas";
     internal ScriptCategory? Category;
     internal Guid? SelectedDocument;
 }

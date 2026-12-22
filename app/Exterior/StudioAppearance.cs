@@ -11,7 +11,7 @@ internal static class StudioAppearance
     internal static readonly FontFamily Font = new(new Uri("pack://application:,,,/"), "./Assets/Fonts/#Instrument Sans");
     internal static Brush Surface(string key = "Panel") => ExteriorUi.Brush(key);
 
-    internal static Style ButtonStyle(bool primary = false)
+    internal static Style ButtonStyle(bool primary = false, int radius = 8, bool tab = false)
     {
         var style = new Style(typeof(Button));
         style.Setters.Add(new Setter(Control.FontFamilyProperty, Font));
@@ -28,10 +28,10 @@ internal static class StudioAppearance
         style.Setters.Add(new Setter(Control.TemplateProperty, (ControlTemplate)XamlReader.Parse($$"""
         <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="Button">
           <Grid>
-            <Border x:Name="Surface" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+            <Border x:Name="Surface" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{{(tab ? $"{radius},{radius},0,0" : radius.ToString())}}" Padding="{TemplateBinding Padding}">
               <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True"/>
             </Border>
-            <Border x:Name="Focus" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" BorderBrush="{DynamicResource Ink}" BorderThickness="2" CornerRadius="11" Margin="-3" Visibility="Collapsed" IsHitTestVisible="False"/>
+            <Border x:Name="Focus" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" BorderBrush="{DynamicResource Ink}" BorderThickness="2" CornerRadius="{{radius+3}}" Margin="-3" Visibility="Collapsed" IsHitTestVisible="False"/>
           </Grid>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="{{hover}}"/><Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>

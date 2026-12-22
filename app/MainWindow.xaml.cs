@@ -96,6 +96,8 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-brand-startup"){await VerifyBrandStartup(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-workflow"){await VerifyWorkflow(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-ui-refresh"){await VerifyUiRefresh(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-w234"){await VerifyChapterMockups(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-library-mockup"){await VerifyLibraryMockup(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-document-tabs"){VerifyDocumentTabs(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-text-safety"){await VerifyTextSafety(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-typing-performance"){await VerifyTypingPerformance(args[1]);Close();return;}
