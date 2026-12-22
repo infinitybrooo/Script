@@ -424,12 +424,19 @@ public partial class MainWindow : Window
         if(existing!=null){SwitchSession(existing);return true;}
         if(backgroundDriveSession is {} queued&&string.Equals(Path.GetFullPath(queued.Path),Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase)){
             if(queued.Project.Identity?.ProjectId is Guid queuedProject&&!RequireStudioProject(queuedProject,!quiet))return false;
+            // La subida pudo terminar durante la espera y soltar el archivo: se abre de nuevo desde el disco.
+            if(!ReferenceEquals(backgroundDriveSession,queued))return OpenProject(path,quiet);
             AttachSession(queued);return true;
         }
         FileStream? nextLock=null;
         try
         {
             nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;if(candidate.Identity?.ProjectId is Guid studioId&&!RequireStudioProject(studioId,!quiet)){nextLock.Dispose();return false;}
+            // Una sincronización pudo actualizar el archivo durante la espera.
+            if(LinkedProject.Fingerprint(path)!=loaded.Revision){
+                loaded=_documentRepository.Read(path);candidate=loaded.Project;
+                if(candidate.Identity?.ProjectId is Guid current&&!RequireStudioProject(current,!quiet)){nextLock.Dispose();return false;}
+            }
             var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+ChapterLabel(candidate)};
             AttachSession(next);Remember(next);if(!_verificationMode)ReviewOpenedDocument(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
         }

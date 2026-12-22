@@ -75,7 +75,7 @@ public partial class MainWindow
     }
     private void SwitchSession(DocumentSession session)
     {
-        if(session.Project.Identity?.ProjectId is Guid id&&!RequireStudioProject(id))return;
+        if(session.Project.Identity?.ProjectId is Guid id&&!RequireStudioProject(id)){RefreshTabs();return;}
         if(_session==session){RefreshTabs();return;}
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave()){RefreshTabs();return;}
         RememberDossier();
