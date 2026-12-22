@@ -32,6 +32,11 @@ public partial class MainWindow
             InsertTransition("CORTE A:");Check(Selected is {Kind:BlockKind.Transition,Text:"CORTE A:"}&&_blockInputs[(Selected.Id,"text")].TextAlignment==TextAlignment.Right,"transiciones conservan formato y foco en bloques");
             InsertKind(BlockKind.Hud);_blockInputs[(Selected!.Id,"text")].Text="ENSAYO HUD";Check(Selected.Kind==BlockKind.Hud&&Selected.Text=="ENSAYO HUD","HUD editable con delimitadores");
             FontPicker.SelectedItem="Consolas";SetZoom(110);Check(_blockInputs[(Selected.Id,"text")].FontFamily.Source=="Consolas"&&Paper.LayoutTransform is ScaleTransform {ScaleX:1.1},"fuente y zoom funcionan en bloques");SetZoom(100);FontPicker.SelectedItem="Courier New";
+            // Confirmar en Drive relee el guion guardado y cambia los objetos en memoria sin redibujar las tarjetas.
+            FocusBlock(action.Id);var typed=_blockInputs[(action.Id,"text")];typed.Text="Antes de guardar en Drive.";Check(SaveNow(),"guardado previo a la confirmación de Drive");
+            _session.Project=ProjectStore.Read(_path);typed.Text+=" Después.";_blockInputs[(action.Id,"parenthetical")].Text="más bajo";
+            Check(ActiveScene.Blocks.Single(b=>b.Id==action.Id) is {Text:"Antes de guardar en Drive. Después.",Parenthetical:"más bajo"},"escribir en bloques tras confirmar Drive llega al guion");
+            Check(SaveNow()&&ProjectStore.Read(_path).Scenes.SelectMany(s=>s.Blocks).Single(b=>b.Id==action.Id).Text=="Antes de guardar en Drive. Después.","lo escrito tras confirmar Drive queda guardado en disco");
             _project=ProjectCodec.Decode(original);_sceneIndex=0;_selected=null;RenderAll();UpdateLayout();CaptureWindow(Path.Combine(folder,"bloques-restaurados.png"));
             var dialogue=ActiveScene.Blocks.First(b=>b.Kind==BlockKind.Dialogue);FocusBlock(dialogue.Id);UpdateLayout();CaptureWindow(Path.Combine(folder,"dialogo-restaurado.png"));
             SetWorkspace("people");SetWorkspace("script");Check(_preferences.View==3&&BlockPaper.IsVisible,"volver de fichas conserva vista de bloques");

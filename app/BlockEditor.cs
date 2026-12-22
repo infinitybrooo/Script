@@ -31,16 +31,16 @@ public partial class MainWindow
             if(b.Kind==BlockKind.Dialogue)
             {
                 stack.Children.Add(new TextBlock {Text=DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),Foreground=DialogueAccent(b.CharacterId),FontWeight=FontWeights.SemiBold,Margin=new Thickness(56,4,0,4),FontSize=14});
-                var parenthetical=BlockInput(b,"parenthetical",b.Parenthetical,v=>b.Parenthetical=v);
+                var parenthetical=BlockInput(b,"parenthetical",b.Parenthetical,(block,v)=>block.Parenthetical=v);
                 parenthetical.ToolTip="Acotación de interpretación · opcional";parenthetical.MinHeight=30;parenthetical.FontSize=14;parenthetical.Foreground=(Brush)FindResource("Muted");parenthetical.Margin=new Thickness(40,0,28,2);stack.Children.Add(parenthetical);
             }
             if(b.Kind is BlockKind.Hud or BlockKind.Subjective or BlockKind.Screen or BlockKind.ObjectText)
             {
                 var opening=b.Kind==BlockKind.Hud?"HUD DE AKANE · TEXTO VISIBLE":b.Kind==BlockKind.Subjective?"RECURSO SUBJETIVO · "+CharacterNameFor(b.CharacterId):b.Kind==BlockKind.Screen?"INSERTO DE PANTALLA":"INSERTO DE OBJETO";
                 stack.Children.Add(new TextBlock {Text=opening,Foreground=(Brush)FindResource("Muted"),FontSize=11,Margin=new Thickness(3,2,0,6)});
-                var cue=BlockInput(b,"cue",b.Cue,v=>b.Cue=v);cue.ToolTip="Dispositivo, objeto o indicación del recurso";cue.MinHeight=32;cue.FontSize=13;stack.Children.Add(cue);
+                var cue=BlockInput(b,"cue",b.Cue,(block,v)=>block.Cue=v);cue.ToolTip="Dispositivo, objeto o indicación del recurso";cue.MinHeight=32;cue.FontSize=13;stack.Children.Add(cue);
             }
-            var body=BlockInput(b,"text",b.Text,v=>b.Text=v);body.MinHeight=58;
+            var body=BlockInput(b,"text",b.Text,(block,v)=>block.Text=v);body.MinHeight=58;
             if(b.Kind==BlockKind.Dialogue)body.Margin=new Thickness(30,0,28,0);
             if(b.Kind==BlockKind.Transition)body.TextAlignment=TextAlignment.Right;
             if(b.Kind is BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera)body.FontWeight=FontWeights.SemiBold;
@@ -52,13 +52,19 @@ public partial class MainWindow
         }
         ApplyBlockFont(new FontFamily(_preferences.Font));SyncBlockBorders();
     }
-    private TextBox BlockInput(ScriptBlock block,string field,string text,Action<string> update)
+    private TextBox BlockInput(ScriptBlock block,string field,string text,Action<ScriptBlock,string> update)
     {
         var box=new TextBox {Text=text,Tag=new BlockField(block.Id,field),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalContentAlignment=VerticalAlignment.Top,Background=Brushes.Transparent,BorderThickness=new Thickness(0),Padding=new Thickness(3,6,3,6),FontSize=16,IsUndoEnabled=false,MinHeight=38,Margin=new Thickness(0)};
         System.Windows.Automation.AutomationProperties.SetName(box,Kinds.First(k=>k.Key==block.Kind).Value+" · "+(field=="text"?"Texto":field=="cue"?"Indicación":"Acotación"));
         _blockInputs[(block.Id,field)]=box;box.IsReadOnly=!CanWriteDocument();
         box.GotKeyboardFocus+=(_,_)=>SelectBlock(block.Id);
-        box.TextChanged+=(_,_)=>{if(_rendering||!CanWriteDocument())return;SelectBlock(block.Id);Capture(block.Id+field);block.SourceLines=null;update(box.Text);Changed();};
+        box.TextChanged+=(_,_)=>
+        {
+            if(_rendering||!CanWriteDocument())return;
+            // Guardar en Drive cambia los objetos del guion sin redibujar: se busca siempre el bloque vigente.
+            var current=ActiveScene.Blocks.FirstOrDefault(b=>b.Id==block.Id);if(current==null){RenderAll();return;}
+            SelectBlock(block.Id);Capture(block.Id+field);current.SourceLines=null;update(current,box.Text);Changed();
+        };
         return box;
     }
     private void SyncBlockBorders()
