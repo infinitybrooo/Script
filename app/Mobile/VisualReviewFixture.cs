@@ -1,4 +1,4 @@
-using CheatGuys.Script.Core;
+﻿using CheatGuys.Script.Core;
 using InfinityScript.Client;
 #if DEBUG
 using NativeView=Android.Views.View;
@@ -49,10 +49,11 @@ public partial class WorkbenchPage
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("signed-out" or "visual-dialog" or "scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("signed-out" or "visual-dialog" or "scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending" or "mock-home" or "mock-home-two" or "mock-board" or "mock-approve" or "mock-observation" or "mock-confirm" or "mock-error" or "mock-info")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
         if(scenario=="signed-out"){Home();return true;}
+        if(scenario.StartsWith("mock-",StringComparison.Ordinal)){await MockupFixture(scenario);return true;}
         if(scenario=="visual-dialog"){
             Home();
             _ = AskText("Nuevo guion","Escribe el nombre del guion de ensayo.");
@@ -176,4 +177,80 @@ public partial class WorkbenchPage
         return false;
 #endif
     }
+
+#if DEBUG
+    // Datos de ensayo iguales a los de las maquetas aprobadas, para comparar pantalla contra pantalla.
+    async Task MockupFixture(string scenario)
+    {
+        var service=new MockupWorkflowService();workflowServiceOverride=service;
+        var production=new InfinityScript.Client.StudioProject(MockupWorkflowService.Project,"La última estación","administrator",Drive_folder_id:"ensayo");
+        var rows=service.Chapters.Select(c=>new InfinityScript.Client.RemoteDocument(c.ProjectId,c.DocumentId,c.Hash,c.Title,c.Season,c.Episode)).ToList();
+        var stages=service.Chapters.ToDictionary(c=>c.DocumentId,c=>WorkflowState.LabelFor(c.Stage));
+        var second=new InfinityScript.Client.StudioProject("90222222-2222-4222-8222-0000000000bb","Órbita","administrator",Drive_folder_id:"ensayo");
+        homeFixture=new("qa","Mara R.",null,scenario=="mock-home-two"?[production,second]:[production],p=>p.Id==production.Id?rows:rows.Take(2).Select(r=>r with{Title="Órbita · "+r.Title}).ToList(),_=>stages);
+        Home();
+        switch(scenario)
+        {
+            case "mock-board":await ProductionPage();break;
+            case "mock-approve":await WorkflowDetailPage(service.Chapters[1]);break;
+            case "mock-confirm":_=Confirm("¿Descartar la observación?","Se perderá lo que escribiste en la escena 4. No se puede deshacer.","Descartar","Seguir editando",true);break;
+            case "mock-error":_=Notice("No se pudo guardar","Tus cambios siguen guardados en este teléfono. Puedes intentarlo de nuevo.","Cerrar",true,"No hay conexión con el Drive del estudio. Código SYNC-503. Intento 2 de 3.");break;
+            case "mock-info":_=Notice("Sincronización lista","Se actualizaron 13 capítulos desde el Drive del estudio.","Entendido");break;
+            case "mock-observation":
+                var elena=new Character{Id="qa-elena",Name="ELENA",FullName="Elena (niña)"};
+                var chapter=DocumentWorkspace.New("El andén vacío",[elena]);
+                chapter.Scenes[0].Heading="EL ANDÉN";
+                chapter.Scenes[0].Blocks=[new(){Kind=BlockKind.Dialogue,CharacterId=elena.Id,Text="¿Los trenes también se cansan de esperar?"}];
+                workspace.Open(chapter);sceneIndex=0;selected=chapter.Scenes[0].Blocks[0].Id;
+                await ReviewPage(MockupWorkflowService.Reviews(chapter),()=>true,()=>false,
+                    [new("qa-ana-2207","Ana Ruiz · edición","editor"),new("qa-ana-3315","Ana Ruiz · lectura","reader")]);
+                break;
+        }
+    }
+#endif
 }
+#if DEBUG
+internal sealed class MockupWorkflowService:IWorkflowService
+{
+    internal const string Project="90222222-2222-4222-8222-0000000000aa";
+    public string UserSub=>"qa-admin";
+    internal readonly List<WorkflowChapter> Chapters;
+    readonly List<WorkflowInboxItem> requests;
+    static readonly List<WorkflowPerson> Team=[new("qa-elena-1190","Elena · edición"),new("qa-ana-2207","Ana Ruiz · edición"),new("qa-ana-3315","Ana Ruiz · lectura")];
+    internal MockupWorkflowService()
+    {
+        var titles=new[]{"Llegada de noche","El andén vacío","El último vagón","Niebla en el cruce","Billete sin destino","La vía nueve","Un nombre en la lista","La sala de espera","Cambio de agujas","El reloj parado","Equipaje perdido","Señal en rojo","Última llamada"};
+        var stages=new[]{"final","preliminary","review","draft","draft"};
+        Chapters=titles.Select((title,i)=>new WorkflowChapter(Project,"La última estación",$"90444444-4444-4444-8444-{i+1:000000000000}",title,
+            i<5?1:2,(i<5?i+1:i-4).ToString("00"),i<5?stages[i]:"draft",3,7,new string('a',64),i==1?["qa-elena-1190","qa-gone-4821"]:[])).ToList();
+        var chapter=Chapters[1];
+        requests=[new(chapter,new("qa-request","qa-ana-2207","review","Terminé la pasada de diálogos. Falta que alguien lea la escena del andén.",chapter.Version,chapter.Revision,chapter.Hash,"pending",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),ActorName:"Ana Ruiz · edición"))];
+    }
+    internal static SceneReviews Reviews(ScriptProject doc)
+    {
+        var board=new ReviewBoard("mock",null,true,true,[],[],null);
+        return new(body=>Task.FromResult(System.Text.Json.JsonSerializer.SerializeToElement(body).GetProperty("action").GetString()=="list"
+            ?System.Text.Json.JsonSerializer.SerializeToElement(board):System.Text.Json.JsonSerializer.SerializeToElement(new{id=Guid.NewGuid()})));
+    }
+    public Task<List<WorkflowChapter>> Production(CancellationToken ct=default)=>Task.FromResult(Chapters.ToList());
+    public Task<List<WorkflowInboxItem>> ProductionRequests(CancellationToken ct=default)=>Task.FromResult(requests.ToList());
+    public Task<WorkflowSnapshot> Workflow(string project,string document,CancellationToken ct=default)
+    {
+        var c=Chapters.Single(c=>c.DocumentId==document);var state=new WorkflowState(c.Stage!,c.Version,c.Editors.ToList());
+        return Task.FromResult(new WorkflowSnapshot(true,state,c.Revision,c.Hash,ProductionPolicy.Evaluate("administrator",UserSub,new(state.Phase,state.Version,state.Editors)),EffectiveRole:"administrator"));
+    }
+    public Task<List<WorkflowRequest>> WorkflowRequests(string project,string document,CancellationToken ct=default)=>Task.FromResult(requests.Where(r=>r.Chapter.DocumentId==document).Select(r=>r.Request).ToList());
+    public Task<List<WorkflowPerson>> WorkflowEditors(string project,CancellationToken ct=default)=>Task.FromResult(Team.ToList());
+    public Task<DeliveryReviewSource> ReviewDelivery(string project,string document,CancellationToken ct=default)=>throw new NotSupportedException();
+    public Task<System.Text.Json.JsonElement> WorkflowEvents(string project,string document,CancellationToken ct=default)=>throw new NotSupportedException();
+    // Aprobar cambia solo la etapa; aplicar guarda etapa y editores, igual que el estudio.
+    public Task<System.Text.Json.JsonElement> ChangeWorkflow(string project,string document,string action,WorkflowMutation command,CancellationToken ct=default)
+    {
+        var index=Chapters.FindIndex(c=>c.DocumentId==document);var chapter=Chapters[index];
+        if(action is "approve" or "transition")Chapters[index]=chapter with{Stage=command.Stage,Version=chapter.Version+1,Editors=command.Editors??[]};
+        for(var i=0;i<requests.Count;i++)if(requests[i].Request.Id==command.Request)
+            requests[i]=requests[i] with{Request=requests[i].Request with{Status=action=="approve"?"approved":action=="reject"?"rejected":"canceled",Decision=command.Reason}};
+        return Task.FromResult(System.Text.Json.JsonSerializer.SerializeToElement(new{ok=true}));
+    }
+}
+#endif

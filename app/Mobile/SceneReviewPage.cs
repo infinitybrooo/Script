@@ -1,4 +1,4 @@
-using CheatGuys.Script.Core;
+﻿using CheatGuys.Script.Core;
 
 namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
@@ -33,7 +33,7 @@ public partial class WorkbenchPage
         var scene=Scene.Id;
         var block=selected;
         var showResolved=false;
-        int generation=0;
+        int generation=0;string? savedFor=null;
         page.Disappearing+=(_,_)=>generation++;
         void Check(){if(!current())throw new IOException("La cuenta o el guion cambió. Vuelve a abrir la bandeja.");}
         async Task Refresh(){
@@ -146,18 +146,14 @@ public partial class WorkbenchPage
                 }));
             }else if(board.Revisions.Count==1)body.Add(OutsideText(board.Revisions[0].ToString(),14,true));
             body.Add(OutsideText("Observaciones por escena",19,false,true));
-            if(board.CanComment)body.Add(OutsideButton("Añadir observación",async()=>{
-                var target=block==null?"Escena":await AskChoice("Vincular a","Cancelar",null,"Escena","Bloque seleccionado");
-                if(target is not ("Escena" or "Bloque seleccionado"))return;
-                var text=await AskText("Observación","Escribe una indicación para el equipo.",maxLength:1500);
-                if(string.IsNullOrWhiteSpace(text))return;
-                if(members!=null){
-                    var chosen=await PickMember();if(chosen==null)return;
-                    Check();await service.Add(board,scene,target=="Escena"?null:block,text,chosen.Member);await Refresh();return;
-                }
-                var person=await AskText("Responsable","Nombre opcional",maxLength:100);
-                if(person==null)return;
-                Check();await service.Add(board,scene,target=="Escena"?null:block,text,person);await Refresh();
+            if(savedFor!=null)body.Add(StudioKit.Banner("ui_final","Success",StudioKit.Lead("Observación guardada.","Success","Responsable: "+savedFor+".")));
+            if(board.CanComment)body.Add(PageCommand("Nueva observación","ui_comment",ActionLook.Primary,async()=>{
+                var note=await AskObservation(scene,block,members);if(note==null)return;
+                Check();
+                if(members!=null)await service.Add(board,scene,note.Block,note.Text,note.Member);
+                else await service.Add(board,scene,note.Block,note.Text,note.Person);
+                savedFor=members!=null?note.Member?.Name??"Sin responsable":note.Person.Length==0?"Sin responsable":note.Person;
+                await Refresh();
             }));
             body.Add(OutsideButton(showResolved?"Solo pendientes":"Incluir resueltas",()=>{
                 showResolved=!showResolved;Render(board);return Task.CompletedTask;
@@ -197,5 +193,91 @@ public partial class WorkbenchPage
         }
         await Refresh();
         if(current()&&Navigation.NavigationStack.LastOrDefault()==origin)await Navigation.PushAsync(page);
+    }
+
+    record Observation(Guid? Block,string Text,StudioMember? Member,string Person);
+
+    // Todo en un solo cuadro: texto, responsable y a qué queda anclada. El personaje solo se muestra.
+    async Task<Observation?> AskObservation(Guid scene,Guid? block,List<StudioMember>? members)
+    {
+        var index=Doc.Scenes.FindIndex(s=>s.Id==scene);
+        var place=index<0?"Escena":$"Escena {index+1} · {Doc.Scenes[index].Heading}";
+        var line=index<0?null:Doc.Scenes[index].Blocks.FirstOrDefault(b=>b.Id==block);
+        var character=line?.CharacterId is{} id?DisplayCast.FirstOrDefault(c=>c.Id==id):null;
+        var speaker=character==null?null:string.IsNullOrWhiteSpace(character.FullName)?character.Name:character.FullName;
+        var dialog=new StudioDialog<Observation?>("Nueva observación",place+". Queda anclada a esta escena.",null);dialog.Form();dialog.Weight=2;
+        var onBlock=line!=null&&speaker!=null;StudioMember? member=null;
+        Label Caption(string text)=>StudioKit.Text(text,13,"Ink",600);
+
+        var target=new VerticalStackLayout{Spacing=6};
+        var shown=new VerticalStackLayout{Spacing=6};
+        void Targets()
+        {
+            target.Clear();shown.Clear();
+            if(line==null)return;
+            target.Add(Caption("Vincular a"));
+            var pair=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Star)},ColumnSpacing=8};
+            foreach(var (name,value,column) in new[]{("Escena",false,0),("Bloque seleccionado",true,1)})
+            {
+                var on=onBlock==value;var button=StudioKit.Action(name,on?"ui_ok":null,ActionLook.Secondary,14);
+                if(on)button.Paint(VisualElement.BackgroundColorProperty,"Selected").Paint(Microsoft.Maui.Controls.Button.TextColorProperty,"Accent").Paint(Microsoft.Maui.Controls.Button.BorderColorProperty,"Accent").Paint(StudioPaint.TintProperty,"Accent");
+                button.Padding=new Thickness(4,8);SemanticProperties.SetDescription(button,name+(on?", seleccionado":""));
+                button.Clicked+=(_,_)=>{onBlock=value;Targets();};pair.Add(button,column);
+            }
+            target.Add(pair);
+            if(!onBlock||speaker==null)return;
+            shown.Add(Caption("Personaje del bloque"));
+            var chip=StudioKit.Box(new HorizontalStackLayout{Spacing=4,HorizontalOptions=LayoutOptions.Center,VerticalOptions=LayoutOptions.Center,Children={StudioKit.Icon("ui_ok",16,"Accent"),StudioKit.Text(speaker,14,"Accent",700)}},"Selected","Accent",8,new Thickness(10,8));
+            chip.MinimumHeightRequest=48;shown.Add(chip);
+        }
+        Targets();dialog.Items.Add(target);
+
+        var text=new Editor{Placeholder="Escribe la observación",MaxLength=1500,FontSize=15,AutoSize=EditorAutoSizeOption.TextChanges,MinimumHeightRequest=88,MaximumHeightRequest=220};
+        SemanticProperties.SetDescription(text,"Qué hay que revisar");
+        text.Focused+=async(_,_)=>{await Task.Delay(300);await dialog.Scroller.ScrollToAsync(text,ScrollToPosition.MakeVisible,false);};
+        var warning=StudioKit.Text("Escribe la observación antes de guardar.",12,"Error",600);warning.IsVisible=false;
+        dialog.Items.Add(new VerticalStackLayout{Spacing=6,Children={Caption("Qué hay que revisar"),StudioKit.Box(StudioKit.Borderless(text),"Surface","Control",8,new Thickness(8,2)),warning}});
+
+        Entry? person=null;
+        var who=new VerticalStackLayout{Spacing=6};who.Add(Caption("Responsable"));
+        if(members==null)
+        {
+            person=new Entry{Placeholder="Nombre opcional",MaxLength=100};SemanticProperties.SetDescription(person,"Responsable");who.Add(StudioKit.Box(StudioKit.Borderless(person),"Surface","Control",8,new Thickness(8,0)));
+        }
+        else
+        {
+            const string none="Sin responsable";
+            var labels=ChoiceLabels.Members(members,none);
+            var rows=new VerticalStackLayout();
+            void People()
+            {
+                rows.Clear();
+                for(var i=0;i<=members.Count;i++)
+                {
+                    var choice=i<members.Count?members[i]:null;var on=member==choice;
+                    var name=choice==null?none:labels[i];var detail=choice==null?"Nadie recibe aviso":"Cuenta …"+(choice.Sub.Length>4?choice.Sub[^4..]:choice.Sub);
+                    var row=new Grid{ColumnDefinitions={new(new GridLength(3)),new(GridLength.Auto),new(GridLength.Star)},ColumnSpacing=12,MinimumHeightRequest=48,Padding=new Thickness(0,4,12,4)};
+                    row.Paint(VisualElement.BackgroundColorProperty,on?"Selected":"Surface");
+                    row.Add(new BoxView{Margin=new Thickness(0,-4)}.Paint(BoxView.ColorProperty,on?"Accent":"Transparent"));
+                    var dot=new BoxView{WidthRequest=10,HeightRequest=10,CornerRadius=5,HorizontalOptions=LayoutOptions.Center,VerticalOptions=LayoutOptions.Center}.Paint(BoxView.ColorProperty,on?"Accent":"Transparent");
+                    var radio=StudioKit.Box(dot,"Transparent",on?"Accent":"Control",11,new Thickness(0));radio.StrokeThickness=2;radio.WidthRequest=radio.HeightRequest=22;radio.VerticalOptions=LayoutOptions.Center;row.Add(radio,1);
+                    row.Add(new VerticalStackLayout{VerticalOptions=LayoutOptions.Center,Children={StudioKit.Text(name,15,"Ink",on?700:500),StudioKit.Text(detail,12,"Muted")}},2);
+                    rows.Add(StudioKit.Tap(row,name+", "+detail+(on?", seleccionado":""),()=>{member=choice;People();return Task.CompletedTask;}));
+                    if(i<members.Count)rows.Add(StudioKit.Divider());
+                }
+            }
+            People();who.Add(StudioKit.Box(rows,"Surface","Control",8,new Thickness(0)));
+        }
+        dialog.Items.Add(who);dialog.Items.Add(shown);dialog.Items.Spacing=14;
+
+        var cancel=StudioDialog<Observation?>.Command("Cancelar","ui_close",ActionLook.Outline);cancel.Clicked+=async(_,_)=>await dialog.Finish(null);
+        var save=StudioDialog<Observation?>.Command("Guardar observación","ui_save",ActionLook.Primary);
+        save.Clicked+=async(_,_)=>{
+            if(string.IsNullOrWhiteSpace(text.Text)){warning.IsVisible=true;text.Focus();return;}
+            await dialog.Finish(new(onBlock?block:null,text.Text,member,person?.Text?.Trim()??""));
+        };
+        cancel.Padding=save.Padding=new Thickness(4,8);
+        dialog.Actions.Add(cancel);dialog.Actions.Add(save,1);
+        return await dialog.Show(Navigation);
     }
 }

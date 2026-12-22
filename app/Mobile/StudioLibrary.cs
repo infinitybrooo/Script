@@ -1,4 +1,4 @@
-using CheatGuys.Script.Core;
+﻿using CheatGuys.Script.Core;
 using InfinityScript.Client;
 using Microsoft.Maui.Controls.Shapes;
 using System.Text.Json;
@@ -42,58 +42,51 @@ public partial class WorkbenchPage
  {
   var session=api.Session;if(session==null)return;
   var id=Guid.Parse(project.Id);var owner=session.User.Sub;
-  var page=OutsidePage(project.Name);
-  var host=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star)}};
-  var status=OutsideText("",14,true);status.Margin=new Thickness(20,8);host.Add(status);
-  var actions=new FlexLayout{Direction=FlexDirection.Row,Wrap=FlexWrap.Wrap,AlignItems=FlexAlignItems.Start,Margin=new Thickness(20,0)};
-  host.Add(actions,0,1);page.Body=host;
-  ProductionLibraryCache.Inventory? rendered=null;
+  Preferences.Set("home-production:"+owner,project.Id);
+  var page=OutsidePage("Producciones");
+  var host=new Grid();page.Body=host;
+  var key=owner+":"+project.Id;
+  var more=new ImageButton{Source="ui_more.png",WidthRequest=48,HeightRequest=48,Padding=12,BackgroundColor=Colors.Transparent};
+  SemanticProperties.SetDescription(more,"Más: tipo de guion");more.Clicked+=async(_,_)=>await Run(()=>ChooseLibraryKind(key));page.Action=more;
   Dictionary<string,string>? stages=null;
+  string? shown=null,problem=null;
   var loading=false;
-  void Render(){
-   if(!ReferenceEquals(api.Session,session)){status.Text="Vuelve a iniciar sesión para consultar.";if(host.Children.Count>2)host.Children.RemoveAt(2);return;}
-   status.Text=CatalogStatus(project,owner);
-   var inventory=ProductionDocuments(owner).Read(id);
-   if(inventory==null||rendered!=null&&rendered.Documents.SequenceEqual(inventory.Documents))return;
-   rendered=inventory;
-   if(host.Children.Count>2)host.Children.RemoveAt(2);
-   host.Add(OutsideLibrary(inventory.Documents,OpenStudioDocument,stages:stages,cover:project.Cover_image_base64),0,2);
-  }
-  async Task Load(){
+  Task Load()=>Run(async()=>{
    if(loading)return;loading=true;
    try{
-    Render();await SyncProduction(project);
+    problem=null;Render();await SyncProduction(project);
     if(stages==null){
      try{
       stages=(await WorkflowService.Production()).Where(c=>c.ProjectId==project.Id)
        .ToDictionary(c=>c.DocumentId,c=>WorkflowState.LabelFor(c.Stage));
-      if(stages.Count>0)rendered=null;
      }catch(Exception ex)when(ex is IOException or HttpRequestException){}
      // Open notes assigned to me appear next to each episode's stage; older studios show none.
      try{
       var assigned=await api.Assignments(id);stages??=[];
       foreach(var row in ProductionDocuments(owner).Read(id)?.Documents??[])if(Guid.TryParse(row.Document_id,out var doc)&&assigned.Count(doc)>0)
        stages[row.Document_id]=assigned.Label(stages.GetValueOrDefault(row.Document_id)??"Etapa por consultar",doc);
-      rendered=null;
      }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or JsonException or InvalidOperationException){}
     }
     Render();
    }
    catch(StudioApiException ex)when(ex.Status is 401 or 403){
-    if(host.Children.Count>2)host.Children.RemoveAt(2);
-    rendered=null;status.Text="Revisa la sesión y el acceso a esta producción.";
+    shown=null;host.Clear();var message=OutsideText("Revisa la sesión y el acceso a esta producción.",15,true);message.Margin=20;host.Add(message);
    }
    catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or InvalidDataException or JsonException){
-    Render();status.Text+=" · sincronización pendiente";
+    problem="Sincronización pendiente · se muestran tus copias";Render();
    }finally{loading=false;}
+  });
+  void Render(){
+   if(!ReferenceEquals(api.Session,session)){shown=null;host.Clear();var message=OutsideText("Vuelve a iniciar sesión para consultar.",15,true);message.Margin=20;host.Add(message);return;}
+   var inventory=ProductionDocuments(owner).Read(id);
+   var notice=problem??(inventory==null?CatalogStatus(project,owner):inventory.DownloadsPending?"Descarga pendiente · se conservan tus copias":null);
+   var signature=notice+"#"+string.Join("|",inventory?.Documents??[])+"#"+string.Join("|",stages?.Select(p=>p.Key+p.Value)??[]);
+   if(signature==shown)return;
+   shown=signature;host.Clear();
+   host.Add(NightLibrary(new(inventory?.Documents.ToList()??[],row=>OpenStudioDocument(row),key,project.Name){
+    Stages=stages,Cover=project.Cover_image_base64,Notice=notice,People=()=>ProjectPeople(project),DeepSearch=()=>SeasonSearch(project),
+    Refresh=()=>{stages=null;return Load();}}));
   }
-  actions.Add(OutsideButton("Personajes",()=>ProjectPeople(project)));
-  actions.Add(OutsideButton("Buscar",()=>SeasonSearch(project)));
-  actions.Add(OutsideButton("Actualizar",Load,"redo"));
-  ((View)actions.Children[0]).AutomationId="ibs_project_people";
-  ((View)actions.Children[1]).AutomationId="ibs_project_search";
-  ((View)actions.Children[2]).AutomationId="ibs_project_refresh";
-  foreach(var action in actions.Children.OfType<View>())action.Margin=new Thickness(0,0,8,8);
   page.Appearing+=(_,_)=>{refreshVisibleProduction=Load;_ = Load();};
   page.Disappearing+=(_,_)=>{if(refreshVisibleProduction==Load)refreshVisibleProduction=null;};
   await Navigation.PushAsync(page);

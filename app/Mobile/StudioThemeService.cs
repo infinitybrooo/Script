@@ -1,4 +1,4 @@
-using CheatGuys.Script.Core;
+﻿using CheatGuys.Script.Core;
 namespace InfinityScript.Mobile;
 
 // Resuelve el tema con Core y publica sus colores como recursos de aplicación «ibs.*».
@@ -61,6 +61,12 @@ internal static class StudioThemeService
             ("Accent",p.Accent),("OnAccent",p.OnAccent),("Selected",p.Selected),("Draft",p.Draft),("Preliminary",p.Preliminary),("Review",p.Review),("Final",p.Final),("Error",p.Error),("Success",p.Success),("Pending",p.Pending),("Info",p.Info)})
             app.Resources["ibs."+key]=Color.FromArgb(hex);
         app.Resources["ibs.Transparent"]=Colors.Transparent;
+        // Fondo de avisos: 14 % del color de estado sobre la superficie.
+        foreach(var (key,hex) in new[]{("Pending",p.Pending),("Success",p.Success),("Error",p.Error),("Info",p.Info)})
+        {
+            app.Resources["ibs."+key+"Wash"]=Color.FromArgb(ThemePreference.Wash(hex,p.Surface));
+            app.Resources["ibs."+key+"Halo"]=Color.FromArgb(ThemePreference.Wash(hex,p.Raised));
+        }
         foreach(var entry in derived)app.Resources["ibs."+entry.Key]=Derived(entry.Value);
 #if ANDROID
         PaintBars(Platform.CurrentActivity);
@@ -81,6 +87,12 @@ internal static class StudioThemeService
     static void Paint(Android.Views.Window? window)
     {
         if(window?.DecorView is not{} decor)return;
+        // Antes de Android 15 la franja la pinta la ventana; sin esto se queda oscura en el tema claro.
+        if(!OperatingSystem.IsAndroidVersionAtLeast(35))
+        {
+            window.SetStatusBarColor(Android.Graphics.Color.ParseColor(Palette.Background));
+            window.SetNavigationBarColor(Android.Graphics.Color.ParseColor(Palette.Surface));
+        }
         var bars=AndroidX.Core.View.WindowCompat.GetInsetsController(window,decor);
         if(bars==null)return;
         bars.AppearanceLightStatusBars=!Palette.IsDark;bars.AppearanceLightNavigationBars=!Palette.IsDark;

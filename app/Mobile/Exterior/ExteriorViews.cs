@@ -1,4 +1,4 @@
-using CheatGuys.Script.Core;
+﻿using CheatGuys.Script.Core;
 using InfinityScript.Client;
 using Microsoft.Maui.Controls.Shapes;
 using Character=CheatGuys.Script.Core.Character;
@@ -47,38 +47,42 @@ public partial class WorkbenchPage
     }
     View OutsideNavigation(bool rail=false)
     {
-        var nav=new Grid{AutomationId="ibs_navigation",ColumnSpacing=6,Padding=new Thickness(10,6)}.Paint(BackgroundColorProperty,"Surface");if(rail){nav.RowDefinitions.Add(new(GridLength.Auto));nav.RowDefinitions.Add(new(GridLength.Auto));nav.RowDefinitions.Add(new(GridLength.Auto));}else foreach(var n in Enumerable.Range(0,3))nav.ColumnDefinitions.Add(new(GridLength.Star));
-        var entries=new[]{("Inicio","house",(Func<Task>)(()=>{Home();return Task.CompletedTask;})),("Estudio","cloud",(Func<Task>)StudioProjects),("Cuenta","circle_user_round",(Func<Task>)Account)};
-        for(var i=0;i<entries.Length;i++){var item=entries[i];var b=OutsideButton(item.Item1,item.Item3,item.Item2);b.AutomationId=i switch{0=>"ibs_nav_home",1=>"ibs_nav_studio",_=>"ibs_nav_account"};b.ContentLayout=new Microsoft.Maui.Controls.Button.ButtonContentLayout(Microsoft.Maui.Controls.Button.ButtonContentLayout.ImagePosition.Top,5);b.FontSize=11;SemanticProperties.SetDescription(b,i==1?"Producciones del estudio":item.Item1);b.MinimumHeightRequest=64;b.BorderWidth=0;b.Paint(BackgroundColorProperty,i==0?"Selected":"Transparent");nav.Add(b,rail?0:i,rail?i:0);}return nav;
+        var nav=new Grid{AutomationId="ibs_navigation"}.Paint(BackgroundColorProperty,"Surface");
+        if(rail)nav.RowDefinitions=new RowDefinitionCollection{new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Auto)};
+        else{nav.RowDefinitions.Add(new(GridLength.Auto));nav.RowDefinitions.Add(new(GridLength.Auto));foreach(var n in Enumerable.Range(0,3))nav.ColumnDefinitions.Add(new(GridLength.Star));var line=StudioKit.Divider();Grid.SetColumnSpan(line,3);nav.Add(line);}
+        var entries=new[]{("Inicio","ui_home","ibs_nav_home",(Func<Task>)(()=>{Home();return Task.CompletedTask;})),("Producción","ui_board","ibs_nav_studio",(Func<Task>)ProductionPage),("Cuenta","ui_user","ibs_nav_account",(Func<Task>)Account)};
+        for(var i=0;i<entries.Length;i++)
+        {
+            var item=entries[i];var on=i==0;
+            var pill=StudioKit.Box(StudioKit.Icon(item.Item2,22,on?"Accent":"Muted"),on?"Selected":"Transparent",on?"Accent":"Transparent",16,new Thickness(0));
+            pill.WidthRequest=56;pill.HeightRequest=32;pill.HorizontalOptions=LayoutOptions.Center;
+            var label=StudioKit.Text(item.Item1,12,on?"Accent":"Muted",on?700:500);label.HorizontalTextAlignment=TextAlignment.Center;
+            var cell=StudioKit.Tap(new VerticalStackLayout{Spacing=2,Padding=new Thickness(2,6,2,8),MinimumHeightRequest=71,Children={pill,label}},item.Item1,()=>Run(item.Item4));
+            if(on)SemanticProperties.SetHint((Button)cell.Children[1],"Sección actual");
+            ((Button)cell.Children[1]).AutomationId=item.Item3;
+            if(rail){cell.WidthRequest=98;nav.Add(cell,0,i);}else nav.Add(cell,i,1);
+        }
+        return nav;
     }
     Label? homeSaveStatus;Guid? homeSaveId;bool homeWide;
-    void ExteriorHome()
+    void ExteriorCover()
     {
-        homeWide=Width>=600;Add(OutsideHeader(),0);var body=new VerticalStackLayout{Spacing=20,Padding=new Thickness(20,22,20,28)};body.Add(OutsideText("TU ESPACIO CREATIVO",10,true));body.Add(OutsideText("Tu estudio de historias",35,false,true));body.Add(OutsideText("Guiones, personajes y producciones para continuar.",13,true));
+        Add(OutsideHeader(),0);var body=new VerticalStackLayout{Spacing=20,Padding=new Thickness(20,22,20,28)};body.Add(OutsideText("TU ESPACIO CREATIVO",10,true));body.Add(OutsideText("Tu estudio de historias",35,false,true));body.Add(OutsideText("Guiones, personajes y producciones para continuar.",13,true));
         if(needsLogin){var banner=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)},ColumnSpacing=10};var message=new VerticalStackLayout{Spacing=4};message.Add(OutsideText("Tu sesión terminó",16,false,true));message.Add(OutsideText("Tus borradores siguen aquí.",12,true));banner.Add(message);banner.Add(OutsideButton("Entrar",Account,null,true),1);body.Add(OutsideCard(banner));}
         homeSaveStatus=null;homeSaveId=null;var documentCount=workspace.DocumentPaths().Length;if(workspace.Documents().FirstOrDefault().Document is {} recent){var content=new VerticalStackLayout{Spacing=5};content.Add(OutsideText("CONTINUAR ESCRIBIENDO",10,true));content.Add(OutsideText(recent.Title,21,false,true));content.Add(OutsideText($"T{recent.Season:00} · Cap. {recent.Episode}",12,true));if(recent.Identity?.ProjectId!=null){homeSaveId=recent.Id;homeSaveStatus=OutsideText(DriveState(recent).Label,12,true);content.Add(homeSaveStatus);}var open=OutsideButton("Continuar escribiendo",async()=>{await Open(recent,true);},null,true);open.AutomationId="ibs_continue";open.Margin=new Thickness(0,10,0,0);content.Add(open);body.Add(OutsideCard(content));}
-        var heading=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};heading.Add(OutsideText("Producciones",18,false,true));heading.Add(OutsideButton("Ver todas",StudioProjects),1);body.Add(heading);var productions=new VerticalStackLayout{Spacing=6};body.Add(productions);outsideProductionPreview=productions;productions.Add(OutsideText(api.HasSession?"Cargando biblioteca…":"Entra para abrir las producciones del estudio.",13,true));if(api.HasSession)_ = LoadOutsidePreview(productions);
+        var heading=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};heading.Add(OutsideText("Producciones",18,false,true));heading.Add(OutsideButton("Ver todas",StudioProjects),1);body.Add(heading);var productions=new VerticalStackLayout{Spacing=6};body.Add(productions);productions.Add(OutsideText(!api.HasSession?"Entra para abrir las producciones del estudio.":homeNotice??(homeProjects!=null?"Tu cuenta no tiene producciones asignadas.":"Cargando biblioteca…"),13,true));
         body.Add(OutsideText("Empieza algo nuevo",17,false,true));var actions=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Star)},ColumnSpacing=8};actions.Add(OutsideButton("Nuevo guion",NewDocument,"plus"));actions.Add(OutsideButton("Abrir archivo",Import,"download"),1);body.Add(actions);body.Add(OutsideActionRow("En este dispositivo",$"{documentCount} guiones locales y recientes","library",LocalLibrary));
         body.Add(OutsideActionRow("Producción","Etapas, permisos y solicitudes","clapperboard",ProductionPage));
-        body.Add(OutsideActionRow("Sincronización","Revisar guiones, fichas y publicaciones en Drive","cloud",ShowDriveQueue));StudioMotion.Attach(body);var scroll=new ScrollView{AutomationId="ibs_home",Content=body};if(homeWide){var layout=new Grid{ColumnDefinitions={new(new GridLength(98)),new(GridLength.Star)}};layout.Add(OutsideNavigation(true));layout.Add(scroll,1);Add(layout,1);}else{Add(scroll,1);Add(OutsideNavigation(),2);}
-    }
-    VerticalStackLayout? outsideProductionPreview;
-    async Task LoadOutsidePreview(VerticalStackLayout host)
-    {
-        var sub=profile?.Sub;try{var projects=await api.Projects();await SyncCharacterImages(projects);if(route!="home"||!api.HasSession||profile?.Sub!=sub||!ReferenceEquals(host,outsideProductionPreview))return;host.Clear();foreach(var project in projects){if(sub!=null)Preferences.Set("role:"+sub+":"+project.Id,project.Effective_role??"reader");}void Render(){
-          if(route!="home"||!api.HasSession||profile?.Sub!=sub||!ReferenceEquals(host,outsideProductionPreview))return;
-          host.Clear();
-          foreach(var project in projects.Take(3))host.Add(OutsideActionRow(project.Name,
-              sub==null?"Catálogo por descargar":CatalogStatus(project,sub),"clapperboard",()=>StudioDocuments(project),project.Cover_image_base64));
-          if(projects.Count==0)host.Add(OutsideText("Tu cuenta no tiene producciones asignadas.",13,true));
-        }Render();await SyncAssignedProductions(projects,Render);}catch(Exception e)when(e is IOException or HttpRequestException){if(ReferenceEquals(host,outsideProductionPreview)){host.Clear();host.Add(OutsideText("No se pudo consultar el estudio. Puedes abrir tus copias locales o revisar tu cuenta.",13,true));}}
+        body.Add(OutsideActionRow("Sincronización","Revisar guiones, fichas y publicaciones en Drive","cloud",ShowDriveQueue));StudioMotion.Attach(body);AddHomeBody(new ScrollView{AutomationId="ibs_home",Content=body});
     }
     async Task LocalLibrary()
     {
-        var page=OutsidePage("En este dispositivo");page.Body=OutsideText("Cargando archivos del dispositivo…",15,true);await Navigation.PushAsync(page);var docs=await Task.Run(()=>workspace.Documents().ToList());page.Body=OutsideLibrary(docs.Select(item=>new RemoteDocument("",item.Document.Id.ToString(),"",item.Document.Title,item.Document.Season,item.Document.Episode,item.Document.Identity?.Category.ToString())),async row=>{if(await Open(docs.First(d=>d.Document.Id.ToString()==row.Document_id).Document,true))await Navigation.PopToRootAsync();},true);
+        var page=OutsidePage("En este dispositivo");page.Body=OutsideText("Cargando archivos del dispositivo…",15,true);await Navigation.PushAsync(page);var docs=await Task.Run(()=>workspace.Documents().ToList());
+        var more=new ImageButton{Source="ui_more.png",WidthRequest=48,HeightRequest=48,Padding=12,BackgroundColor=Colors.Transparent};SemanticProperties.SetDescription(more,"Más: tipo de guion");more.Clicked+=async(_,_)=>await Run(()=>ChooseLibraryKind("local"));page.Action=more;
+        page.Body=NightLibrary(new(docs.Select(item=>new RemoteDocument("",item.Document.Id.ToString(),"",item.Document.Title,item.Document.Season,item.Document.Episode,item.Document.Identity?.Category.ToString())).ToList(),
+            async row=>{if(await Open(docs.First(d=>d.Document.Id.ToString()==row.Document_id).Document,true))await Navigation.PopToRootAsync();},"local","En este dispositivo"){Local=true});
     }
     readonly Dictionary<string,int> outsideSeasons=[];
-    View OutsideLibrary(IEnumerable<RemoteDocument> source,Func<RemoteDocument,Task> open,bool local=false,IReadOnlyDictionary<string,string>? stages=null,string? cover=null)=>NightLibrary(source,open,local,stages,cover);
     async Task ExteriorCharacters()
     {
         if(workspace.Document==null)return;
