@@ -1,3 +1,5 @@
+﻿using static CheatGuys.Script.ChapterUi;
+using System.Windows.Media;
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
@@ -43,10 +45,31 @@ public partial class MainWindow
         }
         static ReviewAssignee Chosen(ComboBox choice)=>choice.SelectedItem switch{
             MemberOption o=>ReviewAssignee.To(o.Member),FormerAssignee=>throw new IOException("Elige a otra persona o «Sin responsable»."),_=>ReviewAssignee.Nobody};
-        var window=new Window{Title="Revisiones",Width=760,Height=760,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+        var window=new Window{Title="Revisiones",Width=1100,Height=860,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};
         WindowTheme.Apply(window);ExteriorUi.Apply(window);
-        var body=new StackPanel{Margin=new Thickness(24)};
-        var scroll=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};window.Content=scroll;
+        var body=new DockPanel();
+        var scroll=Scroll(new StackPanel());
+        var milestones=Stack();
+        var notes=Stack();
+        var noteScroll=Scroll(notes);
+        var result=Stack();
+        scroll.Content=result;
+        var comparison=Stack();
+        var resultCard=Box(scroll);resultCard.Padding=new Thickness(16,12,16,12);
+        var compareCard=Box(comparison);compareCard.Padding=new Thickness(18,16,18,16);
+        var right=Place(Space(compareCard,bottom:14),Dock.Top,resultCard);
+        var left=Box(Scroll(milestones));left.Padding=new Thickness(18,16,18,16);
+        var observations=Box(noteScroll);observations.Padding=new Thickness(18,12,18,12);
+        observations.MaxHeight=246;observations.MinHeight=123;
+        var chapter=Label($"T{_project.Identity?.Season??_project.Season} · {EpisodeCode(_project.Identity?.Episode??_project.Episode)} · {_project.Title}",13,"Muted");
+        var counters=Label("",13,"Muted");
+        var header=Place(counters,Dock.Right,Stack(chapter,Label("Revisiones",28)));
+        DockPanel.SetDock(header,Dock.Top);body.Children.Add(Space(header,bottom:14));
+        DockPanel.SetDock(observations,Dock.Bottom);body.Children.Add(Space(observations,top:14));
+        body.Children.Add(Pair(left,right,372,985,330));
+        window.Content=ChapterUi.Page(body,407,735,985,1400);
+        var createForm=Stack();var addForm=Stack();
+        bool creating=false,adding=false;
         var scene=ActiveScene.Id;var block=Selected?.Id;
         bool resolved=false;
         var title=ExteriorUi.Search("Nombre del hito");title.MaxLength=100;
@@ -56,56 +79,97 @@ public partial class MainWindow
         var link=new CheckBox{Content="Vincular al bloque seleccionado",IsEnabled=block!=null,Margin=new Thickness(0,6,0,12)};
         void Check(){if(!current()||!window.IsVisible)throw new IOException("La cuenta o el guion cambió. Vuelve a abrir la bandeja.");}
         // Each action carries its own icon; the tray used to show the same document glyph on every button.
-        Button ActionButton(string label,Symbol icon,Func<Task> action,bool primary=false)=>ExteriorUi.Button(label,icon,async()=>{
+        Button ActionButton(string label,Symbol icon,Func<Task> action,bool primary=false)
+        {
+            var button=Btn(label,primary);
+            var shape=label switch{"Actualizar bandeja"=>"Actualizar","Crear hito"=>"Hito","Calcular impacto"=>"Impacto","Ver escenas afectadas"=>"Escenas","Exportar selección a CSV"=>"CSV","Ir al guion"=>"Ir",_=>null};
+            if(shape!=null)
+            {
+                var content=Row(LibraryIcons.Draw(shape,18,primary?"OnAccent":"Ink"));
+                if(label!="Actualizar bandeja")content.Children.Add(Space(Label(label,15,primary?"OnAccent":"Ink",true),8));
+                else{button.ToolTip=label;button.Width=44;button.Padding=new Thickness(0);}
+                button.Content=content;
+            }
+            else button.Content=Row(ExteriorUi.Icon(icon,16),Space(Label(label,14,"Ink",true),6));
+            AutomationProperties.SetName(button,label);
+            button.Click+=async(_,_)=>{
+
             if(!body.IsEnabled)return;
             body.IsEnabled=false;
             try{Check();await action();}
             catch(Exception ex){if(window.IsVisible)StudioDialog.Show(window,ex.Message,"Revisiones");}
             finally{body.IsEnabled=true;}
-        },primary);
+            };
+            return button;
+        }
         // The chosen milestones, the impact panel and the scroll position survive a refresh (W-08).
-        string? fromId=null,toId=null;var impactShown=false;var result=new StackPanel();
+        string? fromId=null,toId=null;var impactShown=false;
         async Task Refresh(){
             var latest=await service.Read();Check();
-            var offset=scroll.VerticalOffset;
+            var offset=scroll.VerticalOffset;var noteOffset=noteScroll.VerticalOffset;
             board=latest;
             // The figures may have changed with the new data: say so instead of leaving a stale report.
             if(impactShown){impactShown=false;result.Children.Clear();var note=ExteriorUi.Text("La bandeja se actualizó. Vuelve a calcular el impacto para ver cifras al día.",14,true);AutomationProperties.SetLiveSetting(note,AutomationLiveSetting.Polite);result.Children.Add(note);}
             Render();
-            _=window.Dispatcher.BeginInvoke(new Action(()=>scroll.ScrollToVerticalOffset(offset)),System.Windows.Threading.DispatcherPriority.Loaded);
+            _=window.Dispatcher.BeginInvoke(new Action(()=>{scroll.ScrollToVerticalOffset(offset);noteScroll.ScrollToVerticalOffset(noteOffset);}),System.Windows.Threading.DispatcherPriority.Loaded);
         }
         string Summary()=>(board.Revisions.Count==1?"1 hito":$"{board.Revisions.Count} hitos")+" · "+(board.Pending==1?"1 pendiente":$"{board.Pending} pendientes");
         void Render(){
-            body.Children.Clear();
-            ExteriorUi.Label(body,_project.Title,23);
+            milestones.Children.Clear();notes.Children.Clear();comparison.Children.Clear();
+            createForm.Children.Clear();addForm.Children.Clear();
+            counters.Text=Summary();
             var pending=board.Pending;
-            ExteriorUi.Label(body,Summary(),14,true);
-            body.Children.Add(ActionButton("Actualizar bandeja",Symbol.ArrowSync24,Refresh));
+            var tools=Row(ActionButton("Actualizar bandeja",Symbol.ArrowSync24,Refresh));
+            milestones.Children.Add(Place(tools,Dock.Right,Label("Hitos",20)));
+            milestones.Children.Add(Space(Label((board.Revisions.Count==1?"1 hito":$"{board.Revisions.Count} hitos")+". Un hito es una versión con nombre.",14,"Muted"),top:4,bottom:12));
             if(board.CanName){
-                ExteriorUi.Label(body,"El hito conserva el guion compartido sin publicarlo en Drive.",14,true);
-                body.Children.Add(title);
-                body.Children.Add(ActionButton("Crear hito",Symbol.Flag24,async()=>{
+                var create=ActionButton("Crear hito",Symbol.Flag24,()=>{
+                    creating=!creating;createForm.Visibility=creating?Visibility.Visible:Visibility.Collapsed;
+                    if(creating)title.Focus();return Task.CompletedTask;
+                },true);
+                tools.Children.Add(Space(create,8));
+                milestones.Children.Add(createForm);createForm.Visibility=creating?Visibility.Visible:Visibility.Collapsed;
+                ExteriorUi.Label(createForm,"El hito conserva el guion compartido sin publicarlo en Drive.",14,true);
+                createForm.Children.Add(title);
+                createForm.Children.Add(ActionButton("Guardar hito",Symbol.Flag24,async()=>{
                     if(string.IsNullOrWhiteSpace(title.Text))throw new IOException("Escribe un nombre para el hito.");
                     if(!_live.TryGetValue(_project.Id,out var room)||!room.Ready||room.Socket?.Connected!=true||
                         room.Pending!=null||room.Bases.Count>0||room.Conflict||room.Rejection!=null)
                         throw new IOException("Espera la confirmación del estudio antes de crear el hito.");
-                    await service.Name(board,title.Text);title.Clear();await Refresh();
+                    await service.Name(board,title.Text);title.Clear();creating=false;await Refresh();
                 },true));
             }
+            foreach(var revision in board.Revisions.AsEnumerable().Reverse())
+            {
+                var details=Stack(Label(revision.Name,16),Space(Place(Space(LibraryIcons.Draw("Persona",13,"Muted"),right:6),Dock.Left,Label(revision.Author,13,"Muted")),top:2),
+                    Label($"{DateTimeOffset.FromUnixTimeMilliseconds(revision.At).LocalDateTime:dd/MM/yyyy HH:mm}",13,"Muted"));
+                var icon=LibraryIcons.Draw("Hito",18,"Accent");icon.VerticalAlignment=VerticalAlignment.Top;
+                var tile=Box(Place(Space(icon,top:2,right:12),Dock.Left,details),"Raised","Raised",8);
+                tile.Padding=new Thickness(11,9,11,9);tile.MinHeight=74;
+                milestones.Children.Add(Space(tile,bottom:8));
+            }
+            comparison.Children.Add(Space(Label("Comparar",20),bottom:10));
             if(board.Revisions.Count>=2){
-                ExteriorUi.Label(body,"Comparar hitos",19);
+                var choices=new Grid();
+                choices.ColumnDefinitions.Add(new());choices.ColumnDefinitions.Add(new(){Width=new(42)});choices.ColumnDefinitions.Add(new());
+                var arrow=Space(LibraryIcons.Draw("Ir",18,"Muted"),top:20);Grid.SetColumn(arrow,1);choices.Children.Add(arrow);
+                comparison.Children.Add(choices);
                 ComboBox Choice(string label,string? chosen,int fallback){
-                    var caption=ExteriorUi.Text(label,13,true);body.Children.Add(caption);
+                    var caption=Space(Label(label,13,"Muted"),bottom:4);
                     var at=chosen==null?-1:board.Revisions.FindIndex(r=>r.Id.ToString()==chosen);
-                    var field=new ComboBox{ItemsSource=board.Revisions,SelectedIndex=at>=0?at:fallback,MinHeight=36,Margin=new Thickness(0,0,0,10)};
+                    var field=new ComboBox{ItemsSource=board.Revisions,SelectedIndex=at>=0?at:fallback,Height=44,FontSize=14,Margin=new Thickness(0),Background=ExteriorUi.Brush("Raised"),BorderBrush=ExteriorUi.Brush("Control")};
                     AutomationProperties.SetName(field,label);AutomationProperties.SetLabeledBy(field,caption);
-                    body.Children.Add(field);return field;
+                    // A long milestone name ends in an ellipsis instead of running under the arrow.
+                    var shown=new FrameworkElementFactory(typeof(TextBlock));shown.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding());
+                    shown.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);field.ItemTemplate=new DataTemplate{VisualTree=shown};
+                    var group=Stack(caption,field);Grid.SetColumn(group,label=="Desde"?0:2);choices.Children.Add(group);return field;
                 }
                 var from=Choice("Desde",fromId,1);var to=Choice("Hasta",toId,0);
                 fromId=(from.SelectedItem as NamedRevision)?.Id.ToString();toId=(to.SelectedItem as NamedRevision)?.Id.ToString();
                 void Changed(){fromId=(from.SelectedItem as NamedRevision)?.Id.ToString();toId=(to.SelectedItem as NamedRevision)?.Id.ToString();impactShown=false;result.Children.Clear();}
                 from.SelectionChanged+=(_,_)=>Changed();to.SelectionChanged+=(_,_)=>Changed();
-                body.Children.Add(ActionButton("Calcular impacto",Symbol.DataBarVertical24,async()=>{
+                var actions=new WrapPanel();comparison.Children.Add(Space(actions,top:12));
+                var calculate=ActionButton("Calcular impacto",Symbol.DataBarVertical24,async()=>{
                     Check();
                     if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
                     var impact=await service.Impact(a,b);
@@ -113,39 +177,80 @@ public partial class MainWindow
                     var actors=impact.Actors;
                     var cast=_characters;
                     string Name(string key)=>cast.FirstOrDefault(c=>c.Id==key)?.Name??"Personaje "+(Array.IndexOf(actors,key)+1);
-                    var labels=new List<string>{"Todo el reparto"};
-                    labels.AddRange(actors.Select(Name));
                     result.Children.Clear();impactShown=true;
-                    ExteriorUi.Label(result,"Impacto de producción",19);
-                    var filterLabel=ExteriorUi.Text("Personaje",13,true);result.Children.Add(filterLabel);
-                    var filter=new ComboBox{ItemsSource=labels,SelectedIndex=0,MinHeight=36,Margin=new Thickness(0,0,0,10)};
-                    AutomationProperties.SetName(filter,"Personaje");AutomationProperties.SetLabeledBy(filter,filterLabel);
-                    result.Children.Add(filter);
-                    string? SelectedActor()=>filter.SelectedIndex>0?actors[filter.SelectedIndex-1]:null;
-                    var summary=ExteriorUi.Text("",19);AutomationProperties.SetLiveSetting(summary,AutomationLiveSetting.Polite);
-                    result.Children.Add(summary);
-                    var rows=new StackPanel();
-                    result.Children.Add(rows);
-                    var scope=ExteriorUi.Text("",13,true);
-                    // The export button says what it will export.
+                    string? selected=null;
                     var export=ActionButton("Exportar selección a CSV",Symbol.ArrowDownload24,async()=>{
                         Check();
                         var dialog=new Microsoft.Win32.SaveFileDialog{FileName=ProductionCsv.FileName("Impacto",_project.Title),Filter="CSV|*.csv"};
                         if(dialog.ShowDialog(window)==true)await File.WriteAllBytesAsync(dialog.FileName,
-                            ProductionCsv.Impact(impact,Name,SelectedActor()));
+                            ProductionCsv.Impact(impact,Name,selected));
                     });
-                    void RefreshImpact(){
-                        var preview=impact.Preview(Name,SelectedActor());
-                        summary.Text=preview.Summary;
-                        rows.Children.Clear();
-                        foreach(var item in preview.Items)ExteriorUi.Label(rows,item,14);
-                        scope.Text="Se exportará: "+labels[filter.SelectedIndex]+".";
+                    var impactHeader=Place(export,Dock.Right,Label("Impacto de producción",20));
+                    impactHeader.SizeChanged+=(_,e)=>DockPanel.SetDock(export,e.NewSize.Width<520?Dock.Bottom:Dock.Right);
+                    result.Children.Add(impactHeader);
+                    var figures=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=3};
+                    result.Children.Add(Space(figures,top:8,bottom:8));
+                    var filters=new WrapPanel();filters.Children.Add(Space(Label("Personaje",14,"Muted"),right:10));
+                    result.Children.Add(filters);
+                    var rows=Stack();result.Children.Add(rows);
+                    foreach(var id in new string?[]{null}.Concat(actors))
+                    {
+                        var name=id==null?"Todos":Name(id);
+                        var pick=Btn(name,radius:22);pick.Tag=id;pick.MinWidth=96;pick.FontSize=14;
+                        AutomationProperties.SetName(pick,name);
+                        pick.Click+=(_,_)=>{selected=id;RefreshImpact();};
+                        filters.Children.Add(Space(pick,right:8,bottom:8));
                     }
-                    filter.SelectionChanged+=(_,_)=>RefreshImpact();
+                    void RefreshImpact(){
+                        var preview=impact.Preview(Name,selected);
+                        var changes=impact.Ordered(selected).ToList();
+                        var actor=selected==null?"Todos":Name(selected);
+                        export.Content=Row(LibraryIcons.Draw("CSV",18,"Ink"),Space(Label("Exportar CSV · "+actor,15,"Ink",true),8));
+                        export.MaxWidth=330;export.ToolTip="Se exportará: "+actor+".";
+                        foreach(var pick in filters.Children.OfType<Button>())
+                        {
+                            var active=(string?)pick.Tag==selected;
+                            pick.Background=ExteriorUi.Brush(active?"Selected":"Surface");
+                            pick.BorderBrush=ExteriorUi.Brush(active?"Accent":"Control");
+                            var name=AutomationProperties.GetName(pick);
+                            pick.Content=active?Row(LibraryIcons.Draw("Marca",14,"Ink"),Space(Label(name,14,"Ink",true),6)):name;
+                        }
+                        figures.Children.Clear();
+                        void Figure(int value,string unit)
+                        {
+                            var label=Label("",15,"Muted");
+                            label.Inlines.Clear();label.Inlines.Add(new System.Windows.Documents.Run(value+" "){FontSize=24,FontWeight=FontWeights.Bold,Foreground=ExteriorUi.Brush("Ink")});
+                            label.Inlines.Add(unit+(value==1?"":"s"));
+                            var tile=Box(label,"Raised","Raised",8);tile.MinHeight=40;tile.Padding=new Thickness(10,0,10,0);
+                            figures.Children.Add(Space(tile,right:6));
+                        }
+                        Figure(changes.Count,"cambio");Figure(changes.SelectMany(c=>c.Characters).Distinct().Count(),"personaje");
+                        Figure(changes.SelectMany(c=>new[]{c.Before?.Scene,c.After?.Scene}).OfType<string>().Distinct().Count(),"escena");
+                        rows.Children.Clear();
+                        if(changes.Count is 0 or >100)rows.Children.Add(Label(preview.Summary,14,"Muted"));
+                        foreach(var (change,detail) in changes.Zip(preview.Items))
+                        {
+                            Border Side(string title,string color,ImpactSide? side)
+                            {
+                                var words=side?.Block.Text;
+                                var value=string.IsNullOrEmpty(words)?side?.Describe(Name)??"—":"«"+words+"»";
+                                var cell=Box(Stack(Label(title,12,color,true),Label(value,14)),"Raised",color,6);
+                                cell.BorderThickness=new Thickness(3,0,0,0);cell.Padding=new Thickness(10,5,8,5);cell.MinHeight=48;
+                                return cell;
+                            }
+                            var pair=new System.Windows.Controls.Primitives.UniformGrid{Rows=1,Columns=2};
+                            pair.Children.Add(Space(Side("ANTES","Error",change.Before),right:5));pair.Children.Add(Space(Side("DESPUÉS","Success",change.After),5));
+                            var who=Stack(Label(string.Join(", ",change.Characters.Select(Name)),15,"Ink",true),Label("Escena "+(change.After??change.Before)?.Number,13,"Muted"));
+                            var row=Columns(who,pair,112,10);
+                            row.ToolTip=detail;row.Focusable=true;AutomationProperties.SetName(row,detail);
+                            rows.Children.Add(Space(row,bottom:8));
+                        }
+                    }
                     RefreshImpact();
-                    result.Children.Add(scope);result.Children.Add(export);
-                }));
-                body.Children.Add(ActionButton("Ver escenas afectadas",Symbol.DocumentSearch24,async()=>{
+                    if(actions.Children[0] is Button {Content:StackPanel panel}&&panel.Children[1] is TextBlock actionLabel)actionLabel.Text="Recalcular impacto";
+                });
+                actions.Children.Add(calculate);
+                actions.Children.Add(Space(ActionButton("Ver escenas afectadas",Symbol.DocumentSearch24,async()=>{
                     if(from.SelectedItem is not NamedRevision a||to.SelectedItem is not NamedRevision b)return;
                     var report=await service.Compare(a,b);Check();result.Children.Clear();impactShown=true;
                     ExteriorUi.Label(result,report.Describe(),14);
@@ -174,45 +279,73 @@ public partial class MainWindow
                         await Restore(scenes);
                     }));
                     result.Children.Add(ActionButton($"Restaurar todo «{a.Name}»",Symbol.ArrowCounterclockwise24,()=>Restore(null)));
-                }));
-                body.Children.Add(result);
+                }),10));
             }else{
-                ExteriorUi.Label(body,"Comparar hitos",19);
-                if(board.Revisions.Count==1)ExteriorUi.Label(body,board.Revisions[0].ToString(),14);
                 var missing=2-board.Revisions.Count;
-                ExteriorUi.Label(body,(missing==1?"Falta 1 hito":"Faltan 2 hitos")+" para comparar y ver el impacto en producción. "+
+                ExteriorUi.Label(comparison,(missing==1?"Falta 1 hito":"Faltan 2 hitos")+" para comparar y ver el impacto en producción. "+
                     (board.CanName?"Usa «Crear hito» para guardar el guion actual.":"Pide a quien administra el estudio que cree un hito."),14,true);
             }
-            ExteriorUi.Label(body,"Observaciones por escena",19);
+            var filters=new WrapPanel();
+            var notesHeader=Place(filters,Dock.Right,Label("Observaciones",17));
+            notesHeader.SizeChanged+=(_,e)=>DockPanel.SetDock(filters,e.NewSize.Width<700?Dock.Bottom:Dock.Right);
+            notes.Children.Add(notesHeader);
             if(board.CanComment){
-                body.Children.Add(text);if(newAssignee!=null){var who=ExteriorUi.Text("Responsable",13,true);body.Children.Add(who);AutomationProperties.SetName(newAssignee,"Responsable");AutomationProperties.SetLabeledBy(newAssignee,who);body.Children.Add(newAssignee);}else body.Children.Add(person);body.Children.Add(link);
-                body.Children.Add(ActionButton("Añadir observación",Symbol.Add24,async()=>{
+                var add=Btn("Añadir observación",link:true);
+                AutomationProperties.SetName(add,"Añadir observación");
+                add.Click+=(_,_)=>{adding=!adding;addForm.Visibility=adding?Visibility.Visible:Visibility.Collapsed;if(adding)text.Focus();};
+                filters.Children.Add(add);notes.Children.Add(addForm);addForm.Visibility=adding?Visibility.Visible:Visibility.Collapsed;
+                addForm.Children.Add(text);if(newAssignee!=null){var who=ExteriorUi.Text("Responsable",13,true);addForm.Children.Add(who);AutomationProperties.SetName(newAssignee,"Responsable");AutomationProperties.SetLabeledBy(newAssignee,who);addForm.Children.Add(newAssignee);}else addForm.Children.Add(person);addForm.Children.Add(link);
+                addForm.Children.Add(ActionButton("Guardar observación",Symbol.Add24,async()=>{
                     if(string.IsNullOrWhiteSpace(text.Text))throw new IOException("Escribe una observación.");
                     if(newAssignee!=null)await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,(newAssignee.SelectedItem as MemberOption)?.Member);
                     else await service.Add(board,scene,link.IsChecked==true?block:null,text.Text,person.Text);
-                    text.Clear();person.Clear();if(newAssignee!=null)newAssignee.SelectedIndex=0;await Refresh();
+                    adding=false;text.Clear();person.Clear();if(newAssignee!=null)newAssignee.SelectedIndex=0;await Refresh();
                 }));
             }
             // Filters are checkboxes, not buttons: they stay on until the person turns them off.
             var includeResolved=new CheckBox{Content="Incluir resueltas",IsChecked=resolved,Margin=new Thickness(0,6,16,6)};
             includeResolved.Click+=(_,_)=>{resolved=includeResolved.IsChecked==true;Render();};
-            var filters=new WrapPanel();filters.Children.Add(includeResolved);
+            includeResolved.Margin=new Thickness(0);
+            includeResolved.Content=Row(LibraryIcons.Draw("Aplicar",18,"Ink"),Space(Label("Incluir resueltas",15,"Ink",true),8));
+            AutomationProperties.SetName(includeResolved,"Incluir resueltas");
+            includeResolved.Template=(ControlTemplate)System.Windows.Markup.XamlReader.Parse("""
+                <ControlTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" TargetType="CheckBox">
+                  <Border x:Name="Box" Height="44" BorderThickness="1" Padding="14,0" CornerRadius="8" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Control}">
+                    <ContentPresenter VerticalAlignment="Center"/>
+                  </Border>
+                  <ControlTemplate.Triggers>
+                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource Selected}"/><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Ink}"/></Trigger>
+                  </ControlTemplate.Triggers>
+                </ControlTemplate>
+                """);
+            filters.Children.Add(includeResolved);
             if(me!=null&&members?.Any(m=>m.Sub==me)==true){
                 var count=board.AssignedTo(me).Count();
                 var mine=new CheckBox{Content=$"Asignadas a mí · {count}",IsChecked=mineOnly,Margin=new Thickness(0,6,16,6)};
                 mine.Click+=(_,_)=>{mineOnly=mine.IsChecked==true;Render();};
                 filters.Children.Add(mine);
             }
-            body.Children.Add(filters);
-            if(pending==0&&!resolved)ExteriorUi.Label(body,"Sin observaciones pendientes.",14,true);
+
+            if(pending==0&&!resolved)ExteriorUi.Label(notes,"Sin observaciones pendientes.",14,true);
             foreach(var note in board.Inbox(_project).Where(n=>(n.Open||resolved)&&(!mineOnly||n.AssigneeSub==me))){
                 var card=new StackPanel();
-                ExteriorUi.Label(card,note.Reference,17);
-                ExteriorUi.Label(card,note.Caption,14,true);
-                ExteriorUi.Label(card,note.Text,15);
-                ExteriorUi.Label(card,$"{note.Author} · {DateTimeOffset.FromUnixTimeMilliseconds(note.At).LocalDateTime:dd/MM/yyyy HH:mm}",13,true);
+                var info=Stack(Label(note.Text,14),Label($"{note.Assignee} · {note.Author}, {DateTimeOffset.FromUnixTimeMilliseconds(note.At).LocalDateTime:dd/MM/yyyy HH:mm}",12,"Muted"));
+                var status=Row(LibraryIcons.Draw(note.Open?"Guardado local · pendiente":"Final",14,note.Open?"Pending":"Success"),Space(Label(note.Open?"Pendiente":"Resuelta",13,"Muted"),6));
+                var reference=Label(note.Reference,14,"Ink",true);
+                var description=Place(Space(reference,right:12),Dock.Left,Place(Space(status,right:12),Dock.Left,info));
+                description.SizeChanged+=(_,e)=>{
+                    if(!e.WidthChanged)return;
+                    var narrow=e.NewSize.Width<560;
+                    DockPanel.SetDock(reference,narrow?Dock.Top:Dock.Left);
+                    DockPanel.SetDock(status,narrow?Dock.Top:Dock.Left);
+                    reference.Width=narrow?double.NaN:172;status.Width=narrow?double.NaN:112;
+                };
+                var jump=new StackPanel();
+                card.Children.Add(Place(jump,Dock.Right,description));
                 var actions=new WrapPanel();
-                if(note.Locate(_project)>=0)actions.Children.Add(ActionButton("Ir al guion",Symbol.ArrowRight24,()=>{
+                if(note.Locate(_project)>=0)jump.Children.Add(ActionButton("Ir al guion",Symbol.ArrowRight24,()=>{
                     var index=note.Locate(_project);
                     if(index<0)throw new IOException("La referencia cambió. Actualiza la bandeja.");
                     // The tray stays open if the script cannot be reached.
@@ -242,7 +375,8 @@ public partial class MainWindow
                         }));
                     }
                 }
-                card.Children.Add(actions);body.Children.Add(ExteriorUi.Card(card));
+                card.Children.Add(actions);
+                notes.Children.Add(new Border{Child=card,BorderThickness=new Thickness(0,1,0,0),BorderBrush=ExteriorUi.Brush("Line"),Padding=new Thickness(0,4,0,4)});
             }
         }
         Render();return window;

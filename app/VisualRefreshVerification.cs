@@ -85,7 +85,10 @@ public partial class MainWindow
             ExteriorNavigation.Project=null; ExteriorNavigation.Search=""; ExteriorNavigation.ProjectSearch=""; ExteriorNavigation.Category=null; ExteriorNavigation.Tab="Guiones";
             Width=1440;Height=920;ShowStudioHome();await Frame();Capture(this,"01-inicio");
             var library=(StudioLibraryView)HomeSurface.Content;library.Library(production.ProjectId);await Frame();Capture(this,"02-guiones");
-            var list=Children<ListBox>(HomeSurface).Single();Check(list.Items.Count==6&&list.ActualHeight>180,"Season list has six readable episodes");
+            var list=Children<ListBox>(HomeSurface).Single();Check(list.Items.Count==12&&list.ActualHeight>180,"Las dos temporadas se muestran completas por defecto");
+            var seasonPicker=Children<ComboBox>(HomeSurface).Single(c=>AutomationProperties.GetName(c)=="Temporada");
+            seasonPicker.SelectedItem="Temporada 1";await Frame();
+            Check(list.Items.Count==6&&list.ActualHeight>180,"Season list has six readable episodes");
             Check(list.Items.OfType<StudioLibraryView.Row>().All(row=>row.StageText=="Borrador"),"Episode stages refresh from the scoped workflow response");
             var conflicted=production.Documents[0];var queued=production.Documents[1];
             File.WriteAllText(conflicted.Location+".conflict","fixture");File.WriteAllText(queued.Location+".pending","fixture");
@@ -280,4 +283,3 @@ public partial class MainWindow
         File.WriteAllLines(Path.Combine(folder,"checks.txt"),checks);
     }
 }
-

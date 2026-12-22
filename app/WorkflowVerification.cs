@@ -37,7 +37,7 @@ public partial class MainWindow
     {if(parent is T match)yield return match;foreach(var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())foreach(var item in Found<T>(child))yield return item;}
     var answers=new List<string>();var accept=false;
     async Task<ListBox> Editors(WorkflowDetailWindow w){w.Confirm=text=>{answers.Add(text);return accept;};w.Show();await w.Reload();await Settle();return Found<ListBox>(w).Single();}
-    void Click(WorkflowDetailWindow w,string name)=>Found<Button>(w).First(x=>x.Content as string==name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    void Click(WorkflowDetailWindow w,string name)=>Found<Button>(w).First(x=>x.Content as string==name||System.Windows.Automation.AutomationProperties.GetName(x)==name).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     var first=new WorkflowDetailWindow(rec,target,_=>{}){Owner=this};opened.Add(first);var marks=await Editors(first);
     var labels=marks.Items.Cast<WorkflowPerson>().Select(p=>p.Name).ToArray();
     Check(labels.Distinct().Count()==labels.Length&&labels.Any(n=>n.StartsWith("Cuenta no disponible"))&&labels.Count(n=>n.StartsWith("Ana"))==2,"Editors with the same name are told apart and an absent account stays listed");

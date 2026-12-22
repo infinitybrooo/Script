@@ -27,7 +27,16 @@ static class WindowTheme
         Icon();window.DpiChanged+=(_,_)=>Icon();
         if(window is not MainWindow)window.ContentRendered+=(_,_)=>UiMotion.Enter(window.Content as FrameworkElement);
         // Per-window appearance only; never changes the user's Windows theme. Follows the studio theme live.
-        void TitleBar(){var handle=new WindowInteropHelper(window).Handle;if(handle==0)return;var enabled=StudioThemeService.Palette.IsDark?1:0;_=DwmSetWindowAttribute(handle,20,ref enabled,sizeof(int));}
+        void TitleBar(){var handle=new WindowInteropHelper(window).Handle;if(handle==0)return;var enabled=StudioThemeService.Palette.IsDark?1:0;_=DwmSetWindowAttribute(handle,20,ref enabled,sizeof(int));
+            void SetColor(int attribute,string hex)
+            {
+                var color=(System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex);
+                int rgb=color.R|(color.G<<8)|(color.B<<16);
+                _=DwmSetWindowAttribute(handle,attribute,ref rgb,sizeof(int));
+            }
+            SetColor(35,StudioThemeService.Palette.Bar);
+            SetColor(36,StudioThemeService.Palette.Ink);
+        }
         window.SourceInitialized+=(_,_)=>{TitleBar();StudioThemeService.Changed+=TitleBar;};
         window.Closed+=(_,_)=>StudioThemeService.Changed-=TitleBar;
     }

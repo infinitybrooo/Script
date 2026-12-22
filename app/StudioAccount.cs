@@ -33,6 +33,61 @@ internal sealed record StudioDriveFiles(List<StudioDriveFile> Files,string? Next
 internal sealed record StudioApiError(string? Error);
 internal sealed partial class StudioAccount
 {
+    internal static string GoogleReturnPage(string pageTitle,bool success)
+    {
+        static string Embedded(string path)
+        {
+            using var input=System.Windows.Application.GetResourceStream(new Uri("pack://application:,,,/Assets/"+path))?.Stream;
+            if(input==null)return "";
+            using var output=new MemoryStream();
+            input.CopyTo(output);
+            return Convert.ToBase64String(output.ToArray());
+        }
+        var theme=StudioThemeService.Palette;
+        var color=success?theme.Success:theme.Error;
+        var shadow="#"+theme.Veil[3..]+theme.Veil[1..3];
+        return $$"""
+        <!doctype html>
+        <html lang="es"><head>
+        <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:">
+        <title>{{WebUtility.HtmlEncode(pageTitle)}}</title>
+        <link rel="icon" href="data:,">
+        <style>
+        @font-face{font-family:Instrument;src:url(data:font/ttf;base64,{{Embedded("Fonts/InstrumentSans-Regular.ttf")}})}
+        @font-face{font-family:Instrument;font-weight:600;src:url(data:font/ttf;base64,{{Embedded("Fonts/InstrumentSans-SemiBold.ttf")}})}
+        *{box-sizing:border-box}
+        body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:{{theme.Background}};color:{{theme.Ink}};font:15px Instrument,system-ui,sans-serif}
+        header{display:flex;align-items:center;gap:14px;padding:0 clamp(16px,4vw,48px);height:72px;background:{{theme.Bar}};border-bottom:1px solid {{theme.Line}};font-size:17px;font-weight:600}
+        img{height:42px;padding:6px 12px;background:{{theme.Surface}};border:1px solid {{theme.Line}};border-radius:8px}
+        main{display:grid;flex:1;place-items:center;padding:24px}
+        section{width:min(560px,100%);padding:clamp(18px,5vw,40px);text-align:center;background:{{theme.Surface}};border:1px solid {{theme.Line}};border-radius:10px;box-shadow:0 12px 40px {{shadow}}}
+        svg{fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+        .state{display:grid;place-items:center;margin:0 auto 20px;width:74px;height:74px;border-radius:50%;color:{{color}};border:1px solid;background:color-mix(in srgb,currentColor 14%,{{theme.Surface}})}
+        p,footer{margin:0;color:{{theme.Muted}};line-height:1.6}
+        strong{font-size:13px;font-weight:600;letter-spacing:.1em;color:{{theme.Muted}}}
+        h1{margin:6px 0 12px;font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.02em}
+        h1+p{margin-bottom:8px;color:{{theme.Ink}};font-size:16px;line-height:1.55}
+        footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:26px;padding-top:18px;border-top:1px solid {{theme.Line}};font-size:14px}
+        @media(prefers-reduced-motion:no-preference){
+          section{animation:enter 180ms cubic-bezier(.215,.61,.355,1)}
+          @keyframes enter{from{opacity:.3;transform:translateY(6px)} }
+        }
+        </style></head>
+        <body><header><img alt="" src="data:image/png;base64,{{Embedded("infinity-logo.png")}}">Infinity Script</header>
+        <main><section role="status">
+        <div class="state"><svg width="36" height="36" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+        <path d="{{(success?"m16 11 2 2 4-4":"m17 8 5 5 M22 8l-5 5")}}"/></svg></div>
+        <strong>GOOGLE EN WINDOWS</strong>
+        <h1>{{(success?"Acceso completado":"No se completó el acceso")}}</h1>
+        <p>{{(success?"Ya iniciaste sesión con tu cuenta de Google.":"No pudimos confirmar tu cuenta de Google.")}}</p>
+        <p>{{(success?"Vuelve a Infinity Script en Windows. La aplicación continúa automáticamente.":"Vuelve a Infinity Script en Windows para revisar el aviso e intentarlo de nuevo.")}}</p>
+        <footer><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-5 M12 7v.5"/></svg>Puedes cerrar esta pestaña.</footer>
+        </section></main></body></html>
+        """;
+    }
+
     // Separate staging API; no route or credential of the public CheatGuys site.
     internal static readonly Uri Endpoint=new("https://infinity-script-api-staging.ramonhern11.workers.dev/");
     const string ExpectedClient="942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com";
@@ -122,7 +177,7 @@ internal sealed partial class StudioAccount
         var code=context.Request.QueryString["code"];
         var pageTitle="Infinity Script · Acceso "+Guid.NewGuid().ToString("N");
         async Task FinishPage(bool success){
-            var html=Encoding.UTF8.GetBytes("<!doctype html><html lang='es'><meta charset='utf-8'><title>"+System.Net.WebUtility.HtmlEncode(pageTitle)+"</title><body style='background:"+StudioThemeService.Palette.Background+";color:"+StudioThemeService.Palette.Ink+";font:18px system-ui;padding:32px'><h1>"+(success?"Cuenta verificada":"No se completó el acceso")+"</h1><p>"+(success?"Volviendo a Infinity Script… Puedes cerrar esta ventana si permanece abierta.":"Vuelve al editor para revisar el resultado.")+"</p></body></html>");
+            var html=Encoding.UTF8.GetBytes(GoogleReturnPage(pageTitle,success));
             context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=success?200:400;context.Response.Headers["Cache-Control"]="no-store";context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html);context.Response.Close();
             if(success)await browser.CloseVerified(pageTitle);
         }
