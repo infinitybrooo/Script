@@ -17,8 +17,12 @@ public partial class MainWindow
     {
         _workspace=_preferences.View==2?"structure":"script";SyncWorkspaceTabs();
         SizeChanged+=(_,_)=>{ApplyPanelLayout();SizePaper();};
+        // Pegar, arrastrar o componer con IME obliga a releer el documento completo.
+        TextCompositionManager.AddPreviewTextInputStartHandler(ScriptEditor,(_,e)=>{if(e.TextComposition is System.Windows.Documents.FrameworkTextComposition)_composing=true;});
+        TextCompositionManager.AddPreviewTextInputUpdateHandler(ScriptEditor,(_,e)=>{if(e.TextComposition is System.Windows.Documents.FrameworkTextComposition)_composing=true;});
         System.Windows.DataObject.AddPastingHandler(ScriptEditor,(_,e)=>
         {
+            _readFull=true;
             if(e.DataObject.GetDataPresent(DataFormats.UnicodeText))e.DataObject=new DataObject(DataFormats.UnicodeText,e.DataObject.GetData(DataFormats.UnicodeText));
             else e.CancelCommand();
         });

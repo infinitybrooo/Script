@@ -41,7 +41,7 @@ public partial class MainWindow
     private bool _tabRendering;
     private void RefreshTabs()
     {
-        if(DocumentTabs==null)return;
+        if(DocumentTabs==null||TabsAreCurrent())return;
         _tabRendering=true;
         DocumentTabs.Items.Clear();
         foreach(var session in _sessions)
@@ -56,6 +56,18 @@ public partial class MainWindow
         }
         _tabRendering=false;
     }
+    // Compara con lo que ya está en pantalla para no rehacer las pestañas en cada tecla.
+    private bool TabsAreCurrent()
+    {
+        if(DocumentTabs.Items.Count!=_sessions.Count||!ReferenceEquals((DocumentTabs.SelectedItem as TabItem)?.Tag,_sessions.Contains(_session)?_session:null))return false;
+        for(var i=0;i<_sessions.Count;i++)
+        {
+            var session=_sessions[i];
+            if(DocumentTabs.Items[i] is not TabItem {Header:StackPanel {Children:[TextBlock label,Button close]}} tab||!ReferenceEquals(tab.Tag,session)||tab.ToolTip as string!=session.Path
+                ||label.Text!=(session.Dirty?"● ":"")+session.Project.Title||System.Windows.Automation.AutomationProperties.GetName(close)!="Cerrar "+session.Project.Title)return false;
+        }
+        return true;
+    }
     private void DocumentTab_Changed(object sender,SelectionChangedEventArgs e)
     {
         if(_tabRendering||e.Source!=DocumentTabs||DocumentTabs.SelectedItem is not TabItem {Tag:DocumentSession session})return;
@@ -69,7 +81,7 @@ public partial class MainWindow
         RememberDossier();
         _session.SelectionStart=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Selection.Start);
         _session.SelectionEnd=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Selection.End);
-        _session.ScrollOffset=EditorScroll.VerticalOffset;SaveSession(_session);
+        _session.ScrollOffset=EditorScroll.VerticalOffset;SaveSession(_session);FlushStats();
         _session=session;if(!_verificationMode&&session.Project.Identity?.ProjectId!=null)_=RefreshWorkflow(session);RenderAll();RefreshLivePanel();EditorScroll.ScrollToVerticalOffset(session.ScrollOffset);
         var limit=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Document.ContentEnd);
         var start=ScriptEditor.Document.ContentStart.GetPositionAtOffset(Math.Clamp(session.SelectionStart,0,limit));

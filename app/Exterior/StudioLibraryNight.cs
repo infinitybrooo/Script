@@ -17,7 +17,7 @@ internal sealed partial class StudioLibraryView
     readonly TextBlock _nightLocation = Text("Biblioteca",15, true);
     readonly Dictionary<Guid, string> _nightStages = [];
     AssignmentPage? _nightAssigned;
-    Action? _nightFilter;
+    Action? _nightFilter,_nightSearch,_nightWarnings;
     Guid? _nightProjectId;
     int _nightGeneration;
     Image? _nightCover;
@@ -25,7 +25,7 @@ internal sealed partial class StudioLibraryView
     internal void RefreshAfterBackgroundSync(bool catalogChanged=false)
     {
         _notice.Text=(_owner as MainWindow)?.ProductionStatus.Replace("Drive API","Drive")??"Biblioteca local";
-        if(!catalogChanged)return;
+        if(!catalogChanged){_nightWarnings?.Invoke();return;}
         if(_state.Project is Guid id){
             if(_owner is MainWindow main&&!main.CanShowStudioProject(id))Projects(false);
             else NightLibrary(id,false,background:true);
@@ -171,7 +171,7 @@ internal sealed partial class StudioLibraryView
         var seasons=project.Documents.Select(d=>d.Season).Distinct().OrderBy(n=>n??int.MaxValue).ToList();
         if(!seasons.Contains(_state.Season))_state.Season=seasons.FirstOrDefault();
         if(updateSearch){_navigating=true;_search.Text=_state.Search;_navigating=false;}
-        _nightFilter=null;Selected("Biblioteca");ShowProjectContext(project);
+        _nightFilter=_nightSearch=_nightWarnings=null;Selected("Biblioteca");ShowProjectContext(project);
         _search.Visibility=_state.Tab=="Guiones"?Visibility.Visible:Visibility.Collapsed;
         _search.ToolTip="Buscar título o capítulo";AutomationProperties.SetName(_search,"Buscar título o capítulo");
         if(_state.Tab!="Guiones"){
@@ -195,12 +195,22 @@ internal sealed partial class StudioLibraryView
         void Report(string? message){notice.Text=message??"";noticeRow.Visibility=message==null?Visibility.Collapsed:Visibility.Visible;}
         void Fetch(){Report(null);_=RefreshNightStages(id,++_nightGeneration,()=>_nightFilter?.Invoke(),Report);}
         retry.Click+=(_,_)=>Fetch();
+        // Las filas y lo que consulta el disco se preparan al cargar o refrescar; al teclear solo se filtra.
+        var entries=new List<(CatalogDocument Document,Row Row)>();var recents=new List<RecentScript>();
+        void Build(){
+            entries=project.Documents.Where(d=>d.Season==_state.Season&&(_state.Category==null||d.Category==_state.Category)).OrderBy(d=>EpisodeOrder.Key(d.Episode),StringComparer.OrdinalIgnoreCase).ThenBy(d=>d.Title)
+                .Select(d=>(d,new Row(d.Title,$"T{d.Season} · {LibraryMetadataWindow.Label(d.Category)} · {d.Episode}",$"T{d.Season} · E{d.Episode}",Sync(d),()=>{_state.SelectedDocument=d.DocumentId;Open(d.Location);},d.Location,d.DocumentId,Stage:ChapterStage(d)))).ToList();
+            recents=(_owner as MainWindow)?.ExteriorRecent.ToList()??[];
+        }
         void Filter(){
             var focused=list.IsKeyboardFocusWithin;var selectedId=(list.SelectedItem as Row)?.Id??_state.SelectedDocument;
-            var docs=project.Documents.Where(d=>d.Season==_state.Season&&(_state.Category==null||d.Category==_state.Category)&&(d.Title+" "+d.Episode).Contains(_state.Search,StringComparison.CurrentCultureIgnoreCase)).OrderBy(d=>EpisodeOrder.Key(d.Episode),StringComparer.OrdinalIgnoreCase).ThenBy(d=>d.Title).ToList();
-            var recent=(_owner as MainWindow)?.ExteriorRecent.FirstOrDefault(r=>docs.Any(d=>d.Location.Equals(r.Path,StringComparison.OrdinalIgnoreCase)));
+            var matching=entries.Where(e=>(e.Document.Title+" "+e.Document.Episode).Contains(_state.Search,StringComparison.CurrentCultureIgnoreCase)).ToList();
+            var docs=matching.Select(e=>e.Document).ToList();var rows=matching.Select(e=>e.Row).ToList();
+            // Si la tecla no cambia el resultado, la lista y la tarjeta ya están al día.
+            if(rows.Count>0&&list.ItemsSource is IEnumerable<Row> shown&&shown.SequenceEqual(rows,ReferenceEqualityComparer.Instance))return;
+            var paths=docs.Select(d=>d.Location).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var recent=recents.FirstOrDefault(r=>paths.Contains(r.Path));
             var resume=docs.FirstOrDefault(d=>d.DocumentId==_state.SelectedDocument)??docs.FirstOrDefault(d=>d.Location.Equals(recent?.Path,StringComparison.OrdinalIgnoreCase))??docs.FirstOrDefault();
-            var rows=docs.Select(d=>new Row(d.Title,$"T{d.Season} · {LibraryMetadataWindow.Label(d.Category)} · {d.Episode}",$"T{d.Season} · E{d.Episode}",Sync(d),()=>{_state.SelectedDocument=d.DocumentId;Open(d.Location);},d.Location,d.DocumentId,Stage:ChapterStage(d))).ToList();
             SetRows(list,rows,project.DriveFolderId!=null&&project.RemoteDocumentCount==null?"Catálogo por descargar.":project.RemoteDownloadsPending?"Hay guiones pendientes de descargar.":project.Documents.Count==0?"Esta producción está vacía.":"No hay guiones que coincidan.");
             if(selectedId is Guid selected)list.SelectedItem=rows.FirstOrDefault(d=>d.Id==selected);
             if(focused)list.Focus();
@@ -208,13 +218,16 @@ internal sealed partial class StudioLibraryView
                 var panel=new DockPanel();
                 var go=Button("Continuar escribiendo",Symbol.ArrowRight24,()=>{_state.SelectedDocument=resume.DocumentId;Open(resume.Location);},true);go.Margin=new Thickness(20,0,0,0);go.VerticalAlignment=VerticalAlignment.Center;DockPanel.SetDock(go,Dock.Right);panel.Children.Add(go);
                 var text=new StackPanel();Label(text,recent!=null&&recent.Path.Equals(resume.Location,StringComparison.OrdinalIgnoreCase)?"Último guion abierto":"Continúa esta temporada",14,true);
-                Label(text,resume.Title,30);Label(text,$"T{resume.Season} · E{resume.Episode}   ·   {ChapterStage(resume)}",14,true);panel.Children.Add(text);resumeHost.Child=panel;
+                Label(text,resume.Title,30);Label(text,$"T{resume.Season} · E{resume.Episode}   ·   {rows[docs.IndexOf(resume)].Stage}",14,true);panel.Children.Add(text);resumeHost.Child=panel;
             }else resumeHost.Child=null;
         }
-        _nightFilter=Filter;
+        _nightSearch=Filter;
+        _nightFilter=()=>{Build();Filter();};
+        // Una sincronización sin cambios de catálogo renueva los avisos sin mover la lista si siguen iguales.
+        _nightWarnings=()=>{var before=entries.Select(e=>(e.Row.State,e.Row.Stage)).ToList();Build();if(!before.SequenceEqual(entries.Select(e=>(e.Row.State,e.Row.Stage))))Filter();};
         page.SizeChanged+=(_,e)=>resumeHost.Visibility=e.NewSize.Height<580?Visibility.Collapsed:Visibility.Visible;
         list.Loaded+=(_,_)=>{if(list.SelectedItem!=null)list.ScrollIntoView(list.SelectedItem);};
-        Filter();
+        _nightFilter();
         Fetch();
     }
 

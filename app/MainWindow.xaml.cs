@@ -73,6 +73,7 @@ public partial class MainWindow : Window
         InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeStudioAccessWatch();InitializeNativeCollaboration();InitializeDriveAutosave();
         Directory.CreateDirectory(_local);
         _autosave.Tick += (_, _) => SavePendingSessions();
+        _statsTimer.Tick += (_, _) => RenderStats(onlyIfChanged:true);
         PreviewKeyDown += GlobalKeys;
         Closing += OnClosing;
         Loaded += async (_, _) =>
@@ -198,12 +199,16 @@ public partial class MainWindow : Window
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         _autosave.Stop(); _autosave.Start();
         CaptureLiveChanges(_session);RefreshTabs();
-        if (render) RenderAll(); else RenderStats();
+        // Las cifras se recalculan al dejar de escribir; guardar, exportar o cambiar de pestaña las adelantan.
+        if (render) RenderAll(); else { _statsTimer.Stop(); _statsTimer.Start(); }
     }
     private void Mutate(Action action) { if(!CanWriteDocument()){SaveStatus.Text=WorkflowMessages.Describe("workflow_edit_forbidden");return;}Capture(); action(); Changed(true); }
     private readonly IDocumentRepository _documentRepository=new LocalDocumentRepository();
-    private bool SaveNow()=>SaveSession(_session);
-    private void SavePendingSessions(){_autosave.Stop();foreach(var session in _sessions)SaveSession(session);RefreshTabs();}
+    private bool SaveNow(){var saved=SaveSession(_session);FlushStats();return saved;}
+    private readonly DispatcherTimer _statsTimer=new(){Interval=TimeSpan.FromMilliseconds(300)};
+    private (string Key,object Muted)? _statsShown;
+    private void FlushStats(){if(_statsTimer.IsEnabled)RenderStats(onlyIfChanged:true);}
+    private void SavePendingSessions(){_autosave.Stop();foreach(var session in _sessions)SaveSession(session);FlushStats();RefreshTabs();}
     private bool SaveSession(DocumentSession session)
     {
         if (!session.Dirty) return !session.ExternalConflict;
@@ -251,6 +256,21 @@ public partial class MainWindow : Window
             ??_project.Characters.FirstOrDefault(character=>character.Id==id);
     }
     private string CharacterNameFor(string? id) => CharacterFor(id)?.Name??"[PERSONAJE SIN ASIGNAR]";
+    // Mismo criterio que CharacterFor, con el elenco leído una sola vez. Vale para una pasada; no se conserva.
+    private Func<string?,string> CharacterNames()
+    {
+        var studio=_project.Identity?.ProjectId!=null;var production=studio?ProductionCast:null;
+        var names=new Dictionary<string,string>(StringComparer.Ordinal);
+        void Add(string? id,string name){if(id!=null)names.TryAdd(id,name);}
+        if(!studio)foreach(var c in _characters)Add(c.Id,c.Name);
+        else
+        {
+            foreach(var c in production?.Characters??[])Add(c.Id,c.Name);
+            if(production!=null)foreach(var entry in production.ArchivedCharacters)Add(entry.Key,entry.Value.Name);
+            foreach(var c in _project.Characters)Add(c.Id,c.Name);
+        }
+        return id=>id!=null&&names.TryGetValue(id,out var name)?name:"[PERSONAJE SIN ASIGNAR]";
+    }
     private void SelectBlock(Guid id)
     {
         if (_selected==id) return;
@@ -295,10 +315,14 @@ public partial class MainWindow : Window
     }
     // The status bar names the chapter, never the internal .cgs.json file.
     internal static string ChapterLabel(ScriptProject project)=>project.Title+(string.IsNullOrWhiteSpace(project.Episode)?"":$" · T{project.Identity?.Season??project.Season} · E{project.Episode}");
-    private void RenderStats()
+    private void RenderStats(bool onlyIfChanged=false)
     {
+        _statsTimer.Stop();
         if(_characters==null)return;
         var stats=ScriptStatistics.Calculate(_project,_characters);
+        var shown=(string.Join("\n",stats.Select(s=>$"{s.Name}\t{s.Spoken}\t{s.Words}\t{s.Scenes}\t{s.Thoughts}\t{s.Songs}\t{s.Written}")),FindResource("Muted"));
+        if(onlyIfChanged&&_statsShown==shown)return;
+        _statsShown=shown;
         StatsSummary.Text=$"{stats.Sum(s=>s.Spoken)} parlamentos hablados · {stats.Sum(s=>s.Words)} palabras\n{stats.Sum(s=>s.Thoughts)} pensamientos audibles · {stats.Sum(s=>s.Songs)} cantos · {stats.Sum(s=>s.Written)} mensajes";
         StatsSummary.FontSize=13;
         StatsHost.Children.Clear();
@@ -425,7 +449,7 @@ public partial class MainWindow : Window
     private void Drive_Click(object sender,RoutedEventArgs e)=>CreateDriveFolderWindow().ShowDialog();
     private void AdvancedDrive()=>new DriveWindow(()=>{if(!SaveNow())throw new IOException("Guarda una copia local antes de respaldar.");return ProjectCodec.Clone(_project);},project=>OpenRestoredProject(project)){Owner=this}.ShowDialog();
     private static string SafeFileName(string value)=>string.Concat(value.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));
-    private void Export_Click(object sender,RoutedEventArgs e){if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}new ExportWindow(_project.Title,(path,format,sceneOnly)=>
+    private void Export_Click(object sender,RoutedEventArgs e){FlushStats();if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}new ExportWindow(_project.Title,(path,format,sceneOnly)=>
     {
         if(!SaveNow())throw new IOException("Guarda una copia local antes de exportar.");
         var snapshot=ProjectCodec.Clone(_project);
