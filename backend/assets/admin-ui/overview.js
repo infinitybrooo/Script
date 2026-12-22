@@ -1,4 +1,4 @@
-import { api, button, element, failureBlock, form, group, input, navigate, paper, rows, state } from './core.js';
+import { api, button, element, icon, failureBlock, form, group, input, navigate, paper, rows, state } from './core.js';
 
 export function overview() {
   if (state.loading && !Object.keys(state.data).length && !Object.keys(state.failures).length) return paper('Administración del estudio', 'Consultando el estudio…');
@@ -14,7 +14,12 @@ export function overview() {
     if (state.failures[key]) {
       const card = element('div', undefined, 'failed');
       card.append(element('strong', '—'), element('span', label));
-      failureBlock(card, [key]);
+      const failure = failureBlock(card, [key]);
+      const retry = failure.querySelector('button');
+      retry.prepend(icon('refresh'));
+      card.append(retry);
+      card.prepend(failure);
+      if (state.failures[key].status === 500) failure.querySelector('p').textContent = 'No se pudo cargar';
       cards.append(card);
       continue;
     }
@@ -23,6 +28,11 @@ export function overview() {
     cards.append(card);
   }
   root.append(cards);
+  if (cards.querySelector('.failed')) {
+    const note = element('p', undefined, 'note partial');
+    note.append(icon('info'), 'Las demás tarjetas conservan sus cifras. Solo se reintenta lo que falló.');
+    root.append(note);
+  }
   const connection = group(root, 'Estado del estudio');
   if (['readiness', 'drive/status'].some(path => state.failures[path])) return failureBlock(connection, ['readiness', 'drive/status']);
   const ready = state.data.readiness;

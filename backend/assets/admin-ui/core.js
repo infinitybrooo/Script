@@ -11,7 +11,7 @@ export const sections = {
   overview: { title: 'Inicio' },
   users: { title: 'Usuarios' },
   projects: { title: 'Proyectos', create: 'Nuevo proyecto' },
-  production: { title: 'Producción' },
+  production: { title: 'Gestión de etapas' },
   permissions: { title: 'Permisos', create: 'Asignar permiso' },
   invitations: { title: 'Invitaciones', create: 'Autorizar invitación' },
   events: { title: 'Actividad' },
@@ -103,8 +103,26 @@ export function element(tag, text, className) {
 
 // Iconos de trazo (estilo Lucide) para los estados; cada uno con su forma y siempre junto a una palabra.
 const iconPaths = {
+  menu: ['M3 5h18M3 12h18M3 19h18'],
+  folder: ['M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z'],
+  search: ['M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M20 20l-4-4'],
+  forward: ['M9 6l6 6-6 6'],
+  tick: ['m5 12.5 4.5 4.5L19 7'],
+  next: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z','M8 12h8M13 9l3 3-3 3'],
+  away: ['M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 7-7M15 15l6 6M21 15l-6 6'],
+  save: ['M5 3h11l3 3v15H5zM8 3v6h7V3M8 21v-7h8v7'],
+  lock: ['M7 11h10q2 0 2 2v5q0 2-2 2H7q-2 0-2-2v-5q0-2 2-2M8 11V8a4 4 0 0 1 8 0v3'],
+  plus: ['M12 5v14M5 12h14'],
+  refresh: ['M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5'],
+
+  error: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 7v6M12 16.6v.01'],
+  info: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'M12 11v5M12 7.8v.01'],
+  loading: ['M12 3v4M12 17v4m-6.4-15.4 2.8 2.8m7.2 7.2 2.8 2.8M3 12h4M17 12h4'],
+  home: ['M3 10.5 12 3l9 7.5M5 9.5V21h14V9.5M10 21v-6h4v6'],
+  mail: ['M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M3 7l9 6 9-6'],
+  invite: ['M3 8v10a1 1 0 0 0 1 1h9M3 8a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v3M3 8l9 6 5-3M19 15v6M16 18h6'],
   alert: ['M12 3 2 20h20z', 'M12 10v4', 'M12 17.2v.01'],
-  offline: ['M2 8.8a15 15 0 0 1 4-2.5', 'M5 12.9a10 10 0 0 1 5-2.7', 'M8.5 16.4a5 5 0 0 1 7 0', 'M12 20v.01', 'm3 3 18 18'],
+  offline: ['M3 3l18 18M5 12.5a10 10 0 0 1 5-2.6M14 9.9a10 10 0 0 1 5 2.6M8.5 16a5 5 0 0 1 7 0M12 20h.01'],
   check: ['M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z', 'm8 12 3 3 5-6'],
   inbox: ['M3 13h5l1.5 3h5L16 13h5', 'M5.5 5h13L21 13v6H3v-6z'],
   close: ['M6 6l12 12', 'M18 6 6 18'],
@@ -164,11 +182,21 @@ export function endSession(text) {
   find('google-login').focus();
 }
 
+export function currentTime() {
+  return new Date().toLocaleTimeString('es-MX', { hourCycle: 'h23', hour: '2-digit', minute: '2-digit' });
+}
+
 export function status(text, tone = '') {
+  if (state.stale && !state.loading && !tone) return;
   if (find('workspace').hidden && loginNotice && text !== loginNotice) return;
   const target = find('workspace').hidden ? find('login-message') : find('status');
   target.textContent = text;
   target.className = tone;
+  if (target.id === 'status') {
+    const updated = text === 'Datos actualizados' && state.updated;
+    target.prepend(icon(tone === 'negative' ? 'alert' : state.loading ? 'clock' : 'check'));
+    if (updated) target.append(' a las ' + updated);
+  }
 }
 
 export function message(error) {
@@ -192,6 +220,7 @@ export function cancelReads() {
 }
 
 export function api(path, method = 'GET', body) {
+  if (state.stale && method !== 'GET' && path !== '/v1/logout') return Promise.reject({ code: 'network' });
   if (method !== 'GET') return send(path, method, body);
   const key = (state.session?.token || '') + ' ' + path;
   let shared = reads.shared.get(key);
@@ -203,6 +232,8 @@ export function api(path, method = 'GET', body) {
 }
 
 async function send(path, method, body, signal) {
+  const session = state.session;
+  const section = state.currentSection;
   const headers = new Headers();
   if (state.session?.token) headers.set('Authorization', 'Bearer ' + state.session.token);
   if (body !== undefined) headers.set('Content-Type', 'application/json');
@@ -214,10 +245,14 @@ async function send(path, method, body, signal) {
     });
   } catch {
     if (signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted' });
+    if (session && session === state.session && section === state.currentSection && !state.loading) hooks.offline?.();
     throw Object.assign(new Error('network'), { code: 'network' });
   }
   const value = await result.json().catch(() => ({}));
+  if (session !== state.session || signal?.aborted) throw Object.assign(new Error('aborted'), { code: 'aborted' });
   if (!result.ok) {
+    // Solo una lectura denegada (o perder el proyecto) borra la sección; otras escrituras rechazadas solo avisan.
+    if (result.status === 403 && (method === 'GET' || value.error === 'project_not_authorized') && value.error !== 'administrator_required' && section === state.currentSection && section !== 'overview' && !state.loading) hooks.denied?.();
     if (state.session && (result.status === 401 || value.error === 'administrator_required')) {
       endSession(value.error === 'administrator_required' ? errors.administrator_required : errors[value.error] || errors.session_required);
     }
@@ -227,6 +262,11 @@ async function send(path, method, body, signal) {
 }
 
 export function showLogin() {
+  cancelReads();
+  hooks.clear?.();
+  find('account-panel').hidden = true;
+  find('account-menu').setAttribute('aria-expanded', 'false');
+  state.profileEmail = undefined;
   state.session = undefined;
   state.dirty.clear();
   state.editors = new Map();
@@ -286,6 +326,8 @@ export async function retryPaths(paths) {
       delete state.failures[result.path];
     }
   }
+  if (state.stale) return;
+  if (results.some(result => !result.error)) state.updated = currentTime();
   hooks.render();
   const failed = results.find(result => result.error);
   status(failed ? failureText(failed.error) : 'Datos actualizados', failed ? 'negative' : '');
@@ -294,7 +336,7 @@ export async function retryPaths(paths) {
 export function failureBlock(root, paths) {
   const pending = paths.filter(path => state.failures[path]);
   const box = element('div', undefined, 'failure');
-  box.append(icon(state.failures[pending[0]].code === 'network' ? 'offline' : 'alert'), element('p', failureText(state.failures[pending[0]]), 'negative'), button('Reintentar', () => retryPaths(pending), 'secondary'));
+  box.append(icon(state.failures[pending[0]].code === 'network' ? 'offline' : 'error'), element('p', failureText(state.failures[pending[0]]), 'negative'), button('Reintentar', () => retryPaths(pending), 'secondary'));
   root.append(box);
   return box;
 }
@@ -352,12 +394,13 @@ export function form(root, fields, label, submit, className = 'primary') {
   node.append(...fields, action);
   node.addEventListener('submit', async event => {
     event.preventDefault();
-    if (state.saving || state.loading) return;
+    if (state.saving || state.loading || state.stale) return;
     const values = new FormData(node);
     state.saving = true;
-    action.disabled = true;
+    action.setAttribute('aria-disabled', 'true');
     try {
       const result = await submit(values);
+      if (result === false) return;
       state.dirty.delete(node);
       if (result && state.session) await hooks.refresh(result);
       else if (result) status(result, 'positive');
@@ -365,7 +408,7 @@ export function form(root, fields, label, submit, className = 'primary') {
       status(message(error), 'negative');
     } finally {
       state.saving = false;
-      action.disabled = false;
+      action.removeAttribute('aria-disabled');
     }
   });
   root.append(node);

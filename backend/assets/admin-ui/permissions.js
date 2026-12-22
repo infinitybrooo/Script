@@ -1,3 +1,4 @@
+import { confirmDialog } from './dialog.js';
 import { api, element, field, form, paper, roles, select, state } from './core.js';
 
 export function permissionForm(permission) {
@@ -43,7 +44,8 @@ export function permissionForm(permission) {
         (account?.email ? ' (' + account.email + ')' : '') + (role ? ' en ' : ' al proyecto ') + (project?.name || projectId) + '?\n' +
         'Rol anterior: ' + roles[previous] + '. Rol nuevo: ' + (role ? roles[role] : 'ninguno') + '.\n' +
         'Para recuperarlo, vuelve a asignar el permiso en Permisos.';
-      if (!confirm(text)) return;
+      const [title, ...lines] = text.split('\n');
+      if (!await confirmDialog({ title, lines, confirm: role ? 'Bajar permiso' : 'Retirar acceso', mark: 'lock', tone: 'danger' })) return false;
     }
     await api('/v1/admin/permission', 'PATCH', { projectId, sub, role });
     if (state.currentSection === 'permissions') {

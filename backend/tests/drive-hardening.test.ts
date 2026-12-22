@@ -56,12 +56,14 @@ test('el retorno web de Drive usa la página de resultado común con la misma po
   const html=await bad.text();assert.match(html,/DRIVE DEL ESTUDIO/);assert.match(html,/No se completó la conexión/);assert.match(html,/role="status"/);assert.doesNotMatch(html,/<script/);
  }finally{f.db.close();}
 });
-test('el retorno web de Drive conectado muestra «Drive conectado»',async()=>{
+test('el retorno web de Drive conectado muestra «Drive del estudio conectado»',async()=>{
  const f=await fixture();try{
   const start=await f.call('/v1/admin/drive/authorize',{legacyRead:false});const url=new URL((await start.json() as any).url);
   const identity={sub:'official',email:'studio@example.test',email_verified:true,nonce:url.searchParams.get('nonce')!};
   const http:typeof fetch=async()=>Response.json({id_token:'fixture',refresh_token:'fake-renewal',scope:'openid email https://www.googleapis.com/auth/drive.file'});
   const ok=await driveCallback(new Request(callback+'?state='+url.searchParams.get('state')+'&code=fake'),f.env,async()=>identity,http);
-  assert.equal(ok.status,200);const html=await ok.text();assert.match(html,/<h1>Drive conectado<\/h1>/);assert.match(html,/tone-ok/);
+  assert.equal(ok.status,200);const html=await ok.text();assert.match(html,/<h1>Drive del estudio conectado<\/h1>/);assert.match(html,/tone-ok/);
+  assert.match(html,/No se convirtió ni modificó ningún documento/);
+  assert.doesNotMatch(html,/<button|Volver al editor|Intentar de nuevo/);
  }finally{f.db.close();}
 });

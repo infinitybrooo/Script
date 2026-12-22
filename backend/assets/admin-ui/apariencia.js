@@ -1,3 +1,4 @@
+import { icon } from './core.js';
 // Menú de cuenta: preferencia de tema y énfasis. La lógica de aplicar vive en theme-boot.js.
 // Si theme-boot.js no cargó (bloqueado), el panel sigue funcionando con el tema por defecto en esta visita.
 const appearance = window.infinityAppearance ?? (() => {
@@ -24,6 +25,9 @@ function mark(item, on) {
   item.tabIndex = on ? 0 : -1;
 }
 function open() {
+  const name = document.getElementById('account-name').textContent;
+  document.getElementById('profile-name').textContent = name;
+  document.getElementById('avatar').replaceChildren(icon('user'));
   clearTimeout(closing);
   panel.classList.remove('closing');
   panel.hidden = false;

@@ -5,7 +5,7 @@ const focusable = 'button:not([disabled]), textarea:not([disabled]), input:not([
 
 // Diálogo propio de confirmación: role=dialog y aria-modal, foco atrapado, Esc cancela y el foco vuelve al botón de origen.
 // Devuelve null si se cancela, o { reason } si se confirma (reason solo cuando se pidió un motivo).
-export function confirmDialog({ title, lines = [], warning = [], confirm, cancel: cancelLabel = 'Cancelar', tone = 'primary', mark = 'check', reason }) {
+export function confirmDialog({ title, lines = [], warning = [], confirm, cancel: cancelLabel = 'Cancelar', tone = 'primary', mark = 'check', reason, content, context }) {
   return new Promise(resolve => {
     const opener = document.activeElement;
     const id = 'dialog-' + ++counter;
@@ -20,6 +20,8 @@ export function confirmDialog({ title, lines = [], warning = [], confirm, cancel
     heading.append(icon(mark), element('span', title));
     const body = element('div', undefined, 'dialog-body');
     body.id = id + '-body';
+    if (context) body.append(element('p', context, 'dialog-context'));
+    if (content) body.append(content);
     for (const line of lines) body.append(element('p', line));
     for (const line of warning) {
       const note = element('p', undefined, 'dialog-warning');
@@ -43,17 +45,31 @@ export function confirmDialog({ title, lines = [], warning = [], confirm, cancel
       }
       finish({ reason: area?.value });
     }, tone);
+    accept.prepend(icon(tone === 'danger' ? 'close' : 'tick'));
     actions.append(accept, cancel);
     box.append(heading, body, actions);
     backdrop.append(box);
 
     const others = [...document.body.children].filter(node => node.tagName !== 'SCRIPT').map(node => [node, node.inert]);
+    let closing = false;
     function finish(result) {
+      if (closing) return;
+      closing = true;
+      backdrop.classList.add('closing');
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) close();
+      else setTimeout(close, 140);
+      function close() {
+        if (backdrop.dataset.cancelled) result = null;
+        cleanup(result);
+      }
+    }
+    backdrop.cancel = () => { backdrop.dataset.cancelled = 'true'; finish(null); };
+    function cleanup(result) {
       document.removeEventListener('focusin', keep, true);
       document.removeEventListener('keydown', escape, true);
       backdrop.remove();
       for (const [node, value] of others) node.inert = value;
-      setTimeout(() => { if (opener?.isConnected && !opener.disabled) opener.focus(); }, 0);
+      if (opener?.isConnected && !opener.disabled) opener.focus();
       resolve(result);
     }
     // Si el foco se escapa del diálogo, vuelve al primer control.
