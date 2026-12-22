@@ -30,6 +30,18 @@ public static class DocxImporter
         }).ToList();
     }
     public static bool IsScene(string text)=>Regex.IsMatch(text,@"^(?:(?:\d+|EX)\.\d+\s+)?(?:INT\.|EXT\.|INT\./EXT\.|I/E\.)\s",RegexOptions.IgnoreCase);
+    // Episode written in the scene numbers of the source («01.02» → «01»); empty when scenes have no number or mix episodes.
+    public static string SceneEpisode(ScriptProject project)
+    {
+        var episodes=project.Scenes.Select(s=>Regex.Match(s.SourceHeading??"",@"^(\d+|EX)\.\d+\s",RegexOptions.IgnoreCase).Groups[1].Value).Distinct().ToList();
+        return episodes.Count==1?episodes[0]:"";
+    }
+    // Identity of an imported independent document: keeps the source episode so its scenes stay numbered «01.02».
+    public static DocumentIdentity SourceIdentity(ScriptProject project)
+    {
+        var episode=SceneEpisode(project);
+        return new(){Episode=episode,Category=episode.Length>0&&episode.All(char.IsDigit)?ScriptCategory.Episode:ScriptCategory.Unnumbered};
+    }
     static bool IsCue(SourceParagraph p)=>p.Style=="Character"||(p.Left==2880&&p.Right==0);
     static bool IsDialogue(SourceParagraph p)=>p.Style=="Dialogue"||(p.Left==1440&&p.Right is 1440 or 2160);
     static bool IsParenthetical(SourceParagraph p)=>p.Style=="Parenthetical"||(p.Left==2160&&p.Right>=2160);
@@ -78,6 +90,7 @@ public static class DocxImporter
             scene.Blocks.Add(new ScriptBlock {Kind=style=="Action"?BlockKind.Action:BlockKind.Imported,Text=text,ExportStyle=style,SourceLines=[new(style,text)]});
         }
         if(project.Scenes.Count==0)throw new InvalidDataException("El documento no contiene escenas utilizables.");
+        if(SceneEpisode(project) is {Length:>0} sceneEpisode)project.Episode=sceneEpisode;
         project.Status="Importado de Word · Clasificación técnica pendiente de aprobación";
         var expected=paragraphs.Skip(firstScene).Select(p=>p.Text).ToArray();
         // A body paragraph can retain Word's Scene style without being a location heading.
