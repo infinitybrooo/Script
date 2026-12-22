@@ -164,7 +164,7 @@ public partial class MainWindow
         if(new TextRange(last.ContentStart,end).IsEmpty)
         {
             last=parts[parts.IndexOf(last)-1];end=last.ContentEnd;
-            if(first==last){selection.Select(start,end);return true;}
+            if(first==last){selection.Select(start,end);return !selection.IsEmpty||command is not ("Delete" or "DeleteNextWord" or "Backspace" or "DeletePreviousWord");}
         }
         var from=parts.IndexOf(first);var texts=parts.GetRange(from,parts.IndexOf(last)-from+1).Where(IsText).ToList();
         if(texts.Count==0)return false;
