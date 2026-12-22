@@ -25,7 +25,7 @@ public sealed record ReviewBoard(string Fingerprint,long? WorkflowVersion,bool C
 {
     public IEnumerable<SceneNote> AssignedTo(string sub)=>Notes.Where(n=>n.Open&&n.AssigneeSub==sub);
     public int Pending=>Notes.Count(n=>n.Open);
-    public string Summary=>(Revisions.Count==1?"1 revisión":$"{Revisions.Count} revisiones")+" · "+
+    public string Summary=>(Revisions.Count==1?"1 hito":$"{Revisions.Count} hitos")+" · "+
         (Pending==1?"1 pendiente":$"{Pending} pendientes");
     public IEnumerable<SceneNote> Inbox(ScriptProject doc){
         var order=doc.Scenes.Select((s,i)=>(s.Id,i)).ToDictionary(s=>s.Id,s=>s.i);
@@ -72,7 +72,7 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
     }
     public async Task<ImpactReport> Impact(NamedRevision from,NamedRevision to)
     {
-        if(from.Id==to.Id)throw new IOException("Elige dos revisiones distintas.");
+        if(from.Id==to.Id)throw new IOException("Elige dos hitos distintos.");
         var changes=new List<ImpactChange>();
         var seen=new HashSet<string>();
         var buffer=new System.Text.StringBuilder();
@@ -82,7 +82,7 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
             var sources=page.GetProperty("sources").EnumerateArray().ToArray();
             if(page.GetProperty("from").GetGuid()!=from.Id||page.GetProperty("to").GetGuid()!=to.Id||
                 sources.Length!=2||!Matches(sources[0],from)||!Matches(sources[1],to))
-                throw new IOException("Las revisiones cambiaron. Vuelve a comparar.");
+                throw new IOException("Los hitos cambiaron. Vuelve a comparar.");
             foreach(var row in page.GetProperty("changes").EnumerateArray()){
                 if(row.TryGetProperty("fragment",out var fragment)){
                     buffer.Append(fragment.GetString());
@@ -106,7 +106,7 @@ public sealed class SceneReviews(Func<object,Task<JsonElement>> send)
 
     public async Task<SceneComparison> Compare(NamedRevision from,NamedRevision to)
     {
-        if(from.Id==to.Id)throw new IOException("Elige dos revisiones distintas.");
+        if(from.Id==to.Id)throw new IOException("Elige dos hitos distintos.");
         var changes=new List<AffectedScene>();
         int offset=0;
         while(true){

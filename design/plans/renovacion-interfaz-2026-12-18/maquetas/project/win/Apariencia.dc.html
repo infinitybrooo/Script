@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Configuración · Apariencia</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+.t-oscuro .sw-lavanda{background:#C9ACFA}.t-claro .sw-lavanda{background:#6C45C4}
+.t-oscuro .sw-orquidea{background:#F2A7CF}.t-claro .sw-orquidea{background:#A8326F}
+.t-oscuro .sw-turquesa{background:#7DD3D3}.t-claro .sw-turquesa{background:#0F7272}
+.t-oscuro .sw-coral{background:#FFB199}.t-claro .sw-coral{background:#B2441F}
+.t-oscuro .sw-grafito{background:#D6D3DE}.t-claro .sw-grafito{background:#3D3A48}
+.pj-elena{color:#D9548F}.pj-bruno{color:#4B9BE0}
+.b:hover{background:var(--hover) !important}
+.p:hover{background:color-mix(in srgb, var(--accent) 86%, var(--ink)) !important}
+.b:focus-visible,.p:focus-visible,.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.f:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{cursor:not-allowed}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+@keyframes mv-k-entra{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-k-enfasis{from{opacity:0;transform:translateY(8px)}}
+@keyframes mv-k-velo{from{opacity:0}}
+@keyframes mv-k-dialogo{from{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-dialogo-b{from{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-sale{to{opacity:0;transform:scale(.98)}}
+@keyframes mv-k-fundido-a{from{opacity:.3}}
+@keyframes mv-k-fundido-b{from{opacity:.3}}
+@keyframes mv-k-destello-a{from{background-color:var(--selected)}}
+@keyframes mv-k-destello-b{from{background-color:var(--selected)}}
+.mv-entra{animation:mv-k-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:30ms}.mv-d2{animation-delay:60ms}.mv-d3{animation-delay:90ms}.mv-d4{animation-delay:120ms}.mv-d5{animation-delay:150ms}
+.mv-aviso{animation:mv-k-enfasis 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-velo{animation:mv-k-velo 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo{animation:mv-k-dialogo 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-dialogo-b{animation:mv-k-dialogo-b 240ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-sale{animation:mv-k-sale 140ms cubic-bezier(.32,0,.67,0) forwards}
+.mv-fundido-a{animation:mv-k-fundido-a 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-fundido-b{animation:mv-k-fundido-b 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-destello-a{animation:mv-k-destello-a 600ms ease-out backwards}
+.mv-destello-b{animation:mv-k-destello-b 600ms ease-out backwards}
+.mv-rapido,.b,.p{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.mv-indicador{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+.mv-barra{transform-origin:left center;transition:transform 450ms cubic-bezier(.33,1,.68,1)}
+.mv-marca{stroke-dasharray:24;transition:stroke-dashoffset 120ms cubic-bezier(.2,0,0,1)}
+.mv-caja{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1)}
+.mv-casilla-input:focus-visible + .mv-caja{outline:2px solid var(--accent);outline-offset:2px}
+.t-oscuro *,.t-claro *{transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease,box-shadow 240ms ease,transform 120ms cubic-bezier(.2,0,0,1)}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="width:1100px;height:860px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;font-size:15px;display:flex;flex-direction:column;overflow:hidden;position:relative;transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease">
+<div style="height:36px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;background:var(--bar);border-bottom:1px solid var(--line);padding-left:14px"><span style="font-size:13px;font-weight:500;color:var(--ink)">Configuración</span><span style="display:flex"><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M5 12h14"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><rect width="14" height="14" x="5" y="5" rx="1"/></svg></span><span aria-hidden="true" style="width:46px;height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></span></span></div>
+<div style="flex:1;min-height:0;display:flex">
+<nav aria-label="Secciones de configuración" style="width:220px;flex:none;box-sizing:border-box;padding:18px 12px;background:var(--surface);border-right:1px solid var(--line)">
+<button class="b f" type="button" aria-current="page" style="position:relative;width:100%;height:48px;box-sizing:border-box;margin:0 0 4px 0;padding:0 14px 0 18px;display:flex;align-items:center;gap:12px;border:0;border-radius:8px;font:inherit;text-align:left;cursor:pointer;background:var(--selected);color:var(--ink);font-weight:600"><span aria-hidden="true" style="position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:0 3px 3px 0;background:var(--accent)"></span><span style="display:flex;color:var(--accent)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>Apariencia</button><button class="b f" type="button"  style="position:relative;width:100%;height:48px;box-sizing:border-box;margin:0 0 4px 0;padding:0 14px 0 18px;display:flex;align-items:center;gap:12px;border:0;border-radius:8px;font:inherit;text-align:left;cursor:pointer;background:transparent;color:var(--muted);font-weight:500"><span style="display:flex;color:var(--muted)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></svg></span>Editor</button><button class="b f" type="button"  style="position:relative;width:100%;height:48px;box-sizing:border-box;margin:0 0 4px 0;padding:0 14px 0 18px;display:flex;align-items:center;gap:12px;border:0;border-radius:8px;font:inherit;text-align:left;cursor:pointer;background:transparent;color:var(--muted);font-weight:500"><span style="display:flex;color:var(--muted)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg></span>Cuenta</button><button class="b f" type="button"  style="position:relative;width:100%;height:48px;box-sizing:border-box;margin:0 0 4px 0;padding:0 14px 0 18px;display:flex;align-items:center;gap:12px;border:0;border-radius:8px;font:inherit;text-align:left;cursor:pointer;background:transparent;color:var(--muted);font-weight:500"><span style="display:flex;color:var(--muted)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></span>Actualizaciones</button>
+</nav>
+<main style="flex:1;min-width:0;box-sizing:border-box;padding:24px 32px 20px 32px;display:flex;flex-direction:column;gap:18px;overflow:hidden">
+<header class="mv-entra"><h1 style="margin:0;font-size:28px;line-height:34px;font-weight:600">Apariencia</h1>
+<p style="margin:4px 0 0 0;color:var(--muted)">Elige cómo se ve Infinity Script. Los cambios se ven al instante.</p></header>
+<section class="mv-entra mv-d1" aria-labelledby="tt">
+<h2 id="tt" style="margin:0 0 8px 0;font-size:17px;font-weight:600">Tema</h2>
+<div style="display:flex;align-items:center;gap:16px">
+<div role="group" aria-labelledby="tt" style="position:relative;display:flex;border:1px solid var(--control);border-radius:8px;overflow:hidden;background:var(--surface)">
+<span aria-hidden="true" class="mv-indicador" style="{{ estiloIndicadorTema }}"></span>
+<sc-for list="{{ temas }}" as="t" hint-placeholder-count="3">
+<button class="b f" type="button" aria-pressed="{{ t.activo }}" onClick="{{ t.elegir }}" style="{{ t.estilo }}">{{ t.icono }}{{ t.texto }}</button>
+</sc-for>
+</div>
+<p style="margin:0;font-size:14px;color:var(--muted)">{{ notaTema }}</p>
+</div>
+</section>
+<section class="mv-entra mv-d2" aria-labelledby="te">
+<h2 id="te" style="margin:0 0 10px 0;font-size:17px;font-weight:600">Color de énfasis</h2>
+<div role="group" aria-labelledby="te" style="display:flex;gap:26px">
+<sc-for list="{{ muestras }}" as="m" hint-placeholder-count="5">
+<div style="display:flex;flex-direction:column;align-items:center;gap:8px;width:84px">
+<button class="f {{ m.clase }}" type="button" aria-pressed="{{ m.activo }}" aria-label="{{ m.nombre }}" onClick="{{ m.elegir }}" style="{{ m.estilo }}"><sc-if value="{{ m.activo }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M20 6 9 17l-5-5"/></svg></sc-if></button>
+<span style="{{ m.estiloNombre }}">{{ m.nombre }}</span>
+</div>
+</sc-for>
+</div>
+</section>
+<section class="mv-entra mv-d3" aria-label="Vista previa" style="flex:1;min-height:0">
+<h2 style="margin:0 0 8px 0;font-size:17px;font-weight:600">Vista previa</h2>
+<div aria-hidden="true" style="display:flex;gap:20px">
+<div style="flex:1;min-width:0;height:214px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column">
+<div style="height:28px;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;justify-content:space-between;background:var(--bar);border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)"><span>Editor · T1 · E03 La señal</span></div>
+<div style="flex:1;min-height:0;display:flex">
+<div style="width:104px;flex:none;box-sizing:border-box;padding:8px 6px;background:var(--surface);border-right:1px solid var(--line);font-size:11px;line-height:14px">
+<div style="position:relative;box-sizing:border-box;padding:6px 8px;margin-bottom:4px;border-radius:6px;background:var(--selected);color:var(--ink);font-weight:600"><span style="position:absolute;left:0;top:6px;bottom:6px;width:2px;background:var(--accent)"></span>1 · INT. ESTACIÓN</div>
+<div style="padding:6px 8px;margin-bottom:4px;color:var(--muted)">2 · EXT. VÍA 3</div>
+<div style="padding:6px 8px;color:var(--muted)">3 · INT. SALA</div>
+</div>
+<div style="flex:1;min-width:0;box-sizing:border-box;padding:12px 14px;background:var(--surface);margin:10px;border-radius:6px;font-family:'Courier New',monospace;font-size:12px;line-height:17px;overflow:hidden">
+<div class="pj-elena" style="font-weight:700;font-size:11px">ELENA</div><div>Llegué justo a tiempo.</div>
+<div class="pj-bruno" style="font-weight:700;font-size:11px;margin-top:6px">BRUNO</div><div>Cerraron hace una hora.</div>
+<div class="pj-elena" style="font-weight:700;font-size:11px;margin-top:6px">ELENA</div><div style="display:flex;align-items:center">Todavía no sé si vuelvo.<span style="display:inline-block;width:2px;height:14px;margin-left:2px;background:var(--accent)"></span></div>
+</div>
+</div>
+</div>
+<div style="flex:1;min-width:0;height:214px;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;background:var(--bg);overflow:hidden;display:flex;flex-direction:column">
+<div style="height:28px;box-sizing:border-box;padding:0 10px;display:flex;align-items:center;background:var(--bar);border-bottom:1px solid var(--line);font-size:11px;color:var(--muted)">Biblioteca</div>
+<div style="flex:1;min-height:0;display:flex">
+<div style="width:56px;flex:none;box-sizing:border-box;padding:8px 6px;border-right:1px solid var(--line)">
+<div style="height:36px;margin-bottom:4px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+<div style="position:relative;height:36px;margin-bottom:4px;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--selected);color:var(--accent)"><span style="position:absolute;left:-6px;top:8px;bottom:8px;width:3px;background:var(--accent)"></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg></div>
+<div style="height:36px;display:flex;align-items:center;justify-content:center;color:var(--muted)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M6 5v11"/><path d="M12 5v6"/><path d="M18 5v14"/></svg></div>
+</div>
+<div style="flex:1;min-width:0;box-sizing:border-box;padding:10px 12px">
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><span style="font-size:14px;font-weight:600">La última estación</span><span style="padding:5px 10px;border-radius:8px;background:var(--accent);color:var(--on-accent);font-size:11px;font-weight:700">Nuevo guion</span></div>
+<div style="background:var(--surface);border:1px solid var(--line);border-radius:8px;font-size:12px">
+<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)"><span style="color:var(--muted);font-weight:600">T1 · E01</span><span style="flex:1">Última llamada</span><span style="display:flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:color-mix(in srgb, var(--final) 14%, var(--surface));color:var(--final)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>Final</span></div>
+<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)"><span style="color:var(--muted);font-weight:600">T1 · E03</span><span style="flex:1">La señal</span><span style="display:flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:color-mix(in srgb, var(--revision) 16%, var(--surface));color:var(--revision)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>Revisión</span></div>
+<div style="display:flex;align-items:center;gap:8px;padding:8px 10px"><span style="color:var(--muted);font-weight:600">T1 · E06</span><span style="flex:1">Mara en la vía 3</span><span style="display:flex;align-items:center;gap:4px;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:600;background:color-mix(in srgb, var(--preliminar) 16%, var(--surface));color:var(--preliminar)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></svg>Preliminar</span></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<footer class="mv-entra mv-d4" style="flex:none;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-top:12px;border-top:1px solid var(--line)">
+<div style="min-width:0">
+<p style="margin:0;font-size:13px;color:var(--muted)">La fuente del manuscrito y los colores de personaje no cambian con el tema.</p>
+<sc-if value="{{ hayAviso }}" hint-placeholder-val="{{ false }}"><p role="status" class="mv-aviso" style="margin:4px 0 0 0;display:flex;align-items:center;gap:8px;color:var(--exito);font-weight:500;font-size:14px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" style="flex:none"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>{{ aviso }}</p></sc-if>
+</div>
+<button class="p f" type="button" onClick="{{ listo }}" style="flex:none;min-height:44px;padding:0 28px;display:flex;align-items:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font:inherit;font-weight:700;cursor:pointer">Listo</button>
+</footer>
+</main>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":860},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const claseTema = 't-' + ((this.state || {}).tema || (this.props || {}).tema || 'oscuro') + ' e-' + ((this.state || {}).enfasis || (this.props || {}).enfasis || 'lavanda');
+    const st = Object.assign({ modo: (this.props || {}).tema || 'oscuro', enfasis: (this.props || {}).enfasis || 'lavanda', aviso: '' }, this.state || {});
+    const fijar = (p) => () => this.setState(p);
+    const modos = [['sistema', 'Sistema'], ['oscuro', 'Oscuro'], ['claro', 'Claro']];
+    const temas = modos.map((m) => {
+      const activo = st.modo === m[0];
+      return {
+        texto: m[1], activo: activo, icono: '',
+        estilo: 'position:relative;z-index:1;width:140px;min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;background:transparent;font:inherit;cursor:pointer;' +
+          (activo ? 'color:var(--ink);font-weight:600' : 'color:var(--muted);font-weight:500'),
+        elegir: fijar({ modo: m[0], tema: m[0] === 'claro' ? 'claro' : 'oscuro', aviso: '' })
+      };
+    });
+    const lista = [['lavanda', 'Lavanda'], ['orquidea', 'Orquídea'], ['turquesa', 'Turquesa'], ['coral', 'Coral'], ['grafito', 'Grafito']];
+    const muestras = lista.map((e) => {
+      const activo = st.enfasis === e[0];
+      return {
+        nombre: e[1], clase: 'sw-' + e[0], activo: activo,
+        estilo: 'width:44px;height:44px;box-sizing:border-box;padding:0;display:flex;align-items:center;justify-content:center;border:0;border-radius:22px;cursor:pointer;color:var(--bg);' +
+          (activo ? 'box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--ink)' : 'box-shadow:0 0 0 1px var(--control)'),
+        estiloNombre: 'font-size:14px;' + (activo ? 'font-weight:600;color:var(--ink)' : 'font-weight:500;color:var(--muted)'),
+        elegir: fijar({ enfasis: e[0], aviso: '' })
+      };
+    });
+    const pos = modos.map((m) => m[0]).indexOf(st.modo);
+    return {
+      claseTema: claseTema,
+      temas: temas, muestras: muestras,
+      estiloIndicadorTema: 'position:absolute;left:0;top:0;bottom:0;width:140px;background:var(--selected);transform:translateX(' + (pos * 140) + 'px)',
+      notaTema: st.modo === 'sistema' ? 'Sigue el tema de Windows (ahora: Oscuro).' : (st.modo === 'claro' ? 'Fondo claro para trabajar de día.' : 'Foco nocturno, el tema de siempre.'),
+      hayAviso: st.aviso !== '', aviso: st.aviso,
+      listo: fijar({ aviso: 'Listo. Tu elección se guardó en este equipo (ensayo).' })
+    };
+  }
+}
+</script>
+</body>
+</html>

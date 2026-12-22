@@ -121,6 +121,49 @@ test('OAuth verifies PKCE, resource, user allowlist, single-use codes, scopes, r
  await f.call('/oauth/revoke',new URLSearchParams({client_id:client.client_id,token:next.refresh_token}));
  assert.equal((await f.call('/mcp',{jsonrpc:'2.0',id:4,method:'ping'},next.access_token)).status,401);f.db.close();
 });
+test('Cancelar vuelve al redirect_uri validado con access_denied y el state original, sin código ni escritura',async()=>{
+ const f=fixture();const snapshot=()=>JSON.stringify(['mcp_authorizations','mcp_grants','sessions','mcp_clients'].map(t=>f.db.prepare(`SELECT * FROM ${t} ORDER BY 1`).all()));
+ for(const redirect of ['https://chatgpt.com/connector_platform_oauth_redirect','http://127.0.0.1:4123/callback']){
+  const registered=await (await f.call('/oauth/register',{redirect_uris:[redirect],token_endpoint_auth_method:'none',client_name:'Work'})).json() as any;
+  const state='estado original/ñ&=x';
+  const params={client_id:registered.client_id,redirect_uri:redirect,resource:MCP_RESOURCE,response_type:'code',scope:'scripts:read',state,code_challenge:await pkce('v'.repeat(64)),code_challenge_method:'S256'};
+  const consent=await f.call('/oauth/authorize?'+new URLSearchParams(params));assert.equal(consent.status,200);const html=await consent.text();
+  assert.match(html,/Autorizar e identificarme con Google/);
+  const href=/<a class="btn ghost" href="([^"]+)">[\s\S]*?Cancelar<\/a>/.exec(html)![1]!.replaceAll('&amp;','&');
+  const expected=new URL(redirect);expected.searchParams.set('error','access_denied');expected.searchParams.set('state',state);expected.searchParams.set('iss',MCP_ORIGIN);
+  assert.equal(href,expected.toString());
+  const dest=new URL(href);assert.equal(dest.origin+dest.pathname,redirect);assert.equal(dest.searchParams.get('state'),state);assert.equal(dest.searchParams.get('error'),'access_denied');assert.equal(dest.searchParams.has('code'),false);
+  const id=/name="id" value="([^"]+)"/.exec(html)![1]!,secret=/name="consent" value="([^"]+)"/.exec(html)![1]!;
+  const before=snapshot();
+  // Seguir Cancelar es navegar al cliente: el servidor no recibe nada. Se comprueba el estado tras esa navegación.
+  assert.equal(new URL(href).host,new URL(redirect).host);
+  assert.equal(snapshot(),before);
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM mcp_authorizations WHERE code_hash IS NOT NULL OR user_sub IS NOT NULL').get()!.n,0);
+  assert.equal(f.db.prepare('SELECT COUNT(*) n FROM mcp_grants').get()!.n,0);
+  const pending=f.db.prepare('SELECT consent_hash,google_state_hash FROM mcp_authorizations WHERE id=?').get(id) as any;
+  assert.equal(pending.consent_hash,await hash(secret));assert.equal(pending.google_state_hash,null);
+  // Igual que antes del cambio: la solicitud sigue pendiente y el POST de consentimiento aún funciona (Cancelar no la revoca).
+  const resumed=await f.call('/oauth/consent',new URLSearchParams({id,consent:secret}));assert.equal(resumed.status,200);assert.match(await resumed.text(),/continúa con Google/);
+ }
+});
+test('state y client_name con < " \' & salen escapados en el consentimiento y codificados en Cancelar',async()=>{
+ const f=fixture();const redirect='https://chatgpt.com/connector_platform_oauth_redirect',name='<b>"x"\'&</b>',state='<s>"a\'&b=c';
+ const registered=await (await f.call('/oauth/register',{redirect_uris:[redirect],token_endpoint_auth_method:'none',client_name:name})).json() as any;
+ const params={client_id:registered.client_id,redirect_uri:redirect,resource:MCP_RESOURCE,response_type:'code',scope:'scripts:read',state,code_challenge:await pkce('v'.repeat(64)),code_challenge_method:'S256'};
+ const html=await (await f.call('/oauth/authorize?'+new URLSearchParams(params))).text();
+ assert.doesNotMatch(html,/<b>|<s>|<\/b>/);assert.match(html,/&lt;b&gt;&quot;x&quot;&#39;&amp;&lt;\/b&gt;/);
+ const raw=/<a class="btn ghost" href="([^"]+)">/.exec(html)![1]!;assert.doesNotMatch(raw,/[<>"']/);
+ const dest=new URL(raw.replaceAll('&amp;','&'));assert.equal(dest.searchParams.get('state'),state);assert.doesNotMatch(dest.search,/[<>"']/);
+});
+test('un redirect_uri no registrado no redirige y muestra el aviso',async()=>{
+ const f=fixture();const registered=await (await f.call('/oauth/register',{redirect_uris:['https://chatgpt.com/connector_platform_oauth_redirect'],token_endpoint_auth_method:'none',client_name:'Work'})).json() as any;
+ for(const redirect of ['https://evil.test/callback','http://127.0.0.1:4123/callback']){
+  const params={client_id:registered.client_id,redirect_uri:redirect,resource:MCP_RESOURCE,response_type:'code',scope:'scripts:read',state:'s',code_challenge:await pkce('v'.repeat(64)),code_challenge_method:'S256'};
+  const r=await f.call('/oauth/authorize?'+new URLSearchParams(params));const html=await r.text();
+  assert.equal(r.status,400);assert.equal(r.headers.get('Location'),null);assert.match(html,/Enlace no válido/);assert.doesNotMatch(html,/Cancelar|evil\.test|access_denied/);
+ }
+ assert.equal(f.db.prepare('SELECT COUNT(*) n FROM mcp_authorizations').get()!.n,0);
+});
 test('whole revision import rejects identity changes and duplicate IDs before recording',()=>{
  const baseline=JSON.parse(readFileSync(new NodeURL('./fixtures/drive-checkpoint.json',import.meta.url),'utf8')).document;
  const candidate={...structuredClone(baseline),SourceFileName:'approved.docx',SourceSha256:'a'.repeat(64),SourceParagraphs:20,ImportWarnings:[]};

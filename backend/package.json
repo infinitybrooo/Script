@@ -8,6 +8,8 @@
     "types": "wrangler types",
     "check": "tsc --noEmit",
     "test": "tsx --test tests/*.test.ts tests/preview-client.test.mjs",
+    "test:admin-ui": "node tests/run-admin-ui.mjs",
+    "test:admin-perf": "node tests/admin-search-perf.mjs",
     "test:rollback": "node tests/run-local-integrations.mjs --rollback",
     "test:integration": "node tests/run-local-integrations.mjs",
     "db:local": "wrangler d1 migrations apply infinity-script-staging --local"
@@ -21,6 +23,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261103.1",
     "@types/node": "^26.6.6",
+    "playwright-core": "^1.66.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "wrangler": "^4.157.0"

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Apariencia · Android</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+button:hover{background-color:var(--hover)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@keyframes mv-entra{from{opacity:.3;transform:translateY(6px)}}
+.mv-entra{animation:mv-entra 180ms cubic-bezier(.33,1,.68,1) backwards}
+.mv-d1{animation-delay:0ms}.mv-d2{animation-delay:30ms}.mv-d3{animation-delay:60ms}.mv-d4{animation-delay:90ms}.mv-d5{animation-delay:120ms}
+.mv-rapido{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+@keyframes mv-dibuja{from{stroke-dashoffset:24}}
+.mv-marca{stroke-dasharray:24;stroke-dashoffset:0;animation:mv-dibuja 120ms cubic-bezier(.2,0,0,1) backwards}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C;--kb:#2B2C31;--kb-line:#4A4B52;--kb-sug:#3A3B42;--kb-tecla:#4A4B53;--kb-accion:#5C5D66}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318;--kb:#D7D5DE;--kb-line:#C3C0CC;--kb-sug:#E6E4EB;--kb-tecla:#FFFFFF;--kb-accion:#BFBCC9}
+.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+*{transition:background-color 240ms,color 240ms,border-color 240ms}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="position:relative;width:390px;height:844px;box-sizing:border-box;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;overflow:hidden;transition:background-color 240ms,color 240ms,border-color 240ms">
+
+  <div style="position:absolute;left:0;top:0;width:390px;height:844px;box-sizing:border-box;padding-top:24px;display:flex;flex-direction:column">
+    <header class="mv-entra mv-d1" style="flex:none;height:56px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;background:var(--bar)">
+      <button type="button" aria-label="Volver a Ajustes" class="mv-rapido" style="height:48px;box-sizing:border-box;padding:0 12px 0 8px;border:0;border-radius:8px;background:transparent;color:var(--ink);display:flex;align-items:center;gap:4px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>Ajustes</button>
+    </header>
+    <main style="flex:1;min-height:0;overflow-y:auto;box-sizing:border-box;padding:12px 16px 16px 16px">
+      <h1 class="mv-entra mv-d2" style="margin:0 0 16px 0;font-size:28px;line-height:34px;font-weight:600">Apariencia</h1>
+
+      <h2 class="mv-entra mv-d3" id="etq-tema" style="margin:0 0 8px 0;font-size:15px;line-height:20px;font-weight:600;color:var(--muted)">Tema</h2>
+      <div class="mv-entra mv-d3" role="radiogroup" aria-labelledby="etq-tema" style="background:var(--surface);border:1px solid var(--control);border-radius:10px;overflow:hidden">
+        <sc-for list="{{ temas }}" as="t" hint-placeholder-count="3">
+          <button type="button" role="radio" aria-checked="{{ t.aria }}" onClick="{{ t.alTocar }}" class="mv-rapido" style="{{ t.estilo }}">
+            <span style="flex:none;display:flex;color:var(--muted)">
+              <sc-if value="{{ t.esSistema }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg></sc-if>
+              <sc-if value="{{ t.esOscuro }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></sc-if>
+              <sc-if value="{{ t.esClaro }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.9 4.9 1.4 1.4"/><path d="m17.7 17.7 1.4 1.4"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.3 17.7-1.4 1.4"/><path d="m19.1 4.9-1.4 1.4"/></svg></sc-if>
+            </span>
+            <span style="flex:1;min-width:0;display:block;text-align:left">
+              <span style="{{ t.estiloNombre }}">{{ t.nombre }}</span>
+              <span style="display:block;font-size:12px;line-height:16px;color:var(--muted)">{{ t.detalle }}</span>
+            </span>
+            <span style="{{ t.estiloRadio }}"><span style="{{ t.estiloPunto }}"></span></span>
+          </button>
+        </sc-for>
+      </div>
+
+      <h2 class="mv-entra mv-d4" id="etq-enf" style="margin:20px 0 8px 0;font-size:15px;line-height:20px;font-weight:600;color:var(--muted)">Color de énfasis</h2>
+      <div class="mv-entra mv-d4" role="group" aria-labelledby="etq-enf" style="display:flex;justify-content:space-between">
+        <sc-for list="{{ muestras }}" as="m" hint-placeholder-count="5">
+          <button type="button" aria-pressed="{{ m.aria }}" aria-label="{{ m.etiquetaAria }}" onClick="{{ m.alTocar }}" style="width:66px;box-sizing:border-box;padding:4px 0 6px 0;border:0;border-radius:10px;background:transparent;color:var(--ink);font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer">
+            <span class="{{ m.clase }}" style="{{ m.estiloMuestra }}">
+              <sc-if value="{{ m.activa }}" hint-placeholder-val="{{ false }}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--on-accent)"><path class="mv-marca" d="M20 6 9 17l-5-5"/></svg></sc-if>
+            </span>
+            <span style="{{ m.estiloNombre }}">{{ m.nombre }}</span>
+          </button>
+        </sc-for>
+      </div>
+
+      <h2 class="mv-entra mv-d5" style="margin:20px 0 8px 0;font-size:15px;line-height:20px;font-weight:600;color:var(--muted)">Vista previa</h2>
+      <div class="mv-entra mv-d5" style="box-sizing:border-box;padding:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px">
+        <div style="display:flex;align-items:center;gap:8px;min-height:56px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:12px">
+          <span style="flex:1;min-width:0;display:block">
+            <span style="display:block;font-size:13px;font-weight:600;line-height:18px;color:var(--accent)">T1 · E02</span>
+            <span style="display:block;font-size:16px;font-weight:600;line-height:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">El andén vacío</span>
+          </span>
+          <span style="flex:none;display:flex;align-items:center;gap:4px;height:26px;box-sizing:border-box;padding:0 8px;border:1px solid var(--revision);border-radius:13px;color:var(--revision);font-size:12px;font-weight:600"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>Revisión</span>
+        </div>
+        <button type="button" style="width:100%;height:48px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--accent);color:var(--on-accent);border:0;border-radius:8px;font-family:inherit;font-size:15px;font-weight:600;cursor:pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>Actualizar</button>
+      </div>
+
+      <p class="mv-entra mv-d5" style="margin:16px 0 0 0;display:flex;gap:8px;align-items:flex-start;font-size:13px;line-height:18px;color:var(--muted)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;margin-top:1px;stroke:var(--info)"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>La fuente del manuscrito y los colores de personaje no cambian con el tema.</p>
+    </main>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st = this.state || {};
+    const pedido = st.tema ?? 'sistema';
+    const sistemaOscuro = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)').matches : true;
+    const resuelto = pedido === 'sistema' ? (this.props && this.props.tema ? this.props.tema : (sistemaOscuro ? 'oscuro' : 'claro')) : pedido;
+    const enf = st.enfasis ?? (this.props || {}).enfasis ?? 'lavanda';
+    const claseTema = 't-' + resuelto + ' e-' + enf;
+    const lista = [
+      { id: 'sistema', nombre: 'Sistema', detalle: 'Sigue el modo del teléfono' },
+      { id: 'oscuro', nombre: 'Oscuro', detalle: 'Foco nocturno' },
+      { id: 'claro', nombre: 'Claro', detalle: 'Fondo blanco, para la luz del día' }
+    ];
+    const temas = lista.map(t => {
+      const act = pedido === t.id;
+      return {
+        nombre: t.nombre, detalle: t.detalle, aria: act ? 'true' : 'false',
+        esSistema: t.id === 'sistema', esOscuro: t.id === 'oscuro', esClaro: t.id === 'claro',
+        alTocar: () => this.setState({ tema: t.id }),
+        estilo: 'width:100%;height:56px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;gap:12px;border:0;border-bottom:1px solid var(--line);color:var(--ink);font-family:inherit;cursor:pointer;background:' + (act ? 'var(--selected)' : 'transparent') + (act ? ';box-shadow:inset 3px 0 0 var(--accent)' : ''),
+        estiloNombre: 'display:block;font-size:15px;line-height:20px;font-weight:' + (act ? 700 : 500),
+        estiloRadio: 'flex:none;width:22px;height:22px;box-sizing:border-box;border-radius:11px;display:flex;align-items:center;justify-content:center;border:2px solid ' + (act ? 'var(--accent)' : 'var(--control)'),
+        estiloPunto: 'width:10px;height:10px;border-radius:5px;background:' + (act ? 'var(--accent)' : 'transparent')
+      };
+    });
+    const nombres = [['lavanda', 'Lavanda'], ['orquidea', 'Orquídea'], ['turquesa', 'Turquesa'], ['coral', 'Coral'], ['grafito', 'Grafito']];
+    const muestras = nombres.map(([id, nombre]) => {
+      const act = enf === id;
+      return {
+        nombre: nombre, activa: act, aria: act ? 'true' : 'false',
+        etiquetaAria: 'Énfasis ' + nombre,
+        clase: 't-' + resuelto + ' e-' + id,
+        alTocar: () => this.setState({ enfasis: id }),
+        estiloMuestra: 'width:48px;height:48px;box-sizing:border-box;border-radius:24px;display:flex;align-items:center;justify-content:center;background:var(--accent);box-shadow:' + (act ? '0 0 0 3px var(--bg), 0 0 0 5px var(--ink)' : '0 0 0 1px var(--control)'),
+        estiloNombre: 'font-size:12px;line-height:16px;font-weight:' + (act ? 700 : 500) + ';color:' + (act ? 'var(--ink)' : 'var(--muted)')
+      };
+    });
+    return { claseTema: claseTema, temas, muestras };
+  }
+}
+</script>
+</body>
+</html>

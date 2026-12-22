@@ -5,6 +5,7 @@ import {seal,unseal} from './drive';
 import {issueSession} from './session';
 import {limitAuthentication} from './auth-throttle';
 
+import {frame,card,icon,policy,esc} from './web-frame';
 import {STUDIO_ORIGIN, serviceOrigin, googleCallbackUrl} from './service-origin';
 export const MCP_ORIGIN=STUDIO_ORIGIN;
 export const MCP_RESOURCE=MCP_ORIGIN+'/mcp';
@@ -27,12 +28,14 @@ export function allowedRedirect(value:unknown):value is string {
    u.protocol==='http:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname)&&/^\/callback(?:\/[a-zA-Z0-9_-]+)?$/.test(u.pathname);
  }catch{return false;}
 }
-function escape(value:string){return value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));}
-function page(title:string,body:string,status=200,continueTo?:string){
+const escape=esc;
+function page(title:string,body:string,status=200,continueTo?:string,waiting=false){
  const handoff=continueTo?`<meta http-equiv="refresh" content="0;url=${escape(continueTo)}">`:'';
- return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(title)}</title>${handoff}<style>body{background:#141519;color:#eeeaf6;font:16px system-ui;margin:0;padding:8vh 24px}main{max-width:560px;margin:auto;padding:32px;border:1px solid #39333f;border-radius:24px;background:#1c1d24}h1{font-size:26px}p,li{line-height:1.6;color:#cbc4d9}button{background:#ba9cf5;color:#20152f;border:0;border-radius:12px;padding:16px 24px;font:600 16px system-ui;width:100%;cursor:pointer}small{color:#aaa}</style><main><small>INFINITY BROTHERS STUDIOS</small><h1>${escape(title)}</h1>${body}</main></html>`,{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"}});}
+ const badge=waiting?`<div class="badge tone-wait" style="margin:0 0 16px">${icon.clock(28)}</div>`:'';
+ const inner=badge+(waiting?'':'<p class="kicker">INFINITY BROTHERS STUDIOS</p>')+`<h1>${escape(title)}</h1>${body}`;
+ return new Response(frame({title,head:handoff,body:card(inner,false,waiting?'alert':undefined)}),{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':policy("form-action 'self'; frame-ancestors 'none'; base-uri 'none'")}});}
 function expiredConsent(){
- return page('Inicia la conexión de nuevo','<p>Regresa a tu cliente MCP y selecciona Conectar en Infinity Script para iniciar una autorización nueva.</p>',400);
+ return page('Enlace caducado','<p>Inicia la conexión de nuevo.</p><p class="soft">Regresa a tu cliente MCP y selecciona Conectar en Infinity Script para iniciar una autorización nueva. Puedes cerrar esta pestaña.</p>',400,undefined,true);
 }
 type Authorization={id:string;client_id:string;redirect_uri:string;resource:string;scope:string;state:string;challenge:string;google_verifier:string;nonce_hash:string;user_sub:string;code_hash:string};
 type Grant={id:string;client_id:string;user_sub:string;resource:string;scope:string;access_hash:string;refresh_hash:string;expires_at:number};
@@ -77,7 +80,8 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
  if(path==='/oauth/authorize'&&request.method==='GET'){
   const q=new URL(request.url).searchParams,client=q.get('client_id')??'',redirect=q.get('redirect_uri')??'',scope=q.get('scope')||MCP_SCOPES.join(' '),challenge=q.get('code_challenge')??'',state=q.get('state')??'';
   const c=await env.DB.prepare('SELECT name,redirects FROM mcp_clients WHERE id=?').bind(client).first<{name:string;redirects:string}>();
-  if(!c||!allowedRedirect(redirect)||!JSON.parse(c.redirects).includes(redirect))throw new ApiError(400,'invalid_redirect_uri');
+  if(!c||!allowedRedirect(redirect)||!JSON.parse(c.redirects).includes(redirect))
+   return page('Enlace no válido','<p>La dirección de retorno de esta solicitud no está registrada, así que no se puede continuar.</p><p class="soft">Regresa a tu cliente y selecciona Conectar en Infinity Script para iniciar una autorización nueva. Puedes cerrar esta pestaña.</p>',400,undefined,true);
   const resource=q.get('resource');
   if(!knownResource(resource,origin)||q.getAll('resource').length!==1||
      (redirect===claudeCallback&&resource!==claudeResource)||
@@ -86,7 +90,11 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
   if(q.get('response_type')!=='code'||q.get('code_challenge_method')!=='S256'||!/^[A-Za-z0-9_-]{43}$/.test(challenge)||state.length<1||state.length>2048||scope.split(' ').some(s=>!MCP_SCOPES.includes(s)))throw new ApiError(400,'invalid_authorization_request');
   const id=crypto.randomUUID(),consent=randomToken();
   await env.DB.batch([env.DB.prepare('DELETE FROM mcp_authorizations WHERE expires_at<=?').bind(now()),env.DB.prepare('INSERT INTO mcp_authorizations(id,client_id,redirect_uri,resource,scope,state,challenge,consent_hash,expires_at) VALUES(?,?,?,?,?,?,?,?,?)').bind(id,client,redirect,resource,scope,state,challenge,await hash(consent),now()+600)]);
-  return page('Conectar con tus guiones',`<p><strong>${escape(c.name)}</strong> solicita acceso a Infinity Script con tu identidad de Google.</p><p>Destino de la autorización <strong>${escape(new URL(redirect).host)}</strong></p><ul>${scope.split(' ').map(s=>'<li>'+({'scripts:read':'Leer los guiones de tus proyectos autorizados.','scripts:write':'Editar texto y guardar el editable y su Word con tu nombre.','scripts:comment':'Añadir comentarios y notas al historial.'}[s])+ '</li>').join('')}</ul><p>Se aplican tus roles del estudio. No permite administrar Cloudflare, usuarios ni tu Drive personal. Puedes revocarlo después.</p><form method="post" action="/oauth/consent"><input type="hidden" name="id" value="${id}"><input type="hidden" name="consent" value="${consent}"><button>Autorizar e identificarme con Google</button></form><p><small>Retorno: ${escape(new URL(redirect).host)}</small></p>`);
+  const host=escape(new URL(redirect).host),deny=new URL(redirect);
+  // OAuth 2.1: Cancelar vuelve al redirect_uri ya validado con access_denied y el state original; no emite código ni escribe nada.
+  deny.searchParams.set('error','access_denied');deny.searchParams.set('state',state);deny.searchParams.set('iss',origin);
+  const rows={'scripts:read':[icon.eye(20),'Leer los guiones de tus proyectos autorizados.'],'scripts:write':[icon.pen(20),'Editar texto y guardar el editable y su Word con tu nombre.'],'scripts:comment':[icon.chat(20),'Añadir comentarios y notas al historial.']} as Record<string,string[]>;
+  return page('Conectar con tus guiones',`<p><strong>${escape(c.name)}</strong> solicita acceso a Infinity Script con tu identidad de Google.</p><p class="dest">${icon.globe()}<span>Destino de la autorización <strong>${host}</strong></span></p><h2>Con este permiso podrá</h2><ul class="scopes">${scope.split(' ').map(x=>`<li><span class="chip">${rows[x]![0]}</span><span class="t">${rows[x]![1]}</span></li>`).join('')}</ul><p class="note">${icon.shield()}<span>Se aplican tus roles del estudio. No permite administrar Cloudflare, usuarios ni tu Drive personal. Puedes revocarlo después.</span></p><div class="actions"><form method="post" action="/oauth/consent"><input type="hidden" name="id" value="${id}"><input type="hidden" name="consent" value="${consent}"><button class="btn primary">${icon.check()}Autorizar e identificarme con Google</button></form><a class="btn ghost" href="${escape(deny.toString())}">${icon.x()}Cancelar</a></div><p class="back">Retorno: ${host}</p>`);
  }
  if(path==='/oauth/consent'&&request.method==='GET')return expiredConsent();
  if(path==='/oauth/consent'&&request.method==='POST'){
@@ -129,7 +137,7 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
 export async function mcpGoogleCallback(request:Request,env:Env,verify:(token:string,client:string)=>Promise<JWTPayload>,http:typeof fetch){
  const url=new URL(request.url),state=url.searchParams.get('state')??'';if(!/^mcp\.[a-f0-9]{64}$/.test(state))throw new ApiError(400,'invalid_oauth_return');
  const row=await env.DB.prepare('UPDATE mcp_authorizations SET google_state_hash=NULL WHERE google_state_hash=? AND expires_at>? RETURNING *').bind(await hash(state),now()).first<Authorization>();
- if(!row)return page('Acceso caducado','<p>Vuelve a conectar Infinity Script desde Work.</p>',400);
+ if(!row)return page('Acceso caducado','<p>Vuelve a conectar Infinity Script desde Work.</p>',400,undefined,true);
  const destination=new URL(row.redirect_uri);destination.searchParams.set('state',row.state);destination.searchParams.set('iss',serviceOrigin(env));
  try{
   const code=url.searchParams.get('code');if(!code||code.length>4096||url.searchParams.has('error'))throw new ApiError(401,'access_denied');

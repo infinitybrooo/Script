@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Página pública</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+@font-face{font-family:'Instrument Sans';font-weight:400;src:url(/_blob/28c4ccf976543554ff0b818822016d6f) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:500;src:url(/_blob/c6d8deda0dd2b105c7658e5f73f5b7bc) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:600;src:url(/_blob/525633d3cca254f25e6f0386765a84e5) format('truetype')}
+@font-face{font-family:'Instrument Sans';font-weight:700;src:url(/_blob/4ac2ca61c4c255d8b69ec682c3829534) format('truetype')}
+body{margin:0}
+.t-oscuro{--bg:#111317;--surface:#1B1D23;--raised:#24252E;--bar:#16171C;--ink:#EEEAF2;--muted:#B9B5C3;--line:#3C3B45;--control:#75727F;--hover:#2C2D36;--veil:rgba(0,0,0,.62);--borrador:#B9B5C3;--preliminar:#8EC5FF;--info:#8EC5FF;--revision:#F2C07A;--pendiente:#F2C07A;--final:#7FD6A4;--exito:#7FD6A4;--error:#FF9C9C}
+.t-claro{--bg:#F6F5F9;--surface:#FFFFFF;--raised:#EFEDF4;--bar:#FBFAFD;--ink:#1B1A22;--muted:#57536A;--line:#DEDBE6;--control:#86829A;--hover:#E8E6EF;--veil:rgba(27,26,34,.40);--borrador:#57536A;--preliminar:#1D5FB4;--info:#1D5FB4;--revision:#8A5300;--pendiente:#8A5300;--final:#1B7348;--exito:#1B7348;--error:#B42318}
+.t-oscuro.e-lavanda{--accent:#C9ACFA;--on-accent:#211333;--selected:#30283E}
+.t-claro.e-lavanda{--accent:#6C45C4;--on-accent:#FFFFFF;--selected:#ECE4FB}
+.t-oscuro.e-orquidea{--accent:#F2A7CF;--on-accent:#33122A;--selected:#3A2531}
+.t-claro.e-orquidea{--accent:#A8326F;--on-accent:#FFFFFF;--selected:#F8E3EE}
+.t-oscuro.e-turquesa{--accent:#7DD3D3;--on-accent:#0B2A2A;--selected:#1E3334}
+.t-claro.e-turquesa{--accent:#0F7272;--on-accent:#FFFFFF;--selected:#DDF1F1}
+.t-oscuro.e-coral{--accent:#FFB199;--on-accent:#3A1608;--selected:#3A2822}
+.t-claro.e-coral{--accent:#B2441F;--on-accent:#FFFFFF;--selected:#FBE6DE}
+.t-oscuro.e-grafito{--accent:#D6D3DE;--on-accent:#1B1A22;--selected:#2E2D36}
+.t-claro.e-grafito{--accent:#3D3A48;--on-accent:#FFFFFF;--selected:#E6E4EC}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hv,.hp{transition:background-color 120ms cubic-bezier(.2,0,0,1),border-color 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.hv:hover{background:var(--hover) !important}
+.hp:hover{background:color-mix(in srgb,var(--accent) 84%,var(--ink)) !important}
+a.lk{color:var(--accent);text-underline-offset:.2em}
+@keyframes mv-in{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-in-b{from{opacity:.3;transform:translateY(6px)}}
+@keyframes mv-dlg{from{opacity:.3;transform:scale(.98)}}
+@keyframes mv-dlg-b{from{opacity:.3;transform:scale(.98)}}
+@keyframes mv-br{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+.mv-entra{animation:mv-in 180ms cubic-bezier(.33,1,.68,1) both}
+.mv-entra-b{animation:mv-in-b 180ms cubic-bezier(.33,1,.68,1) both}
+.mv-dialogo{animation:mv-dlg 240ms cubic-bezier(.33,1,.68,1) both}
+.mv-dialogo-b{animation:mv-dlg-b 240ms cubic-bezier(.33,1,.68,1) both}
+.mv-brillo{position:relative;overflow:hidden}
+.mv-brillo::after{content:'';position:absolute;left:0;top:0;right:0;bottom:0;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--ink) 14%,transparent),transparent);animation:mv-br 1400ms linear infinite}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</helmet>
+<div class="{{ claseTema }}" style="width:1440px;height:900px;box-sizing:border-box;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',sans-serif;font-size:15px;line-height:1.35;display:flex;flex-direction:column;transition:background-color 240ms ease,color 240ms ease,border-color 240ms ease">
+<header style="height:72px;flex:none;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;padding:0 48px;background:var(--bar);border-bottom:1px solid var(--line)">
+<div style="display:flex;align-items:center;gap:14px"><span style="display:flex;align-items:center;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)"><img src="/_blob/790e577b6fcc7ffcea2f24902af41837" alt="Infinity Script" height="28" style="display:block;height:28px;width:auto"></span><span style="font-weight:600;font-size:17px">Infinity Script</span></div>
+<nav aria-label="Información del producto" style="display:flex;align-items:center;gap:8px">
+<span style="font-size:13px;color:var(--muted);margin-right:6px">Página de ejemplo</span>
+<sc-for list="{{ pestanas }}" as="t" hint-placeholder-count="3"><button type="button" class="hv" aria-current="{{ t.actual }}" onClick="{{ t.elegir }}" style="{{ t.estilo }}"><sc-if value="{{ t.i1 }}" hint-placeholder-val="{{ true }}"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg></sc-if><sc-if value="{{ t.i2 }}" hint-placeholder-val="{{ false }}"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></sc-if><sc-if value="{{ t.i3 }}" hint-placeholder-val="{{ false }}"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg></sc-if><span>{{ t.n }}</span></button></sc-for>
+</nav></header>
+<main style="flex:1;min-height:0;overflow:auto"><div style="max-width:1080px;margin:0 auto;padding:28px 24px 24px">
+<sc-if value="{{ esInicio }}" hint-placeholder-val="{{ true }}"><div class="{{ entra }}">
+<p style="margin:0;font-size:13px;font-weight:600;letter-spacing:.12em;color:var(--accent)">INFINITY BROTHERS STUDIOS</p>
+<h1 style="margin:8px 0 14px;font-size:46px;line-height:1.08;font-weight:600;letter-spacing:-.035em">Tu historia.<br>Un mismo estudio.</h1>
+<p style="margin:0 0 22px;font-size:17px;line-height:1.55;max-width:850px;color:var(--muted)">Infinity Script es el editor de guiones de Infinity Brothers Studios para Windows y Android. Reúne escritura, personajes y revisión colaborativa en las producciones autorizadas del equipo.</p>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px"><section style="padding:18px 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"><div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-bottom:10px;border-radius:8px;background:var(--selected);color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></div><h2 style="margin:0 0 6px;font-size:18px;font-weight:600">Escribe por escenas</h2><p style="margin:0;color:var(--muted);font-size:14px;line-height:1.5">Organiza temporadas y episodios, trabaja con bloques de acción, diálogo, acotaciones, transiciones y recursos narrativos. Consulta los personajes del guion mientras escribes.</p></section><section style="padding:18px 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"><div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-bottom:10px;border-radius:8px;background:var(--selected);color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9 11h6"/><path d="M9 14h3"/></svg></div><h2 style="margin:0 0 6px;font-size:18px;font-weight:600">Revisa en equipo</h2><p style="margin:0;color:var(--muted);font-size:14px;line-height:1.5">Comparte cambios con colaboradores autorizados, consulta el historial con su autor y añade comentarios o notas. Conserva las versiones cuando hay un conflicto.</p></section><section style="padding:18px 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface)"><div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;margin-bottom:10px;border-radius:8px;background:var(--selected);color:var(--accent)"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><path d="M12 3 4 6v6c0 4.5 3.2 7.8 8 9 4.8-1.2 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></div><h2 style="margin:0 0 6px;font-size:18px;font-weight:600">Guarda en el estudio</h2><p style="margin:0;color:var(--muted);font-size:14px;line-height:1.5">Publica el editable y su versión Word en la carpeta oficial de producción de Google Drive. Las copias locales permiten conservar el trabajo cuando la conexión falla.</p></section></div>
+<section style="margin:24px 0 0"><h2 style="margin:0 0 6px;font-size:20px;font-weight:600">Cómo utilizamos Google</h2><p style="margin:0;color:var(--muted);line-height:1.55;max-width:900px">El acceso con Google permite identificar al colaborador y comprobar sus permisos en el estudio. La conexión del Drive oficial es independiente: un administrador la autoriza para almacenar los archivos de producción.</p></section>
+<section style="display:flex;gap:14px;margin:20px 0 0;padding:16px 20px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:inset 4px 0 0 var(--accent)"><span style="color:var(--accent);display:flex;padding-top:2px"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:none;"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span><div><h2 style="margin:0 0 4px;font-size:18px;font-weight:600">Acceso privado al estudio</h2><p style="margin:0;color:var(--muted);font-size:14px;line-height:1.5">Esta es la página informativa de la aplicación. El editor, sus producciones y las actualizaciones privadas requieren la autorización del estudio. Visitar esta página no inicia sesión ni concede acceso a archivos.</p></div></section>
+</div></sc-if>
+<sc-if value="{{ esPriv }}" hint-placeholder-val="{{ false }}"><div class="{{ entra }}">
+<p style="margin:0;font-size:13px;font-weight:600;letter-spacing:.12em;color:var(--accent)">INFINITY SCRIPT</p>
+<h1 style="margin:14px 0 8px;font-size:48px;line-height:1.1;font-weight:600;letter-spacing:-.03em">Política de privacidad</h1>
+<p style="margin:0 0 32px;color:var(--muted)">Actualizada: 11 de noviembre de 2026</p>
+<sc-for list="{{ privacidad }}" as="s" hint-placeholder-count="4"><section style="margin:0 0 28px"><h2 style="margin:0 0 8px;font-size:22px;font-weight:600">{{ s.h }}</h2><p style="margin:0;color:var(--muted);line-height:1.7;max-width:820px">{{ s.p }}</p></section></sc-for>
+</div></sc-if>
+<sc-if value="{{ esTerm }}" hint-placeholder-val="{{ false }}"><div class="{{ entra }}">
+<p style="margin:0;font-size:13px;font-weight:600;letter-spacing:.12em;color:var(--accent)">INFINITY SCRIPT</p>
+<h1 style="margin:14px 0 8px;font-size:48px;line-height:1.1;font-weight:600;letter-spacing:-.03em">Condiciones de uso</h1>
+<p style="margin:0 0 32px;color:var(--muted)">Actualizadas: 11 de noviembre de 2026</p>
+<sc-for list="{{ terminos }}" as="s" hint-placeholder-count="4"><section style="margin:0 0 28px"><h2 style="margin:0 0 8px;font-size:22px;font-weight:600">{{ s.h }}</h2><p style="margin:0;color:var(--muted);line-height:1.7;max-width:820px">{{ s.p }}</p></section></sc-for>
+</div></sc-if>
+</div></main>
+<footer style="flex:none;box-sizing:border-box;padding:16px 48px;background:var(--bar);border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:24px;font-size:13px;color:var(--muted)"><span>Infinity Script · Infinity Brothers Studios<br>Información pública del producto · Proyectos y herramientas protegidos por autenticación.</span><span style="text-align:right">Soporte y privacidad<br><a class="lk" href="mailto:ana@example.test">ana@example.test</a></span></footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900},"tema":{"editor":"select","options":["oscuro","claro"],"default":"oscuro"},"enfasis":{"editor":"select","options":["lavanda","orquidea","turquesa","coral","grafito"],"default":"lavanda"}}'>
+class Component extends DCLogic {
+  claseTema() { const S = this.state || {}, P = this.props || {}; return 't-' + (S.tema || P.tema || 'oscuro') + ' e-' + (S.enfasis || P.enfasis || 'lavanda'); }
+  up(patch) { this.setState(Object.assign({}, this.state || {}, patch)); }
+  renderVals() {
+    const S = this.state || {};
+    const tab = S.tab || 'inicio';
+    const n = S.n || 0;
+    const self = this;
+    const pestanas = [['inicio','Inicio'],['privacidad','Privacidad'],['terminos','Términos']].map(a => {
+      const on = tab === a[0];
+      return {n: a[1], actual: on ? 'page' : 'false', i1: a[0] === 'inicio', i2: a[0] === 'privacidad', i3: a[0] === 'terminos',
+        estilo: 'display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;box-sizing:border-box;border-radius:8px;font:inherit;font-size:15px;cursor:pointer;color:var(--ink);border:1px solid ' + (on ? 'var(--accent)' : 'transparent') + ';background:' + (on ? 'var(--selected)' : 'transparent') + ';font-weight:' + (on ? '600' : '400') + ';box-shadow:' + (on ? 'inset 0 -3px 0 var(--accent)' : 'none'),
+        elegir: () => self.up({tab: a[0], n: n + 1})};
+    });
+    return {
+      claseTema: this.claseTema(), pestanas: pestanas,
+      esInicio: tab === 'inicio', esPriv: tab === 'privacidad', esTerm: tab === 'terminos',
+      entra: n % 2 ? 'mv-entra' : 'mv-entra-b',
+      privacidad: [{"h": "Responsable y contacto", "p": "Infinity Brothers Studios opera Infinity Script para la escritura y producción de guiones de su equipo. Para consultas de privacidad o solicitudes sobre tus datos, escribe al correo de soporte que aparece al pie de esta página."}, {"h": "Datos que tratamos", "p": "Cuenta Google: identificador, nombre, correo verificado e imagen de perfil cuando Google la proporciona. Acceso al estudio: rol, permisos por proyecto y sesiones autorizadas. Producción: guiones, escenas, personajes, comentarios, notas e historial de cambios con su autor y fecha."}, {"h": "Para qué se usan", "p": "Utilizamos estos datos para identificar colaboradores, aplicar permisos, abrir y editar guiones, sincronizar archivos, conservar versiones, atribuir cambios y resolver fallos. No vendemos datos personales ni utilizamos los datos de Google para publicidad personalizada o para entrenar modelos de inteligencia artificial de uso general."}, {"h": "Permisos y archivos de Google Drive", "p": "La sesión del colaborador y la autorización del Drive oficial son conexiones separadas. Iniciar sesión como colaborador no convierte tu Drive personal en almacenamiento del estudio."}],
+      terminos: [{"h": "Servicio y acceso", "p": "Infinity Script es una herramienta de Infinity Brothers Studios para escribir, organizar y revisar guiones. La aplicación y las producciones del estudio se utilizan con autorización. El inicio de sesión con Google identifica tu cuenta; no sustituye la asignación de permisos por un administrador."}, {"h": "Uso autorizado", "p": "Utiliza únicamente cuentas y materiales para los que tengas autorización. Respeta los roles de administrador, editor, comentarista y lector. No compartas sesiones o credenciales ni intentes eludir permisos, acceder a proyectos ajenos o alterar registros de autoría."}, {"h": "Contenido y colaboración", "p": "Importar o editar contenido en el programa no transfiere su propiedad intelectual a la aplicación. Debes contar con los derechos o permisos necesarios para los textos e imágenes que incorpores. La aprobación narrativa y de producción corresponde al estudio y a las personas autorizadas."}, {"h": "Guardado y recuperación", "p": "La copia local, la colaboración compartida y la publicación en Drive son estados distintos. Comprueba la confirmación de guardado y conserva las copias de recuperación cuando haya errores o conflictos."}]
+    };
+  }
+}
+</script>
+</body>
+</html>
