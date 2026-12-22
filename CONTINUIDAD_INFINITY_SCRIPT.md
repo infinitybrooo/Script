@@ -657,3 +657,17 @@ Sin comprobar: actualización real de Windows desde 1.12.1, guardado real en Dri
 Pendiente para otra entrega: en la vista continua un diálogo vacío solo se elimina desde Bloques; fusionar o eliminar escena va por índice y podría afectar a otra si llega una escena remota con la pregunta abierta; una sola escena de 1.000 bloques sigue por encima de 50 ms por tecla; en Android, componentes, retoques de biblioteca y tablero, formularios y accesibilidad (paquetes A2–A5) y los selectores del sistema, que no siguen el énfasis y dicen «Cancel».
 
 Para volver atrás: `wrangler rollback 6f323580-0c1b-4dd3-87aa-07edee1b6277` restaura servidor y panel; las aplicaciones no cambian contratos con el servidor.
+
+## 43. Entrega 1.14.0 publicada · 22/12/2026
+
+Por orden expresa de Ramón se unió el rediseño a `main` (`cc2b6aa`), se subió a GitHub y se publicó con `artifacts/release-1.14.0/publicar.ps1`. Sin migraciones y sin cambios en el catálogo MCP. Worker activo: versión `d28d96aa-0df2-4f22-8d4b-aa34d2a68273` (anterior: `7cd1242c-1d02-4c01-8467-40f3363b6382`). Canal estable: Windows 1.14.0 (código 1014000), publicación `4ebafe43-e258-4d96-b7de-142482b5f584`, y Android 0.12.0 (41), publicación `1a7737d4-18fc-484c-8fe1-e2cbf7a19c55`.
+
+Contiene las disposiciones de las maquetas aprobadas: Biblioteca, Gestión de etapas, Buscar y Revisiones en Windows; Inicio, tablero, aprobación, observaciones, Apariencia y diálogos en Android, cuyo arranque y barra de estado ya siguen el tema; Gestión de etapas, estados y vista móvil del panel; página pública, consentimiento y retornos. En Android, lo que Inicio no muestra está en «Más».
+
+Comprobado: descargas por la ruta del actualizador idénticas a lo compilado (Windows 75335061 bytes, `ee094402…1b61`; Android 67076836 bytes, `500c3c55…78d8`); catálogo y archivos públicos del panel iguales al repositorio; app/Tests 283, Client.Tests 230, actualizador 22, backend 216 (1 omitida por insumos privados), integración 118 y panel 143 sin fallos; nueve verificadores de Windows; Android en 320, 360, 390, 800 y 1067 dp y apaisado; actualización 0.11.0 → 0.12.0 en emulador API 36 con la firma original. Ramón probó los paquetes antes de publicar y dio el visto bueno.
+
+Sin comprobar por el equipo de desarrollo: actualización de Windows desde 1.13.0 por el propio programa, TalkBack, DPI altos y Android 10.
+
+Pendiente de decisión: botones «Volver» e «Intentar de nuevo» en las páginas de retorno, y mostrar en el historial los cambios directos de etapa (exige ampliar la API).
+
+Para volver atrás: `wrangler rollback 7cd1242c-1d02-4c01-8467-40f3363b6382` restaura servidor, panel y webs; las aplicaciones no cambian contratos con el servidor.
