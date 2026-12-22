@@ -671,3 +671,18 @@ Sin comprobar por el equipo de desarrollo: actualización de Windows desde 1.13.
 Pendiente de decisión: botones «Volver» e «Intentar de nuevo» en las páginas de retorno, y mostrar en el historial los cambios directos de etapa (exige ampliar la API).
 
 Para volver atrás: `wrangler rollback 7cd1242c-1d02-4c01-8467-40f3363b6382` restaura servidor, panel y webs; las aplicaciones no cambian contratos con el servidor.
+
+## 44. Entrega 1.14.1 publicada · 22/12/2026
+
+Por orden expresa de Ramón se subió `main` (`45904ae`) y se publicó con `artifacts/release-1.14.1/publicar.ps1`. Sin migraciones, sin cambios en el catálogo MCP y sin versión nueva de Android (sigue la 0.12.0). Worker activo: `f04be6aa-3313-4bd8-a88a-0966ea68bfb0` (anterior: `d28d96aa-0df2-4f22-8d4b-aa34d2a68273`). Canal estable de Windows: 1.14.1, publicación `0d639741-af59-442b-8a13-1853a8b913b1`, 75358423 bytes, SHA-256 `732af03b…e4a3`, descargada por la ruta del actualizador e idéntica a la compilada.
+
+- **Carátula:** la 1.14.0 se quedó sin responder al cambiarla. El informe de Windows (AppHangXProc) indica una espera a otro proceso con el selector de archivos y sus complementos ya cargados; no identifica cuál. El selector, la lectura de la imagen y la consulta de permisos salen del hilo de la interfaz (`app/Exterior/ProductionCover.cs`). Ramón confirmó en su equipo que la carátula funciona.
+- **Retornos:** en Windows, «Intentar de nuevo» y «Volver a la app», atendidos por el servidor local del acceso (`StudioAccount.ServeReturn`, clave aleatoria, 30 minutos). En el móvil, «Volver a la app» cuando la solicitud caducó. En Drive, «Intentar desde el panel».
+
+Comprobado: app/Tests 283, Client.Tests 230, actualizador 22, backend 216 (1 omitida por insumos privados), panel 143 y cinco verificadores sobre el programa final. Estas pruebas unitarias son ejecutables: se lanzan con `dotnet run`; `dotnet test` termina con código 0 sin ejecutar ninguna.
+
+Sin comprobar: los botones de Windows con un fallo real de Google. Si Android ya cerró la aplicación, el enlace del móvil no la abre.
+
+Pendiente: `RequireStudioProject` síncrono puede detener la ventana hasta 12 s con red lenta al abrir guiones y entrar en algunas secciones; existe `RequireStudioProjectAsync`. Pospuesto por Ramón: mostrar en el historial los cambios directos de etapa (exige ampliar la API).
+
+Para volver atrás: `wrangler rollback d28d96aa-0df2-4f22-8d4b-aa34d2a68273` restaura servidor y webs.
