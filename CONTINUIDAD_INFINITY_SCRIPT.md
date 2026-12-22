@@ -700,3 +700,17 @@ Comprobado: app/Tests 283, Client.Tests 230, actualizador 22, `ui-refresh` 144 (
 Pospuesto por Ramón: mostrar en el historial los cambios directos de etapa (exige ampliar la API).
 
 Para corregir Windows hace falta publicar una versión superior.
+
+## 46. Entrega Android 0.12.1 publicada · 22/12/2026
+
+Por orden expresa de Ramón, que probó en su Poco X7 un APK de prueba con el mismo código, se subió `main` (`54378c2`) y se publicó solo Android con `artifacts/release-android-0.12.1/publicar.ps1`. Servidor y Windows (1.14.2) no cambian. Android 0.12.1 (42), publicación `95bafab7-9c3b-4acc-a304-61d3424570df`, 35336296 bytes, SHA-256 `4b0b6ef6…5612`, descargada por la ruta del actualizador e idéntica a la compilada. Anterior: 0.12.0 (41), `1a7737d4-18fc-484c-8fe1-e2cbf7a19c55`.
+
+- **Causa del «no responde»:** cada mensaje de colaboración comparaba, guardaba y redibujaba el capítulo entero en el hilo de la pantalla. Ahora pasa por `LiveSession.AcceptInBackground`, `FlushInBackground` y `CaptureInBackground`, y lo tecleado mientras tanto conserva la revisión que el autor tenía delante. Windows sigue con la vía síncrona.
+- **Editor:** `app/Mobile/LazyBlocks.cs` crea solo los bloques cercanos a la pantalla y conserva la posición de lectura. `RefreshEditor` sustituye solo lo que cambia.
+- **Biblioteca:** `ProductionLibraryCache` comprueba cada descarga por su huella, sin interpretar el capítulo. `ReadDocument` lo valida al abrirlo.
+- **Ensayo con sesión:** `LiveJourney.cs` y `PerformanceJourney.cs` solo entran en compilaciones QA (`InfinityMaintenanceQa`).
+- **Compilar siempre desde cero** (`dotnet clean -c Release`): el empaquetado incremental produjo un APK que se cerraba al arrancar.
+
+Comprobado: app/Tests 283, Client.Tests 270; recorridos QA en Android 14 y 15 y ancho de tableta; actualización 0.12.0 → 0.12.1 en Android 14 con un guion local conservado. Sin comprobar por el equipo de desarrollo: la instalación desde el actualizador de la propia app.
+
+Las ramas de trabajo, ya contenidas en `main`, se eliminaron.
