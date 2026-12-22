@@ -686,3 +686,17 @@ Sin comprobar: los botones de Windows con un fallo real de Google. Si Android ya
 Pendiente: `RequireStudioProject` síncrono puede detener la ventana hasta 12 s con red lenta al abrir guiones y entrar en algunas secciones; existe `RequireStudioProjectAsync`. Pospuesto por Ramón: mostrar en el historial los cambios directos de etapa (exige ampliar la API).
 
 Para volver atrás: `wrangler rollback d28d96aa-0df2-4f22-8d4b-aa34d2a68273` restaura servidor y webs.
+
+## 45. Entrega 1.14.2 publicada · 22/12/2026
+
+Por orden expresa de Ramón, que probó el instalador, se subió `main` (`317efe6`) y se publicó solo Windows con `artifacts/release-1.14.2/publicar.ps1`. Servidor (`f04be6aa`) y Android (0.12.0) no cambian. Publicación `4690e1ae-1671-48d5-8a57-22d7bdba9f4a`, 75355886 bytes, SHA-256 `e841d869…b165`, descargada por la ruta del actualizador e idéntica a la compilada. Anterior: 1.14.1, `0d639741-af59-442b-8a13-1853a8b913b1`.
+
+- **Acceso sin detener la ventana:** resuelve el pendiente de §44. `RequireStudioProject` espera 0,4 s y, si el servidor no ha contestado, abre `app/AccessWaitWindow.cs`, que mantiene viva la interfaz y bloquea el resto. El límite sigue en 12 s. Cancelar no retira permisos conocidos; al volver a Inicio y al recuperar pestañas no se puede cancelar.
+- **Permiso reutilizado:** una confirmación del servidor vale 5 s para la misma cuenta y sesión (`AccessReuse`). Una retirada de acceso en ese intervalo se nota al terminarlo.
+- **Archivo cambiado durante la espera:** `OpenProject` vuelve a leerlo antes de abrirlo.
+
+Comprobado: app/Tests 283, Client.Tests 230, actualizador 22, `ui-refresh` 144 (Debug) y seis verificadores sobre el programa final. `--verify-studio-access` cubre red lenta, servidor mudo, cancelación, revocación y cambio de sesión; pausa máxima 0,47 s.
+
+Pospuesto por Ramón: mostrar en el historial los cambios directos de etapa (exige ampliar la API).
+
+Para corregir Windows hace falta publicar una versión superior.
