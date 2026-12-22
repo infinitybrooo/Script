@@ -61,8 +61,8 @@ public partial class WorkbenchPage
         var bar = new Grid
         {
             ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto), new(GridLength.Auto) },
-            Padding = new Thickness(8, 4), BackgroundColor = Surface
-        };
+            Padding = new Thickness(8, 4)
+        }.Paint(BackgroundColorProperty, Surface);
         var previous = Icon("chevron_right", "Escena anterior", () => ReadScene(sceneIndex - 1));
         previous.Rotation = 180;
         previous.IsEnabled = sceneIndex > 0;
@@ -71,7 +71,7 @@ public partial class WorkbenchPage
         next.IsEnabled = sceneIndex + 1 < Doc.Scenes.Count;
         if (!next.IsEnabled) next.Opacity = .3;
         var close = Icon("eye", "Volver al editor", ToggleReading);
-        close.BackgroundColor = Color.FromArgb(StudioVisualTokens.Selected);
+        close.Paint(BackgroundColorProperty, "Selected");
         var scenes = Button($"Escena {sceneIndex + 1:00} / {Doc.Scenes.Count:00}", ChooseReadingScene);
         scenes.Padding = new Thickness(4, 0);
         bar.Add(previous, 0);
@@ -97,7 +97,7 @@ public partial class WorkbenchPage
 
     View ReadingBlock(ReadingItem item)
     {
-        Label Body(string value, Color? color = null)
+        Label Body(string value, string? color = null)
         {
             var label = Text(value, Math.Max(17, scriptSize), color);
             label.LineHeight = 1.28;
@@ -114,7 +114,7 @@ public partial class WorkbenchPage
                 return cut;
         }
 
-        var accent = Color.FromArgb(item.Accent);
+        var accent = item.Accent == StudioVisualTokens.Accent ? Accent : StudioThemeService.Character(item.Accent);
         var stack = new VerticalStackLayout { Spacing = 7 };
         var dialogue = item.Kind == ReadingKind.Dialogue;
         if (dialogue) stack.Add(Text(item.Title, 14, accent, true));
@@ -129,10 +129,10 @@ public partial class WorkbenchPage
                 _ => "reader_screen"
             };
             var header = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star) }, ColumnSpacing = 9 };
-            header.Add(new Image { Source = icon + ".png", WidthRequest = 19, HeightRequest = 19 }, 0);
+            header.Add(new Image { Source = icon + ".png", WidthRequest = 19, HeightRequest = 19 }.Paint(StudioPaint.TintProperty, accent), 0);
             header.Add(Text(item.Title, 13, accent, true), 1);
             stack.Add(header);
-            stack.Add(new BoxView { Color = Color.FromArgb(StudioVisualTokens.Line), HeightRequest = 1, Margin = new Thickness(0, 4) });
+            stack.Add(new BoxView { HeightRequest = 1, Margin = new Thickness(0, 4) }.Paint(BoxView.ColorProperty, "Line"));
         }
         if (item.Detail.Length > 0) stack.Add(Text(item.Detail, 15, Muted));
         foreach (var line in item.Lines)
@@ -141,31 +141,30 @@ public partial class WorkbenchPage
             {
                 var message = new VerticalStackLayout { Spacing = 3 };
                 if (line.Speaker.Length > 0)
-                    message.Add(Text(line.Speaker, 12, line.Right ? Accent : Color.FromArgb("#9DCBFF"), true));
+                    message.Add(Text(line.Speaker, 12, line.Right ? Accent : "Info", true));
                 message.Add(Body(line.Text));
                 stack.Add(new Border
                 {
                     Content = message, StrokeThickness = 0, Padding = new Thickness(13, 9),
-                    BackgroundColor = Color.FromArgb(line.Right ? "#392D51" : "#252E3B"),
                     StrokeShape = new RoundRectangle { CornerRadius = line.Right ? new(16, 16, 16, 4) : new(16, 16, 4, 16) },
                     Margin = new Thickness(line.Right ? 20 : 0, 0, line.Right ? 0 : 20, 0),
                     HorizontalOptions = line.Right ? LayoutOptions.End : LayoutOptions.Start
-                });
+                }.Paint(BackgroundColorProperty, line.Right ? "Selected" : "Raised"));
                 continue;
             }
             stack.Add(Body(line.Text, item.Kind == ReadingKind.Hud ? accent : Ink));
             if (line.Percent is int percent)
-                stack.Add(new ProgressBar { Progress = percent / 100d, ProgressColor = accent, BackgroundColor = Color.FromArgb("#254140") });
+                stack.Add(new ProgressBar { Progress = percent / 100d }.Paint(ProgressBar.ProgressColorProperty, accent).Paint(BackgroundColorProperty, "Line"));
         }
         if (dialogue)
         {
             var row = new Grid { ColumnDefinitions = { new(new GridLength(3)), new(GridLength.Star) }, ColumnSpacing = 14 };
-            row.Add(new BoxView { Color = Color.FromArgb("#65567C") }, 0);
+            row.Add(new BoxView().Paint(BoxView.ColorProperty, "Control"), 0);
             row.Add(stack, 1);
             return row;
         }
         var panel = Panel(stack);
-        panel.BackgroundColor = Color.FromArgb(item.Background);
+        panel.Paint(BackgroundColorProperty, item.Background == StudioVisualTokens.Surface ? Surface : StudioThemeService.Wash(item.Accent, item.Background));
         return panel;
     }
 }

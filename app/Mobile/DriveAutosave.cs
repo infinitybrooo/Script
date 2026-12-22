@@ -19,7 +19,7 @@ public partial class WorkbenchPage
  void MarkDriveChanged(){if(workspace.Document?.Identity?.ProjectId!=null)DriveState(Doc).MarkChanged(DateTimeOffset.UtcNow);}
  void ApplyDriveReceipt(){if(workspace.Document?.Identity?.ProjectId!=null&&DriveState(Doc).Pending&&live?.DriveReceipt is {} receipt&&!live.Pending&&!live.Conflict&&!File.Exists(workspace.PathFor(Doc.Id)+".pending")&&receipt.Fingerprint==live.Fingerprint(Doc))DriveState(Doc).Confirm(DriveState(Doc).Current,DateTimeOffset.FromUnixTimeSeconds(receipt.At));}
  string DriveLabel()=>workspace.Document is not {Identity.ProjectId:not null} doc?workspace.Status:SaveStatusPresentation.Describe(workspace.Dirty,liveDocument==doc.Id&&live?.Ready==true,live?.Pending??true,live?.Conflict==true,DriveState(doc));
- void RefreshSaveIndicator(){ApplyDriveReceipt();var label=DriveLabel();var changed=saveLabel.Text!=label;saveLabel.Text=label;if(homeSaveStatus!=null&&homeSaveId==workspace.Document?.Id)homeSaveStatus.Text=label;saveLabel.TextColor=workspace.Document?.Identity?.ProjectId!=null&&!DriveState(Doc).Pending?Color.FromArgb("#95DBB5"):Muted;if(changed)refreshHistory?.Invoke();}
+ void RefreshSaveIndicator(){ApplyDriveReceipt();var label=DriveLabel();var changed=saveLabel.Text!=label;saveLabel.Text=label;if(homeSaveStatus!=null&&homeSaveId==workspace.Document?.Id)homeSaveStatus.Text=label;saveLabel.Paint(Label.TextColorProperty,workspace.Document?.Identity?.ProjectId==null?Muted:DriveState(Doc).Pending?"Pending":"Success");if(changed)refreshHistory?.Invoke();}
 
  public async Task<bool> AutoPublish(bool force=false)
  {

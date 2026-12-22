@@ -16,17 +16,17 @@ public partial class WorkbenchPage
         try{cast=ProductionCast(owner).Project(id).Characters.OrderBy(c=>c.FullName.Length>0?c.FullName:c.Name).ToList();}catch(InvalidDataException){}
         var page=OutsidePage("Buscar en la temporada");
         var body=new VerticalStackLayout{Spacing=12,Padding=18};page.Body=Scroll(body);
-        Picker Choice(string title,IList<string> items,int index)=>new(){Title=title,ItemsSource=items.ToList(),SelectedIndex=index,TextColor=OutsideInk,BackgroundColor=OutsideSurface,FontSize=15};
+        Picker Choice(string title,IList<string> items,int index)=>new(){Title=title,ItemsSource=items.ToList(),SelectedIndex=index,FontSize=15};
         var mode=Choice("Modo",["Buscar texto","Continuidad del personaje","Estadísticas de temporada"],0);
         var season=Choice("Temporada",seasons.Select(s=>"Temporada "+s).ToList(),seasons.Count-1);
         var people=new List<string>{"Todos los personajes"};people.AddRange(cast.Select(c=>c.FullName.Length>0?c.FullName:c.Name));
         var character=Choice("Personaje",people,0);
-        var text=new Entry{Placeholder="Texto literal",MaxLength=200,TextColor=OutsideInk,PlaceholderColor=OutsideMuted,BackgroundColor=OutsideSurface};
-        var through=new Entry{Placeholder="Hasta el episodio (número)",MaxLength=4,Keyboard=Keyboard.Numeric,TextColor=OutsideInk,PlaceholderColor=OutsideMuted,BackgroundColor=OutsideSurface};
+        var text=new Entry{Placeholder="Texto literal",MaxLength=200};
+        var through=new Entry{Placeholder="Hasta el episodio (número)",MaxLength=4,Keyboard=Keyboard.Numeric};
         var status=OutsideText("",14,true);var results=new VerticalStackLayout{Spacing=12};
         body.Add(OutsideText(project.Name,22,false,true));body.Add(mode);body.Add(season);body.Add(character);body.Add(text);body.Add(through);
         CancellationTokenSource? pending=null;
-        var gap=new Entry{Placeholder="Ausencia mínima en episodios",Text="2",Keyboard=Keyboard.Numeric,TextColor=OutsideInk};
+        var gap=new Entry{Placeholder="Ausencia mínima en episodios",Text="2",Keyboard=Keyboard.Numeric};
         var gapLabel=OutsideText("Ausencia mínima en episodios",13,true);
         body.Add(gapLabel);body.Add(gap);
 

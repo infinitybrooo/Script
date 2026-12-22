@@ -10,7 +10,7 @@ internal sealed class StudioPicker:Button
  void Refresh()=>Text=(SelectedItem??title)+"  ⌄";
  internal StudioPicker(Func<string,string[],Task<string>> choose)
  {
-  MinimumHeightRequest=48;CornerRadius=8;FontFamily="InstrumentSansMedium";BackgroundColor=Color.FromArgb(CheatGuys.Script.Core.StudioVisualTokens.Raised);TextColor=Color.FromArgb(CheatGuys.Script.Core.StudioVisualTokens.Ink);Padding=new Thickness(12,8);
+  MinimumHeightRequest=48;CornerRadius=8;FontFamily="InstrumentSansMedium";this.Paint(BackgroundColorProperty,"Raised").Paint(TextColorProperty,"Ink");Padding=new Thickness(12,8);
   Clicked+=async(_,_)=>{if(!IsEnabled)return;IsEnabled=false;try{var value=await choose(Title,items.ToArray());var position=items.IndexOf(value);if(position>=0)SelectedIndex=position;}finally{IsEnabled=true;}};
  }
 }

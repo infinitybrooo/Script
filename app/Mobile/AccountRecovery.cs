@@ -52,7 +52,7 @@ public partial class WorkbenchPage
    if(profile!=null&&api.HasSession){
     var hero=new Grid{ColumnDefinitions={new(new GridLength(58)),new(GridLength.Star)},ColumnSpacing=14};
     View portrait=SessionSafety.GooglePicture(profile.Picture_url)?new Image{Source=profile.Picture_url,Aspect=Aspect.AspectFill}:OutsideAccountText(string.IsNullOrWhiteSpace(profile.DisplayName)?"IB":profile.DisplayName[..1],25,Accent,true);
-    hero.Add(new Border{Content=portrait,HeightRequest=58,WidthRequest=58,StrokeThickness=0,StrokeShape=new RoundRectangle{CornerRadius=29},BackgroundColor=Raised},0,0);
+    hero.Add(new Border{Content=portrait,HeightRequest=58,WidthRequest=58,StrokeThickness=0,StrokeShape=new RoundRectangle{CornerRadius=29}}.Paint(BackgroundColorProperty,Raised),0,0);
     hero.Add(Stack(OutsideAccountText(profile.DisplayName,22,bold:true),OutsideAccountText(string.IsNullOrWhiteSpace(profile.Job_title)?"Equipo del estudio":profile.Job_title,13,Muted),OutsideAccountText(EpisodeLibrary.Role(profile.Role),12,Accent,true)),1,0);body.Add(hero);
     var permissions=Stack(OutsideAccountText("Acceso al estudio",16,bold:true));foreach(var permission in profile.Permissions??[])permissions.Add(OutsideAccountText("✓  "+permission,14,Muted));body.Add(OutsideCard(permissions));
     body.Add(OutsideAccountButton("Abrir producciones",StudioProjects,true));
