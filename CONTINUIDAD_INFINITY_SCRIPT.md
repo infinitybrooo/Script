@@ -639,3 +639,19 @@ Corrige pérdida de texto en la vista de bloques. Tras confirmar un guardado en 
 Comprobado: la descarga por la ruta del actualizador coincide en tamaño y SHA-256 con el instalador (75213559 bytes, `74135672…790e`). app/Tests 231 y Client.Tests 209 sin fallos; blocks, inputs, redesign, studio, chapter, document-tabs, session-recovery y workflow sin fallos en una copia con la cuenta aislada. `--verify-features` se detiene, como en 1.12.0, en la renumeración de encabezados importados. Recibos en `artifacts/release-1.12.1/` (fuera de Git).
 
 Sin comprobar: un guardado real en Drive seguido de escritura y la actualización real desde 1.12.0. Los verificadores de `main` abren la identidad guardada del usuario: no ejecutarlos desde `main` hasta unir `feature/ui-windows`, que ya los aísla.
+
+## 42. Entrega 1.13.0 publicada: rediseño completo · 21/12/2026
+
+Por orden expresa de Ramón se unió el rediseño a `main` (`013ceb5`, avance rápido desde `5a324f8`), se subió a GitHub y se publicó con `artifacts/release-1.13.0/publicar.ps1`. Sin migraciones y sin cambios en el catálogo MCP (1.20.0, 59 herramientas). Worker activo: versión `7cd1242c-1d02-4c01-8467-40f3363b6382` (anterior: `6f323580-0c1b-4dd3-87aa-07edee1b6277`). Canal estable: Windows 1.13.0 (código 1013000), publicación `d9d07d76-5a53-4acb-bb2e-fa46f1c4d502`, y Android 0.11.0 (40), publicación `b0d40656-ed88-468e-ab90-2a415dd0f768`.
+
+Contiene: tema Sistema/Oscuro/Claro y cinco énfasis en Windows, Android, panel y páginas web; pantalla de inicio «Cinta infinita»; panel reorganizado; diálogos propios; numeración de episodio en capítulos importados de Word; escritura y búsqueda más rápidas en Windows.
+
+Corrige en el editor de Windows: el cursor saltaba al encabezado tras Ctrl+Z o un cambio remoto; Enter con selección duplicaba texto; una lista sacaba párrafos del guion; volver a Bloques tras editar en la vista continua pisaba lo escrito; borrar en el borde de un campo lo unía con el vecino; editar una escena con pantalla, HUD u otro recurso añadía un bloque de acción con un espacio (desde 1.0.0). La versión nueva no elimina los bloques vacíos que ya existan en los guiones. Pruebas en `--verify-text-safety` (146); ejecutarla sola, porque su comprobación de foco puede fallar junto a otras ventanas de prueba.
+
+Comprobado: descargas por la ruta del actualizador idénticas a lo compilado (Windows 75298704 bytes, `8440de8d…cae1`; Android 66904942 bytes, `1629df3a…3d27`); catálogo y archivos públicos del panel iguales al repositorio; app/Tests 283, Client.Tests 230, backend 216, panel 138 e integración sin fallos; catorce baterías de Windows, arranque y tecleo sin fallos; Android en 320, 360, 840 dp y apaisado; actualización 0.10.0 → 0.11.0 en emulador API 36 con la firma original.
+
+Sin comprobar: actualización real de Windows desde 1.12.1, guardado real en Drive y colaboración real tras los cambios del editor, teclado físico e IME, teléfono físico, Android 10, TalkBack, y las páginas de Android que exigen cuenta (conflictos, Drive del estudio, revisión de entrega).
+
+Pendiente para otra entrega: en la vista continua un diálogo vacío solo se elimina desde Bloques; fusionar o eliminar escena va por índice y podría afectar a otra si llega una escena remota con la pregunta abierta; una sola escena de 1.000 bloques sigue por encima de 50 ms por tecla; en Android, componentes, retoques de biblioteca y tablero, formularios y accesibilidad (paquetes A2–A5) y los selectores del sistema, que no siguen el énfasis y dicen «Cancel».
+
+Para volver atrás: `wrangler rollback 6f323580-0c1b-4dd3-87aa-07edee1b6277` restaura servidor y panel; las aplicaciones no cambian contratos con el servidor.
