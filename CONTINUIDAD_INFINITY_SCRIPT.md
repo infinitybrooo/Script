@@ -629,3 +629,13 @@ Para volver atrás: el Worker `8d279437` (MCP 1.17.0) sigue siendo compatible co
 Pendiente de Ramón: actualizar Windows y Android desde la propia aplicación a la 1.12 (sigue sin probarse una actualización real en Windows y en un teléfono físico) y refrescar el conector de Infinity Script en ChatGPT y Claude para que vean las tres herramientas nuevas.
 
 Por orden expresa de Ramón, `feature/c-produccion` se unió a `main` por avance rápido (36 commits, de `fcfd55d` a `9f058da`) y `main` se subió a GitHub (`infinitybrooo/Script`, repositorio privado). `feature/b-revision` y `feature/c-produccion` quedan contenidas en `main`. No se subieron `feature/a-cola-drive`, `feature/a-worker-cpu` ni `feature/b-servidor`. `artifacts/` (paquetes, scripts de publicación y recibos de `release-1.11.0` y `release-1.12.0`) sigue ignorado por Git y solo existe en este equipo.
+
+## 41. Windows 1.12.1 publicada · 21/12/2026
+
+Por orden expresa de Ramón se publicó Windows 1.12.1 en el canal estable (código 1012001, publicación `93aa6a53-0a36-47c4-a48c-155576a4bb8e`), desde `4ad6dba` en `main`. Android sigue en 0.10.0 (39) y el Worker no cambia. Sin migraciones.
+
+Corrige pérdida de texto en la vista de bloques. Tras confirmar un guardado en Drive, `AutomaticDriveSave.cs` sustituye `session.Project` sin redibujar y las tarjetas seguían escribiendo en los bloques anteriores (código presente desde `6d3fdd8`, 6/11/2026). `BlockEditor.cs` busca ahora el bloque vigente por Id en cada edición. La prueba está en `--verify-blocks`: falla sin la corrección y pasa con ella.
+
+Comprobado: la descarga por la ruta del actualizador coincide en tamaño y SHA-256 con el instalador (75213559 bytes, `74135672…790e`). app/Tests 231 y Client.Tests 209 sin fallos; blocks, inputs, redesign, studio, chapter, document-tabs, session-recovery y workflow sin fallos en una copia con la cuenta aislada. `--verify-features` se detiene, como en 1.12.0, en la renumeración de encabezados importados. Recibos en `artifacts/release-1.12.1/` (fuera de Git).
+
+Sin comprobar: un guardado real en Drive seguido de escritura y la actualización real desde 1.12.0. Los verificadores de `main` abren la identidad guardada del usuario: no ejecutarlos desde `main` hasta unir `feature/ui-windows`, que ya los aísla.
