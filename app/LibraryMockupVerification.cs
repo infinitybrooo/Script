@@ -330,6 +330,47 @@ public partial class MainWindow
             Check(bottom <= client.ActualHeight, $"10: en la ventana mínima el riel cabe entero (Editor termina en {bottom:0} de {client.ActualHeight:0})");
             await ClientSize(1440, 864);
 
+            // 11: cambiar la carátula no detiene la ventana aunque el selector, la nube o el servidor tarden.
+            await Open(null);
+            async Task<(double Gap, int Ticks)> Pulse(Func<Task> work)
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew(); double last = 0, gap = 0; var ticks = 0;
+                var timer = new System.Windows.Threading.DispatcherTimer(System.Windows.Threading.DispatcherPriority.Send) { Interval = TimeSpan.FromMilliseconds(20) };
+                timer.Tick += (_, _) => { var at = clock.Elapsed.TotalMilliseconds; gap = Math.Max(gap, at - last); last = at; ticks++; };
+                timer.Start(); await work(); await Task.Delay(60); timer.Stop(); return (gap, ticks);
+            }
+            var control = await Pulse(async () => { await Task.Delay(50); Thread.Sleep(1200); });
+            Check(control.Gap >= 1000, $"11: la medida detecta una ventana detenida ({control.Gap:0} ms)");
+            var picture = Path.Combine(folder, "caratula-ensayo.png");
+            using (var file = File.Create(picture))
+            {
+                var png = new PngBitmapEncoder(); png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(900, 600, 96, 96, PixelFormats.Bgr24, null, new byte[900 * 600 * 3], 2700))); png.Save(file);
+            }
+            Func<Task<string?>> Slow(string? path) => () => Task.Run(() => { Thread.Sleep(1500); return path; });
+            var normalAccount = _nativeAccountOverride;
+            _nativeAccountOverride = new StudioAccount(identity, new SlowFixture(new AccessFixture(main.ProjectId, chapters: chapters.ToArray(),
+                projects: new[] { main, other }.Select(p => new RemoteStudioProject(p.ProjectId.ToString(), p.Name, "drive")).ToList())));
+            View().PickCover = Slow(picture);
+            var changed = await Pulse(() => View().ChangeCover(main.ProjectId));
+            Check(changed.Gap < 700 && changed.Ticks > 60, $"11: la ventana responde mientras se elige la carátula (pausa máxima {changed.Gap:0} ms, {changed.Ticks} pulsos)");
+            var coverSaved = Catalog.Project(main.ProjectId).CoverImageBase64;
+            Check(coverSaved != null && Convert.FromBase64String(coverSaved) is [0xFF, 0xD8, ..] && Catalog.Project(main.ProjectId).CoverPending, "11: la carátula elegida queda guardada y pendiente de subir");
+            View().PickCover = Slow(null); await View().ChangeCover(main.ProjectId);
+            Check(Catalog.Project(main.ProjectId).CoverImageBase64 == coverSaved, "11: cancelar el selector conserva la carátula");
+            var broken = Path.Combine(folder, "caratula-rota.png"); File.WriteAllText(broken, "no es una imagen");
+            View().PickCover = () => Task.FromResult<string?>(broken); await View().ChangeCover(main.ProjectId);
+            Check(Catalog.Project(main.ProjectId).CoverImageBase64 == coverSaved, "11: un archivo dañado avisa y conserva la carátula");
+            var waiting = new TaskCompletionSource<string?>(); View().PickCover = () => waiting.Task;
+            var choosing = View().ChangeCover(main.ProjectId); var repeated = View().ChangeCover(main.ProjectId);
+            Check(repeated.IsCompleted && !choosing.IsCompleted, "11: no se abren dos selectores a la vez"); waiting.SetResult(null); await choosing;
+            _nativeAccountOverride = new StudioAccount(identity, new AccessFixture(main.ProjectId, denied: true));
+            Check(!await RequireStudioProjectAsync(main.ProjectId, false) && !CanShowStudioProject(main.ProjectId), "11: sin permiso, la comprobación sin bloqueo también retira el acceso");
+            await new ProtectedTokenStore(identity).StoreAsync("session", new StudioSession(new string('f', 64), DateTimeOffset.UtcNow.ToUnixTimeSeconds() + 600, new("fixture", "Cuenta de ensayo", "administrator"), true));
+            _nativeAccountOverride = normalAccount = new StudioAccount(identity, new AccessFixture(main.ProjectId, chapters: chapters.ToArray(),
+                projects: new[] { main, other }.Select(p => new RemoteStudioProject(p.ProjectId.ToString(), p.Name, "drive")).ToList()));
+            _apiAccountOverride = normalAccount; Catalog.SetCover(main.ProjectId, null);
+            Check(await RequireStudioProjectAsync(main.ProjectId, false) && RequireStudioProject(main.ProjectId, false), "11: ambas comprobaciones conceden el mismo acceso");
+
             // 4: un permiso retirado, o una comprobación fallida, no deja filas en «Toda la biblioteca».
             await Open(main.ProjectId);
             await Press("Toda la biblioteca", true);
@@ -358,6 +399,13 @@ public partial class MainWindow
             File.WriteAllLines(Path.Combine(folder, "checks.txt"), checks);
         }
     }
+}
+
+// Servidor de ensayo que tarda en responder.
+sealed class SlowFixture(System.Net.Http.HttpMessageHandler inner) : System.Net.Http.DelegatingHandler(inner)
+{
+    protected override async Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request, CancellationToken token)
+    { await Task.Delay(700, token); return await base.SendAsync(request, token); }
 }
 
 // Captura la ventana con su barra de título real, aunque esté fuera de pantalla.
