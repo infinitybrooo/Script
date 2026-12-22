@@ -49,8 +49,8 @@ public partial class WorkbenchPage
     async Task ChooseReadingScene()
     {
         var headings = Doc.Scenes.Select((_, i) => ScriptText.Heading(Doc, i)).ToArray();
-        var choice = await AskChoice("Escenas", "Cancelar", null, headings);
-        await ReadScene(Array.IndexOf(headings, choice));
+        var index = await AskChoiceIndex("Escenas", "Cancelar", null, ChoiceLabels.Unique(headings, h => h, h => null, "escena"));
+        if (index >= 0) await ReadScene(index);
     }
 
     void RenderReading()

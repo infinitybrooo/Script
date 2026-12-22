@@ -12,7 +12,7 @@ public partial class WorkbenchPage
         bool Ready()=>liveDocument==id&&live is {Ready:true,Pending:false,Conflict:false,Rejection:null};
         // Older studios without the member list keep the free-text responsible field.
         List<StudioMember>? members=null;
-        try{members=(await api.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is IOException or HttpRequestException){}
+        try{members=(await api.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is not OperationCanceledException||ex is TaskCanceledException){}
         if(!Current()||Navigation.NavigationStack.LastOrDefault()!=origin)return;
         await ReviewPage(api.Reviews(project,id),Current,Ready,members,session?.User.Sub);
     }

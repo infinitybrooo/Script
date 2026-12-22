@@ -26,6 +26,16 @@ static class ChoiceTests
         var onlyFixed=ChoiceLabels.Characters([new(){Id="z1",Name="X",FullName="Hablante incidental sin ficha"}],"Hablante incidental sin ficha");
         check(onlyFixed.Length==1,"A1a: un personaje sin colisión conserva una sola etiqueta");
 
+        // A1b: proyectos, capítulos y escenas repetidos siguen siendo opciones distintas y se eligen por posición.
+        var projects=new[]{("p-aaaa1111","Serie"),("p-bbbb2222","Serie"),("p-cccc3333","Otra")};
+        var projectLabels=ChoiceLabels.Unique(projects,p=>p.Item2,p=>p.Item1,"proyecto");
+        check(projectLabels.Distinct().Count()==3&&projectLabels[2]=="Otra"&&projectLabels[1].Contains("2222"),"A1b: dos proyectos con el mismo nombre se distinguen");
+        var headings=new[]{"INT. CASA — DÍA","INT. CASA — DÍA","EXT. CALLE"};
+        var sceneLabels=ChoiceLabels.Unique(headings,h=>h,h=>null,"escena");
+        check(sceneLabels.Distinct().Count()==3&&sceneLabels[2]=="EXT. CALLE","A1b: dos escenas con el mismo encabezado se distinguen");
+        var chapters=new[]{("d1","Serie · T01 · Cap. 1 · Piloto"),("d2","Serie · T01 · Cap. 1 · Piloto")};
+        check(ChoiceLabels.Unique(chapters,c=>c.Item2,c=>c.Item1,"capítulo").Distinct().Count()==2,"A1b: dos capítulos con la misma etiqueta se distinguen");
+
         // Aprobar conserva los editores guardados; las marcas sin aplicar no viajan.
         var team=new[]{new WorkflowPerson("u1","Ana"),new WorkflowPerson("u2","Beto"),new WorkflowPerson("u3","Cira")};
         var basis=new WorkflowSnapshot(true,new("review",4,["u1"]),9,"h",new ProductionCapabilities(true,true,true,false,true));

@@ -14,6 +14,10 @@ public static class ChoiceLabels
     public static string[] Characters(IReadOnlyList<Character> characters,params string[] fixedOptions)=>
         Reserve(DistinctLabels.For(characters,c=>c.FullName+" · "+c.Name,c=>c.Id,c=>CharacterHierarchy.Label(c).Trim(),"ficha"),fixedOptions,"ficha");
 
+    // Proyectos, capítulos o escenas con el mismo texto: se distinguen por un final estable.
+    public static string[] Unique<T>(IEnumerable<T> items,Func<T,string?> label,Func<T,string?> id,string noun)=>
+        DistinctLabels.For(items,label,id,noun:noun);
+
     // Una opción fija («Sin responsable») conserva su texto; la persona con el mismo nombre lo cambia.
     static string[] Reserve(string[] labels,string[] fixedOptions,string suffix)
     {

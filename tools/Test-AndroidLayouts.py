@@ -26,6 +26,13 @@ SCENARIOS = {
 }
 
 
+# Width and height in dp; the landscape size only runs the dialog with its keyboard.
+SIZES = ((320, 640, "320dp"), (360, 640, "360dp"), (800, 1280, "800dp"), (1067, 800, "1067dp"),
+         (640, 320, "land320dp"))
+LANDSCAPE = ("land320dp",)
+LANDSCAPE_SCENARIOS = ("visual-dialog",)
+
+
 def identifier(node):
     return node.get("resource-id", "").split(":id/")[-1]
 
@@ -81,11 +88,10 @@ def geometry(root, package, width, height, density):
             outside = (((w <= 0 or h <= 0) and not (scroll_x or scroll_y)) or
                        ((x < left or r > right) and not scroll_x) or
                        ((y < top or b > bottom) and not scroll_y))
-            if key == "ibs_dialog_field" and 0 < h < 48 and not outside:
-                findings.append(f"KNOWN A-03 collapsed {label}")
+            if key == "ibs_dialog_field" and 0 < h < 48 and not outside and not scroll_y:
+                findings.append(f"FAILED collapsed {label}")
             if outside:
-                status = "KNOWN A-02" if key in PROJECT else "KNOWN A-03" if dialog else "FAILED"
-                findings.append(f"{status} outside {label}")
+                findings.append(f"FAILED outside {label}")
             if min(w, h) < 48 and not (min(w, h) <= 0 and (scroll_x or scroll_y)):
                 status = "KNOWN A-05" if key == "ibs_avatar" else "SMALL"
                 findings.append(f"{status} {label}")
@@ -100,6 +106,31 @@ def geometry(root, package, width, height, density):
 
     for node in root.findall("node"):
         visit(node, (0, 0, width, height))
+    return findings
+
+
+def keyboard(windows, input_method):
+    """uiautomator omits the keyboard window: return its top, "fullscreen" (extract editor) or None."""
+    if "mInputShown=true" not in input_method:
+        return None
+    if re.search(r"mFullscreenMode=true|mIsFullscreen=true", input_method):
+        return "fullscreen"
+    for top, bottom in re.findall(r"type=ime frame=\[\d+,(\d+)\]\[\d+,(\d+)\][^\n]*?visible=true", windows):
+        if int(bottom) > int(top):
+            return int(top)
+    return None
+
+
+def keyboard_findings(root, package, height, top):
+    """Field and actions must sit above the keyboard; without one the check cannot be trusted."""
+    if top is None:
+        return ["keyboard not visible"]
+    limit = min(top, height)
+    findings = []
+    for key in ("ibs_dialog_field", "ibs_dialog_actions"):
+        x, y, r, b = bounds(require(root, package, key))
+        if y < 0 or b > limit or b - y < 96:
+            findings.append(f"hidden by keyboard {key} [{x},{y}][{r},{b}] keyboard top {top}")
     return findings
 
 
@@ -122,9 +153,22 @@ def self_test(fail, report):
     assert not inspect(sample(bounds="[369,1276][600,1267]", scroll="true"))
     assert inspect(sample(bounds="[369,1276][600,1267]"))[0].startswith("FAILED")
     assert inspect(sample("ibs_avatar", "[0,0][80,80]"))[0].startswith("KNOWN A-05")
-    assert inspect(sample("ibs_project_search", "[600,0][700,96]"))[0].startswith("KNOWN A-02")
-    assert inspect(sample("ibs_dialog_field", "[0,0][100,0]"))[0].startswith("KNOWN A-03")
+    assert inspect(sample("ibs_project_search", "[600,0][700,96]"))[0].startswith("FAILED")
+    assert inspect(sample("ibs_dialog_field", "[0,0][100,0]"))[0].startswith("FAILED")
     assert inspect(sample(bounds="[0,0][95,96]"))[0].startswith("SMALL")
+    def dialog(actions_bottom):
+        return ET.fromstring(f"""<hierarchy><node package="{QA}" bounds="[0,0][640,640]">
+            <node resource-id="{QA}:id/ibs_dialog_field" package="{QA}" bounds="[20,40][620,200]"/>
+            <node resource-id="{QA}:id/ibs_dialog_actions" package="{QA}" bounds="[20,300][620,{actions_bottom}]"/>
+            </node></hierarchy>""")
+
+    frame = "InsetsSource id=3 type=ime frame=[0,400][640,640] visibleFrame=[0,400][640,640] visible=true"
+    assert keyboard(frame, "mInputShown=true") == 400
+    assert keyboard(frame, "mInputShown=false") is None
+    assert keyboard("", "mInputShown=true mFullscreenMode=true") == "fullscreen"
+    assert not keyboard_findings(dialog(400), QA, 640, 400)
+    assert "hidden by keyboard" in keyboard_findings(dialog(460), QA, 640, 400)[0]
+    assert keyboard_findings(dialog(380), QA, 640, None) == ["keyboard not visible"]
     original = {"size": "800x1600", "density": "reset", "font": "null"}
     calls = []
 
@@ -181,7 +225,8 @@ def fake_device(package, drop=None):
             body = node("ibs_home", 0, 0, width, height, False, text="Tu estudio de historias",
                         children=extra) + home
         else:
-            keys = SCENARIOS[state["scenario"]] + (PROJECT if state["scenario"] == "production-catalog" else ())
+            keys = SCENARIOS[state["scenario"]] + (PROJECT if state["scenario"] == "production-catalog" else ()) + (
+                ("ibs_dialog_field",) if state["scenario"] == "visual-dialog" else ())
             body = "".join(node(k, 100, 100 + 140 * i, width - 100, 220 + 140 * i,
                                 k not in ("ibs_dialog_actions", "ibs_library"))
                            for i, k in enumerate(keys))
@@ -217,12 +262,22 @@ def fake_device(package, drop=None):
             return f"priority=0\n{package}/crc64.MainActivity"
         elif c[:2] == ("am", "start"):
             state["screen"] = "main"
+            state["keyboard"] = False
             state["scenario"] = c[c.index("--es") + 2] if "--es" in c else "signed-out"
             return "Status: ok"
+        elif c[0] == "dumpsys":
+            width, height = map(int, (state["size"] or "1080x2400").split("x"))
+            shown = bool(state.get("keyboard"))
+            if c[1] == "input_method":
+                return f"mInputShown={str(shown).lower()}"
+            return (f"InsetsSource id=3 type=ime frame=[0,{height * 3 // 5}][{width},{height}] "
+                    f"visible={str(shown).lower()}")
         elif c[0] == "uiautomator":
             return "UI hierarchy dumped to: " + c[2]
         elif c[:2] == ("cat", "/sdcard/ibs-compat.xml"):
             return xml()
+        elif c[:2] == ("input", "tap") and state["scenario"] == "visual-dialog":
+            state["keyboard"] = True
         elif c[:2] == ("input", "tap"):
             state["screen"] = "account"
         elif c[:2] == ("input", "keyevent"):
@@ -242,11 +297,16 @@ def simulate(package, drop, report, quiet=False):
         run(args, lines.append, adb, lambda seconds: None)
         qa = package.endswith(".qa")
         expected = set()
-        for dp in (320, 360, 800, 1067):
+        for _, _, tag in SIZES:
             for percent in (100, 130, 200):
                 for scenario in SCENARIOS if qa else ("signed-out",):
-                    expected.add(f"{dp}dp-{percent}-{scenario}")
-                expected |= {f"{dp}dp-{percent}-account", f"{dp}dp-{percent}-returned"}
+                    if tag in LANDSCAPE and scenario not in LANDSCAPE_SCENARIOS:
+                        continue
+                    expected.add(f"{tag}-{percent}-{scenario}")
+                    if qa and scenario == "visual-dialog":
+                        expected.add(f"{tag}-{percent}-{scenario}-keyboard")
+                if tag not in LANDSCAPE:
+                    expected |= {f"{tag}-{percent}-account", f"{tag}-{percent}-returned"}
         names = {f.stem for f in Path(folder).glob("*.png")}
         if not drop:
             assert not [l for l in lines if l.startswith("FAILED")], lines
@@ -348,10 +408,9 @@ def run(args, report, adb=None, sleep=time.sleep):
         for key in expected:
             nodes = [n for n in root.iter("node") if identifier(n) == key and n.get("package") == package]
             if not nodes:
-                code = "A-02" if key in PROJECT else "A-03"
-                findings.append(f"KNOWN {code} not visible: {key}")
+                findings.append(f"FAILED not visible: {key}")
             elif key in PROJECT and bounds(nodes[0])[2] == width:
-                findings.append(f"KNOWN A-02 at screen edge: {key}")
+                findings.append(f"FAILED at screen edge: {key}")
         for finding in findings:
             report(f"FAILED {name} {finding[7:]}" if finding.startswith("FAILED ") else f"PASS {name} {finding}")
         if "ibs_navigation" in required:
@@ -363,10 +422,10 @@ def run(args, report, adb=None, sleep=time.sleep):
         return root
 
     try:
-        for dp, high in ((320, 640), (360, 640), (800, 1280), (1067, 800)):
+        for dp, high, tag in SIZES:
             width, height = dp * 2, high * 2
             for percent in (100, 130, 200):
-                prefix = f"{dp}dp-{percent}-"
+                prefix = f"{tag}-{percent}-"
                 if args.only and not prefix.startswith(args.only):
                     continue
                 size = f"{width}x{height}"
@@ -382,6 +441,8 @@ def run(args, report, adb=None, sleep=time.sleep):
                         required = (*required, "ibs_injected")
                     if not package.endswith(".qa") and scenario != "signed-out":
                         continue
+                    if tag in LANDSCAPE and scenario not in LANDSCAPE_SCENARIOS:
+                        continue
                     name = prefix + scenario
                     try:
                         extra = ("--es", "ibs-qa-scenario", scenario) if package.endswith(".qa") else ()
@@ -390,6 +451,31 @@ def run(args, report, adb=None, sleep=time.sleep):
                         if "Error" in result:
                             raise ValueError(result)
                         root = snapshot(name, required)
+                        if scenario == "visual-dialog":
+                            # A-03: with the keyboard open the field and the actions stay reachable.
+                            for attempt in range(3):
+                                x, y, r, b = bounds(require(root, package, "ibs_dialog_field"))
+                                if r > x and b - y >= 96:
+                                    break
+                                # Short screens: the field starts below the fold; scroll the dialog to it.
+                                top = bounds(require(root, package, "ibs_dialog_actions"))[1]
+                                adb("shell", "input", "swipe", str(width//2), str(top-50),
+                                    str(width//2), str(top//4), "600")
+                                root = snapshot(name + "-scrolled", required)
+                            x, y, r, b = bounds(require(root, package, "ibs_dialog_field"))
+                            adb("shell", "input", "tap", str((x+r)//2), str((y+b)//2))
+                            sleep(2)
+                            top = keyboard(adb("shell", "dumpsys", "window"),
+                                           adb("shell", "dumpsys", "input_method"))
+                            if top == "fullscreen":
+                                # Android edits in its own full screen; Back closes it and keeps the dialog.
+                                report(f"PASS {name}-keyboard NOTE Android full screen keyboard editor")
+                                adb("shell", "input", "keyevent", "4")
+                                snapshot(name + "-keyboard", required)
+                            else:
+                                root = snapshot(name + "-keyboard", required)
+                                for finding in keyboard_findings(root, package, height, top):
+                                    report(f"FAILED {name}-keyboard {finding}")
                         if scenario == "signed-out":
                             name = prefix + "account"
                             target = require(root, package, "ibs_nav_account")

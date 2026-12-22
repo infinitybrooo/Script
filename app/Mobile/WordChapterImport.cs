@@ -19,8 +19,7 @@ public partial class WorkbenchPage
                 .ThenBy(r=>int.TryParse(r.Episode,out var n)?n:int.MaxValue).ThenBy(r=>r.Episode))
                 choices.Add((row,$"{project.Name} · T{row.Season:00} · Cap. {row.Episode} · {row.Title}"));
         if(choices.Count==0){await Notice("Sin capítulos","No hay capítulos del estudio disponibles para actualizar.","Aceptar");return true;}
-        var choice=await AskChoice("¿Qué capítulo vas a actualizar?","Cancelar",null,choices.Select(c=>c.Label).ToArray());
-        var index=choices.FindIndex(c=>c.Label==choice);if(index<0)return true;
+        var index=await AskChoiceIndex("¿Qué capítulo vas a actualizar?","Cancelar",null,ChoiceLabels.Unique(choices,c=>c.Label,c=>c.Row.Document_id,"capítulo"));if(index<0)return true;
         var destination=choices[index];
         if(!await OpenStudioDocument(destination.Row))return true;
         var id=Guid.Parse(destination.Row.Document_id);
