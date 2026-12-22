@@ -71,8 +71,8 @@ function completePage(ok:boolean,mobile=false,admin=false):Response {
   if(admin)return new Response(null,{status:303,headers:{Location:'/admin?drive='+(ok?'connected':'failed'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   if(mobile)return new Response(null,{status:302,headers:{Location:'studio.infinitybrothers.script.auth://complete?drive_status='+(ok?'connected':'failed'),'Cache-Control':'no-store','Referrer-Policy':'no-referrer'}});
   const html=resultPage(ok
-    ?{origin:'DRIVE DEL ESTUDIO',title:'Drive conectado',lead:'La autorización quedó guardada. No se ha convertido ni modificado ningún documento.',after:'Vuelve al editor y pulsa Actualizar para comprobar el estado.',tone:'ok',glyph:icon.cloudOk(36)}
-    :{origin:'DRIVE DEL ESTUDIO',title:'No se completó la conexión',lead:'El Drive del estudio sigue sin conectar. No se ha convertido ni modificado ningún documento.',after:'Vuelve al editor y pulsa Actualizar. Si sigue igual, pide ayuda a administración.',tone:'bad',glyph:icon.cloudBad(36)});
+    ?{origin:'DRIVE DEL ESTUDIO',title:'Drive del estudio conectado',lead:'La autorización quedó guardada. No se convirtió ni modificó ningún documento.',after:'Vuelve al editor y pulsa Actualizar para comprobar el estado.',tone:'ok',glyph:icon.cloudOk(36)}
+    :{origin:'DRIVE DEL ESTUDIO',title:'No se completó la conexión',lead:'El Drive del estudio sigue sin conectar. No se convirtió ni modificó ningún documento.',after:'Vuelve al editor y pulsa Actualizar. Si sigue igual, pide ayuda a administración.',tone:'bad',glyph:icon.cloudBad(36)});
   return new Response(html,{status:ok?200:400,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store","Referrer-Policy":"no-referrer","Content-Security-Policy":policy("frame-ancestors 'none'"),"X-Content-Type-Options":"nosniff"}});
 }
 export async function driveCallback(request:Request,env:Env,verify:Verify,googleFetch:typeof fetch):Promise<Response> {

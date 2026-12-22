@@ -31,11 +31,11 @@ export function allowedRedirect(value:unknown):value is string {
 const escape=esc;
 function page(title:string,body:string,status=200,continueTo?:string,waiting=false){
  const handoff=continueTo?`<meta http-equiv="refresh" content="0;url=${escape(continueTo)}">`:'';
- const badge=waiting?`<div class="badge tone-wait" style="margin:0 0 16px">${icon.clock(28)}</div>`:'';
- const inner=badge+(waiting?'':'<p class="kicker">INFINITY BROTHERS STUDIOS</p>')+`<h1>${escape(title)}</h1>${body}`;
+ const badge=waiting?`<div class="badge tone-wait">${icon.clock(28)}</div>`:'';
+ const inner=`<p class="kicker">INFINITY BROTHERS STUDIOS</p>${badge}<h1>${escape(title)}</h1>${body}`;
  return new Response(frame({title,head:handoff,body:card(inner,false,waiting?'alert':undefined)}),{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff','Content-Security-Policy':policy("form-action 'self'; frame-ancestors 'none'; base-uri 'none'")}});}
 function expiredConsent(){
- return page('Enlace caducado','<p>Inicia la conexión de nuevo.</p><p class="soft">Regresa a tu cliente MCP y selecciona Conectar en Infinity Script para iniciar una autorización nueva. Puedes cerrar esta pestaña.</p>',400,undefined,true);
+ return page('Enlace caducado','<p>Inicia la conexión de nuevo.</p><p class="soft">Regresa a tu cliente y selecciona Conectar en Infinity Script para iniciar una autorización nueva. Puedes cerrar esta pestaña.</p>',400,undefined,true);
 }
 type Authorization={id:string;client_id:string;redirect_uri:string;resource:string;scope:string;state:string;challenge:string;google_verifier:string;nonce_hash:string;user_sub:string;code_hash:string};
 type Grant={id:string;client_id:string;user_sub:string;resource:string;scope:string;access_hash:string;refresh_hash:string;expires_at:number};
@@ -94,7 +94,7 @@ export async function mcpOAuth(request:Request,env:Env,path:string,verify:(token
   // OAuth 2.1: Cancelar vuelve al redirect_uri ya validado con access_denied y el state original; no emite código ni escribe nada.
   deny.searchParams.set('error','access_denied');deny.searchParams.set('state',state);deny.searchParams.set('iss',origin);
   const rows={'scripts:read':[icon.eye(20),'Leer los guiones de tus proyectos autorizados.'],'scripts:write':[icon.pen(20),'Editar texto y guardar el editable y su Word con tu nombre.'],'scripts:comment':[icon.chat(20),'Añadir comentarios y notas al historial.']} as Record<string,string[]>;
-  return page('Conectar con tus guiones',`<p><strong>${escape(c.name)}</strong> solicita acceso a Infinity Script con tu identidad de Google.</p><p class="dest">${icon.globe()}<span>Destino de la autorización <strong>${host}</strong></span></p><h2>Con este permiso podrá</h2><ul class="scopes">${scope.split(' ').map(x=>`<li><span class="chip">${rows[x]![0]}</span><span class="t">${rows[x]![1]}</span></li>`).join('')}</ul><p class="note">${icon.shield()}<span>Se aplican tus roles del estudio. No permite administrar Cloudflare, usuarios ni tu Drive personal. Puedes revocarlo después.</span></p><div class="actions"><form method="post" action="/oauth/consent"><input type="hidden" name="id" value="${id}"><input type="hidden" name="consent" value="${consent}"><button class="btn primary">${icon.check()}Autorizar e identificarme con Google</button></form><a class="btn ghost" href="${escape(deny.toString())}">${icon.x()}Cancelar</a></div><p class="back">Retorno: ${host}</p>`);
+  return page('Conectar con tus guiones',`<p><strong>${escape(c.name)}</strong> solicita acceso a Infinity Script con tu identidad de Google.</p><p class="dest">${icon.globe()}<span>Destino de la autorización <strong>${host}</strong></span></p><h2>Con este permiso, ${escape(c.name)} podrá</h2><ul class="scopes">${scope.split(' ').map(x=>`<li><span class="chip">${rows[x]![0]}</span><span class="t">${rows[x]![1]}</span></li>`).join('')}</ul><p class="note">${icon.shield()}<span>Se aplican tus roles del estudio. No permite administrar Cloudflare, usuarios ni tu Drive personal. Puedes revocarlo después.</span></p><div class="actions"><form method="post" action="/oauth/consent"><input type="hidden" name="id" value="${id}"><input type="hidden" name="consent" value="${consent}"><button class="btn primary">${icon.check()}Autorizar e identificarme con Google</button></form><a class="btn ghost" href="${escape(deny.toString())}">${icon.x()}Cancelar</a></div><p class="back">Retorno: ${host}</p>`);
  }
  if(path==='/oauth/consent'&&request.method==='GET')return expiredConsent();
  if(path==='/oauth/consent'&&request.method==='POST'){

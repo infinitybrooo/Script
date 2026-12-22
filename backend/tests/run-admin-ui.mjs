@@ -34,13 +34,33 @@ const sections = {
   overview: 'Administración del estudio',
   users: 'Luz Díaz',
   projects: 'Órbita',
-  production: 'Órbita',
+  production: 'El faro',
   permissions: 'Luz Díaz',
   invitations: 'sol@example.test',
   events: 'Proyecto registrado',
 };
 
+async function openMenu(page) {
+  if (await page.isVisible('#back-to-list')) await page.click('#back-to-list');
+  if (await page.isVisible('#menu') && !await page.isVisible('#navigation')) await page.click('#menu');
+}
 async function keyboard(page) {
+  if (page.viewportSize().width <= 790) {
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#menu:focus').count(), 1);
+    await page.keyboard.press('Enter');
+    for (const key of Object.keys(sections)) {
+      assert.equal(await page.locator('[data-section="' + key + '"]:focus').count(), 1, key);
+      await page.keyboard.press('Tab');
+    }
+    assert.equal(await page.locator('#account-menu:focus').count(), 1);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Tab');
+    assert.equal(await page.locator('#refresh:focus').count(), 1);
+    await page.keyboard.press('Shift+Tab');
+    assert.equal(await page.locator('#menu:focus').count(), 1);
+    return;
+  }
   for (const selector of ['#account-menu', ...Object.keys(sections).map(key => '[data-section="' + key + '"]'), '#refresh']) {
     await page.keyboard.press('Tab');
     assert.equal(await page.locator(selector + ':focus').count(), 1, selector);
@@ -52,25 +72,28 @@ async function keyboard(page) {
 async function visit(page, key, empty, capture) {
   const nav = '[data-section="' + key + '"]';
   if (key !== 'overview') {
+    await openMenu(page);
     await page.click(nav);
     // Si la ficha anterior tenía cambios sin guardar, se descartan en el aviso (P-06).
     await page.locator('section.dialog').waitFor({ timeout: 300 }).then(() => page.locator('section.dialog .dialog-actions button').first().click()).catch(() => {});
   }
-  await page.waitForSelector(nav + '[aria-current="page"]');
-  await page.locator('#status').getByText('Datos actualizados', { exact: true }).waitFor();
+  await page.waitForSelector(nav + '[aria-current="page"]', { state: 'attached' });
+  await page.locator('#status').getByText(/Datos actualizados a las \d\d:\d\d/).waitFor({ state: 'attached' });
   if (key === 'overview') {
     assert.deepEqual(await page.locator('.overview-grid strong').allTextContents(), empty ? ['0', '0', '0', '0'] : ['2', '1', '1', '1']);
   } else if (empty) {
-    await page.locator('#records').getByText('Sin registros', { exact: true }).waitFor();
-    await page.getByText('Todavía no hay registros en esta sección.').waitFor();
+    await page.getByRole('heading', { name: /Todavía no hay/ }).waitFor();
+    assert.equal(await page.locator('#records button,.chapter').count(), 0);
+  } else if (key === 'production') {
+    await page.locator('.production-title').getByText('Órbita').waitFor();
+    await page.locator('[name=draft]:enabled').waitFor({ state: 'attached' });
+    assert.match(await page.textContent('.chapter[value=cap1]'), /1 solicitud/);
+    await page.click('.chapter[value=cap1]');
   } else {
     await page.locator('#records button').filter({ hasText: sections[key] }).click();
   }
   if (!empty || key === 'overview') assert.equal(await page.textContent('#page-title'), sections[key]);
   if (!empty && key === 'production') {
-    await page.waitForSelector('[name=draft]:enabled');
-    assert.match(await page.textContent('[name=chapter] option[value=cap1]'), /Pendientes: 1/);
-    await page.selectOption('[name=chapter]', 'cap1');
     const approve = page.getByRole('button', { name: 'Aprobar solicitud' });
     await approve.waitFor();
     await capture(key);
@@ -121,8 +144,20 @@ async function attempt(page, { requests, dialogs, answer }, accept, click, path)
   dialogs.length = 0;
   answer.accept = accept;
   await click();
+  const prompts = [];
+  const dialog = page.locator('section.dialog');
+  while (await dialog.count()) {
+    assert.equal(await dialog.getAttribute('aria-modal'), 'true');
+    assert.equal(await dialog.locator('button:focus').innerText(), 'Cancelar');
+    prompts.push(await dialog.innerText());
+    const id = await dialog.getAttribute('aria-labelledby');
+    await dialog.locator('.dialog-actions button').nth(accept ? 0 : 1).click();
+    await page.locator('#' + id).waitFor({ state: 'detached' });
+    if (!accept) assert.equal(await page.locator('form button:focus').count(), 1);
+  }
+  assert.deepEqual(dialogs, [], 'No debe usarse window.confirm');
   await page.waitForTimeout(accept ? 400 : 250);
-  return { dialog: dialogs.join(' | '), sent: requests.slice(first).filter(r => r.method !== 'GET' && (!path || r.path.endsWith(path))) };
+  return { dialog: prompts.join(' | '), sent: requests.slice(first).filter(r => r.method !== 'GET' && (!path || r.path.endsWith(path))) };
 }
 
 // Responde al diálogo propio de producción: acepta, cancela o pulsa Esc, y devuelve su texto y las peticiones nuevas.
@@ -156,12 +191,11 @@ const pickEditors = async (page, values) => {
 const checkedEditors = page => page.locator('.editor-item:has(input:checked) .editor-name').allTextContents();
 const filterChip = (page, name) => page.locator('[aria-label="Filtrar etapa"] [role=radio]').filter({ hasText: name });
 const resetChapterKeepFilter = async page => {
-  await page.selectOption('[name=chapter]', 'cap1');
+  await page.click('.chapter[value=cap1]');
   await page.getByRole('button', { name: 'Aprobar solicitud' }).waitFor();
 };
 const resetChapter = async page => {
-  await page.selectOption('[name=chapter]', '');
-  await page.selectOption('[name=chapter]', 'cap1');
+  await page.click('.chapter[value=cap1]');
   await page.locator('[name=editor]').first().waitFor();
 };
 
@@ -177,7 +211,7 @@ async function production(page, fixture) {
     await page.waitForFunction(() => document.activeElement?.textContent === 'Aprobar solicitud');
     assert.match(cancel.dialog, /Revisión/);
     assert.match(cancel.dialog, /Órbita/);
-    assert.match(cancel.dialog, /Se conserva el editor Luz Díaz\./);
+    assert.match(cancel.dialog, /Con edición quedan los editores ya guardados\s+Luz Díaz · edición/);
     assert.match(cancel.dialog, /no se guardarán/);
   });
   await check('P-01 aprobar envía los editores guardados y no la marca sin aplicar', async () => {
@@ -189,10 +223,10 @@ async function production(page, fixture) {
     assert.equal(requests[0].status, 'approved');
   });
   await check('P-02 tras aprobar se actualizan etapa y pendientes del selector y se conserva el contexto', async () => {
-    await page.waitForFunction(() => /· Revisión$/.test(document.querySelector('[name=chapter] option[value=cap1]')?.textContent ?? ''));
-    assert.equal(await page.inputValue('[name=chapter]'), 'cap1');
+    await page.waitForFunction(() => /Revisión$/.test(document.querySelector('.chapter[value=cap1]')?.textContent ?? ''));
+    assert.equal(await page.getAttribute('.chapter[aria-current]', 'value'), 'cap1');
     assert.equal(await page.inputValue('[name=stageFilter]'), '');
-    assert.equal(await page.textContent('#page-title'), 'Órbita');
+    assert.equal(await page.textContent('#page-title'), 'El faro');
     await page.waitForFunction(() => document.activeElement?.name === 'chapter');
   });
   await check('P-01 editor ausente y homónimos se distinguen y se conservan al aprobar', async () => {
@@ -203,15 +237,15 @@ async function production(page, fixture) {
     // El equipo cambió fuera de esta pantalla: Actualizar vuelve a pedir los editores del proyecto (P-08).
     await page.click('#refresh');
     await page.waitForTimeout(500);
-    await page.waitForSelector('[name=draft]:enabled');
+    await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
     await resetChapter(page);
     const labels = await page.locator('.editor-item .editor-name').allTextContents();
     assert.deepEqual(labels, ['Luz Díaz', 'Ana Peña · cuenta …ana', 'Ana Peña · cuenta …ana2', 'Cuenta no disponible …9999', 'Rosa Gil · ya no es editor']);
     assert.deepEqual(await checkedEditors(page), ['Luz Díaz', 'Cuenta no disponible …9999', 'Rosa Gil · ya no es editor']);
-    assert.deepEqual(await page.locator('.editor-item .editor-role').allTextContents(), ['Editor', 'Editor', 'Editor', 'Ya no está en el equipo', 'Ya no está en el equipo']);
+    assert.deepEqual(await page.locator('.editor-item .editor-role').allTextContents(), [' · edición', ' · edición', ' · edición', 'Ya no está en el equipo', 'Ya no está en el equipo']);
     const accepted = await attemptDialog(page, fixture, 'accept', approve);
     assert.match(accepted.dialog, /Preliminar/);
-    assert.match(accepted.dialog, /Se conservan los editores Luz Díaz, Cuenta no disponible …9999 y Rosa Gil · ya no es editor\./);
+    assert.match(accepted.dialog, /Luz Díaz[\s\S]*Cuenta no disponible …9999[\s\S]*Rosa Gil · ya no es editor/);
     assert.deepEqual(body(accepted.sent[0]), { expectedWorkflowVersion: 2, expectedRevision: 3, expectedHash: 'ensayo-3',
       stage: 'preliminary', editors: ['luz', 'baja-9999', 'retirado'], request: 'sol2' });
   });
@@ -268,19 +302,19 @@ async function production(page, fixture) {
     assert.deepEqual(body(rejected.sent[0]), { expectedWorkflowVersion: 5, expectedRevision: 3, expectedHash: 'ensayo-3',
       editors: [], reason: 'No procede.', request: 'sol4' });
     assert.equal(requests.find(r => r.id === 'sol4').status, 'rejected');
-    await page.waitForFunction(() => !/Pendientes/.test(document.querySelector('[name=chapter] option[value=cap1]')?.textContent ?? ''));
-    assert.match(await page.textContent('[name=chapter] option[value=cap1]'), /· Final$/);
+    await page.waitForFunction(() => !/solicitud/.test(document.querySelector('.chapter[value=cap1]')?.textContent ?? ''));
+    assert.match(await page.textContent('.chapter[value=cap1]'), /Final$/);
   });
   await check('P-02 el capítulo sigue elegido aunque su etapa ya no coincida con el filtro', async () => {
     await filterChip(page, 'Final').click();
-    await page.selectOption('[name=chapter]', 'cap1');
+    await page.click('.chapter[value=cap1]');
     requests.push({ id: 'sol5', status: 'pending', target: 'preliminary', reason: 'Ajuste.', actorName: 'Luz Díaz',
       version: basis.workflow.version, revision: basis.revision, hash: basis.hash });
     await resetChapterKeepFilter(page);
     await attemptDialog(page, fixture, 'accept', approve);
-    await page.waitForFunction(() => /· Preliminar$/.test(document.querySelector('[name=chapter] option[value=cap1]')?.textContent ?? ''));
+    await page.waitForFunction(() => /Preliminar$/.test(document.querySelector('.chapter[value=cap1]')?.textContent ?? ''));
     assert.equal(await page.inputValue('[name=stageFilter]'), 'final');
-    assert.equal(await page.inputValue('[name=chapter]'), 'cap1');
+    assert.equal(await page.getAttribute('.chapter[aria-current]', 'value'), 'cap1');
     assert.match(await page.textContent('#content .paper'), /Preliminar/);
   });
   await check('P3b filtros con recuento y destino como opciones con las cuatro etapas', async () => {
@@ -314,8 +348,8 @@ async function invitations(page, fixture) {
     await fill(sections.invitations, 'editor');
     const cancel = await attempt(page, fixture, false, submit, '/invitations');
     assert.deepEqual(cancel.sent, []);
-    assert.match(cancel.dialog, /Rol anterior: Lector\./);
-    assert.match(cancel.dialog, /Rol nuevo: Editor\./);
+    assert.match(cancel.dialog, /Ahora\s+Lector · vence el/);
+    assert.match(cancel.dialog, /Después\s+Editor · vence el/);
     assert.match(cancel.dialog, /30 días vuelve a empezar/);
     assert.equal(await page.inputValue('[name=email]'), sections.invitations);
     assert.equal(await page.inputValue('[name=role]'), 'editor');
@@ -332,7 +366,7 @@ async function invitations(page, fixture) {
     await fill(sections.invitations, 'administrator');
     const accepted = await attempt(page, fixture, true, submit, '/invitations');
     assert.match(accepted.dialog, /administrador de todo el estudio/);
-    assert.match(accepted.dialog, /Rol anterior: Editor\./);
+    assert.match(accepted.dialog, /Ahora\s+Editor · vence el/);
     assert.equal(accepted.sent.length, 1);
   });
 }
@@ -390,8 +424,9 @@ async function scenario(browser, name, faults, test, { slow = false } = {}) {
 const counts = page => page.locator('.overview-grid strong').allTextContents();
 const retry = page => page.getByRole('button', { name: 'Reintentar' });
 async function section(page, key) {
+  await openMenu(page);
   await page.click('[data-section="' + key + '"]');
-  await page.waitForSelector('[data-section="' + key + '"][aria-current="page"]');
+  await page.waitForSelector('[data-section="' + key + '"][aria-current="page"]', { state: 'attached' });
 }
 
 async function appearance(browser) {
@@ -468,9 +503,102 @@ async function layout(browser) {
     page.setDefaultTimeout(5000);
     const fixture = await installAdmin(page, { empty: false, errors: [], faults: {} });
     await page.goto(origin + '/admin#' + hash);
-    await page.locator('#status').getByText('Datos actualizados', { exact: true }).waitFor();
+    await page.locator('#status').getByText(/Datos actualizados a las \d\d:\d\d/).waitFor({ state: 'attached' });
     return { page, fixture };
   };
+  await check('P-04 datos antiguos de solo lectura hasta revalidar y borrado al perder acceso', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'invitations');
+    try {
+      const path = '/v1/admin/invitations';
+      const time = (await page.innerText('#status')).slice(-5);
+      fixture.faults[path] = { offline: true };
+      await page.click('#refresh');
+      await page.waitForSelector('#stale-list');
+      assert.ok((await page.innerText('#stale')).includes(time));
+      assert.match(await page.innerText('#stale-list'), /sol@example.test/);
+      assert.equal(await page.locator('#work-area').evaluate(area => area.inert), true);
+      await page.locator('#content form').evaluate(form => form.requestSubmit());
+      assert.equal(fixture.requests.filter(req => req.method !== 'GET').length, 0);
+      delete fixture.faults[path];
+      await retry(page).click();
+      await page.waitForSelector('#records button');
+      assert.equal(await page.locator('#work-area').evaluate(area => area.inert), false);
+      fixture.faults[path] = { offline: true };
+      await page.click('#refresh');
+      await page.waitForSelector('#stale-list');
+      fixture.faults[path] = { status: 403, error: 'forbidden' };
+      await retry(page).click();
+      await page.getByRole('button', { name: 'Volver a Inicio' }).waitFor();
+      assert.doesNotMatch(await page.textContent('body'), /sol@example.test/);
+      assert.equal(await page.locator('#stale-list').count(), 0);
+    } finally { await page.close(); }
+  });
+  await check('P-04 sin red no se pierde lo escrito y un 403 al guardar no borra la sección', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'invitations');
+    try {
+      const path = '/v1/admin/invitations';
+      await page.click('#create');
+      await page.fill('[name=email]', 'nueva@example.test');
+      fixture.faults['GET ' + path] = { offline: true };
+      await page.click('#refresh');
+      await page.waitForSelector('#stale:not([hidden])');
+      delete fixture.faults['GET ' + path];
+      await retry(page).click();
+      await page.waitForSelector('#stale', { state: 'hidden' });
+      assert.equal(await page.locator('section.dialog').count(), 0);
+      assert.equal(await page.inputValue('[name=email]'), 'nueva@example.test');
+      fixture.faults['POST ' + path] = { status: 403, error: 'drive_folder_write_denied' };
+      await page.locator('#content button[type=submit]').click();
+      await page.locator('#status.negative').waitFor();
+      assert.equal(await page.inputValue('[name=email]'), 'nueva@example.test');
+      assert.equal(await page.getByRole('button', { name: 'Volver a Inicio' }).count(), 0);
+    } finally { await page.close(); }
+  });
+  await check('P-04 sin red en etapas conserva la ficha y al cerrar sesión borra lista y editores', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
+    try {
+      await page.waitForSelector('.editor-item');
+      fixture.faults['/v1/production'] = { offline: true };
+      await page.click('#refresh');
+      await page.waitForSelector('#stale');
+      assert.match(await page.innerText('#content'), /Luz Díaz/);
+      assert.equal(await page.locator('#work-area').evaluate(area => area.inert), true);
+      await page.click('#account-menu');
+      await page.click('#logout');
+      await page.waitForSelector('#login');
+      assert.doesNotMatch(await page.textContent('body'), /Luz Díaz|El faro|Órbita/);
+    } finally { await page.close(); }
+  });
+  await check('P-01 historial solo con decisiones, varias solicitudes y una obsoleta', async () => {
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
+    try {
+      const { requests } = fixture.data.chapters[0];
+      requests.push({ ...requests[0], id: 'vieja', version: 0 });
+      for (const status of ['approved', 'rejected', 'canceled', 'superseded']) {
+        requests.push({ ...requests[0], id: status, status, decidedBy: 'ana', decidedAt: 1797500000000 });
+      }
+      await page.click('#refresh');
+      await page.waitForSelector('.request-stale');
+      assert.equal(await page.locator('.request-card').count(), 2);
+      assert.equal(await page.getByRole('button', { name: 'Aprobar solicitud' }).count(), 1);
+      assert.equal(await page.getByRole('button', { name: 'Rechazar con motivo' }).count(), 2);
+      assert.equal(await page.locator('.decisions>div').count(), 2);
+      assert.match(await page.innerText('.decisions'), /Ana Peña aprobó/);
+      assert.match(await page.innerText('.decisions'), /Ana Peña rechazó/);
+    } finally { await page.close(); }
+  });
+  await check('P-05 revocar y cambiar acceso respetan Escape y restauran el foco', async () => {
+    for (const [hash, label] of [['invitations', 'Revocar invitación'], ['users', 'Guardar acceso']]) {
+      const { page, fixture } = await open({ width: 1440, height: 900 }, hash);
+      try {
+        if (hash === 'users') await page.selectOption('[name=role]', 'reader');
+        const result = await attemptDialog(page, fixture, 'escape', () => page.getByRole('button', { name: label }).click());
+        assert.deepEqual(result.sent, []);
+        assert.match(result.dialog, /@example.test/);
+        assert.equal(await page.innerText('button:focus'), label);
+      } finally { await page.close(); }
+    }
+  });
   await check('P-06 cambios sin guardar: navegar, elegir otra ficha y actualizar no los pierden sin avisar', async () => {
     const { page, fixture } = await open({ width: 1440, height: 900 }, 'users');
     try {
@@ -522,14 +650,15 @@ async function layout(browser) {
   await check('P4b-b Actualizar con la ficha de Producción sucia no deja lecturas colgadas', async () => {
     const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
     try {
-      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-      await page.waitForSelector('[name=draft]:enabled');
+      await page.locator('.production-title').getByText('Órbita').waitFor();
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
+      await page.click('.rollout summary');
       await page.locator('[name=draft]').click();
       fixture.faults['GET /v1/projects/orbita/documents/cap1/workflow'] = { delayMs: 700 };
-      await page.selectOption('[name=chapter]', 'cap1');
+      await page.click('.chapter[value=cap1]');
       await page.click('#refresh');
       await page.locator('[name=editor]').first().waitFor({ timeout: 8000 });
-      await page.waitForSelector('[name=draft]:enabled');
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
       assert.equal(await page.locator('#content .negative').count(), 0);
       assert.equal(await page.getByText('Consultando etapa y solicitudes…').count(), 0);
     } finally { await page.close(); }
@@ -537,9 +666,9 @@ async function layout(browser) {
   await check('P4b-c Esc cierra el diálogo aunque se haya hecho clic en el fondo, y el foco vuelve al diálogo', async () => {
     const { page } = await open({ width: 1440, height: 900 }, 'production');
     try {
-      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-      await page.waitForSelector('[name=draft]:enabled');
-      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('.production-title').getByText('Órbita').waitFor();
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
+      await page.click('.chapter[value=cap1]');
       await page.getByRole('button', { name: 'Rechazar con motivo' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
@@ -553,9 +682,9 @@ async function layout(browser) {
   await check('P4b-d el motivo de rechazo en blanco no pasa y se envía recortado; hay textos para los códigos nuevos', async () => {
     const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
     try {
-      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-      await page.waitForSelector('[name=draft]:enabled');
-      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('.production-title').getByText('Órbita').waitFor();
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
+      await page.click('.chapter[value=cap1]');
       await page.getByRole('button', { name: 'Rechazar con motivo' }).click();
       const dialog = page.getByRole('dialog');
       await dialog.waitFor();
@@ -577,27 +706,33 @@ async function layout(browser) {
   });
   await scenario(browser, 'decision_reason_required se explica', { 'POST /v1/projects/orbita/documents/cap1/workflow/reject': { status: 400, error: 'decision_reason_required' } }, async page => {
     await section(page, 'production');
-    await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-    await page.selectOption('[name=chapter]', 'cap1');
+    await page.locator('.production-title').getByText('Órbita').waitFor();
+    await page.click('.chapter[value=cap1]');
     await page.getByRole('button', { name: 'Rechazar con motivo' }).click();
     await page.getByRole('dialog').getByLabel('Motivo del rechazo').fill('Motivo.');
     await page.getByRole('dialog').getByRole('button', { name: 'Rechazar solicitud' }).click();
     await page.locator('#status').getByText('Escribe el motivo de la decisión.').waitFor();
   });
   await check('P4b-e cambiar capítulo o filtro con editores sin guardar pide descartar', async () => {
-    const { page } = await open({ width: 1440, height: 900 }, 'production');
+    const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
     try {
-      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-      await page.waitForSelector('[name=draft]:enabled');
-      await page.selectOption('[name=chapter]', 'cap1');
+      const other = structuredClone(fixture.data.chapters[0]);
+      other.chapter.documentId = 'cap2';
+      other.chapter.title = 'Otro capítulo';
+      fixture.data.chapters.push(other);
+      await page.click('#refresh');
+      await page.waitForSelector('.chapter[value=cap2]');
+      await page.locator('.production-title').getByText('Órbita').waitFor();
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
+      await page.click('.chapter[value=cap1]');
       await page.locator('[name=editor]').first().waitFor();
       await pickEditors(page, ['ana']);
       const dialog = page.getByRole('dialog', { name: /Descartar/ });
-      await page.selectOption('[name=chapter]', '');
+      await page.click('.chapter[value=cap2]');
       await dialog.waitFor();
       await dialog.getByRole('button', { name: 'Seguir editando' }).click();
       await dialog.waitFor({ state: 'detached' });
-      assert.equal(await page.inputValue('[name=chapter]'), 'cap1');
+      assert.equal(await page.getAttribute('.chapter[aria-current]', 'value'), 'cap1');
       assert.deepEqual(await checkedEditors(page), ['Ana Peña']);
       await filterChip(page, 'Final').click();
       await dialog.waitFor();
@@ -605,7 +740,7 @@ async function layout(browser) {
       await dialog.waitFor({ state: 'detached' });
       assert.equal(await filterChip(page, 'Todas').getAttribute('aria-checked'), 'true');
       assert.equal(await page.inputValue('[name=stageFilter]'), '');
-      await page.selectOption('[name=chapter]', '');
+      await filterChip(page, 'Borrador').click();
       await dialog.getByRole('button', { name: 'Descartar cambios' }).click();
       await page.waitForFunction(() => !document.querySelector('[name=editor]'));
     } finally { await page.close(); }
@@ -645,20 +780,20 @@ async function layout(browser) {
   await check('P-08 los editores del proyecto se piden una vez y de nuevo al actualizar; actualizar repetido no rompe la pantalla', async () => {
     const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
     try {
-      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-      await page.waitForSelector('[name=draft]:enabled');
+      await page.locator('.production-title').getByText('Órbita').waitFor();
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
       const editorReads = () => fixture.requests.filter(r => r.path.endsWith('/workflow-editors')).length;
-      await page.selectOption('[name=chapter]', 'cap1');
+      await page.click('.chapter[value=cap1]');
       await page.locator('[name=editor]').first().waitFor();
-      await page.selectOption('[name=chapter]', '');
-      await page.selectOption('[name=chapter]', 'cap1');
+      await filterChip(page, 'Borrador').click();
+      await page.click('.chapter[value=cap1]');
       await page.locator('[name=editor]').first().waitFor();
       assert.equal(editorReads(), 1);
       await page.click('#refresh');
       await page.click('#refresh');
-      await page.locator('#status').getByText('Datos actualizados', { exact: true }).waitFor();
-      await page.waitForSelector('[name=draft]:enabled');
-      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('#status').getByText(/Datos actualizados a las \d\d:\d\d/).waitFor({ state: 'attached' });
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
+      await page.click('.chapter[value=cap1]');
       await page.locator('[name=editor]').first().waitFor();
       assert.equal(editorReads(), 2);
     } finally { await page.close(); }
@@ -714,16 +849,16 @@ async function layout(browser) {
     const { page, fixture } = await open({ width: 1440, height: 900 }, 'production');
     fixture.answer.accept = true;
     try {
-      await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-      await page.waitForSelector('[name=draft]:enabled');
-      await page.selectOption('[name=chapter]', 'cap1');
+      await page.locator('.production-title').getByText('Órbita').waitFor();
+      await page.waitForSelector('[name=draft]:enabled', { state: 'attached' });
+      await page.click('.chapter[value=cap1]');
       await page.getByRole('button', { name: 'Aprobar solicitud' }).click();
       await page.locator('section.dialog .dialog-actions button').first().click();
       const notice = page.locator('#content .notice');
       await notice.waitFor();
       assert.match(await notice.innerText(), /Decisión de producción confirmada/);
       assert.equal(await page.locator('#content .stage-chip').count(), 1);
-      assert.equal(await page.locator('#content .mv-destello').count(), 1);
+      assert.equal(await page.locator('#board .chapter.mv-destello').count(), 1);
       await notice.waitFor({ state: 'detached', timeout: 6000 });
     } finally { await page.close(); }
   });
@@ -746,8 +881,8 @@ async function failures(browser) {
   });
   await scenario(browser, '409 al aprobar muestra el aviso y conserva la ficha', { 'POST /v1/projects/orbita/documents/cap1/workflow/approve': { status: 409 } }, async page => {
     await section(page, 'production');
-    await page.locator('#records button').filter({ hasText: 'Órbita' }).click();
-    await page.selectOption('[name=chapter]', 'cap1');
+    await page.locator('.production-title').getByText('Órbita').waitFor();
+    await page.click('.chapter[value=cap1]');
     await page.getByRole('button', { name: 'Aprobar solicitud' }).click();
     await page.locator('section.dialog .dialog-actions button').first().click();
     await page.locator('#status').getByText('Cambió la revisión del capítulo.', { exact: false }).waitFor();
@@ -755,14 +890,14 @@ async function failures(browser) {
   });
   await scenario(browser, '429 en Usuarios se distingue de un vacío y se recupera con Reintentar', { '/v1/admin/users': { status: 429 } }, async (page, fixture) => {
     await section(page, 'users');
-    await page.locator('#records').getByText('Hubo demasiados intentos.', { exact: false }).waitFor();
+    await page.locator('.state-box').getByText('Hubo demasiados intentos.', { exact: false }).waitFor();
     assert.equal(await page.locator('#records').getByText('Sin registros').count(), 0);
     delete fixture.faults['/v1/admin/users'];
     await retry(page).first().click();
     await page.locator('#records button').filter({ hasText: 'Luz Díaz' }).waitFor();
   });
   await scenario(browser, '500 en un recurso de Inicio no vacía los demás y se reintenta', { '/v1/admin/projects': { status: 500 } }, async (page, fixture) => {
-    await page.getByText('No se pudo consultar. Vuelve a intentarlo.').waitFor();
+    await page.locator('.failed').getByText('No se pudo cargar').waitFor();
     assert.deepEqual(await counts(page), ['2', '—', '1', '1']);
     assert.ok(await page.getByText('Google Drive', { exact: true }).count() > 0);
     assert.equal(await retry(page).count(), 1);
@@ -773,7 +908,7 @@ async function failures(browser) {
   });
   await scenario(browser, 'sin red en Invitaciones no se presenta como vacío', { '/v1/admin/invitations': { offline: true } }, async (page, fixture) => {
     await section(page, 'invitations');
-    await page.locator('#records').getByText('Sin conexión con Infinity Script.', { exact: false }).waitFor();
+    await page.locator('.state-box').getByText('Sin conexión con Infinity Script.', { exact: false }).waitFor();
     assert.equal(await page.locator('#records').getByText('Sin registros').count(), 0);
     delete fixture.faults['/v1/admin/invitations'];
     await retry(page).first().click();
@@ -781,7 +916,8 @@ async function failures(browser) {
   });
   await scenario(browser, 'lentitud muestra Cargando y no Sin registros', { '/v1/admin/users': { delayMs: 1200 } }, async page => {
     await section(page, 'users');
-    assert.equal(await page.locator('#records').innerText(), 'Cargando…');
+    assert.equal(await page.locator('.state-box').innerText(), 'Cargando usuarios…');
+    assert.equal(await page.locator('.skeleton').count(), 5);
     await page.locator('#records button').filter({ hasText: 'Luz Díaz' }).waitFor();
   }, { slow: true });
   await scenario(browser, 'parcial en Estado del estudio conserva los conteos y ofrece Reintentar', { '/v1/admin/drive/status': { status: 500 } }, async (page, fixture) => {
@@ -820,7 +956,9 @@ async function run(browser, viewport, empty, theme) {
           if (!faces.length) throw new Error('Falta Instrument Sans ' + weight);
         }
       });
-      await page.screenshot({ path: join(output, label + '-' + name + '.png'), animations: 'disabled' });
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('html,body,main,article,aside,section,header,footer,.work-area,.chapter,.dialog')]
+      .filter(node => node.clientWidth && node.scrollWidth > node.clientWidth + 1).map(node => node.id || node.className)), [], 'desborde horizontal');
+    await page.screenshot({ path: join(output, label + '-' + name + '.png'), animations: 'disabled' });
     };
     for (const key of Object.keys(sections)) {
       current = label + ' ' + key;
@@ -834,6 +972,7 @@ async function run(browser, viewport, empty, theme) {
         report('PASS', current);
       }
       if (key === 'overview' && theme) {
+        await openMenu(page);
         await page.click('#account-menu');
         await page.locator('#account-panel').waitFor();
         assert.equal(await page.getByRole('radio', { name: theme.mode === 'claro' ? 'Claro' : 'Oscuro' }).getAttribute('aria-checked'), 'true');
@@ -845,7 +984,7 @@ async function run(browser, viewport, empty, theme) {
         try {
           await observe(page, fixture, key);
         } catch (error) {
-          report('KNOWN', key + ' · no se reprodujo el recorrido: ' + error.message);
+          report('FAILED', key + ' · no se reprodujo el recorrido: ' + error.message);
         }
       }
     }
@@ -860,16 +999,14 @@ async function run(browser, viewport, empty, theme) {
 
 let browser;
 try {
-  browser = await chromium.launch({ channel: 'msedge' });
+  browser = await chromium.launch({ channel: 'msedge', headless: true });
   console.log('Edge ' + browser.version());
-  for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  const screens = [{ width: 1440, height: 900 }, { width: 390, height: 844 }].map(async viewport => {
     for (const empty of [false, true]) await run(browser, viewport, empty);
     await run(browser, viewport, false, { tag: 'claro-coral', mode: 'claro', accent: 'coral' });
     await run(browser, viewport, false, { tag: 'oscuro-lavanda', mode: 'oscuro', accent: 'lavanda' });
-  }
-  await appearance(browser);
-  await layout(browser);
-  await failures(browser);
+  });
+  await Promise.all([...screens, layout(browser), (async () => { await appearance(browser); await failures(browser); })()]);
 } catch (error) {
   report('FAILED', error.message);
 } finally {

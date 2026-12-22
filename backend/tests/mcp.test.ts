@@ -32,7 +32,8 @@ function fixture(){
  async function authorize(scope='scripts:read scripts:write scripts:comment',resource=MCP_RESOURCE,redirect='https://chatgpt.com/connector_platform_oauth_redirect'){
   const registered=await call('/oauth/register',{redirect_uris:[redirect],token_endpoint_auth_method:'none',client_name:'Work <unsafe>'});assert.equal(registered.status,201);const client=await registered.json() as any;
   const verifier='v'.repeat(64),params={client_id:client.client_id,redirect_uri:client.redirect_uris[0],resource,response_type:'code',scope,state:'external-state',code_challenge:await pkce(verifier),code_challenge_method:'S256'};
-  const consent=await call('/oauth/authorize?'+new URLSearchParams(params)),html=await consent.text();assert.match(html,/Work &lt;unsafe&gt;/);assert.doesNotMatch(html,/Work <unsafe>/);
+  const consent=await call('/oauth/authorize?'+new URLSearchParams(params)),html=await consent.text();assert.match(html,/<strong>Work &lt;unsafe&gt;<\/strong>/);
+  assert.match(html,/<h2>Con este permiso, Work &lt;unsafe&gt; podrá<\/h2>/);assert.doesNotMatch(html,/Work <unsafe>/);
   const id=/name="id" value="([^"]+)"/.exec(html)![1]!,secret=/name="consent" value="([^"]+)"/.exec(html)![1]!;
   const accepted=await call('/oauth/consent',new URLSearchParams({id,consent:secret}));
   assert.equal(accepted.status,200);
@@ -49,7 +50,10 @@ function fixture(){
   nonce=google.searchParams.get('nonce')!;
   for(const retry of [await call('/oauth/consent'),await call('/oauth/consent',new URLSearchParams({id,consent:secret}))]){
    assert.equal(retry.status,400);
-   assert.match(await retry.text(),/Inicia la conexión de nuevo/);
+   const expired=await retry.text();
+   assert.match(expired,/Inicia la conexión de nuevo/);
+   assert.match(expired,/INFINITY BROTHERS STUDIOS[\s\S]*tone-wait[\s\S]*Enlace caducado/);
+   assert.match(expired,/Regresa a tu cliente y selecciona Conectar/);
   }
   const callback=await call('/v1/drive/oauth/callback?'+new URLSearchParams({state:google.searchParams.get('state')!,code:'fake-google-code'}));assert.equal(callback.status,302);const url=new URL(callback.headers.get('Location')!);
   assert.equal(url.searchParams.get('iss'),MCP_ORIGIN);assert.equal(url.searchParams.get('state'),'external-state');

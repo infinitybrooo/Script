@@ -1,5 +1,5 @@
 import './apariencia.js';
-import { actionName, api, button, cancelReads, clearLoginNotice, date, element, endSession, errors, failureBlock, failureText, fetchPaths, find, hasLoginNotice, hooks, icon, invitationStates, loginKey, message, navigate, paper, retryPaths, roles, sectionFromUrl, sections, sessionKey, showLogin, showWorkspace, state, status } from './core.js';
+import { actionName, api, button, cancelReads, clearLoginNotice, currentTime, date, element, endSession, errors, failureText, fetchPaths, find, hasLoginNotice, hooks, icon, invitationStates, loginKey, message, navigate, paper, roles, sectionFromUrl, sections, sessionKey, showLogin, showWorkspace, state, status } from './core.js';
 import { confirmDiscard, hasUnsaved } from './unsaved.js';
 import { overview } from './overview.js';
 import { userDetails } from './users.js';
@@ -25,10 +25,10 @@ const resources = {
 // Los datos nuevos no reemplazan una ficha con cambios sin guardar sin avisar (unsaved.js).
 function markEdited(event) {
   const node = event.target.closest?.('form');
-  if (node && find('content').contains(node)) state.dirty.add(node);
+  if (node && !node.querySelector('.changes[hidden]')) state.dirty.add(node);
 }
-find('content').addEventListener('input', markEdited);
-find('content').addEventListener('change', markEdited);
+find('work-area').addEventListener('input', markEdited);
+find('work-area').addEventListener('change', markEdited);
 window.addEventListener('beforeunload', event => {
   if (state.session && hasUnsaved()) { event.preventDefault(); event.returnValue = ''; }
 });
@@ -63,8 +63,90 @@ async function finishLogin() {
   await api('/v1/mobile/ack', 'POST', pending).catch(() => {});
 }
 
+const menu = find('menu');
+const navigation = find('navigation');
+menu.append(icon('menu'));
+const mobile = matchMedia('(max-width:790px)');
+function placeAccount() {
+  (mobile.matches ? navigation : document.querySelector('.titlebar')).append(find('account'));
+  toggleMenu(false);
+}
+mobile.addEventListener('change', placeAccount);
+placeAccount();
+function toggleMenu(open) {
+  navigation.classList.toggle('expanded', open);
+  menu.setAttribute('aria-expanded', String(open));
+  if (open) navigation.querySelector('[aria-current]')?.focus();
+}
+menu.addEventListener('click', () => toggleMenu(!navigation.classList.contains('expanded')));
+document.addEventListener('keydown', event => {
+  if (!event.defaultPrevented && event.key === 'Escape' && navigation.classList.contains('expanded')) { toggleMenu(false); menu.focus(); }
+});
+document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('#navigation,#menu')) toggleMenu(false);
+});
+
+function setStale(stale) {
+  state.stale = stale;
+  find('work-area').inert = stale;
+  const banner = find('stale');
+  find('work-area').before(banner);
+  find('stale-list')?.remove();
+  banner.hidden = !stale;
+  banner.replaceChildren();
+  if (stale) {
+    document.querySelector('.dialog-backdrop')?.cancel();
+    const retry = button('Reintentar', () => refresh(), 'secondary');
+    retry.prepend(icon('refresh'));
+    banner.append(icon('offline'), element('span', 'Sin conexión. Los datos mostrados son de las ' + state.updated), retry);
+    if (state.currentSection === 'invitations' && state.data.invitations?.length && !state.detailOpen && !state.creating) {
+      const snapshot = element('div', undefined, 'paper section-state');
+      snapshot.id = 'stale-list';
+      const header = element('header');
+      header.append(element('h1', 'Invitaciones'), element('p', 'Quién puede entrar al estudio y con qué rol.', 'muted'));
+      snapshot.append(header, banner);
+      for (const item of state.data.invitations) {
+        const row = element('div', undefined, 'old-invitation');
+        const identity = element('span', item.email);
+        identity.append(element('small', roles[item.role]));
+        const label = element('span', undefined, item.status === 'accepted' ? 'positive' : 'pending');
+        label.append(icon(item.status === 'accepted' ? 'check' : 'clock'), invitationStates[item.status]);
+        row.append(identity, label);
+        snapshot.append(row);
+      }
+      find('work-area').before(snapshot);
+    }
+    status('Datos antiguos · Solo lectura', 'negative');
+  }
+}
+hooks.offline = () => {
+  if (state.updated && !state.stale) setStale(true);
+};
+hooks.clear = () => {
+  document.querySelector('.dialog-backdrop')?.cancel();
+  setStale(false);
+  state.updated = state.chapter = undefined;
+  state.detailOpen = false;
+  state.dirty.clear();
+  recordCache = { key: '', sources: [], records: [] };
+  for (const id of ['board', 'records', 'content', 'profile-email', 'profile-name', 'avatar']) find(id).replaceChildren();
+  find('filter').value = '';
+};
+hooks.denied = () => {
+  hooks.clear();
+  state.profileEmail = undefined;
+  state.data = {};
+  state.failures = {};
+  cancelReads();
+  state.selected = null;
+  state.creating = false;
+  sectionState({ status: 403 });
+  syncView();
+};
+window.addEventListener('offline', hooks.offline);
 function selectSection() {
   if (!state.session) return;
+  hooks.clear();
   state.currentSection = sectionFromUrl();
   cancelReads();
   state.data = {};
@@ -74,13 +156,14 @@ function selectSection() {
   state.detailOpen = false;
   find('filter').value = '';
   const section = sections[state.currentSection];
+  find('mobile-title').textContent = section.title;
   find('breadcrumb').textContent = 'Estudio / ' + section.title;
   find('registry-title').textContent = section.title;
   find('registry').hidden = state.currentSection === 'overview';
   find('work-area').classList.toggle('single', state.currentSection === 'overview');
   find('create').hidden = !section.create;
   find('create').textContent = section.create || '';
-  for (const item of find('navigation').querySelectorAll('button')) {
+  for (const item of find('navigation').querySelectorAll('[data-section]')) {
     if (item.dataset.section === state.currentSection) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
@@ -88,9 +171,9 @@ function selectSection() {
 }
 
 async function refresh(success = '') {
-  const request = ++state.latestLoad;
   // Una actualización manual con una edición abierta trae los datos pero no reconstruye la ficha ni cancela sus lecturas.
   const keepForm = !success && hasUnsaved();
+  const request = ++state.latestLoad;
   if (!keepForm) cancelReads();
   state.loading = true;
   status('Consultando el estudio…');
@@ -99,13 +182,26 @@ async function refresh(success = '') {
   const failed = results.filter(result => result.error);
   if (request !== state.latestLoad && (state.session || !failed.length)) return;
   state.loading = false;
-  if (!state.session) return status(failureText(failed[0].error), 'negative');
+  if (!state.session) return;
+  if (state.updated && failed.some(item => item.error.code === 'network') &&
+      !failed.some(item => item.error.status === 403)) return setStale(true);
+  setStale(false);
+  state.updated = results.some(item => !item.error) ? currentTime() : '';
   state.data = {};
   state.failures = {};
   for (const result of results) {
     if (result.error) state.failures[result.path] = result.error;
     else state.data[result.path] = result.value;
   }
+  const denied = failed.find(result => result.error.status === 403);
+  if (denied && state.currentSection !== 'overview') {
+    hooks.denied();
+    status(failureText(denied.error), 'negative');
+    return;
+  }
+  if (state.failures.users) state.profileEmail = undefined;
+  if (state.data.users) state.profileEmail = state.data.users.find(user => user.sub === state.session.sub)?.email;
+  find('profile-email').textContent = state.profileEmail || '';
   render(keepForm && !failed.length);
   if (!failed.length) {
     status(success || state.driveReturn || (keepForm ? 'Datos actualizados. Lo que escribiste en la ficha sigue sin guardar.' : 'Datos actualizados'), success ? 'positive' : '');
@@ -149,24 +245,12 @@ function renderRegistry(records) {
   const term = find('filter').value.trim().toLocaleLowerCase();
   const matches = records.filter(record => record.text.includes(term));
   find('create').disabled = !state.data[state.currentSection] || state.loading;
-  const primary = state.currentSection === 'production' ? 'projects' : state.currentSection;
-  if (state.failures[primary]) {
-    const item = element('li', undefined, 'empty-records');
-    item.append(element('span', failureText(state.failures[primary]), 'negative'), button('Reintentar', () => retryPaths([primary]), 'secondary'));
-    list.append(item);
-    return;
-  }
+
   if (!matches.length) {
     const item = element('li', undefined, 'empty-records');
-    if (state.loading) {
-      // Esqueleto con brillo lento: lo único que se mueve solo.
-      list.setAttribute('aria-busy', 'true');
-      item.append(element('span', 'Cargando…'));
-      for (let i = 0; i < 3; i++) item.append(element('span', undefined, 'skeleton'));
-    } else item.append(icon('inbox'), element('span', term ? 'Sin resultados' : 'Sin registros'));
+    item.append(icon('inbox'), element('span', term ? 'Sin resultados' : 'Sin registros'));
     list.append(item);
   }
-  if (!state.loading) list.removeAttribute('aria-busy');
   if (state.currentSection === 'events' && records.length) {
     list.append(element('li', 'Últimos 100 eventos. Busca por responsable o proyecto.', 'note'));
   }
@@ -212,7 +296,7 @@ function syncExcluded() {
   const content = find('content');
   content.querySelector('.excluded-note')?.remove();
   const node = content.querySelector('.paper');
-  if (!node || state.currentSection === 'overview') return;
+  if (!node || ['overview', 'production'].includes(state.currentSection)) return;
   const term = find('filter').value.trim().toLocaleLowerCase();
   const records = recordData();
   const shown = !state.creating && records.some(record => record.key === state.selected);
@@ -233,12 +317,22 @@ function syncExcluded() {
 // En pantallas estrechas se ve la lista o la ficha, no las dos: lista -> ficha -> volver. Sin registros o con fallo se ven juntas.
 function syncView() {
   const area = find('work-area');
+  if (area.classList.contains('single')) {
+    area.dataset.view = 'both';
+    find('back-to-list').hidden = true;
+    return;
+  }
   const hasRecords = state.currentSection !== 'overview' && recordData().length > 0 && !required[state.currentSection].some(path => state.failures[path]);
   area.dataset.view = !hasRecords ? 'both' : state.detailOpen ? 'detail' : 'list';
   find('back-to-list').hidden = !(state.detailOpen && hasRecords);
 }
 
 function render(keepForm = false) {
+  if (keepForm && state.currentSection === 'production') {
+    if (state.data.projects.some(project => project.id === state.selected)) return;
+    hooks.clear();
+    keepForm = false;
+  }
   if (keepForm) {
     renderRegistry(recordData());
     syncExcluded();
@@ -250,18 +344,74 @@ function render(keepForm = false) {
   syncView();
 }
 
+function layout(mode) {
+  find('registry').hidden = mode !== 'registry';
+  find('board').hidden = mode !== 'board';
+  find('work-area').className = 'work-area ' + mode + '-view' + (mode === 'single' ? ' single' : '');
+}
+
+function sectionState(error) {
+  layout('single');
+  const key = state.currentSection;
+  const title = sections[key].title;
+  const sub = { invitations: 'Quién puede entrar al estudio y con qué rol.', permissions: 'Quién puede trabajar en cada producción.' };
+  const root = paper(title, sub[key]);
+  root.classList.add('section-state');
+  const box = element('div', undefined, 'state-box');
+  root.append(box);
+  const action = (label, mark, handler, tone = 'secondary') => {
+    const trigger = button(label, handler, tone);
+    trigger.prepend(icon(mark));
+    box.append(trigger);
+  };
+  if (error?.status === 403) {
+    box.classList.add('denied');
+    box.append(icon('lock'), element('h2', 'Tu cuenta no puede ver ' + title), element('p', 'Pide acceso a un administrador.'));
+    action('Volver a Inicio', 'home', () => navigate('overview'));
+  } else if (error) {
+    const offline = error.code === 'network';
+    box.classList.add('negative');
+    box.append(icon(offline ? 'offline' : 'error'), element('h2', offline ? 'Sin conexión' : 'No se pudo cargar la lista'),
+      element('p', key === 'invitations' && error.status === 500 ? 'No es que no haya invitaciones: la consulta falló. Inténtalo de nuevo.' : failureText(error)));
+    action('Reintentar', 'refresh', () => refresh());
+  } else if (state.loading) {
+    box.classList.add('loading');
+    box.setAttribute('aria-busy', 'true');
+    const loading = element('p', 'Cargando ' + title.toLowerCase() + '…');
+    loading.prepend(icon('loading'));
+    box.append(loading);
+    for (let i = 0; i < 5; i++) box.append(element('span', undefined, 'skeleton'));
+  } else {
+    box.append(icon('inbox'), element('h2', key === 'production' ? 'Todavía no hay proyectos' : 'Todavía no hay ' + title.toLowerCase()));
+    if (key === 'invitations') box.append(element('p', 'Cuando invites a alguien, aparecerá aquí con su rol y su plazo.'));
+    if (sections[key].create) action(key === 'invitations' ? 'Invitar a alguien' : sections[key].create, key === 'invitations' ? 'invite' : 'plus', () => {
+      state.creating = true;
+      state.detailOpen = true;
+      render();
+      find('content').querySelector('input,select')?.focus();
+    }, 'primary');
+  }
+}
+
 function renderSection() {
-  if (state.currentSection === 'overview') return overview();
+  const key = state.currentSection;
+  if (key === 'overview') { layout('single'); return overview(); }
+  const blocked = required[key].map(path => state.failures[path]).filter(Boolean);
+  if (blocked.length) return sectionState(blocked.find(error => error.status === 403) || blocked[0]);
+  if (required[key].some(path => !state.data[path])) return sectionState();
   const records = recordData();
+  if (!state.creating && !records.length) return sectionState();
   if (!state.creating && !records.some(record => record.key === state.selected)) state.selected = records[0]?.key || null;
+  if (key === 'production') {
+    layout('board');
+    return productionDetails(records.find(record => record.key === state.selected).value);
+  }
+  layout('registry');
   renderRegistry(records);
-  const blocked = required[state.currentSection].filter(path => state.failures[path]);
-  if (blocked.length) return failureBlock(paper(sections[state.currentSection].title, 'No se pudo consultar esta sección.'), blocked);
-  if (required[state.currentSection].some(path => !state.data[path])) return paper(sections[state.currentSection].title, state.loading ? 'Consultando el estudio…' : 'Usa Actualizar para volver a consultar esta sección.');
   if (state.creating) return { projects: projectForm, invitations: invitationForm, permissions: permissionForm }[state.currentSection]();
   const current = records.find(record => record.key === state.selected)?.value;
   if (!current) return paper(sections[state.currentSection].title, 'Todavía no hay registros en esta sección.');
-  const views = { users: userDetails, projects: projectDetails, production: productionDetails, permissions: permissionForm, invitations: invitationDetails, events: eventDetails };
+  const views = { users: userDetails, projects: projectDetails, permissions: permissionForm, invitations: invitationDetails, events: eventDetails };
   views[state.currentSection](current);
 }
 
@@ -270,13 +420,26 @@ hooks.render = render;
 
 find('navigation').addEventListener('click', event => {
   const item = event.target.closest('[data-section]');
-  if (item) navigate(item.dataset.section);
+  if (item) { toggleMenu(false); if (mobile.matches) menu.focus(); navigate(item.dataset.section); }
 });
-find('refresh').addEventListener('click', () => refresh());
+// Agrupa pulsaciones consecutivas antes de reconstruir la ficha y pedir su equipo.
+let refreshTimer;
+find('refresh').addEventListener('click', () => {
+  clearTimeout(refreshTimer);
+  const request = state.latestLoad;
+  status('Consultando el estudio…');
+  refreshTimer = setTimeout(() => {
+    if (request === state.latestLoad && state.session) refresh();
+  }, 180);
+});
 // La lista conserva su posición y la consulta mientras se ve la ficha; al volver, el foco regresa al registro abierto.
 find('back-to-list').addEventListener('click', () => {
   state.detailOpen = false;
   syncView();
+  if (state.currentSection === 'production') {
+    (find('board').querySelector('[aria-current]') || find('board').querySelector('input')).focus();
+    return;
+  }
   (find('records').querySelector('[aria-current=true]') ?? find('filter')).focus();
 });
 find('filter').addEventListener('input', () => {

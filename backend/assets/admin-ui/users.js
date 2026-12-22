@@ -1,3 +1,4 @@
+import { confirmDialog } from './dialog.js';
 import { api, date, element, field, find, form, group, input, paper, roles, rows, select, sessionKey, showLogin, state } from './core.js';
 
 export function userDetails(user) {
@@ -21,7 +22,7 @@ export function userDetails(user) {
     const role = fields.get('role'), active = fields.has('active');
     if (role === user.role && active === Boolean(user.active)) return 'El acceso ya tiene estos valores.';
     const ownAccount = user.sub === state.session?.sub;
-    if (!confirm('¿Cambiar el acceso de ' + user.email + ' y cerrar sus sesiones?')) return;
+    if (!await confirmDialog({ title: '¿Cambiar el acceso de ' + user.email + ' y cerrar sus sesiones?', confirm: 'Cambiar acceso', mark: 'alert', tone: 'danger' })) return false;
     await api('/v1/admin/user', 'PATCH', { sub: user.sub, role, active });
     if (ownAccount) showLogin();
     return ownAccount ? 'Acceso actualizado. Inicia sesión de nuevo.' : 'Acceso actualizado.';
