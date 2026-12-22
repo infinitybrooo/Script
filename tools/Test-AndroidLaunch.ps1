@@ -45,7 +45,7 @@ try {
   $xml=[xml][IO.File]::ReadAllText((Join-Path $EvidenceDirectory 'launch.xml'))
   $ready=$true
   # Published packages carry no ibs_ identifiers: use the visible text and descriptions.
-  $visible=@{ibs_home="@text='Tu estudio de historias'";ibs_nav_home="@content-desc='Inicio'";ibs_nav_studio="@content-desc='Producciones del estudio'";ibs_nav_account="@content-desc='Cuenta'"}
+  $visible=@{ibs_home="@text='Tu estudio de historias'";ibs_nav_home="@content-desc='Inicio'";ibs_nav_studio="@content-desc='Producción'";ibs_nav_account="@content-desc='Cuenta'"}
   $ids=if($Package.EndsWith('.qa')){'ibs_home','ibs_navigation','ibs_nav_home','ibs_nav_studio','ibs_nav_account'}else{'ibs_home','ibs_nav_home','ibs_nav_studio','ibs_nav_account'}
   foreach($id in $ids){
    $match=if($Package.EndsWith('.qa')){"(@resource-id='$id' or @resource-id='$($Package):id/$id')"}else{$visible[$id]}

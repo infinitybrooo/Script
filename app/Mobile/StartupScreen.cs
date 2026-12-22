@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using CheatGuys.Script.Core;
 using Microsoft.Maui.Controls.Shapes;
 
@@ -8,7 +8,7 @@ namespace InfinityScript.Mobile;
 // Entrada finita (~1,5 s), barra por fases reales y salida explícita. No impone espera mínima.
 internal sealed class StudioStartupView : Grid, IDisposable
 {
-    // Único punto donde luego se inyectará la preferencia de tema y énfasis del usuario.
+    // Tema y énfasis guardados; se asigna antes de construir la vista.
     internal static StudioPalette Palette{get;set;}=StudioTheme.Resolve(StudioThemeMode.Dark,StudioAccent.Lavender);
     // Fases reales del arranque en Android: preparar la biblioteca y recuperar la cuenta con su biblioteca.
     const int PhaseCount=2;
@@ -247,6 +247,7 @@ public partial class WorkbenchPage
     void ShowLoadingScreen()
     {
         if(startupView!=null)return;
+        StudioStartupView.Palette=StudioThemeService.Palette;
         startupView=new StudioStartupView();
         loadingMessage=startupView.Status;
         Grid.SetRowSpan(startupView,3);shell.Add(startupView);

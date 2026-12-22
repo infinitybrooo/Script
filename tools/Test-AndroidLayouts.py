@@ -41,7 +41,7 @@ def identifier(node):
 VISIBLE = {
     "ibs_home": ("text", "Tu estudio de historias"),
     "ibs_nav_home": ("content-desc", "Inicio"),
-    "ibs_nav_studio": ("content-desc", "Producciones del estudio"),
+    "ibs_nav_studio": ("content-desc", "Producción"),
     "ibs_nav_account": ("content-desc", "Cuenta"),
     "ibs_account": ("text", "Mi cuenta"),
 }
@@ -218,7 +218,7 @@ def fake_device(package, drop=None):
                 names = [(width * i // 3, height - 128, width * (i + 1) // 3, height) for i in range(3)]
             buttons = "".join(node(k, *box, desc=d, text=d) for k, box, d in zip(
                 ("ibs_nav_home", "ibs_nav_studio", "ibs_nav_account"), names,
-                ("Inicio", "Producciones del estudio", "Cuenta")))
+                ("Inicio", "Producción", "Cuenta")))
             home = node("ibs_navigation", *(names[0][0], names[0][1], names[-1][2], names[-1][3]),
                         False, children=buttons)
             extra = node("ibs_continue", 300, 400, 600, 520) if state["scenario"] == "visual-home" else ""
