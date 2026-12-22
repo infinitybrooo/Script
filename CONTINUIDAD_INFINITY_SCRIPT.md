@@ -640,7 +640,9 @@ Comprobado: la descarga por la ruta del actualizador coincide en tamaño y SHA-2
 
 Sin comprobar: un guardado real en Drive seguido de escritura y la actualización real desde 1.12.0. Los verificadores de `main` abren la identidad guardada del usuario: no ejecutarlos desde `main` hasta unir `feature/ui-windows`, que ya los aísla.
 
-## 42. Entrega 1.13.0 publicada: rediseño completo · 21/12/2026
+## 42. Entrega 1.13.0 publicada · 21/12/2026
+
+Corrección del 21/12/2026: esta entrega NO contiene el rediseño de pantallas aprobado en `maquetas/project`. Lleva tema, énfasis, arranque, diálogos y correcciones; las disposiciones de Biblioteca, Etapas, Búsqueda y Revisiones de Windows, y las de Android y buena parte del panel, siguen siendo las anteriores.
 
 Por orden expresa de Ramón se unió el rediseño a `main` (`013ceb5`, avance rápido desde `5a324f8`), se subió a GitHub y se publicó con `artifacts/release-1.13.0/publicar.ps1`. Sin migraciones y sin cambios en el catálogo MCP (1.20.0, 59 herramientas). Worker activo: versión `7cd1242c-1d02-4c01-8467-40f3363b6382` (anterior: `6f323580-0c1b-4dd3-87aa-07edee1b6277`). Canal estable: Windows 1.13.0 (código 1013000), publicación `d9d07d76-5a53-4acb-bb2e-fa46f1c4d502`, y Android 0.11.0 (40), publicación `b0d40656-ed88-468e-ab90-2a415dd0f768`.
 
