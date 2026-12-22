@@ -18,6 +18,10 @@ internal sealed class DesktopPreferences
     public bool BlocksRestored {get;set;}
     public int View {get;set;}
     public List<RecentScript> Recent {get;set;}=[];
+    [System.Text.Json.Serialization.JsonConverter(typeof(TolerantTextConverter))]
+    public string? Theme {get;set;}="system";
+    [System.Text.Json.Serialization.JsonConverter(typeof(TolerantTextConverter))]
+    public string? Accent {get;set;}="lavender";
 }
 public partial class MainWindow
 {
@@ -30,6 +34,8 @@ public partial class MainWindow
         if(!_verificationMode)
             try{if(File.Exists(PreferencesPath))_preferences=JsonSerializer.Deserialize<DesktopPreferences>(File.ReadAllText(PreferencesPath))??new();}
             catch(Exception ex)when(ex is IOException or JsonException or UnauthorizedAccessException){ }
+        // Verification runs never read the person's preferences: they start in the default dark theme.
+        StudioThemeService.Set(_verificationMode?StudioThemeMode.Dark:StudioThemeService.ParseMode(_preferences.Theme),_verificationMode?StudioTheme.DefaultAccent:StudioThemeService.ParseAccent(_preferences.Accent));
         _preferences.Zoom=Math.Clamp(_preferences.Zoom,60,180);_preferences.View=Math.Clamp(_preferences.View,0,3);
         if(!_verificationMode&&!_preferences.BlocksRestored){_preferences.View=3;_preferences.BlocksRestored=true;}_preferences.Recent??=[];
         _viewRendering=true;
@@ -143,7 +149,7 @@ public partial class MainWindow
     private void RemoveScene_Click(object sender,RoutedEventArgs e)
     {
         if(_project.Scenes.Count<=1){Error("El guion debe conservar al menos una escena.");return;}
-        if(MessageBox.Show(this,$"¿Eliminar {ScriptText.Heading(_project,_sceneIndex)} y sus bloques? Puedes deshacerlo.","Eliminar escena",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(StudioDialog.Show(this,$"¿Eliminar {ScriptText.Heading(_project,_sceneIndex)} y sus bloques? Puedes deshacerlo.","Eliminar escena",MessageBoxButton.YesNo,MessageBoxImage.Question,destructive:true)!=MessageBoxResult.Yes)return;
         DeleteScene();
     }
     private void DeleteScene()=>Mutate(()=>{SceneEditing.Remove(_project,_sceneIndex);_sceneIndex=Math.Min(_sceneIndex,_project.Scenes.Count-1);_selected=null;});

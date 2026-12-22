@@ -63,10 +63,10 @@ public partial class MainWindow
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
-            path=>OpenProject(path),()=>New_Click(this,new()),()=>Open_Click(this,new()),
+            path=>OpenProject(path),()=>New_Click(this,new()),OpenFiles,
             (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,
             ShowRecentDocuments,()=>IncorporateActive(),HideHome,ShowStudioAccount);
-        EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor Â· Inicio";
+        EditorSurface.Visibility=Visibility.Collapsed;HomeSurface.Visibility=Visibility.Visible;Title="Infinity Brothers Script Editor · Inicio";
     }
     private readonly StudioAccount _identityAccount=new();
     private void ShowStudioAccount()
@@ -110,7 +110,7 @@ public partial class MainWindow
         var current=project.CharacterRevisions.GetValueOrDefault(id);
         var text=current==draft.ExpectedRevision?"Hay un borrador local pendiente. ¿Abrirlo para continuar?"
             :$"El borrador local corresponde a la revisión {draft.ExpectedRevision}. La ficha del estudio está en la revisión {current}. ¿Abrir el borrador para revisarlo y, si es necesario, guardarlo sobre la revisión actual?";
-        return MessageBox.Show(this,text,"Borrador de ficha",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes
+        return StudioDialog.Show(this,text,"Borrador de ficha",MessageBoxButton.YesNo,MessageBoxImage.Question)==MessageBoxResult.Yes
             ?project.Characters.Where(c=>c.Id!=id).Append(draft.Profile).ToList():project.Characters;
     }
     Action<Character>? CharacterEditor(StudioProject project)
@@ -163,7 +163,7 @@ public partial class MainWindow
             if(review.Questions.Count>0&&new ImportReviewWindow(review,cast.ToList()){Owner=this}.ShowDialog()!=true)return null;
         }
         else{OpenViewer(source);return null;}
-        if(doc.ImportWarnings.Count>0&&MessageBox.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\nÂ¿Continuar creando una copia para revisar?","Revisar importaciÃ³n",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
+        if(doc.ImportWarnings.Count>0&&StudioDialog.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\n¿Continuar creando una copia para revisar?","Revisar importación",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return null;
         if(doc.Identity==null){var used=doc.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();doc.Characters=doc.Characters.Concat(_baseCharacters.Where(c=>used.Contains(c.Id))).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();}
         doc.SourceFileName=Path.GetFileName(source);doc.SourceSha256=LinkedProject.Fingerprint(source);return doc;
     }
@@ -173,7 +173,7 @@ public partial class MainWindow
         if(!_developmentLibrary){Error("Abre el modo de desarrollo local desde Inicio para administrar proyectos.");return;}
         var projects=Catalog.Read();if(projects.Count==0){Error("Crea primero un proyecto.");return;}
         var picker=new Window {Title="Incorporar copia del guion activo",Width=470,Height=260,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(picker);
-        var panel=new StackPanel {Margin=new Thickness(24)};picker.Content=panel;panel.Children.Add(new TextBlock {Text="Proyecto de destino Â· se conserva el archivo actual",TextWrapping=TextWrapping.Wrap});var list=new ComboBox {ItemsSource=projects,DisplayMemberPath="Name",SelectedIndex=0,Margin=new Thickness(0,15,0,15)};panel.Children.Add(list);var button=new Button {Content="Clasificar y crear copia"};panel.Children.Add(button);button.Click+=(_,_)=>picker.DialogResult=true;if(picker.ShowDialog()!=true)return;
+        var panel=new StackPanel {Margin=new Thickness(24)};picker.Content=panel;panel.Children.Add(new TextBlock {Text="Proyecto de destino · se conserva el archivo actual",TextWrapping=TextWrapping.Wrap});var list=new ComboBox {ItemsSource=projects,DisplayMemberPath="Name",SelectedIndex=0,Margin=new Thickness(0,15,0,15)};panel.Children.Add(list);var button=new Button {Content="Clasificar y crear copia"};panel.Children.Add(button);button.Click+=(_,_)=>picker.DialogResult=true;if(picker.ShowDialog()!=true)return;
         var target=(StudioProject)list.SelectedItem;var metadata=new LibraryMetadataWindow(target.Name,_project){Owner=this};if(metadata.ShowDialog()!=true)return;
         try{var path=Catalog.Import(target.ProjectId,_project,_path,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode);OpenProject(path);}catch(Exception ex){Error("No se pudo incorporar el documento.",ex);}
     }
@@ -181,14 +181,14 @@ public partial class MainWindow
     {
         try
         {
-            var doc=ScreenplayAdapters.Read(path);if(MessageBox.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardarÃ¡ un editable independiente. Â¿Continuar?","ImportaciÃ³n experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
+            var doc=ScreenplayAdapters.Read(path);if(StudioDialog.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardará un editable independiente. ¿Continuar?","Importación experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
             doc.SourceFileName=Path.GetFileName(path);doc.SourceSha256=LinkedProject.Fingerprint(path);var review=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(review);return target!=null&&CommitImport(review,path,target);
         }
         catch(Exception ex){Error("No se pudo importar. El original se conserva.",ex);return false;}
     }
     private void ImportIndependent()
     {
-        var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar guion independiente Â· original intacto"};if(pick.ShowDialog(this)!=true)return;
+        var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar guion independiente · original intacto"};if(pick.ShowDialog(this)!=true)return;
         try{var doc=ReadForLibrary(pick.FileName,[]);if(doc==null)return;
             if(WordFormats.Contains(Path.GetExtension(pick.FileName).ToLowerInvariant())){var existing=ChooseWordChapter(out var chapter);if(existing==null)return;if(existing==true){ImportIntoExistingChapter(doc,pick.FileName,chapter!);return;}}
             var metadata=new LibraryMetadataWindow("Documento independiente",doc,pick.FileName){Owner=this};if(metadata.ShowDialog()!=true)return;doc.Title=metadata.DocumentTitle;doc.Identity=new(){Category=metadata.Category,Season=metadata.Season,Episode=metadata.Episode};doc.Season=metadata.Season??1;doc.Episode=metadata.Episode;var analysis=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(analysis);if(target!=null)CommitImport(analysis,pick.FileName,target);}

@@ -47,6 +47,15 @@ static class ImportChecks
         var technical=Word("tecnico",P("01.01 INT. SALA — DÍA")+P("RECURSO SUBJETIVO")+P("Una imagen de ensayo."));
         var tech=ImportReview.Analyze(technical,cast).Project!;
         check(!tech.Scenes[0].Blocks.Any(b=>b.Kind==BlockKind.Dialogue),"un rótulo técnico no se confunde con un personaje");
+        // Scene numbers keep the episode of the source; unnumbered or mixed sources behave as before.
+        ScriptProject Independent(string name,params string[] headings){var p=ImportReview.Analyze(Word(name,string.Concat(headings.Select(h=>P(h)+P("Acción.")))),cast).Project!;p.Identity=DocxImporter.SourceIdentity(p);return ProjectCodec.Decode(ProjectCodec.Encode(p));}
+        var third=Independent("episodio-03","03.01 INT. SALA — DÍA","03.02 EXT. CALLE — NOCHE");
+        check(ScriptText.Heading(third,1)=="03.02 EXT. CALLE — NOCHE"&&third.Identity is {Episode:"03",Category:ScriptCategory.Episode,ProjectId:null},"un Word importado conserva el episodio en el número de sus escenas");
+        SceneEditing.Remove(third,0);check(ScriptText.Heading(third,0)=="03.01 EXT. CALLE — NOCHE","las escenas importadas se renumeran dentro de su episodio");
+        third.Identity=null;check(ScriptText.Heading(third,0).StartsWith("03.01"),"sin identidad de estudio también se usa el episodio del Word");
+        check(ScriptText.Heading(Independent("extra","EX.01 INT. CASA — DÍA"),0).StartsWith("EX.01"),"un minisodio EX conserva su prefijo");
+        check(ScriptText.Heading(Independent("sin-numeros","INT. SALA — DÍA","EXT. CALLE — NOCHE"),1)=="02 · EXT. CALLE — NOCHE","un Word sin números de escena no inventa episodio");
+        check(Independent("mezcla","01.01 INT. SALA — DÍA","02.01 EXT. CALLE — NOCHE").Identity!.Episode=="","episodios mezclados no eligen uno al azar");
         var styled=Word("estilo-escena",P("01.01 INT. SALA — DÍA")+P("FIN DEL EPISODIO","<w:pPr><w:pStyle w:val=\"Scene\"/></w:pPr>"));
         var styledProject=ImportReview.Analyze(styled,cast).Project!;
         check(styledProject.Scenes.Count==1&&ScriptText.Lines(styledProject,cast).Last().Text=="FIN DEL EPISODIO","un cierre con estilo Scene conserva su texto sin contar otra escena ni desbordar la verificación Word");

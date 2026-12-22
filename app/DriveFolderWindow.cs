@@ -42,7 +42,7 @@ public partial class MainWindow
         var nextLock=LockFor(target);string hash;
         try{hash=LinkedProject.Save(target,_project,null);}catch{nextLock.Dispose();throw;}
         _projectLock?.Dispose();_projectLock=nextLock;_path=target;_session.DiskHash=hash;_dirty=false;_session.ExternalConflict=false;
-        _session.SaveStatus="Editable en carpeta de trabajo · "+Path.GetFileName(target);SaveStatus.Text=_session.SaveStatus;SaveStatus.ToolTip=target;
+        _session.SaveStatus="Editable en carpeta de trabajo · "+MainWindow.ChapterLabel(_project);SaveStatus.Text=_session.SaveStatus;SaveStatus.ToolTip=target;
         Remember(_session);RefreshTabs();SaveWorkspace();UpdateConflict();return target;
     }
 }

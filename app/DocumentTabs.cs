@@ -41,20 +41,32 @@ public partial class MainWindow
     private bool _tabRendering;
     private void RefreshTabs()
     {
-        if(DocumentTabs==null)return;
+        if(DocumentTabs==null||TabsAreCurrent())return;
         _tabRendering=true;
         DocumentTabs.Items.Clear();
         foreach(var session in _sessions)
         {
             var header=new StackPanel {Orientation=Orientation.Horizontal};
             header.Children.Add(new TextBlock {Text=(session.Dirty?"● ":"")+session.Project.Title,MaxWidth=240,TextTrimming=TextTrimming.CharacterEllipsis,VerticalAlignment=VerticalAlignment.Center});
-            var close=new Button {Content="×",Padding=new Thickness(6,0,6,1),Margin=new Thickness(8,0,0,0),ToolTip="Cerrar pestaña · Ctrl+W"};
+            var close=new Button {Content="×",Padding=new Thickness(8,4,8,5),Margin=new Thickness(8,0,0,0),MinWidth=32,MinHeight=32,ToolTip="Cerrar pestaña · Ctrl+W"};
             System.Windows.Automation.AutomationProperties.SetName(close,"Cerrar "+session.Project.Title);
             close.Click+=(_,e)=>{e.Handled=true;CloseSession(session);};header.Children.Add(close);
             var tab=new TabItem {Header=header,Tag=session,ToolTip=session.Path};
             DocumentTabs.Items.Add(tab);if(session==_session)DocumentTabs.SelectedItem=tab;
         }
         _tabRendering=false;
+    }
+    // Compara con lo que ya está en pantalla para no rehacer las pestañas en cada tecla.
+    private bool TabsAreCurrent()
+    {
+        if(DocumentTabs.Items.Count!=_sessions.Count||!ReferenceEquals((DocumentTabs.SelectedItem as TabItem)?.Tag,_sessions.Contains(_session)?_session:null))return false;
+        for(var i=0;i<_sessions.Count;i++)
+        {
+            var session=_sessions[i];
+            if(DocumentTabs.Items[i] is not TabItem {Header:StackPanel {Children:[TextBlock label,Button close]}} tab||!ReferenceEquals(tab.Tag,session)||tab.ToolTip as string!=session.Path
+                ||label.Text!=(session.Dirty?"● ":"")+session.Project.Title||System.Windows.Automation.AutomationProperties.GetName(close)!="Cerrar "+session.Project.Title)return false;
+        }
+        return true;
     }
     private void DocumentTab_Changed(object sender,SelectionChangedEventArgs e)
     {
@@ -69,7 +81,7 @@ public partial class MainWindow
         RememberDossier();
         _session.SelectionStart=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Selection.Start);
         _session.SelectionEnd=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Selection.End);
-        _session.ScrollOffset=EditorScroll.VerticalOffset;SaveSession(_session);
+        _session.ScrollOffset=EditorScroll.VerticalOffset;SaveSession(_session);FlushStats();
         _session=session;if(!_verificationMode&&session.Project.Identity?.ProjectId!=null)_=RefreshWorkflow(session);RenderAll();RefreshLivePanel();EditorScroll.ScrollToVerticalOffset(session.ScrollOffset);
         var limit=ScriptEditor.Document.ContentStart.GetOffsetToPosition(ScriptEditor.Document.ContentEnd);
         var start=ScriptEditor.Document.ContentStart.GetPositionAtOffset(Math.Clamp(session.SelectionStart,0,limit));
@@ -106,7 +118,7 @@ public partial class MainWindow
             var analysis=ImportReview.Analyze(input,_characters);
             if(analysis.Project==null){OpenViewer(path);return true;}
             var used=analysis.Project.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();analysis.Project.Characters=analysis.Project.Characters.Concat(_characters.Where(c=>used.Contains(c.Id))).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
-            analysis.Project.Identity=new();analysis.Project.SourceFileName=Path.GetFileName(path);analysis.Project.SourceSha256=LinkedProject.Fingerprint(path);
+            analysis.Project.Identity=DocxImporter.SourceIdentity(analysis.Project);analysis.Project.SourceFileName=Path.GetFileName(path);analysis.Project.SourceSha256=LinkedProject.Fingerprint(path);
             var existing=ChooseWordChapter(out var chapter);if(existing==null)return false;
             if(existing==true){
                 if(analysis.Questions.Count>0&&!(_reviewImport?.Invoke(analysis)??(new ImportReviewWindow(analysis,_characters){Owner=this}.ShowDialog()==true)))return false;

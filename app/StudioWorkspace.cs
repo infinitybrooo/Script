@@ -17,8 +17,12 @@ public partial class MainWindow
     {
         _workspace=_preferences.View==2?"structure":"script";SyncWorkspaceTabs();
         SizeChanged+=(_,_)=>{ApplyPanelLayout();SizePaper();};
+        // Pegar, arrastrar o componer con IME obliga a releer el documento completo.
+        TextCompositionManager.AddPreviewTextInputStartHandler(ScriptEditor,(_,e)=>{if(e.TextComposition is System.Windows.Documents.FrameworkTextComposition)_composing=true;});
+        TextCompositionManager.AddPreviewTextInputUpdateHandler(ScriptEditor,(_,e)=>{if(e.TextComposition is System.Windows.Documents.FrameworkTextComposition)_composing=true;});
         System.Windows.DataObject.AddPastingHandler(ScriptEditor,(_,e)=>
         {
+            _readFull=true;
             if(e.DataObject.GetDataPresent(DataFormats.UnicodeText))e.DataObject=new DataObject(DataFormats.UnicodeText,e.DataObject.GetData(DataFormats.UnicodeText));
             else e.CancelCommand();
         });
@@ -111,7 +115,7 @@ public partial class MainWindow
         TextBox Field(string label,string value){panel.Children.Add(new TextBlock {Text=label,Margin=new Thickness(0,12,0,6),Foreground=(Brush)FindResource("Muted")});var box=new TextBox {Text=value};panel.Children.Add(box);return box;}
         panel.Children.Add(new TextBlock {Text="Datos del guion",FontSize=24,FontWeight=FontWeights.SemiBold});var title=Field("Título",_project.Title);var authors=Field("Autores",_project.Authors);var season=Field("Temporada",_project.Season.ToString());var episode=Field("Episodio",_project.Episode);var status=Field("Estado",_project.Status);
         var row=new StackPanel {Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(0,24,0,0)};panel.Children.Add(row);var cancel=new Button {Content="Cancelar",IsCancel=true};row.Children.Add(cancel);var save=new Button {Content="Guardar",Style=(Style)FindResource("PrimaryButton")};row.Children.Add(save);
-        save.Click+=(_,_)=>{if(string.IsNullOrWhiteSpace(title.Text)||!int.TryParse(season.Text,out var n)||n<1||n>99){MessageBox.Show(dialog,"Escribe un título y una temporada entre 1 y 99.");return;}Mutate(()=>{_project.Title=title.Text;_project.Authors=authors.Text;_project.Season=n;_project.Episode=episode.Text;_project.Status=status.Text;});dialog.DialogResult=true;};dialog.ShowDialog();
+        save.Click+=(_,_)=>{if(string.IsNullOrWhiteSpace(title.Text)||!int.TryParse(season.Text,out var n)||n<1||n>99){StudioDialog.Show(dialog,"Escribe un título y una temporada entre 1 y 99.");return;}Mutate(()=>{_project.Title=title.Text;_project.Authors=authors.Text;_project.Season=n;_project.Episode=episode.Text;_project.Status=status.Text;});dialog.DialogResult=true;};dialog.ShowDialog();
     }
     private void RenderReferences()
     {
@@ -164,18 +168,18 @@ public partial class MainWindow
     }
     private void ShowValidation()
     {
-        var answer=MessageBox.Show(this,"¿Quieres revisar solo la escena actual? Elige No para revisar todo el guion.",
+        var answer=StudioDialog.Show(this,"¿Quieres revisar solo la escena actual? Elige No para revisar todo el guion.",
             "Revisar estructura",MessageBoxButton.YesNoCancel);
         if(answer==MessageBoxResult.Cancel)return;
         var range=answer==MessageBoxResult.Yes?(int?)_sceneIndex:null;
         var structure=ScriptStructure.Check(_project,range);
         var issues=ScriptValidation.Check(_project).Where(issue=>range==null||issue.Scene==range)
             .Concat(structure.Select(f=>new ScriptIssue(f.Scene,f.BlockId,f.Reason+" "+f.Excerpt))).ToList();
-        if(issues.Count==0){MessageBox.Show(this,"La revisión de estructura no encontró puntos pendientes en este recorrido.","Revisión de estructura");return;}
+        if(issues.Count==0){StudioDialog.Show(this,"La revisión de estructura no encontró puntos pendientes en este recorrido.","Revisión de estructura");return;}
         var dialog=new Window {Title="Revisión de estructura",Width=660,Height=500,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(dialog);var root=new DockPanel {Margin=new Thickness(24)};dialog.Content=root;var heading=new TextBlock {Text=$"{issues.Count} puntos para revisar · doble clic para ir al texto",FontSize=18,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)};DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);var list=new ListBox {ItemsSource=issues.Select(i=>new ListBoxItem {Content=$"Escena {i.Scene+1} · {i.Message}",Tag=i})};root.Children.Add(list);list.MouseDoubleClick+=(_,_)=>{if(list.SelectedItem is ListBoxItem {Tag:ScriptIssue issue}){dialog.Close();_sceneIndex=issue.Scene;_selected=issue.Block;
             var block=_project.Scenes[issue.Scene].Blocks.Find(b=>b.Id==issue.Block);
             if(block!=null && CanWriteDocument() && structure.Any(f=>f.BlockId==block.Id && f.Conversion==BlockKind.Transition) &&
-               MessageBox.Show(this,"¿Convertir el bloque seleccionado en una transición?","Revisar estructura",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
+               StudioDialog.Show(this,"¿Convertir el bloque seleccionado en una transición?","Revisar estructura",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
                 Mutate(()=>ScriptStructure.ConvertCut(block));
             SetWorkspace("script");RenderAll();FocusContinuous(issue.Block);}};dialog.ShowDialog();
     }

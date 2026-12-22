@@ -61,7 +61,7 @@ public partial class MainWindow
             Check(ActiveScene.Blocks.Count==before.Count+1&&ActiveScene.Blocks.Single(b=>!before.ContainsKey(b.Id)).Kind==BlockKind.Hud&&ActiveScene.Blocks.Where(b=>before.ContainsKey(b.Id)).All(b=>b.Kind==before[b.Id]),"menú Insertar añade HUD sin transformar otro bloque");Undo(false);
             var old=ProjectCodec.Encode(_project);var hits=CheatGuys.Script.Core.TextSearch.Find(_project,"Akane");Mutate(()=>CheatGuys.Script.Core.TextSearch.ReplaceAll(_project,"Akane","AKANE-ENSAYO"));Check(hits.Count>0&&CheatGuys.Script.Core.TextSearch.Find(_project,"AKANE-ENSAYO").Count>0,"buscar y reemplazar trabaja en el guion");Undo(false);
             Check(_project.Scenes.Count==62&&ScriptStatistics.Calculate(_project,_characters).Sum(s=>s.Spoken)==716,"deshacer reemplazo conserva estructura y conteos");
-            Check(CommandMenu.Items.Count==7,"barra Archivo Editar Ver Insertar Guion Herramientas Ayuda disponible");
+            Check(CommandMenu.Items.Cast<MenuItem>().Select(m=>((string)m.Header).Replace("_","")).SequenceEqual(["Archivo","Editar","Ver","Insertar","Guion","Herramientas","Configuración","Ayuda"]),"barra Archivo Editar Ver Insertar Guion Herramientas Configuración Ayuda disponible");
             CaptureWindow(Path.Combine(folder,"editor-v04.png"));SaveNow();
             results.Add($"RESULT: {results.Count} opening/viewer/menu checks passed");
         }

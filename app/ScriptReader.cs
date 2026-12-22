@@ -66,6 +66,9 @@ public partial class MainWindow
         }
     }
 
+    // Dark keeps the tinted reading colors; in light they follow the palette so text and cards stay legible.
+    static string Tone(ReadingItem item) => StudioThemeService.Palette.IsDark ? item.Accent : item.Kind switch { ReadingKind.Hud => "Success", ReadingKind.Screen => "Info", ReadingKind.Object => "Pending", _ => "Accent" };
+    static string Fill(ReadingItem item) => StudioThemeService.Palette.IsDark ? item.Background : item.Kind == ReadingKind.Subjective ? "Selected" : "Raised";
     static TextBlock ReaderText(string text, double size = 19, string color = "Ink", bool bold = false) => new()
     {
         Text = text, FontFamily = StudioAppearance.Font, FontSize = size, LineHeight = size * 1.48,
@@ -99,8 +102,8 @@ public partial class MainWindow
                 _ => SymbolRegular.Desktop24
             };
             var header = new DockPanel();
-            header.Children.Add(new SymbolIcon { Symbol = icon, Foreground = Brush(item.Accent), FontSize = 19, Margin = new Thickness(0, 0, 10, 0) });
-            header.Children.Add(ReaderText(item.Title, 14, item.Accent, true));
+            header.Children.Add(new SymbolIcon { Symbol = icon, Foreground = Brush(Tone(item)), FontSize = 19, Margin = new Thickness(0, 0, 10, 0) });
+            header.Children.Add(ReaderText(item.Title, 14, Tone(item), true));
             stack.Children.Add(header);
             stack.Children.Add(new Border { Height = 1, Background = Brush("Line"), Margin = new Thickness(0, 12, 0, 8) });
         }
@@ -110,30 +113,30 @@ public partial class MainWindow
             if (item.Kind == ReadingKind.Chat)
             {
                 var text = new StackPanel();
-                if (line.Speaker.Length > 0) text.Children.Add(ReaderText(line.Speaker, 13, line.Right ? "Accent" : "#9DCBFF", true));
+                if (line.Speaker.Length > 0) text.Children.Add(ReaderText(line.Speaker, 13, line.Right ? "Accent" : "Info", true));
                 text.Children.Add(ReaderText(line.Text, 18));
                 stack.Children.Add(new Border
                 {
-                    Child = text, Background = Brush(line.Right ? "#392D51" : "#252E3B"),
+                    Child = text, Background = Brush(line.Right ? "Selected" : "Raised"),
                     CornerRadius = line.Right ? new(16, 16, 4, 16) : new(16, 16, 16, 4),
                     Padding = new Thickness(16, 10, 16, 10), Margin = new Thickness(line.Right ? 36 : 0, 8, line.Right ? 0 : 36, 0),
                     HorizontalAlignment = line.Right ? HorizontalAlignment.Right : HorizontalAlignment.Left
                 });
                 continue;
             }
-            var body = ReaderText(line.Text, 19, item.Kind == ReadingKind.Hud ? item.Accent : "Ink");
+            var body = ReaderText(line.Text, 19, item.Kind == ReadingKind.Hud ? Tone(item) : "Ink");
             body.Margin = new Thickness(0, 4, 0, 0);
             stack.Children.Add(body);
             if (line.Percent is int percent)
                 stack.Children.Add(new ProgressBar { Value = percent, Height = 5, BorderThickness = new Thickness(0),
-                    Foreground = Brush(item.Accent), Background = Brush("#254140"), Margin = new Thickness(0, 6, 0, 8) });
+                    Foreground = Brush(Tone(item)), Background = Brush("Raised"), Margin = new Thickness(0, 6, 0, 8) });
         }
         return new Border
         {
-            Child = stack, BorderBrush = Brush(dialogue ? "#65567C" : "Line"),
+            Child = stack, BorderBrush = Brush(dialogue ? "Control" : "Line"),
             BorderThickness = dialogue ? new Thickness(3, 0, 0, 0) : new Thickness(1),
             CornerRadius = new CornerRadius(dialogue ? 0 : 16),
-            Background = dialogue ? Brushes.Transparent : Brush(item.Background),
+            Background = dialogue ? Brushes.Transparent : Brush(Fill(item)),
             Padding = dialogue ? new Thickness(18, 0, 0, 0) : new Thickness(22, 18, 22, 20)
         };
     }

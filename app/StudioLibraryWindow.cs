@@ -6,14 +6,6 @@ using CheatGuys.Script.Core;
 using Microsoft.Win32;
 namespace CheatGuys.Script;
 
-// Compatibility host for isolated UI checks; normal navigation embeds StudioLibraryView.
-internal sealed class StudioLibraryWindow:Window
-{
-    readonly StudioLibraryView _view;
-    internal StudioLibraryWindow(Window editor,StudioCatalog catalog,bool development,Action<bool> mode,Func<string,bool> open,Action create,Action browse,Func<StudioProject,bool,bool> document,Action<StudioProject> characters,Action recent,Action incorporate)
-    {Title="Infinity Brothers Script Editor · Inicio";Width=1160;Height=800;WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);_view=new(editor,catalog,development,mode,open,create,browse,document,characters,recent,incorporate,Close);Content=_view;}
-    internal void Library(Guid id)=>_view.Library(id);
-}
 internal sealed class LibraryMetadataWindow:Window
 {
     readonly TextBox _title=new(),_season=new(),_episode=new();readonly ComboBox _kind=new();
@@ -29,7 +21,7 @@ internal sealed class LibraryMetadataWindow:Window
         if(source!=null&&suggestion!=null){var hint=ClassificationHints.Analyze(source,suggestion);_season.Text=hint.Season?.ToString()??"";_episode.Text=hint.Episode;_kind.SelectedValue=hint.Category??ScriptCategory.Unnumbered;panel.Children.Add(new TextBlock {Text=hint.Evidence,TextWrapping=TextWrapping.Wrap,FontSize=12,Margin=new Thickness(0,0,0,12)});}
         Field("Título",_title);Field("Tipo",_kind);Field("Temporada · opcional",_season);Field("Episodio / número · opcional",_episode);
         var row=new WrapPanel {Margin=new Thickness(0,20,0,0)};panel.Children.Add(row);var save=new Button {Content="Confirmar y guardar copia",Style=(Style)FindResource("PrimaryButton")};row.Children.Add(save);var cancel=new Button {Content="Cancelar",IsCancel=true};row.Children.Add(cancel);
-        save.Click+=(_,_)=>{try{if(_season.Text.Length>0&&!int.TryParse(_season.Text,out _))throw new InvalidDataException("La temporada debe ser un número o quedar vacía.");StudioCatalog.Validate(DocumentTitle,Category,Season,Episode);DialogResult=true;}catch(Exception ex){MessageBox.Show(this,ex.Message);}};
+        save.Click+=(_,_)=>{try{if(_season.Text.Length>0&&!int.TryParse(_season.Text,out _))throw new InvalidDataException("La temporada debe ser un número o quedar vacía.");StudioCatalog.Validate(DocumentTitle,Category,Season,Episode);DialogResult=true;}catch(Exception ex){StudioDialog.Show(this,ex.Message);}};
     }
 }
 internal sealed class AssistedImportWindow:Window

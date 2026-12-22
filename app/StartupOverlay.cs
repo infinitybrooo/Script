@@ -1,3 +1,4 @@
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -11,6 +12,14 @@ public partial class MainWindow
     internal void BeginStartupScreen()
     {
         if(startupOverlay!=null)return;
+        // The saved appearance is applied before the first frame so the start screen never flashes the wrong theme.
+        try
+        {
+            if(File.Exists(PreferencesPath)&&System.Text.Json.JsonSerializer.Deserialize<DesktopPreferences>(File.ReadAllText(PreferencesPath)) is {} saved)
+                StudioThemeService.Set(StudioThemeService.ParseMode(saved.Theme),StudioThemeService.ParseAccent(saved.Accent));
+        }
+        catch(Exception ex)when(ex is IOException or System.Text.Json.JsonException or UnauthorizedAccessException){ }
+        StudioStartupView.Palette=StudioThemeService.Palette;
         startupVisual=new StudioStartupView();
         startupOverlay=new Border{Child=startupVisual,Background=ExteriorUi.Brush("AppBackground")};
         Panel.SetZIndex(startupOverlay,1000);

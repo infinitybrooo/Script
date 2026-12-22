@@ -4,6 +4,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using Symbol=Wpf.Ui.Controls.SymbolRegular;
@@ -76,9 +77,9 @@ internal sealed class EpisodeNumberWindow : Window
     readonly ComboBox operations=new(){MinWidth=380,Margin=new Thickness(0,8,12,8)};
     readonly CheckBox extras=new(){Content="Mover minisodios EXTRA vinculados",IsChecked=true,Margin=new Thickness(0,4,12,4)};
     readonly CheckBox scenes=new(){Content="Actualizar números de escena",IsChecked=true,Margin=new Thickness(0,4,12,4)};
-    readonly TextBox start=new(){Width=46,Text="7",Margin=new Thickness(4)};
-    readonly TextBox end=new(){Width=46,Text="23",Margin=new Thickness(4)};
-    readonly TextBox delta=new(){Width=46,Text="1",Margin=new Thickness(4)};
+    readonly TextBox start=new(){Width=64,MinHeight=44,Text="7",Margin=new Thickness(4)};
+    readonly TextBox end=new(){Width=64,MinHeight=44,Text="23",Margin=new Thickness(4)};
+    readonly TextBox delta=new(){Width=64,MinHeight=44,Text="1",Margin=new Thickness(4)};
     readonly CancellationTokenSource cancellation=new();
     List<Chapter> chapters=[];
     Guid? previewId,requestId,applyId;
@@ -94,7 +95,7 @@ internal sealed class EpisodeNumberWindow : Window
         Owner=owner;account=studio;project=projectId;season=seasonNumber;
         Title="Reorganizar y renumerar episodios";Width=1060;Height=800;MinWidth=760;MinHeight=600;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
-        var root=new DockPanel{Margin=new Thickness(24)};Content=root;
+        var root=new DockPanel{Margin=new Thickness(24)};var scroll=new ScrollViewer{Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Content=scroll;
         var header=new StackPanel();
         ExteriorUi.Label(header,Title,24);
         ExteriorUi.Label(header,$"Temporada {season} · Edita los destinos o desplaza un intervalo para abrir espacio.",13,true);
@@ -102,9 +103,12 @@ internal sealed class EpisodeNumberWindow : Window
         var footer=new StackPanel();
         DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         var range=new WrapPanel{Margin=new Thickness(0,8,0,4)};
-        range.Children.Add(new TextBlock{Text="Desde",VerticalAlignment=VerticalAlignment.Center});range.Children.Add(start);
-        range.Children.Add(new TextBlock{Text="hasta",VerticalAlignment=VerticalAlignment.Center});range.Children.Add(end);
-        range.Children.Add(new TextBlock{Text="posiciones",VerticalAlignment=VerticalAlignment.Center});range.Children.Add(delta);
+        // Each number field is tied to its caption so assistive technology reads «Desde», «hasta» and «posiciones».
+        TextBlock Caption(string text,TextBox field){var label=new TextBlock{Text=text,VerticalAlignment=VerticalAlignment.Center};AutomationProperties.SetLabeledBy(field,label);AutomationProperties.SetName(field,text);return label;}
+        range.Children.Add(Caption("Desde",start));range.Children.Add(start);
+        range.Children.Add(Caption("hasta",end));range.Children.Add(end);
+        range.Children.Add(Caption("posiciones",delta));range.Children.Add(delta);
+        AutomationProperties.SetName(operations,"Operación del historial");AutomationProperties.SetLiveSetting(status,AutomationLiveSetting.Polite);
         range.Children.Add(ExteriorUi.Button("Desplazar intervalo",Symbol.ArrowRight24,Shift));
         range.Children.Add(ExteriorUi.Button("Crear provisional",Symbol.Add24,()=>{
             if(busy)return;
@@ -129,6 +133,9 @@ internal sealed class EpisodeNumberWindow : Window
         grid.Columns.Add(Column("Actual","Before",100,true));grid.Columns.Add(Column("Destino","After",100,false));
         grid.Columns.Add(Column("Tipo","Category",120,true));grid.Columns.Add(Column("Guion","Title",new DataGridLength(1,DataGridLengthUnitType.Star),true));
         root.Children.Add(grid);
+        // The table keeps its minimum height: in short windows or with a long preview the whole page scrolls instead.
+        void Fit()=>root.Height=Math.Max(Math.Max(0,scroll.ActualHeight-root.Margin.Top-root.Margin.Bottom),header.ActualHeight+footer.ActualHeight+grid.MinHeight);
+        scroll.SizeChanged+=(_,_)=>Fit();header.SizeChanged+=(_,_)=>Fit();footer.SizeChanged+=(_,_)=>Fit();
         Loaded+=async (_,_)=>await Run(async()=>{await Load();await History();});
         Closed+=(_,_)=>cancellation.Cancel();
     }
@@ -225,7 +232,7 @@ internal sealed class EpisodeNumberWindow : Window
     async Task Apply()
     {
         if(!previewId.HasValue||receipt==null){status.Text="Completa la vista previa antes de aplicar.";return;}
-        if(MessageBox.Show(this,"¿Aplicar la correspondencia de la vista previa revisada?","Renumerar episodios",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(StudioDialog.Show(this,"¿Aplicar la correspondencia de la vista previa revisada?","Renumerar episodios",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         requestId=applyId??=Guid.NewGuid();
         var r=await Send("apply_episode_renumber",new {previewId,reviewReceipt=receipt,requestId});
         receipt=null;
@@ -262,7 +269,7 @@ internal sealed class EpisodeNumberWindow : Window
     async Task Cancel()
     {
         requestId=SelectedRequest();if(requestId==null)return;
-        if(MessageBox.Show(this,"¿Cancelar esta operación pendiente y liberar las salas?","Cancelar renumeración",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+        if(StudioDialog.Show(this,"¿Cancelar esta operación pendiente y liberar las salas?","Cancelar renumeración",MessageBoxButton.YesNo,destructive:true)!=MessageBoxResult.Yes)return;
         DisplayStatus(await Send("cancel_episode_renumber",new {requestId}));
         await Resume(requestId);
     }

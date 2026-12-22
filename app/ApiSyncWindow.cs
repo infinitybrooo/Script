@@ -49,7 +49,7 @@ public partial class MainWindow
                     }
                     await ProcessClosedDrive(true);
                     await ReconcileApiProduction(wait:true);
-                }catch(Exception ex){MessageBox.Show(window,ex.Message,"Sincronización");}
+                }catch(Exception ex){StudioDialog.Show(window,ex.Message,"Sincronización");}
                 finally{body.IsEnabled=true;Render();}
             },true));
             if(projects.Length==0)ExteriorUi.Label(body,"Sin producciones disponibles. Verifica la sesión y actualiza el catálogo.",14,true);
@@ -79,7 +79,7 @@ public partial class MainWindow
                     if(state.Drive==DriveSync.Conflict)buttons.Children.Add(ExteriorUi.Button("Comparar con Drive",Symbol.Document24,async()=>{
                         body.IsEnabled=false;
                         try{if(owner!=null&&owner==_profile?.Sub&&CanShowStudioProject(project.ProjectId))await ResolveApiConflict(doc,window);}
-                        catch(Exception ex){MessageBox.Show(window,ex.Message,"No se cambió la versión confirmada");}
+                        catch(Exception ex){StudioDialog.Show(window,ex.Message,"No se cambió la versión confirmada");}
                         finally{body.IsEnabled=true;Render();}
                     }));
                     if(state.Studio==StudioSync.Conflict)buttons.Children.Add(ExteriorUi.Button("Comparar con el estudio",Symbol.Document24,()=>{
@@ -89,7 +89,7 @@ public partial class MainWindow
                     }));
                     var report=state.Report(typeof(MainWindow).Assembly.GetName().Version!,observed,Guid.NewGuid());
                     buttons.Children.Add(ExteriorUi.Button("Copiar diagnóstico",Symbol.Copy24,()=>{
-                        Clipboard.SetText(report);MessageBox.Show(window,"Diagnóstico copiado sin datos del guion.","Sincronización");
+                        Clipboard.SetText(report);StudioDialog.Show(window,"Diagnóstico copiado sin datos del guion.","Sincronización");
                     }));
                     body.Children.Add(ExteriorUi.Card(row));
                 }

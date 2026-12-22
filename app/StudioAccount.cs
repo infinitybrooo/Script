@@ -69,7 +69,7 @@ internal sealed partial class StudioAccount
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");throw new StudioSessionExpiredException();}
             string? reason=null;
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
-            if(path.EndsWith("/season/usage")&&(response.StatusCode==HttpStatusCode.NotFound||response.StatusCode==HttpStatusCode.Forbidden)||
+            if((path.EndsWith("/season/usage")||path.EndsWith("/assignments?mine=1"))&&(response.StatusCode==HttpStatusCode.NotFound||response.StatusCode==HttpStatusCode.Forbidden)||
                path.EndsWith("/workflow/reviews")&&reason=="invalid_review_action")
                 throw new WorkflowApiException((int)response.StatusCode,reason??"");
             if(CheatGuys.Script.Core.WorkflowMessages.IsWorkflow(reason))throw new WorkflowApiException((int)response.StatusCode,reason!);
@@ -122,7 +122,7 @@ internal sealed partial class StudioAccount
         var code=context.Request.QueryString["code"];
         var pageTitle="Infinity Script · Acceso "+Guid.NewGuid().ToString("N");
         async Task FinishPage(bool success){
-            var html=Encoding.UTF8.GetBytes("<!doctype html><html lang='es'><meta charset='utf-8'><title>"+System.Net.WebUtility.HtmlEncode(pageTitle)+"</title><body style='background:#141519;color:#f1f0f5;font:18px system-ui;padding:32px'><h1>"+(success?"Cuenta verificada":"No se completó el acceso")+"</h1><p>"+(success?"Volviendo a Infinity Script… Puedes cerrar esta ventana si permanece abierta.":"Vuelve al editor para revisar el resultado.")+"</p></body></html>");
+            var html=Encoding.UTF8.GetBytes("<!doctype html><html lang='es'><meta charset='utf-8'><title>"+System.Net.WebUtility.HtmlEncode(pageTitle)+"</title><body style='background:"+StudioThemeService.Palette.Background+";color:"+StudioThemeService.Palette.Ink+";font:18px system-ui;padding:32px'><h1>"+(success?"Cuenta verificada":"No se completó el acceso")+"</h1><p>"+(success?"Volviendo a Infinity Script… Puedes cerrar esta ventana si permanece abierta.":"Vuelve al editor para revisar el resultado.")+"</p></body></html>");
             context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=success?200:400;context.Response.Headers["Cache-Control"]="no-store";context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html);context.Response.Close();
             if(success)await browser.CloseVerified(pageTitle);
         }

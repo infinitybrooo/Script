@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     public MainWindow(string[] args)
     {
         _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--configure-identity-client")||args.Contains("--export-production-pairs")||args.Contains("--migrate-production-api");
+        if(UsesIsolatedAccount(args))_identityAccount=new StudioAccount(Path.Combine(Path.GetTempPath(),"InfinityScript-verify-"+Guid.NewGuid().ToString("N")));
 #if INFINITY_MAINTENANCE_QA
         if (ConfigureLocalMaintenance(args) is { } maintenance)
         {
@@ -72,6 +73,7 @@ public partial class MainWindow : Window
         InitializeDesktopFeatures();LoadCharacterLibrary();BuildCommandMenu();InitializeStudio();InitializeStudioAccessWatch();InitializeNativeCollaboration();InitializeDriveAutosave();
         Directory.CreateDirectory(_local);
         _autosave.Tick += (_, _) => SavePendingSessions();
+        _statsTimer.Tick += (_, _) => RenderStats(onlyIfChanged:true);
         PreviewKeyDown += GlobalKeys;
         Closing += OnClosing;
         Loaded += async (_, _) =>
@@ -95,6 +97,7 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-workflow"){await VerifyWorkflow(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-ui-refresh"){await VerifyUiRefresh(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-document-tabs"){VerifyDocumentTabs(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-typing-performance"){await VerifyTypingPerformance(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-studio-access"){await VerifyStudioAccess(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-word-chapter"){VerifyWordChapter(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
@@ -179,7 +182,7 @@ public partial class MainWindow : Window
     private string NewDraftPath() => DraftPath(_project);
     private FileStream LockFor(string path) => new(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     private void AcquireInitialLock() { _projectLock = LockFor(_path); }
-    private void Error(string message, Exception? ex = null) => MessageBox.Show(this, message + (ex == null ? "" : "\n\n" + ex.Message), "CheatGuys Script", MessageBoxButton.OK, MessageBoxImage.Warning);
+    private void Error(string message, Exception? ex = null) => StudioDialog.Show(this, message + (ex == null ? "" : "\n\n" + ex.Message), "CheatGuys Script", MessageBoxButton.OK, MessageBoxImage.Warning);
     private void Capture(string? editKey = null)
     {
         if (editKey == null || _lastEditKey != editKey || (DateTime.UtcNow - _lastEdit).TotalSeconds > 1.4)
@@ -196,12 +199,16 @@ public partial class MainWindow : Window
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         _autosave.Stop(); _autosave.Start();
         CaptureLiveChanges(_session);RefreshTabs();
-        if (render) RenderAll(); else RenderStats();
+        // Las cifras se recalculan al dejar de escribir; guardar, exportar o cambiar de pestaña las adelantan.
+        if (render) RenderAll(); else { _statsTimer.Stop(); _statsTimer.Start(); }
     }
     private void Mutate(Action action) { if(!CanWriteDocument()){SaveStatus.Text=WorkflowMessages.Describe("workflow_edit_forbidden");return;}Capture(); action(); Changed(true); }
     private readonly IDocumentRepository _documentRepository=new LocalDocumentRepository();
-    private bool SaveNow()=>SaveSession(_session);
-    private void SavePendingSessions(){_autosave.Stop();foreach(var session in _sessions)SaveSession(session);RefreshTabs();}
+    private bool SaveNow(){var saved=SaveSession(_session);FlushStats();return saved;}
+    private readonly DispatcherTimer _statsTimer=new(){Interval=TimeSpan.FromMilliseconds(300)};
+    private (string Key,object Muted)? _statsShown;
+    private void FlushStats(){if(_statsTimer.IsEnabled)RenderStats(onlyIfChanged:true);}
+    private void SavePendingSessions(){_autosave.Stop();foreach(var session in _sessions)SaveSession(session);FlushStats();RefreshTabs();}
     private bool SaveSession(DocumentSession session)
     {
         if (!session.Dirty) return !session.ExternalConflict;
@@ -249,6 +256,21 @@ public partial class MainWindow : Window
             ??_project.Characters.FirstOrDefault(character=>character.Id==id);
     }
     private string CharacterNameFor(string? id) => CharacterFor(id)?.Name??"[PERSONAJE SIN ASIGNAR]";
+    // Mismo criterio que CharacterFor, con el elenco leído una sola vez. Vale para una pasada; no se conserva.
+    private Func<string?,string> CharacterNames()
+    {
+        var studio=_project.Identity?.ProjectId!=null;var production=studio?ProductionCast:null;
+        var names=new Dictionary<string,string>(StringComparer.Ordinal);
+        void Add(string? id,string name){if(id!=null)names.TryAdd(id,name);}
+        if(!studio)foreach(var c in _characters)Add(c.Id,c.Name);
+        else
+        {
+            foreach(var c in production?.Characters??[])Add(c.Id,c.Name);
+            if(production!=null)foreach(var entry in production.ArchivedCharacters)Add(entry.Key,entry.Value.Name);
+            foreach(var c in _project.Characters)Add(c.Id,c.Name);
+        }
+        return id=>id!=null&&names.TryGetValue(id,out var name)?name:"[PERSONAJE SIN ASIGNAR]";
+    }
     private void SelectBlock(Guid id)
     {
         if (_selected==id) return;
@@ -291,17 +313,29 @@ public partial class MainWindow : Window
             BlockKind.SequenceStart or BlockKind.SequenceEnd=>"Delimita una secuencia. Sus acciones y diálogos siguen siendo elementos independientes.",
             BlockKind.Note=>"Nota de trabajo. Se conserva en el proyecto y queda fuera de Word/PDF y del conteo.",_=>"Acción o indicación observable. Cada bloque se conserva con una identidad propia al guardar." };
     }
-    private void RenderStats()
+    // The status bar names the chapter, never the internal .cgs.json file.
+    internal static string ChapterLabel(ScriptProject project)=>project.Title+(string.IsNullOrWhiteSpace(project.Episode)?"":$" · T{project.Identity?.Season??project.Season} · E{project.Episode}");
+    private void RenderStats(bool onlyIfChanged=false)
     {
+        _statsTimer.Stop();
         if(_characters==null)return;
         var stats=ScriptStatistics.Calculate(_project,_characters);
+        var shown=(string.Join("\n",stats.Select(s=>$"{s.Name}\t{s.Spoken}\t{s.Words}\t{s.Scenes}\t{s.Thoughts}\t{s.Songs}\t{s.Written}")),FindResource("Muted"));
+        if(onlyIfChanged&&_statsShown==shown)return;
+        _statsShown=shown;
         StatsSummary.Text=$"{stats.Sum(s=>s.Spoken)} parlamentos hablados · {stats.Sum(s=>s.Words)} palabras\n{stats.Sum(s=>s.Thoughts)} pensamientos audibles · {stats.Sum(s=>s.Songs)} cantos · {stats.Sum(s=>s.Written)} mensajes";
+        StatsSummary.FontSize=13;
         StatsHost.Children.Clear();
         foreach(var row in stats)
         {
             var panel=new StackPanel { Margin=new Thickness(0,0,0,12) };
-            panel.Children.Add(new TextBlock { Text=$"{row.Name}    {row.Spoken}",FontWeight=FontWeights.SemiBold });
-            panel.Children.Add(new TextBlock {Text=$"{row.Words} palabras · {row.Scenes} escenas con voz",FontSize=11,Foreground=(Brush)FindResource("Muted")});
+            // Name on the left and its count labelled on the right, so the figure is never a bare number.
+            var head=new DockPanel();
+            var count=new TextBlock { Text=row.Spoken==1?"1 parlamento":$"{row.Spoken} parlamentos",Margin=new Thickness(12,0,0,0),Foreground=(Brush)FindResource("Muted") };
+            DockPanel.SetDock(count,Dock.Right);head.Children.Add(count);
+            head.Children.Add(new TextBlock { Text=row.Name,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis });
+            panel.Children.Add(head);
+            panel.Children.Add(new TextBlock {Text=$"{row.Words} palabras · {row.Scenes} escenas con voz",FontSize=12,Foreground=(Brush)FindResource("Muted")});
             StatsHost.Children.Add(panel);
         }
         if(stats.Count==0)StatsHost.Children.Add(new TextBlock {Text="El guion todavía no tiene diálogos.",TextWrapping=TextWrapping.Wrap,Foreground=(Brush)FindResource("Muted")});
@@ -380,13 +414,14 @@ public partial class MainWindow : Window
         try
         {
             nextLock=LockFor(path);var loaded=_documentRepository.Read(path);var candidate=loaded.Project;if(candidate.Identity?.ProjectId is Guid studioId&&!RequireStudioProject(studioId,!quiet)){nextLock.Dispose();return false;}
-            var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+Path.GetFileName(path)};
+            var next=new DocumentSession {Project=candidate,Path=Path.GetFullPath(path),Lock=nextLock,DiskHash=loaded.Revision,SaveStatus="Proyecto abierto · "+ChapterLabel(candidate)};
             AttachSession(next);Remember(next);if(!_verificationMode)ReviewOpenedDocument(next);SaveStatus.ToolTip=_path;if(!_verificationMode)File.WriteAllText(Path.Combine(_local,"last-project.txt"),_path);return true;
         }
         catch(Exception ex){nextLock?.Dispose();if(!quiet)Error("No se pudo abrir el proyecto. Puede estar abierto en otra ventana, dañado o ser incompatible. La copia .bak conserva el guardado anterior.",ex);return false;}
     }
-    private void Open_Click(object sender,RoutedEventArgs e)
-    {var dialog=new OpenFileDialog {Filter=SourceFilter,Title="Abrir en una pestaña nueva",Multiselect=true};if(dialog.ShowDialog(this)==true)foreach(var file in dialog.FileNames)OpenProject(file);}
+    private void Open_Click(object sender,RoutedEventArgs e)=>OpenFiles();
+    private bool OpenFiles()
+    {var dialog=new OpenFileDialog {Filter=SourceFilter,Title="Abrir en una pestaña nueva",Multiselect=true};if(dialog.ShowDialog(this)!=true)return false;var opened=false;foreach(var file in dialog.FileNames)opened|=OpenProject(file);return opened;}
     private void New_Click(object sender,RoutedEventArgs e)
     {
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
@@ -414,7 +449,7 @@ public partial class MainWindow : Window
     private void Drive_Click(object sender,RoutedEventArgs e)=>CreateDriveFolderWindow().ShowDialog();
     private void AdvancedDrive()=>new DriveWindow(()=>{if(!SaveNow())throw new IOException("Guarda una copia local antes de respaldar.");return ProjectCodec.Clone(_project);},project=>OpenRestoredProject(project)){Owner=this}.ShowDialog();
     private static string SafeFileName(string value)=>string.Concat(value.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));
-    private void Export_Click(object sender,RoutedEventArgs e){if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}new ExportWindow(_project.Title,(path,format,sceneOnly)=>
+    private void Export_Click(object sender,RoutedEventArgs e){FlushStats();if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}new ExportWindow(_project.Title,(path,format,sceneOnly)=>
     {
         if(!SaveNow())throw new IOException("Guarda una copia local antes de exportar.");
         var snapshot=ProjectCodec.Clone(_project);
@@ -429,7 +464,7 @@ public partial class MainWindow : Window
     {
         if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}
         var reader=new FlowDocumentReader {Document=ScriptExport.Flow(_project,_characters),ViewingMode=FlowDocumentReaderViewingMode.Page,IsFindEnabled=true};
-        new Window {Title="Vista previa · "+_project.Title,Width=900,Height=800,Owner=this,Content=reader}.Show();
+        var preview=new Window {Title="Vista previa · "+_project.Title,Width=900,Height=800,Owner=this,Content=reader};WindowTheme.Quiet(preview);preview.Show();
     }
     private void GlobalKeys(object sender,KeyEventArgs e)
     {

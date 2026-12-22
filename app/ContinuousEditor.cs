@@ -18,6 +18,30 @@ public partial class MainWindow
     private Guid _suggestionBlock;
     private Paragraph? _headingParagraph;
     private static string ParagraphText(Paragraph p)=>new TextRange(p.ContentStart,p.ContentEnd).Text.Replace("\r\n","\n");
+    // Textos de la última pasada: al teclear solo se relee el párrafo tocado. Ante cualquier duda se leen todos.
+    private List<(Paragraph Paragraph,object? Tag,string Text)>? _readCache;
+    private bool _readFull,_composing,_skipReadCheck;
+    private int _partialReads;
+    private static string EditedText(Paragraph p)=>p.Inlines.FirstInline is Run {NextInline:null} run?run.Text.Replace("\r\n","\n"):ParagraphText(p);
+    // Devuelve el único párrafo cambiado, o null si hay que releerlo todo.
+    private Paragraph? EditedParagraph(TextChangedEventArgs e)
+    {
+        if(_readCache==null||_readFull||_composing||e.UndoAction is UndoAction.Undo or UndoAction.Redo||e.Changes.Count!=1)return null;
+        var change=e.Changes.First();
+        // Una tecla añade o quita muy pocos símbolos; lo demás (pegar, selecciones, formato) se lee entero.
+        if(change.AddedLength+change.RemovedLength==0||change.AddedLength>4||change.RemovedLength>4)return null;
+        var start=ScriptEditor.Document.ContentStart.GetPositionAtOffset(change.Offset);
+        var edited=start?.Paragraph;
+        if(edited?.Tag is not EditorPart {Field:not "label"}||!ReferenceEquals(edited,start!.GetPositionAtOffset(change.AddedLength)?.Paragraph))return null;
+        // Los mismos párrafos, en el mismo orden y con la misma identidad que en la pasada anterior.
+        var i=0;var found=false;
+        foreach(var block in ScriptEditor.Document.Blocks)
+        {
+            if(i>=_readCache.Count||!ReferenceEquals(block,_readCache[i].Paragraph)||!ReferenceEquals(_readCache[i].Paragraph.Tag,_readCache[i].Tag))return null;
+            found|=ReferenceEquals(block,edited);i++;
+        }
+        return found&&i==_readCache.Count?edited:null;
+    }
     private Paragraph MakeParagraph(Guid id,string field,string text,string style="Action")
     {
         var paragraph=new Paragraph(new Run(text)){Tag=new EditorPart(id,field),Margin=new Thickness(0,0,0,16),LineHeight=24};
@@ -57,7 +81,7 @@ public partial class MainWindow
                     if(b.Cue.Length>0)doc.Blocks.Add(MakeParagraph(b.Id,"cue",b.Cue));
                 }
                 var style=b.Kind switch {BlockKind.Dialogue=>"Dialogue",BlockKind.Transition=>"Transition",BlockKind.SequenceStart or BlockKind.SequenceEnd or BlockKind.Camera or BlockKind.SecondaryHeading or BlockKind.Intercut or BlockKind.Montage or BlockKind.Flashback or BlockKind.ReturnToPresent or BlockKind.InsertShot=>"ScreenHeader",BlockKind.Note=>"Note",BlockKind.Imported=>b.ExportStyle,_=>"Action"};
-                var body=MakeParagraph(b.Id,"text",b.Text,style);if(BlockPresentation.Resource(b.Kind)){body.Background=ExteriorUi.Brush("#211D2B");body.BorderBrush=ExteriorUi.Brush("Accent");body.BorderThickness=new Thickness(3,0,0,0);body.Padding=new Thickness(12,8,12,8);}if(b.Kind==BlockKind.Imported&&b.ExportStyle=="Action")Label(b,"SIN CLASIFICAR");doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
+                var body=MakeParagraph(b.Id,"text",b.Text,style);if(BlockPresentation.Resource(b.Kind)){body.Background=ExteriorUi.Brush("Raised");body.BorderBrush=ExteriorUi.Brush("Accent");body.BorderThickness=new Thickness(3,0,0,0);body.Padding=new Thickness(12,8,12,8);}if(b.Kind==BlockKind.Imported&&b.ExportStyle=="Action")Label(b,"SIN CLASIFICAR");doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
 
             }
             ScriptEditor.Document=doc;
@@ -66,11 +90,22 @@ public partial class MainWindow
     }
     private void Continuous_TextChanged(object sender,TextChangedEventArgs e)
     {
-        if(_documentRendering||_rendering||_baseCharacters==null||!CanWriteDocument())return;
-        var old=ActiveScene.Blocks.ToDictionary(b=>b.Id);var next=new List<ScriptBlock>();var updates=new List<Action>();var seenFields=new HashSet<(Guid,string)>();
-        foreach(var p in ScriptEditor.Document.Blocks.OfType<Paragraph>().ToList())
+        // Un cambio que no se procesa deja los textos recordados sin validez.
+        if(_documentRendering||_rendering||_baseCharacters==null||!CanWriteDocument()){_readCache=null;return;}
+        var edited=EditedParagraph(e);var cache=_readCache;_readCache=null;_readFull=false;
+        var paragraphs=ScriptEditor.Document.Blocks.OfType<Paragraph>().ToList();
+        var texts=paragraphs.Select((p,i)=>edited==null?ParagraphText(p):ReferenceEquals(p,edited)?EditedText(p):cache![i].Text).ToList();
+        if(edited!=null)
         {
-            var text=ParagraphText(p);var tag=p.Tag as EditorPart;
+            _partialReads++;
+            if(_verificationMode&&!_skipReadCheck&&paragraphs.Where((p,i)=>ParagraphText(p)!=texts[i]).Any())
+                throw new InvalidOperationException("La lectura parcial del editor continuo difiere de la lectura completa.");
+        }
+        Func<string?,string>? nameOf=null;
+        var old=ActiveScene.Blocks.ToDictionary(b=>b.Id);var next=new List<ScriptBlock>();var updates=new List<Action>();var seenFields=new HashSet<(Guid,string)>();
+        for(var index=0;index<paragraphs.Count;index++)
+        {
+            var p=paragraphs[index];var text=texts[index];var tag=p.Tag as EditorPart;
             if(tag?.Field=="heading")
             {if(text!=ActiveScene.Heading)updates.Add(()=>{ActiveScene.Heading=text;ActiveScene.SourceHeading=null;});continue;}
             if(tag?.Field=="label"&&text.Length==0)continue;
@@ -81,7 +116,7 @@ public partial class MainWindow
             var b=old[tag.Id];
             if(!next.Contains(b))next.Add(b);
             string value=tag.Field=="parenthetical"?text.Trim().Trim('(',')'):text;
-            var current=tag.Field switch {"speaker"=>DialoguePresentation.DisplayCue(b,CharacterNameFor(b.CharacterId)),"parenthetical"=>b.Parenthetical,"cue"=>b.Cue,_=>b.Text};
+            var current=tag.Field switch {"speaker"=>DialoguePresentation.DisplayCue(b,(nameOf??=CharacterNames())(b.CharacterId)),"parenthetical"=>b.Parenthetical,"cue"=>b.Cue,_=>b.Text};
             if(value==current)continue;
             updates.Add(()=>
             {
@@ -104,6 +139,7 @@ public partial class MainWindow
                 }
             });
         }
+        _readCache=paragraphs.Select((p,i)=>(p,(object?)p.Tag,texts[i])).ToList();
         // Removing a body while leaving its speaker/header must remove the spoken text as well.
         foreach(var b in next.Where(b=>ActiveScene.Blocks.Contains(b)))
         {
@@ -123,7 +159,9 @@ public partial class MainWindow
     }
     private void RefreshSceneLabels()
     {
-        SceneList.ItemsSource=_project.Scenes.Select((s,i)=>ScriptText.Heading(_project,i)).ToList();SceneList.SelectedIndex=_sceneIndex;
+        var labels=_project.Scenes.Select((s,i)=>ScriptText.Heading(_project,i)).ToList();
+        if(SceneList.ItemsSource is not IEnumerable<string> shown||!shown.SequenceEqual(labels))SceneList.ItemsSource=labels;
+        SceneList.SelectedIndex=_sceneIndex;
         SceneCount.Text=$"{_project.Scenes.Count} escenas · {ScriptText.DocumentLabel(_project)}";
     }
     private void Continuous_SelectionChanged(object sender,RoutedEventArgs e)
@@ -143,6 +181,7 @@ public partial class MainWindow
     }
     private void Continuous_KeyDown(object sender,KeyEventArgs e)
     {
+        _composing=e.Key==Key.ImeProcessed;
         if(_suggestions?.IsOpen==true&&e.Key is Key.Down or Key.Up or Key.Escape or Key.Tab or Key.Enter)
         {
             e.Handled=true;if(e.Key==Key.Escape){_suggestions.IsOpen=false;return;}

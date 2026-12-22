@@ -138,7 +138,7 @@ internal sealed class StudioAccountWindow:Window
                 var current=await _account.NewChapterPolicy(project.Id,_closed.Token);
                 var action=current.NewDocuments?"Desactivar":"Activar";
                 var state=current.NewDocuments?"activada":"desactivada";
-                if(MessageBox.Show(this,$"{project.Name}\nLa incorporación automática a Borrador está {state}.\n¿{action} para los próximos capítulos?","Etapa de capítulos nuevos",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                if(StudioDialog.Show(this,$"{project.Name}\nLa incorporación automática a Borrador está {state}.\n¿{action} para los próximos capítulos?","Etapa de capítulos nuevos",MessageBoxButton.YesNo,MessageBoxImage.Question,destructive:true)!=MessageBoxResult.Yes)return;
                 var result=await _account.SetNewChapterPolicy(project.Id,!current.NewDocuments,_closed.Token);
                 _status.Text=project.Name+(result.NewDocuments?" · Nuevos capítulos en Borrador.":" · Incorporación manual de capítulos nuevos.");
             });

@@ -34,7 +34,7 @@ public partial class MainWindow
  void RefreshDriveIndicator(DocumentSession session)
  {
   ApplyNativeDriveReceipt(session);if(session!=_session)return;
-  SaveStatus.Text=DriveLabel(session);SaveStatus.ToolTip=SaveStatusPresentation.Describe(session.Dirty,_live.TryGetValue(session.Project.Id,out var detailLive)&&detailLive.Ready,detailLive==null||detailLive.Pending!=null||detailLive.Bases.Count>0,detailLive?.Conflict==true,DriveState(session))+"\n"+session.Path;SaveStatus.Foreground=ExteriorUi.Brush(session.DriveSave is {Pending:false}?"#95DBB5":"Muted");
+  SaveStatus.Text=DriveLabel(session);SaveStatus.ToolTip=SaveStatusPresentation.Describe(session.Dirty,_live.TryGetValue(session.Project.Id,out var detailLive)&&detailLive.Ready,detailLive==null||detailLive.Pending!=null||detailLive.Bases.Count>0,detailLive?.Conflict==true,DriveState(session))+"\n"+session.Path;SaveStatus.Foreground=ExteriorUi.Brush(session.DriveSave is {Pending:false}?"Success":"Muted");
  }
  void InitializeDriveAutosave()
  {
