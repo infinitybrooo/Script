@@ -2,6 +2,7 @@ using CheatGuys.Script.Core;
 using InfinityScript.Client;
 using Microsoft.Maui.Controls.Shapes;
 using System.Text.Json;
+using Microsoft.Maui.Layouts;
 using StudioProject=InfinityScript.Client.StudioProject;
 namespace InfinityScript.Mobile;
 
@@ -30,7 +31,7 @@ public partial class WorkbenchPage
    }catch(Exception ex)when(ex is IOException or HttpRequestException){status.Text="Sin conexión con el estudio. Tus copias locales siguen disponibles.";}
    finally{loading=false;}
   }
-  var actions=new HorizontalStackLayout{Spacing=8};actions.Add(OutsideButton("Reintentar",Load,"redo"));actions.Add(OutsideButton("Mi cuenta",Account,"circle_user_round"));
+  var actions=new FlexLayout{Direction=FlexDirection.Row,Wrap=FlexWrap.Wrap,AlignItems=FlexAlignItems.Start};actions.Add(OutsideButton("Reintentar",Load,"redo"));actions.Add(OutsideButton("Mi cuenta",Account,"circle_user_round"));foreach(var action in actions.Children.OfType<View>())action.Margin=new Thickness(0,0,8,8);
   grid.Add(actions,0,2);page.Body=grid;
   page.Appearing+=(_,_)=>{refreshVisibleProduction=Load;_ = Load();};
   page.Disappearing+=(_,_)=>{if(refreshVisibleProduction==Load)refreshVisibleProduction=null;};
@@ -44,7 +45,7 @@ public partial class WorkbenchPage
   var page=OutsidePage(project.Name);
   var host=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Star)}};
   var status=OutsideText("",14,true);status.Margin=new Thickness(20,8);host.Add(status);
-  var actions=new HorizontalStackLayout{Spacing=8,Margin=new Thickness(20,0)};
+  var actions=new FlexLayout{Direction=FlexDirection.Row,Wrap=FlexWrap.Wrap,AlignItems=FlexAlignItems.Start,Margin=new Thickness(20,0)};
   host.Add(actions,0,1);page.Body=host;
   ProductionLibraryCache.Inventory? rendered=null;
   Dictionary<string,string>? stages=null;
@@ -89,6 +90,10 @@ public partial class WorkbenchPage
   actions.Add(OutsideButton("Personajes",()=>ProjectPeople(project)));
   actions.Add(OutsideButton("Buscar",()=>SeasonSearch(project)));
   actions.Add(OutsideButton("Actualizar",Load,"redo"));
+  ((View)actions.Children[0]).AutomationId="ibs_project_people";
+  ((View)actions.Children[1]).AutomationId="ibs_project_search";
+  ((View)actions.Children[2]).AutomationId="ibs_project_refresh";
+  foreach(var action in actions.Children.OfType<View>())action.Margin=new Thickness(0,0,8,8);
   page.Appearing+=(_,_)=>{refreshVisibleProduction=Load;_ = Load();};
   page.Disappearing+=(_,_)=>{if(refreshVisibleProduction==Load)refreshVisibleProduction=null;};
   await Navigation.PushAsync(page);

@@ -12,7 +12,7 @@ public partial class WorkbenchPage
         bool Ready()=>liveDocument==id&&live is {Ready:true,Pending:false,Conflict:false,Rejection:null};
         // Older studios without the member list keep the free-text responsible field.
         List<StudioMember>? members=null;
-        try{members=(await api.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is IOException or HttpRequestException){}
+        try{members=(await api.Members(project)).Where(m=>m.CanReview).ToList();}catch(Exception ex)when(ex is not OperationCanceledException||ex is TaskCanceledException){}
         if(!Current()||Navigation.NavigationStack.LastOrDefault()!=origin)return;
         await ReviewPage(api.Reviews(project,id),Current,Ready,members,session?.User.Sub);
     }
@@ -21,9 +21,9 @@ public partial class WorkbenchPage
     {
         var mineOnly=false;
         async Task<ReviewAssignee?> PickMember(){
-            var labels=new List<string>{"Sin responsable"};labels.AddRange(members!.Select(m=>m.Name+" · "+(m.Role switch{"administrator"=>"Administración","editor"=>"Edición",_=>"Revisión"})));
-            var pick=await AskChoice("Responsable","Cancelar",null,labels.ToArray());
-            var index=pick==null?-1:labels.IndexOf(pick);
+            const string none="Sin responsable";
+            var labels=new List<string>{none};labels.AddRange(ChoiceLabels.Members(members!,none));
+            var index=await AskChoiceIndex("Responsable","Cancelar",null,labels.ToArray());
             return index<0?null:index==0?ReviewAssignee.Nobody:ReviewAssignee.To(members[index-1]);
         }
         var origin=Navigation.NavigationStack.LastOrDefault();

@@ -1,24 +1,73 @@
 using CheatGuys.Script.Core;
 using InfinityScript.Client;
+#if DEBUG
+using NativeView=Android.Views.View;
+using Accessibility=Android.Views.Accessibility;
+#endif
 using Character=CheatGuys.Script.Core.Character;
 
 namespace InfinityScript.Mobile;
 
 public partial class WorkbenchPage
 {
+#if DEBUG
+    // Debug only: MAUI normally uses ContentDescription. Keep spoken labels intact and
+    // expose these identifiers in the accessibility node's resource-id.
+    static WorkbenchPage()
+    {
+        Microsoft.Maui.Handlers.ViewHandler.ViewMapper.ModifyMapping(nameof(IView.AutomationId),(handler,view,original)=>{
+            if(view.AutomationId is not string id||!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||!id.StartsWith("ibs_",StringComparison.Ordinal)){
+                original?.Invoke(handler,view);return;
+            }
+            if(handler.PlatformView is NativeView native)
+                native.Post(()=>native.SetAccessibilityDelegate(new ReviewId(native.GetAccessibilityDelegate()??new NativeView.AccessibilityDelegate(),id)));
+        });
+    }
+
+    // Forward the existing delegate, including its actions and spoken feedback.
+    sealed class ReviewId(NativeView.AccessibilityDelegate previous,string id):NativeView.AccessibilityDelegate
+    {
+        public override void OnInitializeAccessibilityNodeInfo(NativeView? host,Accessibility.AccessibilityNodeInfo? info)
+        {
+            previous.OnInitializeAccessibilityNodeInfo(host,info);
+            if(info!=null)info.ViewIdResourceName=id;
+        }
+        public override void AddExtraDataToAccessibilityNodeInfo(NativeView? host,Accessibility.AccessibilityNodeInfo? info,string? key,Android.OS.Bundle? args)=>previous.AddExtraDataToAccessibilityNodeInfo(host,info,key,args);
+        public override bool DispatchPopulateAccessibilityEvent(NativeView? host,Accessibility.AccessibilityEvent? e)=>previous.DispatchPopulateAccessibilityEvent(host,e);
+        public override Accessibility.AccessibilityNodeProvider? GetAccessibilityNodeProvider(NativeView? host)=>previous.GetAccessibilityNodeProvider(host);
+        public override void OnInitializeAccessibilityEvent(NativeView? host,Accessibility.AccessibilityEvent? e)=>previous.OnInitializeAccessibilityEvent(host,e);
+        public override void OnPopulateAccessibilityEvent(NativeView? host,Accessibility.AccessibilityEvent? e)=>previous.OnPopulateAccessibilityEvent(host,e);
+        public override bool OnRequestSendAccessibilityEvent(Android.Views.ViewGroup? host,NativeView? child,Accessibility.AccessibilityEvent? e)=>previous.OnRequestSendAccessibilityEvent(host,child,e);
+        public override bool PerformAccessibilityAction(NativeView? host,Accessibility.Action action,Android.OS.Bundle? args)=>previous.PerformAccessibilityAction(host,action,args);
+        public override void SendAccessibilityEvent(NativeView? host,Accessibility.EventTypes type)=>previous.SendAccessibilityEvent(host,type);
+        public override void SendAccessibilityEventUnchecked(NativeView? host,Accessibility.AccessibilityEvent? e)=>previous.SendAccessibilityEventUnchecked(host,e);
+    }
+
+#endif
+
     async Task<bool> TryVisualReviewFixture()
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("signed-out" or "visual-dialog" or "scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
+        if(scenario=="signed-out"){Home();return true;}
+        if(scenario=="visual-dialog"){
+            Home();
+            _ = AskText("Nuevo guion","Escribe el nombre del guion de ensayo.");
+            var dialog=(StudioDialog<string?>)Navigation.ModalStack.Last();
+            ((View)dialog.Items.OfType<Border>().Single().Content!).AutomationId="ibs_dialog_field";
+            dialog.Actions.AutomationId="ibs_dialog_actions";
+            return true;
+        }
         if(scenario=="scene-reviews"){
             var chapter=DocumentWorkspace.New("El último tren",[]);
             workspace.Open(chapter);
             sceneIndex=0;selected=Doc.Scenes[0].Blocks.FirstOrDefault()?.Id;
             Home();
             await ReviewPage(InfinityScript.Verification.WorkflowFixtureService.ReviewFixture(Doc),()=>true,()=>false);
+            ((ExteriorSheet)Navigation.NavigationStack.Last()).Body.AutomationId="ibs_reviews";
             return true;
         }
         if(scenario=="sync-panel"){
@@ -39,6 +88,7 @@ public partial class WorkbenchPage
             var fixtureService=new InfinityScript.Verification.WorkflowFixtureService();workflowServiceOverride=fixtureService;
             var rows=await fixtureService.Production();var row=rows[0];fixtureService.Role="editor";var basis=await fixtureService.Workflow(row.ProjectId,row.DocumentId);await fixtureService.ChangeWorkflow(row.ProjectId,row.DocumentId,"request",WorkflowMutation.Create(basis,"review",reason:"Revisar continuidad y diálogos antes de avanzar."));fixtureService.Role="administrator";
             Home();if(scenario.StartsWith("workflow-delivery",StringComparison.Ordinal)){fixtureService.DeliveryPending=scenario.EndsWith("pending",StringComparison.Ordinal);await ProductionDeliveryPage(rows.First(r=>r.Stage=="final"));}else if(scenario=="workflow-detail")await WorkflowDetailPage(row);else await ProductionPage();
+            if(scenario=="workflow-board")((ExteriorSheet)Navigation.NavigationStack.Last()).Body.AutomationId="ibs_board";
             File.WriteAllText(System.IO.Path.Combine(FileSystem.AppDataDirectory,"workflow-checks.txt"),"PASS QA package + emulator only; production account remains absent\nPASS native Production page loaded through isolated workflow contract\n");return true;
         }
         if(scenario=="project-cast"){

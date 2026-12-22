@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Maui.Layouts;
 using CheatGuys.Script.Core;
 using InfinityScript.Client;
 using RemoteProject=InfinityScript.Client.StudioProject;
@@ -60,7 +61,7 @@ public partial class WorkbenchPage
         var cache=ProductionCast(session.User.Sub);
         var page=OutsidePage("Personajes · "+remote.Name);
         var root=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Star)},Padding=20,RowSpacing=10};
-        var actions=new HorizontalStackLayout{Spacing=8};
+        var actions=new FlexLayout{Direction=FlexDirection.Row,Wrap=FlexWrap.Wrap,AlignItems=FlexAlignItems.Start};
         var list=OutsideRows([]);
         root.Add(actions);root.Add(list,0,1);page.Body=root;
         var canWrite=remote.Effective_role is "administrator" or "editor";
@@ -75,6 +76,7 @@ public partial class WorkbenchPage
         async Task Load(){try{await SyncProduction(remote);}finally{Render();}}
         actions.Add(OutsideButton("Actualizar",Load,"redo"));
         if(canWrite)actions.Add(OutsideButton("Crear ficha",()=>EditProjectPerson(remote,null,true),"plus"));
+        foreach(var action in actions.Children.OfType<View>())action.Margin=new Thickness(0,0,8,8);
         page.Appearing+=(_,_)=>{Render();refreshVisibleProduction=Load;};
         page.Disappearing+=(_,_)=>{if(refreshVisibleProduction==Load)refreshVisibleProduction=null;};
         await Navigation.PushAsync(page);

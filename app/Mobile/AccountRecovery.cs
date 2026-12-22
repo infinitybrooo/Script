@@ -44,7 +44,7 @@ public partial class WorkbenchPage
  {
   if(accountPage!=null&&Navigation.NavigationStack.Contains(accountPage)){refreshAccountPage?.Invoke();return;}
   if(api.Session!=null&&!api.HasSession){api.Invalidate(api.Session);SessionEnded();}
-  var page=OutsidePage("Mi cuenta");accountPage=page;var body=new VerticalStackLayout{Spacing=16,Padding=20};
+  var page=OutsidePage("Mi cuenta");accountPage=page;var body=new VerticalStackLayout{AutomationId="ibs_account",Spacing=16,Padding=20};
   string status=needsLogin?"Tu sesión terminó. Entra de nuevo para continuar con el estudio.":"";
   void Render()
   {
@@ -91,7 +91,7 @@ public partial class WorkbenchPage
    },profile==null);entry.IsEnabled=login==null;body.Add(entry);
    if(login!=null)body.Add(OutsideAccountButton("Cancelar acceso",()=>{login.Cancel();return Task.CompletedTask;}));
    if(api.Session!=null)body.Add(OutsideAccountButton("Cerrar sesión",async()=>{await ClearAccount();status="Sesión cerrada. Tus borradores se conservan.";Render();}));
-   body.Add(OutsideButton("Actualizaciones",AndroidUpdates,"download"));
+   body.Add(OutsideButton("Apariencia",()=>Navigation.PushAsync(new AppearancePage())));body.Add(OutsideButton("Actualizaciones",AndroidUpdates,"download"));
    body.Add(OutsideButton("Copias de recuperación",Recovery,"history"));body.Add(OutsideButton("En este dispositivo",LocalLibrary,"library"));
    body.Add(OutsideAccountText("Tus archivos y el acceso al estudio se guardan por separado.",12,Muted));body.Add(OutsideAccountText("Infinity Script · Android "+AppInfo.Current.VersionString,11,Muted));
   }
