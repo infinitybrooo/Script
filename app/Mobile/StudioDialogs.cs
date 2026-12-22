@@ -11,15 +11,15 @@ internal sealed class StudioDialog<T>:ContentPage
  internal Grid Actions {get;}=new(){ColumnDefinitions={new(GridLength.Star),new(GridLength.Star)},ColumnSpacing=10};
  internal StudioDialog(string title,string? message,T cancelled)
  {
-  this.cancelled=cancelled;BackgroundColor=Color.FromArgb("#0D0E13");SafeAreaEdges=SafeAreaEdges.All;NavigationPage.SetHasNavigationBar(this,false);
+  this.cancelled=cancelled;this.Paint(BackgroundColorProperty,"Background");SafeAreaEdges=SafeAreaEdges.All;NavigationPage.SetHasNavigationBar(this,false);
   // Marca, título, mensaje y contenido se desplazan juntos; solo las acciones quedan fijas abajo.
   var body=new Grid{RowDefinitions={new(GridLength.Star),new(GridLength.Auto)},Padding=new Thickness(22,28,22,18),RowSpacing=18,MaximumWidthRequest=620,HorizontalOptions=LayoutOptions.Fill};
   var content=new VerticalStackLayout{Spacing=18};
-  content.Add(new Label{Text="INFINITY SCRIPT",FontSize=10,TextColor=Color.FromArgb("#C2ACFF"),CharacterSpacing=1.2});
-  var heading=new VerticalStackLayout{Spacing=8};heading.Add(new Label{Text=title,FontFamily="InstrumentSansSemiBold",FontSize=25,TextColor=Color.FromArgb("#EEEAF2")});if(!string.IsNullOrWhiteSpace(message))heading.Add(new Label{Text=message,FontSize=14,TextColor=Color.FromArgb("#B6B8C6")});content.Add(heading);content.Add(Items);
+  content.Add(new Label{Text="INFINITY SCRIPT",FontSize=10,CharacterSpacing=1.2}.Paint(Label.TextColorProperty,"Accent"));
+  var heading=new VerticalStackLayout{Spacing=8};heading.Add(new Label{Text=title,FontFamily="InstrumentSansSemiBold",FontSize=25});if(!string.IsNullOrWhiteSpace(message))heading.Add(new Label{Text=message,FontSize=14}.Paint(Label.TextColorProperty,"Muted"));content.Add(heading);content.Add(Items);
   Scroller.Content=content;body.Add(Scroller,0,0);body.Add(Actions,0,1);Actions.SizeChanged+=(_,_)=>ArrangeActions();StudioMotion.Attach(body);Content=body;
  }
- internal static Button Command(string title,bool primary=false)=>new(){Text=title,FontSize=15,FontFamily="InstrumentSansSemiBold",TextColor=Color.FromArgb(primary?"#211334":"#EEEAF2"),BackgroundColor=Color.FromArgb(primary?"#C2ACFF":"#252831"),CornerRadius=10,MinimumHeightRequest=50,Padding=new Thickness(16,12),LineBreakMode=LineBreakMode.WordWrap};
+ internal static Button Command(string title,bool primary=false)=>new Button{Text=title,FontSize=15,FontFamily="InstrumentSansSemiBold",CornerRadius=10,MinimumHeightRequest=50,Padding=new Thickness(16,12),LineBreakMode=LineBreakMode.WordWrap}.Paint(Button.TextColorProperty,primary?"OnAccent":"Ink").Paint(BackgroundColorProperty,primary?"Accent":"Raised");
  // Si una acción no cabe entera en media fila, todas se apilan a todo el ancho.
  void ArrangeActions()
  {
@@ -36,6 +36,9 @@ internal sealed class StudioDialog<T>:ContentPage
  }
  internal async Task Finish(T value){if(closing)return;closing=true;try{if(Navigation.ModalStack.LastOrDefault()==this)await Navigation.PopModalAsync();result.TrySetResult(value);}catch(Exception ex){result.TrySetException(ex);}}
  internal async Task<T> Show(INavigation navigation){await navigation.PushModalAsync(this);return await result.Task;}
+#if ANDROID
+ protected override void OnAppearing(){base.OnAppearing();Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100),()=>StudioThemeService.PaintBars(Platform.CurrentActivity));}
+#endif
  protected override bool OnBackButtonPressed(){_ = Finish(cancelled);return true;}
  protected override void OnDisappearing(){base.OnDisappearing();if(!closing)result.TrySetResult(cancelled);}
 }
@@ -53,15 +56,15 @@ public partial class WorkbenchPage
  async Task<int> AskChoiceDetail(string title,string? message,string? cancel,string? destruction,string[] buttons)
  {
   var dialog=new StudioDialog<int>(title,message,-1);
-  if(buttons.Length>8){var search=new SearchBar{Placeholder="Buscar opción",TextColor=Ink,PlaceholderColor=Muted};dialog.Items.Add(search);var results=new VerticalStackLayout{Spacing=6};dialog.Items.Add(results);void Filter(){results.Clear();for(int i=0;i<buttons.Length;i++)if(buttons[i].Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase))Add(results,i);}search.TextChanged+=(_,_)=>Filter();Filter();}
+  if(buttons.Length>8){var search=new SearchBar{Placeholder="Buscar opción"};dialog.Items.Add(search);var results=new VerticalStackLayout{Spacing=6};dialog.Items.Add(results);void Filter(){results.Clear();for(int i=0;i<buttons.Length;i++)if(buttons[i].Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase))Add(results,i);}search.TextChanged+=(_,_)=>Filter();Filter();}
   else for(int i=0;i<buttons.Length;i++)Add(dialog.Items,i);
   void Add(VerticalStackLayout list,int position){var row=StudioDialog<int>.Command(buttons[position]);row.HorizontalOptions=LayoutOptions.Fill;row.Clicked+=async(_,_)=>await dialog.Finish(position);list.Add(row);}
-  if(destruction!=null){var remove=StudioDialog<int>.Command(destruction);remove.TextColor=Color.FromArgb("#FFB4B4");remove.Clicked+=async(_,_)=>await dialog.Finish(DestructionChoice);dialog.Items.Add(remove);}
+  if(destruction!=null){var remove=StudioDialog<int>.Command(destruction);remove.Paint(Microsoft.Maui.Controls.Button.TextColorProperty,"Error");remove.Clicked+=async(_,_)=>await dialog.Finish(DestructionChoice);dialog.Items.Add(remove);}
   var back=StudioDialog<int>.Command(cancel??"Cancelar");back.Clicked+=async(_,_)=>await dialog.Finish(-1);Grid.SetColumnSpan(back,2);dialog.Actions.Add(back);return await dialog.Show(Navigation);
  }
  async Task<string?> AskText(string title,string message,string accept="Aceptar",string cancel="Cancelar",string? placeholder=null,int maxLength=-1,Keyboard? keyboard=null,string initialValue="")
  {
-  var dialog=new StudioDialog<string?>(title,message,null);var editor=new Editor{Text=initialValue,Placeholder=placeholder??"Escribe aquí…",FontSize=17,TextColor=Ink,PlaceholderColor=Muted,BackgroundColor=Surface,AutoSize=EditorAutoSizeOption.TextChanges,MinimumHeightRequest=130,MaximumHeightRequest=380,Keyboard=keyboard??Keyboard.Default};if(maxLength>=0)editor.MaxLength=maxLength;dialog.Items.Add(new Border{Content=editor,Padding=12,Stroke=Color.FromArgb("#737787"),StrokeShape=new RoundRectangle{CornerRadius=10}});
+  var dialog=new StudioDialog<string?>(title,message,null);var editor=new Editor{Text=initialValue,Placeholder=placeholder??"Escribe aquí…",FontSize=17,AutoSize=EditorAutoSizeOption.TextChanges,MinimumHeightRequest=130,MaximumHeightRequest=380,Keyboard=keyboard??Keyboard.Default};if(maxLength>=0)editor.MaxLength=maxLength;dialog.Items.Add(new Border{Content=editor,Padding=12,StrokeShape=new RoundRectangle{CornerRadius=10}}.Paint(Border.StrokeProperty,"Control"));
   editor.Focused+=async(_,_)=>{await Task.Delay(250);await dialog.Scroller.ScrollToAsync(editor,ScrollToPosition.MakeVisible,false);};
   var back=StudioDialog<string?>.Command(cancel);back.Clicked+=async(_,_)=>await dialog.Finish(null);dialog.Actions.Add(back);var save=StudioDialog<string?>.Command(accept,true);save.Clicked+=async(_,_)=>await dialog.Finish(editor.Text??"");dialog.Actions.Add(save,1);return await dialog.Show(Navigation);
  }

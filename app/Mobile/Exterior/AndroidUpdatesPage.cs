@@ -7,7 +7,7 @@ public partial class WorkbenchPage
   Flush();var page=OutsidePage("Actualizaciones");var body=new VerticalStackLayout{Padding=20,Spacing=16};page.Body=new ScrollView{Content=body};
   body.Add(OutsideText("Infinity Script",26,false,true));body.Add(OutsideText($"Instalada: {AppInfo.Current.VersionString} · compilación {AppInfo.Current.BuildString}",13,true));
   body.Add(OutsideText("Canal privado · estable",13,true));body.Add(OutsideText("Descarga la actualización del estudio. Al verificarla abriremos el instalador de Android; confirma allí la instalación. Tus guiones se conservan.",15,true));
-  var status=OutsideText("Pulsa Buscar actualizaciones.",15);body.Add(OutsideCard(status));var detail=OutsideText("",14,true);body.Add(detail);var bar=new ProgressBar{ProgressColor=OutsideAccent,IsVisible=false};body.Add(bar);
+  var status=OutsideText("Pulsa Buscar actualizaciones.",15);body.Add(OutsideCard(status));var detail=OutsideText("",14,true);body.Add(detail);var bar=new ProgressBar{IsVisible=false};body.Add(bar);
   AndroidRelease? release=null;string? verifiedPath=null;CancellationTokenSource? operation=null;var service=new AndroidUpdateClient(api);
   bool busy=false;Button check=null!,download=null!,save=null!,cancel=null!;
   check=OutsideButton("Buscar actualizaciones",async()=>await Check(),"redo",true,managedState:true);body.Add(check);

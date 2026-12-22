@@ -25,6 +25,19 @@ internal static class StudioThemeService
 
     internal static void SystemChanged(){if(Application.Current is{} app)Publish(app);}
 
+    // Colores que no son del tema (personaje, recurso de lectura): se derivan al mostrarse y nunca se guardan.
+    static readonly Dictionary<string,(string Hex,string? Dark)> derived=[];
+    internal static string Character(string? hex)=>Register("ink."+hex,(hex??"",null));
+    internal static string Wash(string accent,string dark)=>Register("wash."+accent+dark,(accent,dark));
+    static string Register(string key,(string,string?) value)
+    {
+        derived[key]=value;if(Application.Current is{} app)app.Resources["ibs."+key]=Derived(value);
+        return key;
+    }
+    static Color Derived((string Hex,string? Dark) value)=>Color.FromArgb(value.Dark is{} dark
+        ?Palette.IsDark?dark:ThemePreference.Wash(value.Hex,Palette.Surface)
+        :Palette.IsDark?ThemePreference.Hex(value.Hex):ThemePreference.Readable(value.Hex,Palette.Selected));
+
     // La muestra de cada énfasis usa el tema que se está viendo.
     internal static StudioPalette Preview(StudioAccent accent)=>StudioTheme.Resolve(Palette.IsDark?StudioThemeMode.Dark:StudioThemeMode.Light,accent);
 
@@ -47,6 +60,8 @@ internal static class StudioThemeService
         foreach(var (key,hex) in new[]{("Background",p.Background),("Surface",p.Surface),("Raised",p.Raised),("Bar",p.Bar),("Ink",p.Ink),("Muted",p.Muted),("Line",p.Line),("Control",p.Control),("Hover",p.Hover),("Veil",p.Veil),
             ("Accent",p.Accent),("OnAccent",p.OnAccent),("Selected",p.Selected),("Draft",p.Draft),("Preliminary",p.Preliminary),("Review",p.Review),("Final",p.Final),("Error",p.Error),("Success",p.Success),("Pending",p.Pending),("Info",p.Info)})
             app.Resources["ibs."+key]=Color.FromArgb(hex);
+        app.Resources["ibs.Transparent"]=Colors.Transparent;
+        foreach(var entry in derived)app.Resources["ibs."+entry.Key]=Derived(entry.Value);
 #if ANDROID
         PaintBars(Platform.CurrentActivity);
 #endif
@@ -57,7 +72,15 @@ internal static class StudioThemeService
     // Iconos oscuros sobre tema claro y claros sobre oscuro, arriba y abajo.
     internal static void PaintBars(Android.App.Activity? activity)
     {
-        if(activity?.Window is not{DecorView: {} decor} window)return;
+        Paint(activity?.Window);
+        // Cada diálogo modal es otra ventana, con sus propios iconos de barra.
+        if(activity is AndroidX.Fragment.App.FragmentActivity host)
+            foreach(var dialog in host.SupportFragmentManager.Fragments.OfType<AndroidX.Fragment.App.DialogFragment>())Paint(dialog.Dialog?.Window);
+    }
+
+    static void Paint(Android.Views.Window? window)
+    {
+        if(window?.DecorView is not{} decor)return;
         var bars=AndroidX.Core.View.WindowCompat.GetInsetsController(window,decor);
         if(bars==null)return;
         bars.AppearanceLightStatusBars=!Palette.IsDark;bars.AppearanceLightNavigationBars=!Palette.IsDark;

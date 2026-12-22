@@ -15,7 +15,7 @@ public partial class WorkbenchPage
     row.Add(new Image{Source=command.Icon+".png",HeightRequest=23,WidthRequest=23,VerticalOptions=LayoutOptions.Center});var labels=new VerticalStackLayout{Spacing=4,VerticalOptions=LayoutOptions.Center};labels.Add(OutsideText(command.Name,16,false,true));labels.Add(OutsideText(detail,12,true));row.Add(labels,1);row.Add(OutsideText("›",23,true),2);
     var hit=new Button{Text="",BackgroundColor=Colors.Transparent,HorizontalOptions=LayoutOptions.Fill,VerticalOptions=LayoutOptions.Fill};hit.IsEnabled=(!command.Edit||CanEdit)&&(!dialogueOnly||Active?.Kind==CheatGuys.Script.Core.BlockKind.Dialogue);SemanticProperties.SetDescription(hit,command.Name+". "+detail);AutomationProperties.SetIsInAccessibleTree(row,false);
     hit.Clicked+=async(_,_)=>{if(!hit.IsEnabled||Navigation.NavigationStack.LastOrDefault()!=page)return;hit.IsEnabled=false;try{await Navigation.PopAsync();await Run(command.Run);}finally{hit.IsEnabled=true;}};
-    var layer=new Grid{Opacity=hit.IsEnabled?1:.45};layer.Add(row);layer.Add(hit);list.Add(layer);list.Add(new BoxView{Color=OutsideLine,HeightRequest=1});
+    var layer=new Grid{Opacity=hit.IsEnabled?1:.45};layer.Add(row);layer.Add(hit);list.Add(layer);list.Add(new BoxView{HeightRequest=1}.Paint(BoxView.ColorProperty,"Line"));
    }body.Add(list);
   }
   Task Done(Action action){action();return Task.CompletedTask;}

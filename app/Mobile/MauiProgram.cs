@@ -23,6 +23,7 @@ public static class MauiProgram
 		builder.Logging.AddDebug();
 #endif
 
+		StudioPaint.MapNative();
 		return builder.Build();
 	}
 }

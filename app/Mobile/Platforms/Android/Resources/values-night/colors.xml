@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#C2ACFF</color>
+    <color name="colorPrimaryDark">#141519</color>
+    <!-- Controles nativos sin equivalente en MAUI (listas de selector): acento legible en cada tema. -->
+    <color name="colorAccent">#C9ACFA</color>
+</resources>

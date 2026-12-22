@@ -30,16 +30,16 @@ public partial class WorkbenchPage
         var navigator=new ScrollView{Content=navigation,Orientation=ScrollOrientation.Horizontal,HorizontalScrollBarVisibility=ScrollBarVisibility.Never};
         root.Add(navigator,0,1);
         var filters=new Grid{ColumnDefinitions={new(GridLength.Star),new(new GridLength(122))},ColumnSpacing=8};
-        var search=new SearchBar{Placeholder="Buscar guion",Text=outsideQueries.GetValueOrDefault(key,""),TextColor=OutsideInk,PlaceholderColor=OutsideMuted,BackgroundColor=OutsideSurface,FontFamily="InstrumentSans"};
+        var search=new SearchBar{Placeholder="Buscar guion",Text=outsideQueries.GetValueOrDefault(key,"")};
         SemanticProperties.SetDescription(search,"Buscar título o capítulo");filters.Add(search);
-        var kind=new StudioPicker(PickFilter){ItemsSource=new[]{"Todos","Episodios","Minisodios","Especiales","Sin numerar","Película"},SelectedIndex=outsideKinds.GetValueOrDefault(key,0),TextColor=OutsideInk,FontSize=14};
+        var kind=new StudioPicker(PickFilter){ItemsSource=new[]{"Todos","Episodios","Minisodios","Especiales","Sin numerar","Película"},SelectedIndex=outsideKinds.GetValueOrDefault(key,0),FontSize=14};
         SemanticProperties.SetDescription(kind,"Tipo de guion");filters.Add(kind,1);root.Add(filters,0,2);
         var list=OutsideRows([]);root.Add(list,0,3);
         var buttons=new Dictionary<int,Button>();
         void Filter(){
             outsideSeasons[key]=selected;outsideQueries[key]=search.Text??"";outsideKinds[key]=kind.SelectedIndex;
             title.Text="Temporada "+selected;
-            foreach(var item in buttons){item.Value.BackgroundColor=item.Key==selected?Color.FromArgb(StudioVisualTokens.Selected):Colors.Transparent;item.Value.TextColor=item.Key==selected?OutsideAccent:OutsideMuted;}
+            foreach(var item in buttons){item.Value.Paint(BackgroundColorProperty,item.Key==selected?"Selected":"Transparent");item.Value.Paint(Microsoft.Maui.Controls.Button.TextColorProperty,item.Key==selected?"Accent":"Muted");}
             var matching=rows.Where(r=>r.Season==selected&&(kind.SelectedIndex==0||r.Category==((ScriptCategory)(kind.SelectedIndex-1)).ToString()||kind.SelectedIndex==1&&r.Category==null)&&(r.Title+" "+r.Episode).Contains(search.Text??"",StringComparison.CurrentCultureIgnoreCase)).ToList();
             count.Text=matching.Count+" guiones · "+(local?"En este dispositivo":"Drive del estudio");
             list.ItemsSource=matching.Select(row=>new OutsideRow(row.Title,EpisodeLibrary.Code(row),string.IsNullOrWhiteSpace(row.Episode)?"—":EpisodeLibrary.Number(row),()=>open(row),Stage:stages?.GetValueOrDefault(row.Document_id)??(local?"Local":"Etapa por consultar"))).ToList();

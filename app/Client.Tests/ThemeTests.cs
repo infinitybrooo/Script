@@ -20,6 +20,11 @@ static class ThemeTests
             low.AddRange(pairs.Where(x=>Ratio(x.Item1,x.Item2)<4.5).Select(x=>$"{accent}/{dark}: {x.Item1} sobre {x.Item2}"));
         }
         check(low.Count==0,"AT1: el texto de la paleta da al menos 4,5:1 "+string.Join("; ",low));
+
+        var saved=new[]{"#FFFFFF","#FFE066","#8ABEFF","#C2ACFF","#000000","no es color",null};
+        check(Enum.GetValues<StudioAccent>().All(a=>{var p=StudioTheme.Resolve(StudioThemeMode.Light,a);return saved.All(c=>new[]{p.Selected,p.Surface,p.Raised,p.Background}.All(back=>Ratio(ThemePreference.Readable(c,p.Selected),back)>=4.5));}),
+            "AT1b: en Claro cualquier color de personaje se lee sobre todos los fondos");
+        check(ThemePreference.Readable("#123456","#FFFFFF")=="#123456"&&ThemePreference.Hex("#12345")=="#BCA9DC"&&ThemePreference.Wash("#000000","#FFFFFF")=="#DBDBDB","AT1b: un color ya legible no se toca y lo ilegible cae en el neutro");
     }
 
     static double Ratio(string a,string b)

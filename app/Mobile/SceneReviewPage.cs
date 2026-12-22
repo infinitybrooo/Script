@@ -57,7 +57,7 @@ public partial class WorkbenchPage
             },primary:true));
             if(board.Revisions.Count>=2){
                 Picker Choice(string title,int index)=>new(){Title=title,ItemsSource=board.Revisions,SelectedIndex=index,
-                    TextColor=OutsideInk,BackgroundColor=OutsideSurface,FontSize=14};
+                    FontSize=14};
                 var from=Choice("Desde",1);var to=Choice("Hasta",0);
                 body.Add(OutsideText("Comparar revisiones",18,false,true));
                 body.Add(OutsideText("Desde",13,true));body.Add(from);
@@ -76,7 +76,7 @@ public partial class WorkbenchPage
                     labels.AddRange(actors.Select(Name));
                     var output=OutsidePage("Impacto de producción");
                     var panel=new VerticalStackLayout{Spacing=12,Padding=18};
-                    var filter=new Picker{Title="Filtrar por personaje",ItemsSource=labels,SelectedIndex=0,TextColor=OutsideInk};
+                    var filter=new Picker{Title="Filtrar por personaje",ItemsSource=labels,SelectedIndex=0};
                     panel.Add(filter);
                     panel.Add(OutsideButton("Exportar CSV",async()=>{
                         Check();
@@ -122,8 +122,8 @@ public partial class WorkbenchPage
                         list.Add(OutsideText($"Restaurar desde «{a.Name}»",18,false,true));
                         var picks=new List<(CheckBox Box,Guid Scene)>();
                         foreach(var change in report.Changes.Where(c=>c.Restorable)){
-                            var box=new CheckBox{Color=OutsideInk};picks.Add((box,change.SceneId));
-                            list.Add(new HorizontalStackLayout{Spacing=8,Children={box,new Label{Text=change.ToString(),TextColor=OutsideInk,FontSize=14,VerticalOptions=LayoutOptions.Center,LineBreakMode=LineBreakMode.WordWrap,MaximumWidthRequest=Math.Max(200,Width-90)}}});
+                            var box=new CheckBox();picks.Add((box,change.SceneId));
+                            list.Add(new HorizontalStackLayout{Spacing=8,Children={box,new Label{Text=change.ToString(),FontSize=14,VerticalOptions=LayoutOptions.Center,LineBreakMode=LineBreakMode.WordWrap,MaximumWidthRequest=Math.Max(200,Width-90)}}});
                         }
                         async Task Restore(IReadOnlyList<string>? scenes){
                             Check();
