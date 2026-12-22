@@ -106,7 +106,7 @@ public partial class MainWindow
             var analysis=ImportReview.Analyze(input,_characters);
             if(analysis.Project==null){OpenViewer(path);return true;}
             var used=analysis.Project.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();analysis.Project.Characters=analysis.Project.Characters.Concat(_characters.Where(c=>used.Contains(c.Id))).GroupBy(c=>c.Id).Select(g=>g.First()).ToList();
-            analysis.Project.Identity=new();analysis.Project.SourceFileName=Path.GetFileName(path);analysis.Project.SourceSha256=LinkedProject.Fingerprint(path);
+            analysis.Project.Identity=DocxImporter.SourceIdentity(analysis.Project);analysis.Project.SourceFileName=Path.GetFileName(path);analysis.Project.SourceSha256=LinkedProject.Fingerprint(path);
             var existing=ChooseWordChapter(out var chapter);if(existing==null)return false;
             if(existing==true){
                 if(analysis.Questions.Count>0&&!(_reviewImport?.Invoke(analysis)??(new ImportReviewWindow(analysis,_characters){Owner=this}.ShowDialog()==true)))return false;
