@@ -7,7 +7,7 @@ namespace InfinityScript.Mobile;
 public partial class WorkbenchPage
 {
  StudioAccessSnapshot? studioAccess;
- async Task RefreshStudioAccess(){var refreshed=await StudioAccessSnapshot.Load(api);studioAccess=refreshed;profile=refreshed.Profile;UpdateAccountHeader();if(activeEditor!=null)activeEditor.IsReadOnly=!CanEdit;}
+ async Task RefreshStudioAccess(){var refreshed=await StudioAccessSnapshot.Load(api);studioAccess=refreshed;profile=refreshed.Profile;UpdateAccountHeader();if(activeEditor!=null)activeEditor.IsReadOnly=!CanEdit;PermissionsChanged();}
  bool needsLogin,voluntarySignOut;
  ExteriorSheet? accountPage;Action? refreshAccountPage;
  void SessionEnded()

@@ -48,10 +48,24 @@ public partial class WorkbenchPage : ContentPage
 #else
  api=new StudioClient();
 #endif
- Running=this;api.SessionInvalidated=()=>MainThread.BeginInvokeOnMainThread(SessionEnded);this.Paint(BackgroundColorProperty,Bg);SafeAreaEdges=SafeAreaEdges.All;NavigationPage.SetHasNavigationBar(this,false);Content=shell;ShowLoadingScreen();saveTimer=Dispatcher.CreateTimer();saveTimer.Interval=TimeSpan.FromMilliseconds(450);saveTimer.IsRepeating=false;cloudTimer=Dispatcher.CreateTimer();cloudTimer.Interval=TimeSpan.FromSeconds(1);cloudTimer.IsRepeating=true;cloudTimer.Tick+=async(_,_)=>{if(cloudTickRunning)return;cloudTickRunning=true;try{await AutoPublish();await ProcessClosedDrive();if(api.HasSession&&DateTimeOffset.UtcNow>=nextCoverPreview){nextCoverPreview=DateTimeOffset.UtcNow.AddSeconds(30);if(refreshVisibleProduction!=null)await refreshVisibleProduction();else if(route=="home")await RefreshHome();else if(!IsFocusedEditor()&&await RefreshDocumentCast()&&route=="editor")RenderEditor();}}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}finally{cloudTickRunning=false;}};cloudTimer.Start();saveTimer.Tick+=async(_,_)=>{Flush();if(live?.Ready==true&&!live.Conflict&&workspace.Document?.Id==liveDocument)try{await live.Flush(Doc);}catch{saveLabel.Text="Sin conexión · copia local conservada";}};Loaded+=async(_,_)=>{if(initialized)return;initialized=true;await Initialize();};Connectivity.ConnectivityChanged+=(_,e)=>{if(e.NetworkAccess==NetworkAccess.Internet)Dispatcher.Dispatch(async()=>await ResumeSync());};SizeChanged+=(_,_)=>{if(route=="editor"&&!IsFocusedEditor())RenderEditor();else if(initialized&&route=="home"&&Width>0&&homeWide!=(Width>=600)&&Navigation.ModalStack.Count==0&&Navigation.NavigationStack.LastOrDefault()==this)Home();};}
+ Running=this;api.SessionInvalidated=()=>MainThread.BeginInvokeOnMainThread(SessionEnded);this.Paint(BackgroundColorProperty,Bg);SafeAreaEdges=SafeAreaEdges.All;NavigationPage.SetHasNavigationBar(this,false);Content=shell;ShowLoadingScreen();saveTimer=Dispatcher.CreateTimer();saveTimer.Interval=TimeSpan.FromMilliseconds(450);saveTimer.IsRepeating=false;cloudTimer=Dispatcher.CreateTimer();cloudTimer.Interval=TimeSpan.FromSeconds(1);cloudTimer.IsRepeating=true;cloudTimer.Tick+=async(_,_)=>{if(cloudTickRunning)return;cloudTickRunning=true;try{await AutoPublish();await ProcessClosedDrive();if(api.HasSession&&DateTimeOffset.UtcNow>=nextCoverPreview){nextCoverPreview=DateTimeOffset.UtcNow.AddSeconds(30);if(refreshVisibleProduction!=null)await refreshVisibleProduction();else if(route=="home")await RefreshHome();else if(!IsFocusedEditor()&&await RefreshDocumentCast()&&route=="editor")RenderEditor();}}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}finally{cloudTickRunning=false;}};cloudTimer.Start();saveTimer.Tick+=async(_,_)=>await SaveTick();Loaded+=async(_,_)=>{if(initialized)return;initialized=true;await Initialize();};Connectivity.ConnectivityChanged+=(_,e)=>{if(e.NetworkAccess==NetworkAccess.Internet)Dispatcher.Dispatch(async()=>await ResumeSync());};SizeChanged+=(_,_)=>{if(route=="editor"&&Width!=renderedWidth&&!IsFocusedEditor())RenderEditor();else if(initialized&&route=="home"&&Width>0&&homeWide!=(Width>=600)&&Navigation.ModalStack.Count==0&&Navigation.NavigationStack.LastOrDefault()==this)Home();};}
 
  async Task Initialize(){try{await Task.Yield();using var stream=await FileSystem.OpenAppPackageFileAsync("characters.json");catalog=await JsonSerializer.DeserializeAsync<List<Character>>(stream,ProjectCodec.Options)??[];try{var stored=await SecureStorage.GetAsync("studio-session");if(stored!=null)api.Session=JsonSerializer.Deserialize<StudioSession>(stored);}catch(Exception ex)when(ex is JsonException or System.Security.Cryptography.CryptographicException or IOException){SecureStorage.Remove("studio-session");needsLogin=true;}
 #if INFINITY_MAINTENANCE_QA
+if (Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario") == "performance" &&
+    AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal) && DeviceInfo.DeviceType==DeviceType.Virtual && api.Session==null)
+{
+    Home();
+    Dispatcher.Dispatch(async()=>await PerformanceJourney());
+    return;
+}
+if (Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario") == "live" &&
+    AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal) && DeviceInfo.DeviceType==DeviceType.Virtual && api.Session==null)
+{
+    Home();
+    Dispatcher.Dispatch(async()=>await LiveJourney(8799));
+    return;
+}
 if (Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario") == "maintenance-qa")
  await LoadMaintenanceSession();
 #endif
@@ -81,13 +95,29 @@ if(AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)&&DeviceInfo.Devi
  workspace.Change(p=>p.Scenes[0].Blocks[0].Text="Propuesta local conservada");Flush();live.Capture(Doc);RenderEditor();await ReviewConflict();return;
 }
 #endif
-if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMessage!=null)loadingMessage.Text="Recuperando tu cuenta y biblioteca…";if(api.HasSession)try{await RefreshStudioAccess();}catch(StudioApiException ex)when(ex.Status==401){SessionEnded();}catch(HttpRequestException){}catch(IOException){}if(workspace.Document==null&&api.HasSession){var pending=workspace.Documents().FirstOrDefault(d=>d.Document.Identity?.ProjectId!=null&&workspace.Remote(d.Document.Id)!=null&&File.Exists(d.Path+".pending")).Document;if(pending!=null)workspace.Open(pending);}Home();if(workspace.Document?.Identity?.ProjectId!=null&&api.HasSession)_ = ResumeSync();}catch(Exception ex){await Error(ex);Home();}finally{await EndLoadingScreen();}}
+if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMessage!=null)loadingMessage.Text="Recuperando tu cuenta y biblioteca…";if(api.HasSession)try{await RefreshStudioAccess();}catch(StudioApiException ex)when(ex.Status==401){SessionEnded();}catch(HttpRequestException){}catch(IOException){}if(workspace.Document==null&&api.HasSession){var pending=PendingDocuments().FirstOrDefault(d=>d.Identity?.ProjectId!=null&&workspace.Remote(d.Id)!=null);if(pending!=null)await workspace.OpenAsync(pending);}Home();if(workspace.Document?.Identity?.ProjectId!=null&&api.HasSession)_ = ResumeSync();}catch(Exception ex){await Error(ex);Home();}finally{await EndLoadingScreen();}}
 
  bool IsFocusedEditor()=>activeEditor?.IsFocused==true;
 
+ internal void PausePolling()=>cloudTimer.Stop();
+ internal void ResumePolling(){if(Running==this&&!cloudTimer.IsRunning)cloudTimer.Start();}
  public void Flush(){try{var changed=workspace.Dirty;workspace.Flush();if(changed)TrackPendingDrive();if(route=="editor")RefreshSaveIndicator();}catch(Exception ex){saveLabel.Text="Error de guardado · exporta una copia";System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}}
 
- void Changed(Action<ScriptProject> edit,bool checkpoint=true,ScriptBlock? changedBlock=null){if(!CanEdit)throw new IOException("Tu rol permite consultar o comentar este guion, no editarlo.");workspace.Change(edit,checkpoint);MarkDriveChanged();if(!receiving&&liveDocument==workspace.Document?.Id){if(changedBlock!=null)live?.CaptureBlock(changedBlock);else live?.Capture(Doc);}saveLabel.Text="Guardando en este dispositivo…";saveTimer.Stop();saveTimer.Start();RefreshSaveIndicator();}
+ int edits;
+ // Guardado al dejar de teclear: la escritura va fuera del hilo de la interfaz y la colaboración se envía después.
+ async Task SaveLocal(){var id=workspace.Document?.Id;
+  try{if(await workspace.SaveAsync()&&workspace.Document?.Id==id){TrackPendingDrive();if(route=="editor")RefreshSaveIndicator();}}catch(Exception ex){saveLabel.Text="Error de guardado · exporta una copia";System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}}
+ async Task SaveTick(){var mark=edits;var id=workspace.Document?.Id;
+  await SaveLocal();
+  // Si se editó mientras tanto, el temporizador ya está en marcha y envía después de guardar esa versión.
+  if(mark==edits&&workspace.Document?.Id==id&&live?.Ready==true&&!live.Conflict&&id==liveDocument)try{await SendLive(live,Doc.Id);}catch{saveLabel.Text="Sin conexión · copia local conservada";}}
+
+ void Changed(Action<ScriptProject> edit,bool checkpoint=true,ScriptBlock? changedBlock=null){if(!CanEdit)throw new IOException("Tu rol permite consultar o comentar este guion, no editarlo.");workspace.Change(edit,checkpoint);MarkDriveChanged();if(liveDocument==workspace.Document?.Id){if(changedBlock!=null)live?.CaptureBlock(changedBlock);else CaptureLive();}edits++;editorBlocks?.Busy();saveTimer.Stop();saveTimer.Start();
+ // El estado local no cambia entre teclas. El estudio sí puede recibir confirmaciones.
+ if(Doc.Identity?.ProjectId!=null || saveLabel.Text!=workspace.Status || refreshHistory!=null){
+     saveLabel.Text="Guardando en este dispositivo…";
+     RefreshSaveIndicator();
+ }}
 
  Label Text(string text,double size=16,string? color=null,bool bold=false)=>new Label{Text=text,FontSize=size,FontFamily=size>=26?"InstrumentSansBold":bold?"InstrumentSansSemiBold":"InstrumentSans",FontAttributes=FontAttributes.None,LineBreakMode=LineBreakMode.WordWrap}.Paint(Label.TextColorProperty,color??Ink);
 
@@ -103,7 +133,7 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
 
  static VerticalStackLayout Stack(params View[] items){var s=new VerticalStackLayout{Spacing=12};foreach(var i in items)s.Add(i);return s;}
 
- void Clear(string next){Flush();route=next;activeEditor=null;foreach(var child in shell.Children.Where(child=>!ReferenceEquals(child,startupView)).ToArray())shell.Children.Remove(child);}
+ void Clear(string next){_=SaveLocal();editorBlocks=null;route=next;activeEditor=null;editorFooter=null;renderedSelection=null;foreach(var child in shell.Children.Where(child=>!ReferenceEquals(child,startupView)).ToArray())shell.Children.Remove(child);}
 
  void Add(View view,int row){shell.Add(view,0,row);}
 
@@ -121,20 +151,91 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
  try{
  await StopClosedDrive();
  if(reloadLocal&&File.Exists(workspace.PathFor(document.Id)))document=ProjectStore.Read(workspace.PathFor(document.Id));
- if(workspace.Document!=null){Flush();if(!await AutoPublish(true)&&!await Confirm("Guardado en Drive pendiente",DriveLabel()+". La copia local está conservada y queda en cola para reintentar con la aplicación abierta.","Cambiar de guion","Seguir editando"))return false;}
- document=ProjectCodec.Clone(document);if(liveDocument!=document.Id){live?.Dispose();live=null;liveDocument=null;}driveStates.Remove(document.Id);workspace.Open(document);LoadCachedWorkflow();sceneIndex=0;selected=document.Scenes[0].Blocks.FirstOrDefault()?.Id;reading=false;RenderEditor();Dispatcher.Dispatch(async()=>{try{if(workspace.Document?.Id!=document.Id)return;await RefreshDocumentWorkflow();try{if(await RefreshDocumentCast()&&workspace.Document?.Id==document.Id&&route=="editor"&&!IsFocusedEditor())RenderEditor();}
+ if(workspace.Document!=null){await SaveLocal();if(!await AutoPublish(true)&&!await Confirm("Guardado en Drive pendiente",DriveLabel()+". La copia local está conservada y queda en cola para reintentar con la aplicación abierta.","Cambiar de guion","Seguir editando"))return false;}
+ // Valida, clona, guarda y compara con Drive fuera de la pantalla, antes de cambiar de guion.
+ var opening=document;var drive=await Task.Run(()=>ReadDriveState(opening));
+ await workspace.OpenAsync(document);
+ document=Doc;
+ if(liveDocument!=document.Id){live?.Dispose();live=null;liveDocument=null;}driveStates[document.Id]=drive;LoadCachedWorkflow();sceneIndex=0;selected=document.Scenes[0].Blocks.FirstOrDefault()?.Id;reading=false;RenderEditor();Dispatcher.Dispatch(async()=>{try{if(workspace.Document?.Id!=document.Id)return;await RefreshDocumentWorkflow();try{if(await RefreshDocumentCast()&&workspace.Document?.Id==document.Id&&route=="editor")RefreshEditor();}
  catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}
  if(workspace.Document?.Id==document.Id&&api.HasSession&&document.Identity?.ProjectId!=null&&workspace.Remote(document.Id)!=null){if(live==null)await ConnectLive();for(var i=0;i<100&&live?.Ready!=true;i++)await Task.Delay(100);}}catch{saveLabel.Text="Revisión pendiente · copia local conservada";}});return true;}finally{switchingDocument=false;}}
 
  async Task NewDocument(){var title=await AskText("Nuevo guion","Título","Crear","Cancelar",maxLength:250);if(string.IsNullOrWhiteSpace(title))return;if(await Open(DocumentWorkspace.New(title,catalog)))Flush();}
 
+ Guid? renderedSelection;
+ Grid? editorFooter;
+ ScrollView? editorReference;
+
+ void SelectEditorBlock(Guid id)
+ {
+     selected=id;
+     // Las opciones de bloque también cambian selected. Usar la selección que sigue en pantalla.
+     if((Width>=700)!=(editorReference!=null) || !CanEdit || deferredRender || reviewAnchor!=null || renderedScene!=Scene.Id ||
+        editorViewport==null || editorFooter==null ||
+        renderedSelection is not Guid old || old==id ||
+        !blockViews.TryGetValue(old,out var previous) || !blockViews.TryGetValue(id,out var next) ||
+        Scene.Blocks.FirstOrDefault(b=>b.Id==old) is not {} inactive ||
+        Scene.Blocks.FirstOrDefault(b=>b.Id==id) is not {} active)
+     {
+         RenderEditor();
+         return;
+     }
+
+     _=SaveLocal();
+     var cast=editorCast=DisplayCast;
+     var replacement=EditorBlock(active,cast);
+     editorBlocks?.Keep(id);
+     ReplaceBlock(previous,blockViews[old]=EditorBlock(inactive,cast));
+     ReplaceBlock(next,blockViews[id]=replacement);
+     renderedSelection=drawnSelection=id;
+     RefreshSelectionViews(cast);
+ }
+ // Tipo, personaje, acotación y voz solo cambian el bloque activo, el pie y la referencia.
+ void RefreshActiveBlock()
+ {
+     if(route!="editor" || reading || !CanEdit || deferredRender || reviewAnchor!=null || renderedScene!=Scene.Id ||
+        (Width>=700)!=(editorReference!=null) || editorViewport==null || editorFooter==null ||
+        renderedSelection is not Guid id || selected!=id || !blockViews.TryGetValue(id,out var previous) ||
+        Active is not {} active)
+     {
+         RenderEditor();
+         return;
+     }
+
+     _=SaveLocal();
+     var cast=editorCast=DisplayCast;
+     var replacement=EditorBlock(active,cast);
+     editorBlocks?.Keep(id);
+     ReplaceBlock(previous,blockViews[id]=replacement);
+     RefreshSelectionViews(cast);
+ }
+ void RefreshSelectionViews(List<Character> cast)
+ {
+     shell.Children.Remove(editorFooter!);
+     saveLabel=new Label{FontSize=12}.Paint(Label.TextColorProperty,Muted);
+     editorFooter=EditorFooter(cast);
+     Add(editorFooter,2);
+     if(editorReference!=null)editorReference.Content=WritingReference();
+ }
+ VerticalStackLayout WritingReference()
+ {
+     var chosen=DossierCast.FirstOrDefault(c=>c.Id==Scene.Blocks.FirstOrDefault(b=>b.Id==selected)?.CharacterId);var reference=Stack(Text("REFERENCIA DE ESCRITURA",11,Muted));reference.Padding=18;if(chosen!=null){reference.Add(Text(chosen.FullName,20,bold:true));foreach(var key in new[]{"voice","personality","acting"}){var f=CharacterDossier.Field(chosen,key,Doc.Season);reference.Add(Text(f.Title,15,Accent,true));reference.Add(Text(string.IsNullOrEmpty(f.Text)?"Sin datos documentados.":f.Text,14));}}else reference.Add(Text("Selecciona un diálogo para consultar a su personaje.",14,Muted));
+     return reference;
+ }
+ // El teclado solo cambia la altura: la escena se vuelve a crear únicamente si cambia el ancho.
+ double renderedWidth=-1;
  void RenderEditor()
  {
      if (workspace.Document == null) { Home(); return; }
+     renderedWidth = Width;
+     renderedSession = SessionSign();
      sceneIndex = Math.Clamp(sceneIndex, 0, Doc.Scenes.Count - 1);
      if (reading) { RenderReading(); return; }
      var viewport = CaptureViewport();
      blockViews.Clear();
+     blockSigns.Clear();
+     if(heightsFor!=(Width,scriptSize,scriptFont)){blockHeights.Clear();heightsFor=(Width,scriptSize,scriptFont);}
+     deferredRender=false;
      Clear("editor");
      saveLabel = new Label { FontSize = 12 }.Paint(Label.TextColorProperty, Muted);
      Add(Header(Doc.Title), 0);
@@ -152,28 +253,52 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
      controls.Add(Icon("ellipsis", "Herramientas del guion", Tools), 3, 0);
      main.Add(controls, 0, 0);
 
- var blocks=new VerticalStackLayout{Spacing=22,Padding=new Thickness(24,24)};var heading=Text(ScriptText.Heading(Doc,sceneIndex),16,bold:true);heading.FontFamily="monospace";var headingTap=new TapGestureRecognizer();headingTap.Tapped+=async(_,_)=>await Run(EditHeading);heading.GestureRecognizers.Add(headingTap);blocks.Add(heading);
+ var sceneScroll=new ScrollView();var blocks=new LazyBlocks(sceneScroll,()=>ReferenceEquals(editorViewport,sceneScroll)&&route=="editor"&&!reading,blockHeights){Spacing=22,Padding=new Thickness(24,24)};var heading=Text(ScriptText.Heading(Doc,sceneIndex),16,bold:true);heading.FontFamily="monospace";var headingTap=new TapGestureRecognizer();headingTap.Tapped+=async(_,_)=>await Run(EditHeading);heading.GestureRecognizers.Add(headingTap);blocks.Add(heading);
 
  if(Scene.Blocks.Count==0)blocks.Add(Button("Añadir primer bloque",AddBlock,true));
 
- var displayCast=DisplayCast;
- foreach(var block in Scene.Blocks){var active=block.Id==selected&&CanEdit;var c=displayCast.FirstOrDefault(c=>c.Id==block.CharacterId);var color=c==null?Accent:StudioThemeService.Character(c.AccentColor);var section=new VerticalStackLayout{Spacing=6};var label=block.Kind==BlockKind.Dialogue?DialoguePresentation.Label(block,c?.Name??"ELIGE PERSONAJE"):BlockPresentation.Resource(block.Kind)||block.Kind==BlockKind.Imported?BlockPresentation.Label(block,displayCast):Names[block.Kind].ToUpperInvariant();var badge=Text(label,11,block.Kind==BlockKind.Imported&&BlockPresentation.ImportedLabel(block)==null?"Pending":active||BlockPresentation.Resource(block.Kind)?color:Muted,true);var blockHead=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};blockHead.Add(badge,0);if(CanEdit)blockHead.Add(Icon("ellipsis","Opciones de este bloque",async()=>{selected=block.Id;await BlockTools();}),1);section.Add(blockHead);if(block.Kind==BlockKind.Dialogue&&!string.IsNullOrWhiteSpace(block.Parenthetical))section.Add(Text("("+block.Parenthetical.Trim('(',')')+")",14,Muted));
+ var displayCast=editorCast=DisplayCast;
+ blocks.SetItems(Scene.Blocks.Select(EditorItem).ToList());
+ // De entrada solo la pantalla que se va a mostrar.
+ var top=viewport.Anchor is Guid anchor?Math.Max(0,blocks.Expected(anchor)-viewport.Relative):viewport.Offset;
+ blocks.Cover(top-100,top+(Height>0?Height:800));
+ editorBlocks=blocks;drawnOrder=Scene.Blocks.Select(b=>b.Id).ToList();drawnSelection=selected;renderedFrame=FrameSign();
+ renderedSelection=CanEdit?selected:null;
 
- if(active){var editor=new Editor{Text=block.Text,FontFamily=scriptFont,FontSize=scriptSize,BackgroundColor=Colors.Transparent,AutoSize=EditorAutoSizeOption.TextChanges,MinimumHeightRequest=120,IsSpellCheckEnabled=true,IsTextPredictionEnabled=true,Placeholder="Escribe aquí…"};activeEditor=editor;editor.Focused+=(_,_)=>workspace.Checkpoint();editor.TextChanged+=(_,e)=>{var target=Scene.Blocks.FirstOrDefault(b=>b.Id==block.Id);if(target==null||e.NewTextValue==target.Text)return;if(!CanEdit){editor.IsReadOnly=true;editor.Text=target.Text;saveLabel.Text="Entra de nuevo para editar el guion del estudio.";if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);return;}try{Changed(_=>{target.Text=e.NewTextValue??"";target.SourceLines=null;},false,target);}catch(IOException){saveLabel.Text="Cambio sin confirmar · conserva esta ventana y exporta una copia.";}};editor.Unfocused+=(_,_)=>{if(deferredRender){deferredRender=false;Dispatcher.Dispatch(RenderEditor);}};section.Add(editor);}else{var text=Text(string.IsNullOrEmpty(block.Text)?"Toca para escribir…":block.Text,scriptSize,Ink);text.FontFamily=scriptFont;text.LineHeight=1.4;section.Add(text);var tap=new TapGestureRecognizer();tap.Tapped+=(_,_)=>{selected=block.Id;RenderEditor();};section.GestureRecognizers.Add(tap);}
+ sceneScroll.Content=blocks;AttachViewport(sceneScroll,viewport);main.Add(sceneScroll,0,1);
 
- var container=new Border{Content=section,Padding=new Thickness(active||BlockPresentation.Resource(block.Kind)?14:0,10),StrokeThickness=BlockPresentation.Resource(block.Kind)||block.Kind==BlockKind.Imported?1:0,StrokeShape=new RoundRectangle{CornerRadius=10}}.Paint(Border.StrokeProperty,Accent).Paint(BackgroundColorProperty,active||BlockPresentation.Resource(block.Kind)?"Selected":"Transparent");blocks.Add(container);blockViews[block.Id]=container;}
+ editorReference=null;
+ if(Width>=700){var split=new Grid{ColumnDefinitions={new(GridLength.Star),new(new GridLength(240))}};split.Add(main,0,0);editorReference=new ScrollView{Content=WritingReference()};split.Add(editorReference,1,0);Add(split,1);}else Add(main,1);
 
- var sceneScroll=new ScrollView{Content=blocks};AttachViewport(sceneScroll,viewport);main.Add(sceneScroll,0,1);
+ editorFooter=EditorFooter(displayCast);
+ Add(editorFooter,2);
+ }
 
- if(Width>=700){var split=new Grid{ColumnDefinitions={new(GridLength.Star),new(new GridLength(240))}};split.Add(main,0,0);var chosen=DossierCast.FirstOrDefault(c=>c.Id==Scene.Blocks.FirstOrDefault(b=>b.Id==selected)?.CharacterId);var reference=Stack(Text("REFERENCIA DE ESCRITURA",11,Muted));reference.Padding=18;if(chosen!=null){reference.Add(Text(chosen.FullName,20,bold:true));foreach(var key in new[]{"voice","personality","acting"}){var f=CharacterDossier.Field(chosen,key,Doc.Season);reference.Add(Text(f.Title,15,Accent,true));reference.Add(Text(string.IsNullOrEmpty(f.Text)?"Sin datos documentados.":f.Text,14));}}else reference.Add(Text("Selecciona un diálogo para consultar a su personaje.",14,Muted));split.Add(Scroll(reference),1,0);Add(split,1);}else Add(main,1);
+ static string BlockLabel(ScriptBlock block,Character? c,List<Character> cast)=>block.Kind==BlockKind.Dialogue?DialoguePresentation.Label(block,c?.Name??"ELIGE PERSONAJE"):BlockPresentation.Resource(block.Kind)||block.Kind==BlockKind.Imported?BlockPresentation.Label(block,cast):Names[block.Kind].ToUpperInvariant();
 
- var foot=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Auto)},Padding=new Thickness(10,4)}.Paint(BackgroundColorProperty,Surface);var compactTools=Width<380;var tools=new Grid{ColumnDefinitions={new(GridLength.Star),new(compactTools?GridLength.Auto:GridLength.Star),new(GridLength.Auto),new(GridLength.Auto)},ColumnSpacing=4};var current=Scene.Blocks.FirstOrDefault(b=>b.Id==selected);tools.Add(Button(current==null?"Tipo":Names[current.Kind],ChangeType),0,0);if(compactTools)tools.Add(Icon(current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?"users_round":"ellipsis",current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?"Seleccionar personaje":"Herramientas",current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?ChooseSpeaker:Tools),1,0);else tools.Add(Button(current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?(DialoguePresentation.IncidentalName(current)??displayCast.FirstOrDefault(c=>c.Id==current.CharacterId)?.Name??"Personaje"):"Herramientas",current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?ChooseSpeaker:Tools),1,0);tools.Add(Icon("undo_2","Deshacer",()=>{HistoryStep(false);return Task.CompletedTask;}),2,0);tools.Add(Icon("plus","Añadir bloque",AddBlock),3,0);foreach(var control in tools.Children.OfType<Button>()){control.Paint(BackgroundColorProperty,Raised);control.FontSize=13;}foot.Add(tools,0,0);if(current?.Kind==BlockKind.Dialogue){var voice=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)},ColumnSpacing=6};var mode=ScriptText.ModeLabel(DialoguePresentation.Effective(current));voice.Add(Button("Voz · "+(mode.Length>0?mode:"Presencial"),ChooseVoiceMode));voice.Add(Button("Acotación",DialogueSettings),1);foot.Add(voice,0,1);}saveLabel.MaxLines=2;saveLabel.LineBreakMode=LineBreakMode.TailTruncation;var details=new TapGestureRecognizer();details.Tapped+=async(_,_)=>await Run(ShowHistory);saveLabel.GestureRecognizers.Add(details);saveLabel.Text=DriveLabel();saveLabel.Margin=new Thickness(8,4);foot.Add(saveLabel,0,2);Add(foot,2);}
+ View EditorBlock(ScriptBlock block,List<Character> displayCast)
+ {
+ var active=block.Id==selected&&CanEdit;var c=displayCast.FirstOrDefault(c=>c.Id==block.CharacterId);var color=c==null?Accent:StudioThemeService.Character(c.AccentColor);var section=new VerticalStackLayout{Spacing=6};var label=BlockLabel(block,c,displayCast);blockSigns[block.Id]=BlockSign(block,displayCast);var badge=Text(label,11,block.Kind==BlockKind.Imported&&BlockPresentation.ImportedLabel(block)==null?"Pending":active||BlockPresentation.Resource(block.Kind)?color:Muted,true);var blockHead=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)}};blockHead.Add(badge,0);if(CanEdit)blockHead.Add(Icon("ellipsis","Opciones de este bloque",async()=>{selected=block.Id;await BlockTools();}),1);section.Add(blockHead);if(block.Kind==BlockKind.Dialogue&&!string.IsNullOrWhiteSpace(block.Parenthetical))section.Add(Text("("+block.Parenthetical.Trim('(',')')+")",14,Muted));
+
+ if(active){var editor=new Editor{Text=block.Text,FontFamily=scriptFont,FontSize=scriptSize,BackgroundColor=Colors.Transparent,AutoSize=EditorAutoSizeOption.TextChanges,MinimumHeightRequest=120,IsSpellCheckEnabled=true,IsTextPredictionEnabled=true,Placeholder="Escribe aquí…"};activeEditor=editor;editor.Focused+=(_,_)=>workspace.Checkpoint();editor.TextChanged+=(_,e)=>{var target=Scene.Blocks.FirstOrDefault(b=>b.Id==block.Id);if(target==null||e.NewTextValue==target.Text)return;if(!CanEdit){editor.IsReadOnly=true;editor.Text=target.Text;saveLabel.Text="Entra de nuevo para editar el guion del estudio.";if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);return;}try{Changed(_=>{target.Text=e.NewTextValue??"";target.SourceLines=null;},false,target);}catch(IOException){saveLabel.Text="Cambio sin confirmar · conserva esta ventana y exporta una copia.";}};editor.Unfocused+=(_,_)=>{if(deferredRender){deferredRender=false;Dispatcher.Dispatch(RenderEditor);}};section.Add(editor);}else{var text=Text(string.IsNullOrEmpty(block.Text)?"Toca para escribir…":block.Text,scriptSize,Ink);text.FontFamily=scriptFont;text.LineHeight=1.4;section.Add(text);var tap=new TapGestureRecognizer();tap.Tapped+=(_,_)=>SelectEditorBlock(block.Id);section.GestureRecognizers.Add(tap);}
+
+ // Sin fondo ni línea no hace falta un marco: es lo más caro de crear en cada bloque.
+ if(!active&&!BlockPresentation.Resource(block.Kind)&&block.Kind!=BlockKind.Imported){section.Padding=new Thickness(0,10);return section;}
+ var container=new Border{Content=section,Padding=new Thickness(active||BlockPresentation.Resource(block.Kind)?14:0,10),StrokeThickness=BlockPresentation.Resource(block.Kind)||block.Kind==BlockKind.Imported?1:0,StrokeShape=new RoundRectangle{CornerRadius=10}}.Paint(Border.StrokeProperty,Accent).Paint(BackgroundColorProperty,active||BlockPresentation.Resource(block.Kind)?"Selected":"Transparent");
+     return container;
+ }
+
+ Grid EditorFooter(List<Character> displayCast)
+ {
+ var foot=new Grid{RowDefinitions={new(GridLength.Auto),new(GridLength.Auto),new(GridLength.Auto)},Padding=new Thickness(10,4)}.Paint(BackgroundColorProperty,Surface);var compactTools=Width<380;var tools=new Grid{ColumnDefinitions={new(GridLength.Star),new(compactTools?GridLength.Auto:GridLength.Star),new(GridLength.Auto),new(GridLength.Auto)},ColumnSpacing=4};var current=Scene.Blocks.FirstOrDefault(b=>b.Id==selected);tools.Add(Button(current==null?"Tipo":Names[current.Kind],ChangeType),0,0);if(compactTools)tools.Add(Icon(current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?"users_round":"ellipsis",current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?"Seleccionar personaje":"Herramientas",current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?ChooseSpeaker:Tools),1,0);else tools.Add(Button(current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?(DialoguePresentation.IncidentalName(current)??displayCast.FirstOrDefault(c=>c.Id==current.CharacterId)?.Name??"Personaje"):"Herramientas",current?.Kind is BlockKind.Dialogue or BlockKind.Subjective?ChooseSpeaker:Tools),1,0);tools.Add(Icon("undo_2","Deshacer",()=>{HistoryStep(false);return Task.CompletedTask;}),2,0);tools.Add(Icon("plus","Añadir bloque",AddBlock),3,0);foreach(var control in tools.Children.OfType<Button>()){control.Paint(BackgroundColorProperty,Raised);control.FontSize=13;}foot.Add(tools,0,0);if(current?.Kind==BlockKind.Dialogue){var voice=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto)},ColumnSpacing=6};var mode=ScriptText.ModeLabel(DialoguePresentation.Effective(current));voice.Add(Button("Voz · "+(mode.Length>0?mode:"Presencial"),ChooseVoiceMode));voice.Add(Button("Acotación",DialogueSettings),1);foot.Add(voice,0,1);}saveLabel.MaxLines=2;saveLabel.LineBreakMode=LineBreakMode.TailTruncation;var details=new TapGestureRecognizer();details.Tapped+=async(_,_)=>await Run(ShowHistory);saveLabel.GestureRecognizers.Add(details);saveLabel.Text=DriveLabel();saveLabel.Margin=new Thickness(8,4);foot.Add(saveLabel,0,2);return foot;
+ }
+
 
  ScriptBlock? Active=>Scene.Blocks.FirstOrDefault(b=>b.Id==selected);
 
  async Task AddBlock(){var choice=await AskChoice("Añadir bloque","Cancelar",null,Names.Where(x=>x.Key!=BlockKind.Imported).Select(x=>x.Value).ToArray());if(choice==null||choice=="Cancelar")return;var kind=Names.Single(k=>k.Value==choice).Key;var block=new ScriptBlock{Kind=kind};if(kind==BlockKind.Transition){var transition=await TransitionText();if(transition==null)return;block.Text=transition;}Changed(_=>{var index=Scene.Blocks.FindIndex(b=>b.Id==selected);Scene.Blocks.Insert(index<0?Scene.Blocks.Count:index+1,block);});selected=block.Id;RenderEditor();}
 
- async Task ChangeType(){if(Active==null){await AddBlock();return;}var choice=await AskChoice("Tipo de bloque","Cancelar",null,Names.Where(x=>x.Key!=BlockKind.Imported).Select(x=>x.Value).ToArray());if(choice==null||choice=="Cancelar")return;var target=Active!;var kind=Names.Single(k=>k.Value==choice).Key;string? transition=null;if(kind==BlockKind.Transition){transition=await TransitionText();if(transition==null)return;}Changed(_=>{DialoguePresentation.SetKind(target,kind);if(transition!=null)target.Text=transition;});RenderEditor();if(kind==BlockKind.Subjective)await ChooseSpeaker();}
+ async Task ChangeType(){if(Active==null){await AddBlock();return;}var choice=await AskChoice("Tipo de bloque","Cancelar",null,Names.Where(x=>x.Key!=BlockKind.Imported).Select(x=>x.Value).ToArray());if(choice==null||choice=="Cancelar")return;var target=Active!;var kind=Names.Single(k=>k.Value==choice).Key;string? transition=null;if(kind==BlockKind.Transition){transition=await TransitionText();if(transition==null)return;}Changed(_=>{DialoguePresentation.SetKind(target,kind);if(transition!=null)target.Text=transition;});RefreshActiveBlock();if(kind==BlockKind.Subjective)await ChooseSpeaker();}
 
  async Task<string?> TransitionText(){var value=await AskChoice("Corte o transición","Cancelar",null,"CORTE A:","FUNDIDO A NEGRO","ENCADENADO A:","Personalizada…");if(value=="Personalizada…")value=await AskText("Transición","Texto de la transición");return string.IsNullOrWhiteSpace(value)||value=="Cancelar"?null:value;}
 
@@ -198,12 +323,12 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
    var cue=await AskText("Hablante incidental","Nombre que aparecerá en el diálogo","Asignar","Cancelar",
     maxLength:100,initialValue:DialoguePresentation.IncidentalName(active)??"");
    if(string.IsNullOrWhiteSpace(cue)||workspace.Document?.Id!=document||!ReferenceEquals(Active,active)||active.Kind!=BlockKind.Dialogue||!CanEdit)return;
-   Changed(p=>DialoguePresentation.SetIncidental(p,active,cue));RenderEditor();return;
+   Changed(p=>DialoguePresentation.SetIncidental(p,active,cue));RefreshActiveBlock();return;
   }
   if(choice==create){await CreateScriptCharacter(true);return;}
   var index=position-fixedOptions.Count;
   if(index<0)return;
-  Changed(p=>DialoguePresentation.SetSpeaker(Active!,characters[index].Id));RenderEditor();
+  Changed(p=>DialoguePresentation.SetSpeaker(Active!,characters[index].Id));RefreshActiveBlock();
  }
  async Task EditHeading(){var heading=await AskText("Encabezado de escena","Interior/exterior, lugar y momento","Guardar","Cancelar",initialValue:Scene.Heading,maxLength:1000);if(heading==null)return;Changed(_=>{Scene.Heading=heading;Scene.SourceHeading=null;});RenderEditor();}
 
@@ -215,8 +340,8 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
 
 
 
- async Task DialogueSettings(){if(Active?.Kind!=BlockKind.Dialogue)return;var block=Active;var text=await AskText("Acotación","Cómo se dice o actúa este parlamento","Guardar","Cancelar",initialValue:block.Parenthetical);if(text==null)return;Changed(_=>{block.Parenthetical=text;block.SourceLines=null;});RenderEditor();}
- async Task ChooseVoiceMode(){if(Active?.Kind!=BlockKind.Dialogue)return;var block=Active;var modes=Enum.GetValues<VoiceMode>();string[] labels=["Presencial","V.O. · Voz en off","O.S. · Fuera de campo","TELÉFONO","Pensamiento audible","Canto","Mensaje escrito"];var choice=await AskChoice("Modalidad del diálogo","Cancelar",null,labels);var index=Array.IndexOf(labels,choice);if(index<0)return;Changed(_=>DialoguePresentation.SetMode(block,modes[index]));RenderEditor();}
+ async Task DialogueSettings(){if(Active?.Kind!=BlockKind.Dialogue)return;var block=Active;var text=await AskText("Acotación","Cómo se dice o actúa este parlamento","Guardar","Cancelar",initialValue:block.Parenthetical);if(text==null)return;Changed(_=>{block.Parenthetical=text;block.SourceLines=null;});RefreshActiveBlock();}
+ async Task ChooseVoiceMode(){if(Active?.Kind!=BlockKind.Dialogue)return;var block=Active;var modes=Enum.GetValues<VoiceMode>();string[] labels=["Presencial","V.O. · Voz en off","O.S. · Fuera de campo","TELÉFONO","Pensamiento audible","Canto","Mensaje escrito"];var choice=await AskChoice("Modalidad del diálogo","Cancelar",null,labels);var index=Array.IndexOf(labels,choice);if(index<0)return;Changed(_=>DialoguePresentation.SetMode(block,modes[index]));RefreshActiveBlock();}
 
 
  async Task BlockTools(){if(Active==null)return;var block=Active;var choice=await AskChoice("Bloque activo","Cancelar",null,"Subir","Bajar","Duplicar","Eliminar");if(choice is not ("Subir" or "Bajar" or "Duplicar" or "Eliminar"))return;var position=Scene.Blocks.IndexOf(block);if(choice=="Subir"&&position<=0||choice=="Bajar"&&position>=Scene.Blocks.Count-1)return;Changed(_=>{var i=Scene.Blocks.IndexOf(block);if(choice=="Eliminar"){Scene.Blocks.Remove(block);selected=Scene.Blocks.ElementAtOrDefault(Math.Min(i,Scene.Blocks.Count-1))?.Id;}if(choice=="Duplicar"){var copy=System.Text.Json.JsonSerializer.Deserialize<ScriptBlock>(System.Text.Json.JsonSerializer.Serialize(block,ProjectCodec.Options),ProjectCodec.Options)!;copy.Id=Guid.NewGuid();Scene.Blocks.Insert(i+1,copy);selected=copy.Id;}if(choice=="Subir"&&i>0){Scene.Blocks.RemoveAt(i);Scene.Blocks.Insert(i-1,block);}if(choice=="Bajar"&&i<Scene.Blocks.Count-1){Scene.Blocks.RemoveAt(i);Scene.Blocks.Insert(i+1,block);}});RenderEditor();}
@@ -241,7 +366,28 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
  }
  async Task Export(){Flush();if(documentWorkflow?.Workflow?.Stage=="final"&&Doc.Identity?.ProjectId is Guid production){await ProductionDeliveryPage(new(production.ToString(),"Producción del estudio",Doc.Id.ToString(),Doc.Title,Doc.Season,Doc.Episode,"final",documentWorkflow.Version??0,documentWorkflow.Revision,documentWorkflow.Hash??"",[]));return;}var format=await AskChoice("Exportar una copia","Cancelar",null,"Editable CGS","Word DOCX","Markdown para IA","Estadísticas CSV");if(format=="Estadísticas CSV"){await ShareStatistics();return;}if(format==null||format=="Cancelar")return;var ext=format=="Editable CGS"?".cgs.json":format=="Word DOCX"?".docx":".md";var path=System.IO.Path.Combine(FileSystem.CacheDirectory,"Export",Doc.Id+ext);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);var snapshot=ProjectCodec.Clone(Doc);var cast=DisplayCast;await Task.Run(()=>{if(ext==".docx")DocxWriter.Docx(snapshot,cast,path);else File.WriteAllText(path,ext==".md"?MarkdownExport.Write(snapshot,cast):ProjectCodec.Encode(snapshot),Encoding.UTF8);});await Share.RequestAsync(new ShareFileRequest{Title="Exportar "+Doc.Title,File=new ShareFile(path)});}
 
- void HistoryStep(bool redo){if(!CanEdit)return;if(redo?workspace.Redo():workspace.Undo()){MarkDriveChanged();live?.Capture(Doc);RefreshSaveIndicator();}RenderEditor();}
- protected override void OnAppearing(){base.OnAppearing();if(initialized&&workspace.Document!=null&&route=="editor")RenderEditor();else if(initialized&&route=="home"&&Width>0&&homeWide!=(Width>=600))Home();}
+ void HistoryStep(bool redo){if(!CanEdit)return;if(redo?workspace.Redo():workspace.Undo()){MarkDriveChanged();CaptureLive();RefreshSaveIndicator();}RenderEditor();}
+ bool coveredByDialog;
+ protected override void OnDisappearing(){base.OnDisappearing();coveredByDialog=StudioDialogs.Opening;}
+ // Cerrar un diálogo no cambia la escena: cada acción ya actualiza lo suyo. Las opciones de un bloque sí mueven la selección.
+ bool KeepAfterDialog()
+ {
+     var covered=coveredByDialog;coveredByDialog=false;
+     if(!covered || deferredRender || Width!=renderedWidth)return false;
+     if(reading)return readerSceneId==Scene.Id;
+     if(renderedScene!=Scene.Id || editorFooter==null || (renderedSelection!=null)!=CanEdit)return false;
+     if(CanEdit && selected is Guid id && id!=renderedSelection)SelectEditorBlock(id);
+     return true;
+ }
+ // Al volver de otra página solo se dibuja lo que cambió: abrir un guion ya dejó la escena lista.
+ void ReturnToEditor()
+ {
+     if(deferredRender || reviewAnchor!=null || Width!=renderedWidth || renderedSession!=SessionSign() ||
+        !reading && (renderedScene!=Scene.Id || selected!=drawnSelection))RenderEditor();
+     else RefreshEditor();
+ }
+ string renderedSession="";
+ string SessionSign()=>string.Join('|',api.HasSession,profile?.DisplayName,needsLogin);
+ protected override void OnAppearing(){base.OnAppearing();if(initialized&&workspace.Document!=null&&route=="editor"){if(!KeepAfterDialog())ReturnToEditor();}else if(initialized&&route=="home"&&Width>0&&homeWide!=(Width>=600))Home();}
 
 }

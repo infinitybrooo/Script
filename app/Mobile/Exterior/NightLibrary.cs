@@ -37,7 +37,13 @@ public partial class WorkbenchPage
     static string EpisodeCode(RemoteDocument row)=>row.Category is null or "Episode"&&!string.IsNullOrWhiteSpace(row.Episode)
         ?$"T{row.Season} · E{EpisodeLibrary.Number(row)}":$"T{row.Season} · {EpisodeLibrary.Kind(row)} {EpisodeLibrary.Number(row)}";
 
-    record LibraryRow(RemoteDocument Source,string? Stage,string? Extra);
+    record LibraryRow(RemoteDocument Source,string? Stage,string? Extra)
+    {
+        public string Code=>EpisodeCode(Source);
+        public string Title=>Source.Title;
+        public bool HasExtra=>Extra!=null;
+        public string Description=>Code+", "+Title+(Stage==null?"":", etapa "+Stage)+(Extra==null?"":", "+Extra);
+    }
 
     View NightLibrary(LibraryScreen screen)
     {
@@ -107,14 +113,25 @@ public partial class WorkbenchPage
 
         var list=new CollectionView{SelectionMode=SelectionMode.None,ItemSizingStrategy=ItemSizingStrategy.MeasureAllItems,Margin=new Thickness(16,0),
             ItemTemplate=new DataTemplate(()=>{
-                var host=new ContentView();
+                var code=StudioKit.Text("",13,"Accent",600);
+                code.SetBinding(Label.TextProperty,nameof(LibraryRow.Code));
+                var name=StudioKit.Text("",16,"Ink",600);
+                name.MaxLines=2;
+                name.LineBreakMode=LineBreakMode.TailTruncation;
+                name.SetBinding(Label.TextProperty,nameof(LibraryRow.Title));
+                var extra=StudioKit.Text("",12,"Muted");
+                extra.SetBinding(Label.TextProperty,nameof(LibraryRow.Extra));
+                extra.SetBinding(VisualElement.IsVisibleProperty,nameof(LibraryRow.HasExtra));
+                var text=new VerticalStackLayout{Children={code,name,extra}};
+                var badge=screen.Local?null:new ContentView();
+                string? previousStage=null;
+                var host=StudioKit.ListRow(text,badge,72,"",()=>
+                    text.BindingContext is LibraryRow row?Run(()=>screen.Open(row.Source)):Task.CompletedTask,
+                    nameof(LibraryRow.Description));
                 host.BindingContextChanged+=(_,_)=>{
-                    if(host.BindingContext is not LibraryRow row)return;
-                    var code=EpisodeCode(row.Source);var name=StudioKit.Text(row.Source.Title,16,"Ink",600);name.MaxLines=2;name.LineBreakMode=LineBreakMode.TailTruncation;
-                    var text=new VerticalStackLayout{Children={StudioKit.Text(code,13,"Accent",600),name}};
-                    if(row.Extra!=null)text.Add(StudioKit.Text(row.Extra,12,"Muted"));
-                    host.Content=StudioKit.ListRow(text,row.Stage==null?null:StudioKit.Stage(row.Stage),72,
-                        code+", "+row.Source.Title+(row.Stage==null?"":", etapa "+row.Stage)+(row.Extra==null?"":", "+row.Extra),()=>Run(()=>screen.Open(row.Source)));
+                    if(badge==null || host.BindingContext is not LibraryRow row || previousStage==row.Stage)return;
+                    previousStage=row.Stage;
+                    badge.Content=row.Stage==null?null:StudioKit.Stage(row.Stage);
                 };
                 return host;
             })};
@@ -124,46 +141,49 @@ public partial class WorkbenchPage
         var emptyBody=new VerticalStackLayout{Spacing=10,Children={StudioKit.Icon("ui_no_results",28,"Info"),emptyText,clear}};
         list.EmptyView=new ContentView{Padding=new Thickness(0,16),Content=StudioKit.Box(emptyBody,padding:new Thickness(16,20))};
 
-        void Filter()
+        void Filter(bool controls=true)
         {
             outsideSeasons[key]=selected;outsideQueries[key]=query.Text??"";
             var kind=outsideKinds.GetValueOrDefault(key);var stage=screen.Local?0:outsideStages.GetValueOrDefault(key);var term=query.Text??"";
 
-            tabs.Clear();tabs.ColumnDefinitions.Clear();
-            for(var i=0;i<seasons.Count;i++)
+            if(controls)
             {
-                var number=seasons[i];var on=number==selected;var count=rows.Count(r=>r.Season==number);
-                tabs.ColumnDefinitions.Add(new(seasons.Count<=2?GridLength.Star:new GridLength(150)));
-                var line=new HorizontalStackLayout{Spacing=6,HorizontalOptions=LayoutOptions.Center,VerticalOptions=LayoutOptions.Center,MinimumHeightRequest=45};
-                if(on)line.Add(StudioKit.Icon("ui_ok",18,"Accent"));
-                var label=StudioKit.Text("Temporada "+number,15,on?"Accent":"Muted",on?700:500);label.VerticalOptions=LayoutOptions.Center;line.Add(label);
-                var badge=StudioKit.Text(count.ToString(),12,on?"OnAccent":"Muted",600);badge.HorizontalTextAlignment=TextAlignment.Center;
-                line.Add(new Border{Content=badge,StrokeThickness=0,Padding=new Thickness(6,1),MinimumWidthRequest=20,VerticalOptions=LayoutOptions.Center,
-                    StrokeShape=new Microsoft.Maui.Controls.Shapes.RoundRectangle{CornerRadius=10}}.Paint(VisualElement.BackgroundColorProperty,on?"Accent":"Raised"));
-                var cell=new VerticalStackLayout{Children={line,new BoxView{HeightRequest=3}.Paint(BoxView.ColorProperty,on?"Accent":"Transparent")}};
-                cell.Paint(VisualElement.BackgroundColorProperty,on?"Selected":"Transparent");
-                tabs.Add(StudioKit.Tap(cell,$"Temporada {number}, {count} guiones{(on?", seleccionada":"")}",()=>{selected=number;Filter();return Task.CompletedTask;}),i);
-            }
+                tabs.Clear();tabs.ColumnDefinitions.Clear();
+                for(var i=0;i<seasons.Count;i++)
+                {
+                    var number=seasons[i];var on=number==selected;var count=rows.Count(r=>r.Season==number);
+                    tabs.ColumnDefinitions.Add(new(seasons.Count<=2?GridLength.Star:new GridLength(150)));
+                    var line=new HorizontalStackLayout{Spacing=6,HorizontalOptions=LayoutOptions.Center,VerticalOptions=LayoutOptions.Center,MinimumHeightRequest=45};
+                    if(on)line.Add(StudioKit.Icon("ui_ok",18,"Accent"));
+                    var label=StudioKit.Text("Temporada "+number,15,on?"Accent":"Muted",on?700:500);label.VerticalOptions=LayoutOptions.Center;line.Add(label);
+                    var badge=StudioKit.Text(count.ToString(),12,on?"OnAccent":"Muted",600);badge.HorizontalTextAlignment=TextAlignment.Center;
+                    line.Add(new Border{Content=badge,StrokeThickness=0,Padding=new Thickness(6,1),MinimumWidthRequest=20,VerticalOptions=LayoutOptions.Center,
+                        StrokeShape=new Microsoft.Maui.Controls.Shapes.RoundRectangle{CornerRadius=10}}.Paint(VisualElement.BackgroundColorProperty,on?"Accent":"Raised"));
+                    var cell=new VerticalStackLayout{Children={line,new BoxView{HeightRequest=3}.Paint(BoxView.ColorProperty,on?"Accent":"Transparent")}};
+                    cell.Paint(VisualElement.BackgroundColorProperty,on?"Selected":"Transparent");
+                    tabs.Add(StudioKit.Tap(cell,$"Temporada {number}, {count} guiones{(on?", seleccionada":"")}",()=>{selected=number;Filter();return Task.CompletedTask;}),i);
+                }
 
-            chips.Clear();
-            for(var i=0;i<LibraryStages.Length;i++)
-            {
-                var choice=i;var on=i==stage;
-                var chip=StudioKit.Action(LibraryStages[i],on?"ui_ok":null,ActionLook.Secondary,14);chip.Margin=new Thickness(0,0,4,4);chip.MinimumWidthRequest=48;chip.MinimumHeightRequest=50;
-                chip.FontFamily=on?"InstrumentSansBold":"InstrumentSansMedium";
-                if(on)chip.Paint(VisualElement.BackgroundColorProperty,"Selected").Paint(Microsoft.Maui.Controls.Button.TextColorProperty,"Accent").Paint(Microsoft.Maui.Controls.Button.BorderColorProperty,"Accent").Paint(StudioPaint.TintProperty,"Accent");
-                SemanticProperties.SetDescription(chip,"Etapa "+LibraryStages[i]+(on?", seleccionada":""));
-                chip.Clicked+=(_,_)=>{outsideStages[key]=choice;Filter();};chips.Add(chip);
-            }
+                chips.Clear();
+                for(var i=0;i<LibraryStages.Length;i++)
+                {
+                    var choice=i;var on=i==stage;
+                    var chip=StudioKit.Action(LibraryStages[i],on?"ui_ok":null,ActionLook.Secondary,14);chip.Margin=new Thickness(0,0,4,4);chip.MinimumWidthRequest=48;chip.MinimumHeightRequest=50;
+                    chip.FontFamily=on?"InstrumentSansBold":"InstrumentSansMedium";
+                    if(on)chip.Paint(VisualElement.BackgroundColorProperty,"Selected").Paint(Microsoft.Maui.Controls.Button.TextColorProperty,"Accent").Paint(Microsoft.Maui.Controls.Button.BorderColorProperty,"Accent").Paint(StudioPaint.TintProperty,"Accent");
+                    SemanticProperties.SetDescription(chip,"Etapa "+LibraryStages[i]+(on?", seleccionada":""));
+                    chip.Clicked+=(_,_)=>{outsideStages[key]=choice;Filter();};chips.Add(chip);
+                }
 
-            kindChip.IsVisible=kind>0;
-            if(kind>0)
-            {
-                var off=StudioKit.Action("Tipo: "+LibraryKinds[kind],"ui_close",ActionLook.Outline,13);off.HorizontalOptions=LayoutOptions.Start;
-                SemanticProperties.SetDescription(off,"Quitar el filtro de tipo "+LibraryKinds[kind]);
-                off.Clicked+=(_,_)=>{outsideKinds[key]=0;Filter();};kindChip.Content=off;
-            }
+                kindChip.IsVisible=kind>0;
+                if(kind>0)
+                {
+                    var off=StudioKit.Action("Tipo: "+LibraryKinds[kind],"ui_close",ActionLook.Outline,13);off.HorizontalOptions=LayoutOptions.Start;
+                    SemanticProperties.SetDescription(off,"Quitar el filtro de tipo "+LibraryKinds[kind]);
+                    off.Clicked+=(_,_)=>{outsideKinds[key]=0;Filter();};kindChip.Content=off;
+                }
 
+            }
             var matching=rows.Where(r=>r.Season==selected&&(kind==0||r.Category==((ScriptCategory)(kind-1)).ToString()||kind==1&&r.Category==null)
                 &&(r.Title+" "+r.Episode).Contains(term,StringComparison.CurrentCultureIgnoreCase))
                 .Select(row=>{
@@ -180,17 +200,19 @@ public partial class WorkbenchPage
             list.ItemsSource=matching;
         }
         clear.Clicked+=(_,_)=>{if(!string.IsNullOrEmpty(query.Text))query.Text="";else if(outsideStages.GetValueOrDefault(key)>0)outsideStages[key]=0;else outsideKinds[key]=0;Filter();};
-        query.TextChanged+=(_,_)=>Filter();query.Completed+=(_,_)=>query.Unfocus();
-        refreshLibrary=Filter;
+        query.TextChanged+=(_,_)=>outsideQueries[key]=query.Text??"";
+        StudioKit.FilterOnTyping(query,()=>Filter(false));
+        refreshLibrary=()=>Filter();
 
         // En pantallas anchas la cabecera queda a un lado; en teléfono, encima y desplazable.
         var top=new ScrollView{Content=header};
         var root=new Grid{AutomationId="ibs_library",RowDefinitions={new(GridLength.Auto),new(GridLength.Star)},ColumnDefinitions={new(GridLength.Star)}};
         Image? art=null;
-        if(screen.Cover!=null)try{
-            var bytes=Convert.FromBase64String(screen.Cover);
-            if(bytes.Length<=750000){art=new Image{Source=ImageSource.FromStream(()=>new MemoryStream(bytes)),HeightRequest=200,Aspect=Aspect.AspectFit,IsVisible=false};header.Insert(0,art);}
-        }catch(FormatException){}
+        if(screen.Cover!=null)
+        {
+            var cover=art=new Image{HeightRequest=200,Aspect=Aspect.AspectFit,IsVisible=false};header.Insert(0,cover);
+            StudioImages.Show(cover,screen.Cover,380,200,ok=>{if(!ok)header.Remove(cover);},750000);
+        }
         root.Add(top);root.Add(list,0,1);
         root.SizeChanged+=(_,_)=>{
             if(root.Height<=0)return;

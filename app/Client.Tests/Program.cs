@@ -98,8 +98,207 @@ using(var fast=new LiveSession(fastPath)){
  Check(merged!=null&&merged.Scenes[0].Blocks[0].Text=="Local typing preserved"&&merged.Scenes[0].Blocks[^1].Text=="Remote update preserved"&&fast.Pending&&!fast.Conflict,"Fast block capture preserves typing when another block changes remotely");
 }
 using(var resumed=new LiveSession(fastPath))Check(resumed.Pending,"Fast typing bases persist when the shared state is captured for recovery");
+// La vía de interfaz procesa cada mensaje fuera del hilo que edita y conserva lo que se teclea mientras tanto.
+foreach(var scenario in new[]{"otro bloque","mismo bloque","bloque nuevo","confirmacion","guion cerrado"}){
+ var bgDoc=DocumentWorkspace.New("Segundo plano",[]);bgDoc.Scenes[0].Blocks=[new(){Kind=BlockKind.Action,Text="uno"},new(){Kind=BlockKind.Action,Text="dos"}];
+ var bgPath=Path.Combine(root,"fondo-"+scenario.Replace(' ','-')+".live.json");using var bg=new LiveSession(bgPath);
+ // Como el servidor cuando el texto llegó por otro cliente: mismo contenido con otro formato.
+ Dictionary<string,(string Value,int Revision)> server=SharedScript.Elements(bgDoc).ToDictionary(e=>e.Key,e=>(JsonSerializer.Serialize(JsonDocument.Parse(e.Value).RootElement),5));
+ JsonElement Message(string type,object? opId=null)=>JsonSerializer.SerializeToElement(new{type,opId,status="accepted",values=server.ToDictionary(p=>p.Key,p=>new{value=p.Value.Value,revision=p.Value.Revision}),history=Array.Empty<object>()});
+ ScriptProject? applied=null;var open=true;ScriptProject? Read()=>open?bgDoc:null;
+ void Apply(ScriptProject p){applied=p;bgDoc=p;}
+ async Task During(Task work,ManualResetEventSlim started,ManualResetEventSlim go,Action edit){started.Wait();edit();go.Set();await work;}
+ async Task Receive(JsonElement msg,Action edit){var started=new ManualResetEventSlim();var go=new ManualResetEventSlim();bg.Working=()=>{started.Set();go.Wait();};await During(bg.AcceptInBackground(msg,Read,false,Apply),started,go,edit);bg.Working=null;}
+ int Base(string key){using var state=JsonDocument.Parse(File.ReadAllText(bgPath));return state.RootElement.GetProperty("operation").GetProperty("changes").EnumerateArray().Single(x=>x.GetProperty("key").GetString()==key).GetProperty("base").GetInt32();}
+ async Task Send(){try{await bg.FlushInBackground(Read);}catch(InvalidOperationException){}}
+ void Type(string text){bgDoc.Scenes[0].Blocks[0].Text=text;bg.CaptureBlock(bgDoc.Scenes[0].Blocks[0]);}
+ void Remote(int block,string text){var item=ProjectCodec.Clone(bgDoc).Scenes[0].Blocks[block];item.Text=text;var id="block:"+item.Id;server[id]=(JsonSerializer.Serialize(item,ProjectCodec.Options),server[id].Revision+1);}
+ var typedKey="block:"+bgDoc.Scenes[0].Blocks[0].Id;
+ await bg.AcceptInBackground(Message("snapshot"),Read,false,Apply);
+ Check(bg.Ready&&applied==null&&!bg.Pending,"Fondo · "+scenario+": el mismo contenido con otro formato no cambia el guion");
+ if(scenario=="otro bloque"){
+  Remote(1,"dos remoto");await Receive(Message("snapshot"),()=>Type("uno local"));
+  Check(applied!=null&&bgDoc.Scenes[0].Blocks[0].Text=="uno local"&&bgDoc.Scenes[0].Blocks[1].Text=="dos remoto"&&bg.Pending&&!bg.Conflict,"Fondo · lo tecleado y el cambio ajeno conviven");
+  await Send();Check(Base(typedKey)==5,"Fondo · el bloque tecleado sale con su revisión vigente");
+ }
+ if(scenario=="mismo bloque"){
+  Remote(0,"uno remoto");await Receive(Message("snapshot"),()=>Type("uno local"));
+  Check(bgDoc.Scenes[0].Blocks[0].Text=="uno local"&&bg.Pending,"Fondo · no se pierde lo tecleado sobre un bloque que otro cambió");
+  await Send();Check(Base(typedKey)==5&&server[typedKey].Revision==6,"Fondo · el cambio simultáneo sale con la base antigua y el servidor lo trata como conflicto");
+ }
+ if(scenario=="bloque nuevo"){
+  Remote(1,"dos remoto");await Receive(Message("snapshot"),()=>{bgDoc.Scenes[0].Blocks.Add(new(){Kind=BlockKind.Action,Text="tres"});bg.Capture(bgDoc);});
+  Check(bgDoc.Scenes[0].Blocks.Select(x=>x.Text).SequenceEqual(["uno","dos remoto","tres"])&&bg.Pending,"Fondo · un bloque añadido durante el mensaje se conserva junto al cambio ajeno");
+  await Send();Check(Base("layout")==5&&Base("block:"+bgDoc.Scenes[0].Blocks[2].Id)==0,"Fondo · la estructura nueva sale con la base correcta");
+ }
+ if(scenario=="confirmacion"){
+  Type("uno a");await Send();using var state=JsonDocument.Parse(File.ReadAllText(bgPath));var op=state.RootElement.GetProperty("operation").GetProperty("opId").GetString();
+  server[typedKey]=(JsonSerializer.Serialize(bgDoc.Scenes[0].Blocks[0],ProjectCodec.Options),6);
+  await Receive(Message("ack",op),()=>Type("uno ab"));
+  Check(bgDoc.Scenes[0].Blocks[0].Text=="uno ab"&&bg.Pending&&!bg.InFlight&&!bg.Conflict,"Fondo · seguir tecleando durante la confirmación no la pierde");
+  await Send();Check(Base(typedKey)==6,"Fondo · tras la confirmación propia se parte de la revisión nueva");
+ }
+ if(scenario=="guion cerrado"){
+  Remote(1,"dos remoto");await Receive(Message("snapshot"),()=>open=false);
+  Check(applied==null,"Fondo · un mensaje no se aplica si se cambió de guion");
+ }
+}
+{
+ var asyncRoot=Path.Combine(root,"abrir-async");var asyncSpace=new DocumentWorkspace(asyncRoot);var one=DocumentWorkspace.New("Uno",[]);var two=DocumentWorkspace.New("Dos",[]);
+ await asyncSpace.OpenAsync(one);var opening=asyncSpace.OpenAsync(two);await opening;
+ Check(asyncSpace.Document!.Title=="Dos"&&!asyncSpace.Dirty&&asyncSpace.Read(one.Id)!.Title=="Uno"&&asyncSpace.Read(two.Id)!.Title=="Dos","Abrir en segundo plano deja ambos guiones en disco");
+ asyncSpace.Change(p=>p.Title="Dos editado");await asyncSpace.OpenAsync(ProjectCodec.Clone(asyncSpace.Document!));
+ Check(asyncSpace.Read(two.Id)!.Title=="Dos editado","Reabrir el mismo guion conserva su edición");
+ var remoteCopy=ProjectCodec.Clone(asyncSpace.Document!);remoteCopy.Title="Remoto";asyncSpace.AcceptRemote(remoteCopy);
+ Check(asyncSpace.Dirty&&await asyncSpace.SaveAsync()&&asyncSpace.Read(two.Id)!.Title=="Remoto"&&!asyncSpace.Undo(),"El cambio remoto se guarda después y no queda en deshacer");
+}
 var large=DocumentWorkspace.New("Performance fixture",cast);large.Scenes=Enumerable.Range(0,30).Select(i=>new Scene{Heading=$"INT. QA {i}",Blocks=Enumerable.Range(0,50).Select(j=>new ScriptBlock{Text=new string('x',220)}).ToList()}).ToList();
 ProjectStore.Save(Path.Combine(root,"performance-1500.cgs.json"),large);
+var lifecycle = new DocumentWorkspace(Path.Combine(root,"lifecycle"));
+lifecycle.Open(large);
+var initialText = large.Scenes[0].Blocks[0].Text;
+var initialRevision = large.Revision;
+lifecycle.Checkpoint();
+var typed = string.Concat(Enumerable.Range(0,100).Select(i=>(char)('a'+i%26)));
+foreach(var letter in typed)
+    lifecycle.Change(doc=>doc.Scenes[0].Blocks[0].Text+=letter,false);
+lifecycle.Flush(); // Window.Stopped
+var suspended = lifecycle.Read(large.Id)!;
+Check(suspended.Revision==initialRevision+100 && suspended.Scenes[0].Blocks[0].Text==initialText+typed,
+    "Background flush persists 100 keystrokes in order");
+Check(large.Scenes[0].Blocks[0].Text==initialText,"Opening isolates the caller's document");
+lifecycle.Change(doc=>doc.Scenes[0].Blocks[0].Text+="!",false);
+var other = DocumentWorkspace.New("Otro ensayo",cast);
+lifecycle.Open(other);
+Check(lifecycle.Read(large.Id)!.Scenes[0].Blocks[0].Text==initialText+typed+"!" && !lifecycle.Undo(),
+    "Switch flushes the final change and isolates undo history");
+lifecycle.Change(doc=>doc.Scenes[0].Blocks[0].Text="Último cambio");
+lifecycle.Flush(); // Retire
+lifecycle.Flush();
+Check(new DocumentWorkspace(Path.Combine(root,"lifecycle")).Read(other.Id)!.Scenes[0].Blocks[0].Text=="Último cambio",
+    "Close and repeated flush retain the last edit on reopen");
+
+// Deferred save: isolated snapshot, ordered writes and a Flush that always wins.
+var deferredRoot = Path.Combine(root,"deferred");
+var deferred = new DocumentWorkspace(deferredRoot);
+var rich = DocumentWorkspace.New("Guardado diferido",cast);
+rich.Identity = new(){Category=ScriptCategory.Episode,Season=1,Episode="01"};
+rich.ImportWarnings=["aviso"];
+rich.Scenes[0].Blocks[0].SourceLines=[new("Action","línea · ó …")];
+rich.Characters[0].ProfileFields["Rasgo"]="uno";
+rich.Characters[0].AdditionalFields=new(){["extra"]=JsonSerializer.SerializeToElement("valor")};
+deferred.Open(rich);
+string OnDisk()=>ProjectStore.Read(deferred.PathFor(rich.Id)).Scenes[0].Blocks[0].Text;
+void Write(string text)=>deferred.Change(doc=>doc.Scenes[0].Blocks[0].Text=text,false);
+
+// Cada referencia mutable del modelo debe estar contemplada por la copia.
+var mutable=new[]{typeof(ScriptProject),typeof(Scene),typeof(ScriptBlock),typeof(Character),typeof(DocumentIdentity)}
+    .SelectMany(t=>t.GetProperties().Where(x=>x.CanWrite&&!x.PropertyType.IsValueType&&x.PropertyType!=typeof(string)).Select(x=>t.Name+"."+x.Name)).Order().ToArray();
+Check(mutable.SequenceEqual(new[]{"Character.AdditionalFields","Character.ProfileFields","Scene.Blocks","ScriptBlock.SourceLines","ScriptProject.Characters","ScriptProject.Identity","ScriptProject.ImportWarnings","ScriptProject.Scenes"}),
+    "Deferred snapshot covers every mutable reference of the script model");
+
+using var reached = new ManualResetEventSlim();
+using var resume = new ManualResetEventSlim();
+void Hold(){reached.Set();resume.Wait();}
+void Arm(bool writing){reached.Reset();resume.Reset();if(writing)deferred.DuringWrite=Hold;else deferred.BeforeWrite=Hold;}
+void Go(){deferred.BeforeWrite=null;deferred.DuringWrite=null;resume.Set();}
+
+Write("primero");
+var original = ProjectCodec.Encode(deferred.Document!);
+Arm(true);
+var first = deferred.SaveAsync();
+reached.Wait();
+var live0=deferred.Document!;
+live0.Identity!.Episode="02";live0.ImportWarnings.Add("otro");live0.Scenes[0].Blocks[0].SourceLines!.Clear();
+live0.Characters[0].ProfileFields["Rasgo"]="dos";live0.Characters[0].AdditionalFields!.Clear();live0.Scenes[0].Blocks.Add(new(){Text="después"});
+Go();await first;
+Check(ProjectCodec.Encode(ProjectStore.Read(deferred.PathFor(rich.Id)))==original,"Deferred save writes the exact state at the moment it was requested");
+deferred.Change(doc=>{doc.Identity!.Episode="01";doc.Scenes[0].Blocks.RemoveAt(1);},false);
+Check(await deferred.SaveAsync()&&!deferred.Dirty&&deferred.Status=="Guardado en este dispositivo","Deferred save reports saved when nothing changed meanwhile");
+Check(!await deferred.SaveAsync(),"A clean document is not written again");
+
+Write("A");Arm(true);
+var saveA = deferred.SaveAsync();reached.Wait();
+Write("B");var saveB = deferred.SaveAsync();
+Write("C");
+Check(!saveA.IsCompleted&&!saveB.IsCompleted,"Typing continues while a deferred write is in progress");
+Go();await saveA;await saveB;
+Check(OnDisk()=="B"&&deferred.Dirty&&deferred.Status=="Cambios en este dispositivo","Deferred writes stay ordered and later changes remain pending");
+await deferred.SaveAsync();
+Check(OnDisk()=="C"&&!deferred.Dirty,"The next deferred save persists the newest change");
+
+Write("vieja");Arm(false);
+var staleSave = deferred.SaveAsync();reached.Wait();
+Write("nueva");deferred.Flush();
+var flushed = OnDisk();
+Go();await staleSave;
+Check(flushed=="nueva"&&OnDisk()=="nueva"&&!deferred.Dirty,"Flush supersedes a queued deferred write, which never overwrites it");
+
+Write("en curso");Arm(true);
+var running = deferred.SaveAsync();reached.Wait();
+Write("última");
+var flushing = Task.Run(deferred.Flush);
+var waited = !flushing.Wait(100);
+Go();await flushing;await running;
+Check(waited&&OnDisk()=="última"&&!deferred.Dirty,"Flush waits for the write in progress and leaves the newest version on disk");
+
+// Una interfaz bloqueada en Flush no puede ser necesaria para terminar la escritura.
+Write("sin bloqueo");
+var previousContext = SynchronizationContext.Current;
+SynchronizationContext.SetSynchronizationContext(new SynchronizationContext());
+var unpumped = deferred.SaveAsync();
+SynchronizationContext.SetSynchronizationContext(previousContext);
+deferred.Flush();
+Check(OnDisk()=="sin bloqueo","Flush does not depend on the continuation of a pending save");
+await unpumped;
+
+var diskPath = deferred.PathFor(rich.Id);
+var kept = File.ReadAllBytes(diskPath);File.Delete(diskPath);Directory.CreateDirectory(diskPath);
+Write("con disco roto");
+Exception? diskError=null;
+try{await deferred.SaveAsync();}catch(Exception ex)when(ex is IOException or UnauthorizedAccessException){diskError=ex;}
+Check(diskError!=null&&deferred.Dirty&&deferred.Status=="Cambios en este dispositivo","A failed deferred write is reported and keeps the changes pending");
+Directory.Delete(diskPath);File.WriteAllBytes(diskPath,kept);deferred.Flush();
+Check(OnDisk()=="con disco roto"&&!deferred.Dirty&&!Directory.EnumerateFiles(deferredRoot,"*.tmp").Any(),"Retrying after a disk error saves the retained changes");
+
+deferred.Checkpoint();deferred.Change(doc=>doc.Scenes[0].Blocks[0].Text="antes de deshacer",false);
+Arm(false);var beforeUndo = deferred.SaveAsync();reached.Wait();
+Check(deferred.Undo(),"Undo is available with a pending save");
+Go();await beforeUndo;
+Check(OnDisk()=="con disco roto"&&!deferred.Dirty,"Undo with a pending save keeps the undone version on disk");
+Arm(false);Check(deferred.Redo(),"Redo restores the undone text");Write("tras rehacer");
+var beforeRemote = deferred.SaveAsync();reached.Wait();
+var incomingDoc = ProjectCodec.Clone(deferred.Document!);incomingDoc.Scenes[0].Blocks[0].Text="remota";
+deferred.ReplaceRemote(incomingDoc);
+Go();await beforeRemote;
+Check(OnDisk()=="remota"&&!deferred.Dirty&&!deferred.Undo(),"A remote replacement is not overwritten by a pending save");
+
+Write("antes de cambiar");Arm(false);
+var beforeSwitch = deferred.SaveAsync();reached.Wait();
+Write("último antes de cambiar");
+var nextDoc = DocumentWorkspace.New("Siguiente",cast);
+deferred.Open(nextDoc);
+Go();await beforeSwitch;
+Check(OnDisk()=="último antes de cambiar"&&deferred.Document!.Id==nextDoc.Id&&!deferred.Dirty,"Switching scripts persists the previous one with a pending save");
+deferred.Change(doc=>doc.Scenes[0].Blocks[0].Text="penúltimo",false);Arm(false);
+var beforeClose = deferred.SaveAsync();reached.Wait();
+deferred.Change(doc=>doc.Scenes[0].Blocks[0].Text="cierre",false);
+deferred.Flush(); // Window.Stopped / Retire
+Go();await beforeClose;
+Check(new DocumentWorkspace(deferredRoot).Read(nextDoc.Id)!.Scenes[0].Blocks[0].Text=="cierre","Closing with a pending save keeps the last change after reopening");
+
+// Deshacer conserva los mismos pasos que antes: sin duplicados y sin perder ninguno.
+deferred.Open(DocumentWorkspace.New("Pasos",cast));
+string Now()=>deferred.Document!.Scenes[0].Blocks[0].Text;
+deferred.Checkpoint();deferred.Checkpoint();
+deferred.Change(doc=>doc.Scenes[0].Blocks[0].Text="uno");
+deferred.Checkpoint();
+deferred.Change(doc=>doc.Scenes[0].Blocks[0].Text="dos");
+try{deferred.Change(doc=>throw new IOException("edición rechazada"));}catch(IOException){}
+deferred.Checkpoint();
+var steps=new List<string>();while(deferred.Undo())steps.Add(Now());
+Check(steps.SequenceEqual(new[]{"dos","uno",""}),"Undo keeps one step per distinct state, also after a rejected edit");
+
 async Task<(long Bytes,long Milliseconds)> MeasureCapture(bool whole){using var session=new LiveSession(Path.Combine(root,whole?"slow.live.json":"fast.live.json"));await session.Accept(JsonSerializer.SerializeToElement(new{type="snapshot",values=SharedScript.Elements(large).ToDictionary(e=>e.Key,e=>new{value=e.Value,revision=1}),history=Array.Empty<object>()}),large,false);var allocated=GC.GetAllocatedBytesForCurrentThread();var watch=System.Diagnostics.Stopwatch.StartNew();for(var i=0;i<20;i++){large.Scenes[0].Blocks[0].Text="Typing "+i;if(whole)session.Capture(large);else session.CaptureBlock(large.Scenes[0].Blocks[0]);}return(GC.GetAllocatedBytesForCurrentThread()-allocated,watch.ElapsedMilliseconds);}
 var fullCapture=await MeasureCapture(true);var blockCapture=await MeasureCapture(false);
 Check(blockCapture.Bytes<fullCapture.Bytes/4,"Typing capture allocates less than one quarter of the full-document path on a 1500-block fixture");

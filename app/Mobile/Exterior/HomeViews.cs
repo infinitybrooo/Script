@@ -13,13 +13,13 @@ public partial class WorkbenchPage
 {
     List<RemoteProject>? homeProjects;string? homeProjectsOwner,homeNotice,homeShown;bool homeRefreshing;
     readonly Dictionary<string,Dictionary<string,string>> homeStages=[];
-#if DEBUG
+#if DEBUG || INFINITY_MAINTENANCE_QA
     HomeData? homeFixture;
 #endif
 
     HomeData? CurrentHome()
     {
-#if DEBUG
+#if DEBUG || INFINITY_MAINTENANCE_QA
         if(homeFixture!=null)return homeFixture;
 #endif
         if(!api.HasSession||api.Session is not {} session)return null;
@@ -92,7 +92,7 @@ public partial class WorkbenchPage
 
     string? HomeCatalogNotice(RemoteProject project,string owner)
     {
-#if DEBUG
+#if DEBUG || INFINITY_MAINTENANCE_QA
         if(homeFixture!=null)return null;
 #endif
         var inventory=ProductionDocuments(owner).Read(Guid.Parse(project.Id));
@@ -100,12 +100,24 @@ public partial class WorkbenchPage
         return inventory.DownloadsPending?"Descarga pendiente · se conservan tus copias":null;
     }
 
+    // Solo se leen los guiones con cambios pendientes; el resto de la biblioteca no se deserializa.
+    IEnumerable<ScriptProject> PendingDocuments()
+    {
+        foreach(var path in workspace.DocumentPaths().Where(p=>File.Exists(p+".pending")).OrderByDescending(File.GetLastWriteTimeUtc))
+        {
+            ScriptProject? document=null;
+            try{document=ProjectStore.Read(path);}
+            catch(Exception ex)when(ex is IOException or JsonException or InvalidDataException){}
+            if(document!=null)yield return document;
+        }
+    }
+
     (string,Func<Task>)? PendingNotice(string projectId)
     {
-#if DEBUG
+#if DEBUG || INFINITY_MAINTENANCE_QA
         if(homeFixture!=null)return ("T1 · E04",()=>Task.CompletedTask);
 #endif
-        var pending=workspace.Documents().Where(d=>d.Document.Identity?.ProjectId.ToString()==projectId&&File.Exists(d.Path+".pending")).Select(d=>d.Document).ToList();
+        var pending=PendingDocuments().Where(d=>d.Identity?.ProjectId.ToString()==projectId).ToList();
         if(pending.Count==0)return null;
         var first=pending[0];var code=$"T{first.Season} · {(string.IsNullOrWhiteSpace(first.Episode)?first.Title:"E"+first.Episode)}";
         return (pending.Count==1?code:code+" y "+(pending.Count-1)+" más",ShowDriveQueue);
@@ -125,7 +137,7 @@ public partial class WorkbenchPage
     async Task RefreshHome(RemoteProject? chosen)
     {
         if(homeRefreshing||!api.HasSession||api.Session is not {} session)return;
-#if DEBUG
+#if DEBUG || INFINITY_MAINTENANCE_QA
         if(homeFixture!=null)return;
 #endif
         homeRefreshing=true;var owner=session.User.Sub;
@@ -165,7 +177,7 @@ public partial class WorkbenchPage
     // Lo que la maqueta no muestra en Inicio se conserva aquí.
     async Task HomeMenu(string key)
     {
-        var recent=workspace.Documents().FirstOrDefault().Document;
+        var recent=await Task.Run(()=>workspace.Documents().FirstOrDefault().Document);
         var entries=new List<(string Name,Func<Task> Run)>();
         if(recent!=null)entries.Add(($"Continuar escribiendo · T{recent.Season} · {recent.Episode} {recent.Title}",async()=>{await Open(recent,true);}));
         entries.Add(("Nuevo guion",NewDocument));

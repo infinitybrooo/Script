@@ -8,7 +8,14 @@ public partial class WorkbenchPage
  IWorkflowService? workflowServiceOverride=null;
  IWorkflowService WorkflowService=>workflowServiceOverride??api;
 
- record BoardRow(WorkflowChapter? Chapter,WorkflowRequest? Request,bool Pending,string Group="");
+ record BoardRow(WorkflowChapter? Chapter,WorkflowRequest? Request,bool Pending,string Group="",bool Inbox=false)
+ {
+  public string Stage=>Chapter?.Stage is {} stage?WorkflowState.LabelFor(stage):"Sin incorporar";
+  public string? Who=>Inbox && Request is {} request
+      ?$"{request.ActorName??"Colaborador"} · pide {WorkflowState.LabelFor(request.Target)} · {WorkflowRequestLabel(request.Status)}":null;
+  public string Description=>Chapter==null?Group:ChapterCode(Chapter)+", "+Chapter.Title+", etapa "+Stage
+      +(Who==null?"":", "+Who)+(Pending?", solicitud pendiente":"");
+ }
  static string ChapterCode(WorkflowChapter c)=>$"T{c.Season} · "+(string.IsNullOrWhiteSpace(c.Episode)?"sin número":"E"+c.Episode);
  static string WorkflowRequestLabel(string status)=>status switch{"pending"=>"Pendiente","approved"=>"Aprobada","rejected"=>"Rechazada","canceled"=>"Cancelada",_=>"Superada"};
 
@@ -61,15 +68,33 @@ public partial class WorkbenchPage
   }
   list.ItemTemplate=new DataTemplate(()=>{
    var host=new ContentView();
+   var group=StudioKit.Text("",12,"Muted",700);
+   group.Margin=new Thickness(4,12,4,4);
+   SemanticProperties.SetHeadingLevel(group,SemanticHeadingLevel.Level2);
+   var text=new VerticalStackLayout{Spacing=4};
+   var who=StudioKit.Text("",12,"Muted");
+   var pending=StudioKit.Pill("Solicitud pendiente","ui_pending","Pending","PendingWash",true);
+   var badge=new ContentView();
+   string? previousStage=null;
+   Label? heading=null;
+   var item=StudioKit.ListRow(text,badge,80,"",()=>
+       host.BindingContext is BoardRow {Chapter:{} chapter} row?Run(()=>Select(chapter,row.Request)):Task.CompletedTask,
+       nameof(BoardRow.Description));
    host.BindingContextChanged+=(_,_)=>{
     if(host.BindingContext is not BoardRow row)return;
-    if(row.Chapter is not{} chapter){var group=StudioKit.Text(row.Group,12,"Muted",700);group.Margin=new Thickness(4,12,4,4);SemanticProperties.SetHeadingLevel(group,SemanticHeadingLevel.Level2);host.Content=group;return;}
-    var label=chapter.Stage==null?"Sin incorporar":WorkflowState.LabelFor(chapter.Stage);
-    var text=new VerticalStackLayout{Spacing=4,Children={ChapterHeading(chapter)}};
-    var spoken=ChapterCode(chapter)+", "+chapter.Title+", etapa "+label;
-    if(row.Request is{} request&&inbox){var who=$"{request.ActorName??"Colaborador"} · pide {WorkflowState.LabelFor(request.Target)} · {WorkflowRequestLabel(request.Status)}";text.Add(StudioKit.Text(who,12,"Muted"));spoken+=", "+who;}
-    if(row.Pending){text.Add(StudioKit.Pill("Solicitud pendiente","ui_pending","Pending","PendingWash",true));spoken+=", solicitud pendiente";}
-    host.Content=StudioKit.ListRow(text,StudioKit.Stage(label),80,spoken,()=>Run(()=>Select(chapter,row.Request)));
+    if(row.Chapter is not{} chapter){group.Text=row.Group;host.Content=group;return;}
+    if(heading==null){
+     heading=(Label)ChapterHeading(chapter);
+     text.Add(heading);text.Add(who);text.Add(pending);
+    }else{
+     heading.FormattedText!.Spans[0].Text=ChapterCode(chapter)+" ";
+     heading.FormattedText.Spans[1].Text=chapter.Title;
+    }
+    who.Text=row.Who;
+    who.IsVisible=row.Who!=null;
+    pending.IsVisible=row.Pending;
+    if(previousStage!=row.Stage){previousStage=row.Stage;badge.Content=StudioKit.Stage(row.Stage);}
+    host.Content=item;
    };
    return host;
   });
@@ -105,14 +130,14 @@ public partial class WorkbenchPage
     tabs.Add(StudioKit.Tap(box,name+(on?", seleccionada":""),()=>{inbox=requestsTab;Render();return Task.CompletedTask;}),i);
    }
   }
-  void Render(){
-   Filters();Tabs();
+  void Render(bool controls=true){
+   if(controls){Filters();Tabs();}
    var term=search.Text??"";
    bool Matches(WorkflowChapter c)=>(project==null||c.ProjectId==project)&&(c.Title+" "+c.ProjectName+" "+c.Episode).Contains(term,StringComparison.CurrentCultureIgnoreCase)
     &&(stage=="Todas"||(c.Stage==null?"Sin incorporar":WorkflowState.LabelFor(c.Stage))==stage)&&(season==0||c.Season==season);
    var waiting=requests.Where(r=>r.Request.Status=="pending").GroupBy(r=>r.Chapter.DocumentId).ToDictionary(g=>g.Key,g=>g.First().Request);
    var found=inbox
-    ?requests.Where(r=>Matches(r.Chapter)).OrderByDescending(r=>r.Request.Status=="pending").Select(r=>new BoardRow(r.Chapter,r.Request,r.Request.Status=="pending")).ToList()
+    ?requests.Where(r=>Matches(r.Chapter)).OrderByDescending(r=>r.Request.Status=="pending").Select(r=>new BoardRow(r.Chapter,r.Request,r.Request.Status=="pending",Inbox:true)).ToList()
     :chapters.Where(Matches).OrderBy(c=>c.Season).ThenBy(c=>int.TryParse(c.Episode,out var n)?n:int.MaxValue).ThenBy(c=>c.Title)
       .Select(c=>new BoardRow(c,waiting.GetValueOrDefault(c.DocumentId),waiting.ContainsKey(c.DocumentId))).ToList();
    var groups=found.GroupBy(r=>r.Chapter!.ProjectId).OrderBy(g=>g.First().Chapter!.ProjectName).ToList();
@@ -124,7 +149,7 @@ public partial class WorkbenchPage
     if(projects.All(p=>p.Id!=project))project=null;
     message.Text=ChoiceLabels.Count(chapters.Count,"capítulo","capítulos")+" · "+ChoiceLabels.Count(requests.Count(r=>r.Request.Status=="pending"),"solicitud pendiente","solicitudes pendientes");Render();}
    catch(Exception ex){message.Text=ex.Message+" · Tus copias locales se conservan.";}};
-  search.TextChanged+=(_,_)=>Render();search.Completed+=(_,_)=>search.Unfocus();
+  StudioKit.FilterOnTyping(search,()=>Render(false));
   var refresh=new ImageButton{AutomationId="ibs_board_refresh",Source="ui_refresh.png",WidthRequest=48,HeightRequest=48,Padding=13,BackgroundColor=Colors.Transparent};
   SemanticProperties.SetDescription(refresh,"Actualizar");refresh.Clicked+=async(_,_)=>await Run(load);page.Action=refresh;
   var layout=new Grid{ColumnSpacing=18};layout.Add(master);

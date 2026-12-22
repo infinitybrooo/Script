@@ -41,7 +41,7 @@ public partial class WorkbenchPage
    c=cast.FirstOrDefault(item=>item.Id==c.Id)??c;
    body.Clear();var hero=new Grid{ColumnDefinitions={new(new GridLength(64)),new(GridLength.Star)},ColumnSpacing=14};
    View portrait=Text(c.Name.Length>1?c.Name[..2]:c.Name,26,StudioThemeService.Character(c.AccentColor),true);
-   if(c.ReferenceImageBase64!=null)try{var bytes=Convert.FromBase64String(c.ReferenceImageBase64);portrait=new Image{Source=ImageSource.FromStream(()=>new MemoryStream(bytes)),HeightRequest=78,Aspect=Aspect.AspectFill};}catch(FormatException){}
+   if(c.ReferenceImageBase64!=null){var initials=portrait;var picture=new Image{HeightRequest=78,Aspect=Aspect.AspectFill};var slot=new Grid{Children={picture}};portrait=slot;StudioImages.Show(picture,c.ReferenceImageBase64,64,78,ok=>{if(!ok){slot.Clear();slot.Add(initials);}});}
    hero.Add(portrait,0,0);hero.Add(Stack(Text(CharacterHierarchy.Type(c).Name,10,Muted),Text(c.FullName,23,bold:true),Text(c.Name,12,StudioThemeService.Character(c.AccentColor))),1,0);body.Add(hero);
    var stats=ScriptStatistics.ForCharacter(ScriptStatistics.Calculate(Doc,cast),c);
    body.Add(Text(string.Join(" · ",UsagePages.Count(stats.Spoken,"parlamento hablado","parlamentos hablados"),UsagePages.Count(stats.Words,"palabra","palabras"),UsagePages.Count(stats.Scenes,"escena con voz","escenas con voz")),12,Muted));

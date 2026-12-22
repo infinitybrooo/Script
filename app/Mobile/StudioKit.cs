@@ -30,11 +30,13 @@ internal static class StudioKit
     }
 
     // Toda la superficie responde; TalkBack lee la descripción una sola vez.
-    internal static Grid Tap(View content,string description,Func<Task> run)
+    internal static Grid Tap(View content,string description,Func<Task> run,string? descriptionPath=null)
     {
         var layer=new Grid();layer.Add(content);
         var hit=new Button{Text="",BackgroundColor=Colors.Transparent,CornerRadius=8,BorderWidth=0,MinimumHeightRequest=48,MinimumWidthRequest=48};
-        SemanticProperties.SetDescription(hit,description);AutomationProperties.SetIsInAccessibleTree(content,false);
+        if(descriptionPath==null)SemanticProperties.SetDescription(hit,description);
+        else hit.SetBinding(SemanticProperties.DescriptionProperty,descriptionPath);
+        AutomationProperties.SetIsInAccessibleTree(content,false);
         hit.Clicked+=async(_,_)=>{if(!hit.IsEnabled)return;hit.IsEnabled=false;try{await run();}finally{hit.IsEnabled=true;}};
         layer.Add(hit);return layer;
     }
@@ -81,11 +83,28 @@ internal static class StudioKit
     }
 
     // Fila de lista: texto a la izquierda, insignia y flecha a la derecha, línea inferior.
-    internal static View ListRow(View text,View? badge,double height,string description,Func<Task> open)
+    internal static void FilterOnTyping(Entry query,Action filter)
+    {
+        var timer=query.Dispatcher.CreateTimer();
+        timer.Interval=TimeSpan.FromMilliseconds(150);
+        timer.IsRepeating=false;
+        timer.Tick+=(_,_)=>filter();
+        query.TextChanged+=(_,_)=>{
+            timer.Stop();
+            if(string.IsNullOrEmpty(query.Text))filter();
+            else timer.Start();
+        };
+        query.Completed+=(_,_)=>{
+            if(timer.IsRunning){timer.Stop();filter();}
+            query.Unfocus();
+        };
+    }
+
+    internal static View ListRow(View text,View? badge,double height,string description,Func<Task> open,string? descriptionPath=null)
     {
         var grid=new Grid{ColumnDefinitions={new(GridLength.Star),new(GridLength.Auto),new(GridLength.Auto)},ColumnSpacing=8,Padding=new Thickness(4,8),MinimumHeightRequest=height};
         text.VerticalOptions=LayoutOptions.Center;grid.Add(text);if(badge!=null)grid.Add(badge,1);grid.Add(Icon("ui_next",20,"Muted"),2);
-        return new VerticalStackLayout{Spacing=0,Children={Tap(grid,description,open),Divider()}};
+        return new VerticalStackLayout{Spacing=0,Children={Tap(grid,description,open,descriptionPath),Divider()}};
     }
 
     // El borde lo pone el recuadro: el subrayado nativo sobra.

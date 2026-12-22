@@ -2,6 +2,8 @@
 namespace InfinityScript.Mobile;
 
 // In-app dialogs share the studio's visual language, without changing system permission UI.
+// Indica a la página de debajo que solo la tapa un diálogo.
+internal static class StudioDialogs{internal static bool Opening;}
 internal sealed class StudioDialog<T>:ContentPage
 {
  readonly TaskCompletionSource<T> result=new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -69,7 +71,7 @@ internal sealed class StudioDialog<T>:ContentPage
   }
  }
  internal async Task Finish(T value){if(closing)return;closing=true;try{if(Navigation.ModalStack.LastOrDefault()==this)await Navigation.PopModalAsync();result.TrySetResult(value);}catch(Exception ex){result.TrySetException(ex);}}
- internal async Task<T> Show(INavigation navigation){await navigation.PushModalAsync(this);return await result.Task;}
+ internal async Task<T> Show(INavigation navigation){StudioDialogs.Opening=true;try{await navigation.PushModalAsync(this);}finally{StudioDialogs.Opening=false;}return await result.Task;}
 #if ANDROID
  protected override void OnAppearing(){base.OnAppearing();Dispatcher.DispatchDelayed(TimeSpan.FromMilliseconds(100),()=>StudioThemeService.PaintBars(Platform.CurrentActivity));}
 #endif

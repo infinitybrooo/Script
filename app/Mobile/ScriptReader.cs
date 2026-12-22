@@ -7,6 +7,7 @@ public partial class WorkbenchPage
 {
     ScrollView? readerScroll;
     Guid? readerSceneId;
+    string? readerSign;
     (Guid? Block, int Cursor, int Length) readingSelection;
 
     async Task ToggleReading()
@@ -80,18 +81,25 @@ public partial class WorkbenchPage
         bar.Add(close, 3);
         Add(bar, 0);
 
-        var article = new VerticalStackLayout
+        readerSign = ReadingSign();
+        var scroll = new ScrollView();
+        var article = new LazyBlocks(scroll, () => ReferenceEquals(readerScroll, scroll) && route == "editor" && reading, [])
         {
             Spacing = 22, MaximumWidthRequest = 740, Padding = new Thickness(20, 24, 20, 48)
         };
         var heading = Stack(Text(Doc.Title, 13, Accent, true), Text(ScriptText.Heading(Doc, sceneIndex), 21, Ink, true));
         heading.Spacing = 6;
         article.Add(heading);
-        foreach (var item in ScriptReading.Compose(Scene, DisplayCast)) article.Add(ReadingBlock(item));
+        var width = Math.Max(200, Math.Min(Width > 0 ? Width : 400, 740) - 40);
+        LazyBlocks.Item Slot(ReadingItem item) => new(new object(), () => ReadingBlock(item),
+            item.Lines.Sum(line => EstimateText(line.Text, Math.Max(17, scriptSize), width)) + (item.Kind == ReadingKind.Action ? 0 : 30));
+        article.SetItems(ScriptReading.Compose(Scene, DisplayCast).Select(Slot).ToList());
+        article.Cover(offset - 100, offset + (Height > 0 ? Height : 800));
         if (next.IsEnabled) article.Add(Button("Escena siguiente   →", () => ReadScene(sceneIndex + 1)));
-        var scroll = new ScrollView { Content = article };
+        scroll.Content = article;
         readerScroll = scroll;
-        if (offset > 0) scroll.Loaded += async (_, _) => await scroll.ScrollToAsync(0, offset, false);
+        if (offset > 0) scroll.Loaded += async (_, _) => { await scroll.ScrollToAsync(0, offset, false); article.Settled = true; };
+        else article.Settled = true;
         Add(scroll, 1);
     }
 

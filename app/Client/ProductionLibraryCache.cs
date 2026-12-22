@@ -14,6 +14,19 @@ public sealed class ProductionLibraryCache(string root)
     public Inventory? Read(Guid project)=>LocalStateFile.Read<Inventory>(Index(project));
     static string FileHash(string path)=>Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(path)));
 
+    // La huella guardada al descargar basta para saber que la copia sigue intacta; ReadDocument la valida entera al abrirla.
+    // En el mismo proceso, un archivo sin cambios de tamaño ni fecha no se vuelve a leer.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string,(long Size,DateTime Written,string Hash)> intact=new(StringComparer.Ordinal);
+    static bool Intact(string path,Receipt? receipt,RemoteDocument row)
+    {
+        var file=new FileInfo(path);
+        if(receipt?.RemoteHash!=row.Hash||!file.Exists)return false;
+        var now=(file.Length,file.LastWriteTimeUtc,receipt.LocalHash);
+        if(intact.TryGetValue(path,out var seen)&&seen==now)return true;
+        if(FileHash(path)!=receipt.LocalHash)return false;
+        intact[path]=now;return true;
+    }
+
     public ScriptProject? ReadDocument(RemoteDocument row)
     {
         if(!Guid.TryParse(row.Project_id,out var project)||!Guid.TryParse(row.Document_id,out var document))return null;
@@ -42,7 +55,7 @@ public sealed class ProductionLibraryCache(string root)
                 var path=FileFor(project,id);
                 var word=path[..^9]+".docx";
                 var receipt=LocalStateFile.Read<Receipt>(path+".receipt.json");
-                if(ReadDocument(row)!=null&&(row.Word_id==null||receipt?.HasWord==true&&File.Exists(word)))continue;
+                if(Intact(path,receipt,row)&&(row.Word_id==null||receipt?.HasWord==true&&File.Exists(word)))continue;
                 var editable=await api.Download(row,token);
                 var wordBytes=row.Word_id!=null?await api.DownloadWord(row,token):null;
                 CheckSession();

@@ -31,7 +31,14 @@ internal static class StudioThemeService
     internal static string Wash(string accent,string dark)=>Register("wash."+accent+dark,(accent,dark));
     static string Register(string key,(string,string?) value)
     {
-        derived[key]=value;if(Application.Current is{} app)app.Resources["ibs."+key]=Derived(value);
+        derived[key]=value;
+        if(Application.Current is{} app)
+        {
+            var resource="ibs."+key;
+            var color=Derived(value);
+            if(!app.Resources.TryGetValue(resource,out var current)||!color.Equals(current))
+                app.Resources[resource]=color;
+        }
         return key;
     }
     static Color Derived((string Hex,string? Dark) value)=>Color.FromArgb(value.Dark is{} dark

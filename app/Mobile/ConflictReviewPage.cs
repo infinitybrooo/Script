@@ -7,6 +7,7 @@ public partial class WorkbenchPage
  async Task ReviewConflict()
  {
   var source=live;if(source?.Ready!=true||workspace.Document==null)return;
+  await receiveGate.WaitAsync();receiveGate.Release();if(live!=source||workspace.Document==null)return;
   var documentId=Doc.Id;var review=source.Review(Doc);var choices=new Dictionary<string,bool>();var page=Sheet("Comparar versiones");var body=Stack(Text(Doc.Title,25,bold:true),Text("Elige qué conservar. Ambas versiones quedarán respaldadas.",13,Muted));body.Padding=20;
   var progress=Text($"0 de {review.Differences.Count} diferencias elegidas",13,Accent);var message=Text("",12,Muted);
   foreach(var diff in review.Differences){var content=Stack(Text(diff.Label,14,Accent,true));var localChoice=Button("Conservar local",()=>Task.CompletedTask);var sharedChoice=Button("Conservar compartida",()=>Task.CompletedTask);void Pick(bool local){choices[diff.Key]=local;foreach(var(choice,on) in new[]{(localChoice,local),(sharedChoice,!local)}){choice.Paint(BackgroundColorProperty,on?Accent:Raised);choice.Paint(Microsoft.Maui.Controls.Button.TextColorProperty,on?"OnAccent":Ink);}progress.Text=$"{choices.Count} de {review.Differences.Count} diferencias elegidas";message.Text="";}

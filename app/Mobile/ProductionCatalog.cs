@@ -32,14 +32,17 @@ public partial class WorkbenchPage
         try{
             if(!ReferenceEquals(api.Session,session))return;
             using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(3));
-            var cast=ProductionCast(session.User.Sub);
-            cast.RegisterStudioProject(id,project.Name,null,project.Drive_folder_id,null,project.Storage_state,[]);
-            if(project.Drive_folder_id!=null)
-                await ProductionDocuments(session.User.Sub).Refresh(id,api,timeout.Token);
-            try{
-                await ProjectCastSync.Pull(cast,id,after=>api.ListProjectCharacters(id,after,timeout.Token),
-                    key=>api.ReadProjectCharacter(id,key,timeout.Token),()=>ReferenceEquals(api.Session,session));
-            }catch(StudioApiException ex)when(ex.Status==404){}
+            // Leer, comprobar y guardar la producción entera no puede ocupar la pantalla.
+            await Task.Run(async()=>{
+                var cast=ProductionCast(session.User.Sub);
+                cast.RegisterStudioProject(id,project.Name,null,project.Drive_folder_id,null,project.Storage_state,[]);
+                if(project.Drive_folder_id!=null)
+                    await ProductionDocuments(session.User.Sub).Refresh(id,api,timeout.Token);
+                try{
+                    await ProjectCastSync.Pull(cast,id,after=>api.ListProjectCharacters(id,after,timeout.Token),
+                        key=>api.ReadProjectCharacter(id,key,timeout.Token),()=>ReferenceEquals(api.Session,session));
+                }catch(StudioApiException ex)when(ex.Status==404){}
+            });
         }finally{productionCatalogSync.Release();}
     }
 
@@ -130,8 +133,8 @@ public partial class WorkbenchPage
         var image=new Image{HeightRequest=160,IsVisible=false};
         void ShowImage(){
             image.IsVisible=person.ReferenceImageBase64!=null;
-            image.Source=person.ReferenceImageBase64 is string picture?
-                ImageSource.FromStream(()=>new MemoryStream(Convert.FromBase64String(picture))):null;
+            var screen=DeviceDisplay.Current.MainDisplayInfo;
+            StudioImages.Show(image,person.ReferenceImageBase64,screen.Width/screen.Density,160);
         }
         body.Add(image);ShowImage();
         if(canWrite){
@@ -194,13 +197,15 @@ public partial class WorkbenchPage
 #endif
         if(api.Session is not {} session)return null;
         var cache=ProductionCast(session.User.Sub);
-        var key=(session.User.Sub,id,File.GetLastWriteTimeUtc(System.IO.Path.Combine(cache.Root,"studio-catalog.json")));
+        var key=(session.User.Sub,id,CastStamp(cache));
         if(documentCastKey!=key){
             cachedDocumentCast=cache.Read().SingleOrDefault(project=>project.ProjectId==id);
             documentCastKey=key;
         }
         return cachedDocumentCast;
     }
+
+    static DateTime CastStamp(StudioCatalog cache)=>File.GetLastWriteTimeUtc(System.IO.Path.Combine(cache.Root,"studio-catalog.json"));
 
     async Task<bool> RefreshDocumentCast()
     {
@@ -210,14 +215,18 @@ public partial class WorkbenchPage
         try{
             if(!ReferenceEquals(api.Session,session))return false;
             using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            if(cache.Read().All(project=>project.ProjectId!=id)){
-                var remote=(await api.Projects(timeout.Token)).SingleOrDefault(project=>project.Id==id.ToString());
-                if(remote==null||!ReferenceEquals(api.Session,session))return false;
-                cache.RegisterStudioProject(id,remote.Name,null,remote.Drive_folder_id,null,remote.Storage_state,[]);
-            }
-            var changed=await ProjectCastSync.Pull(cache,id,after=>api.ListProjectCharacters(id,after,timeout.Token),
-                key=>api.ReadProjectCharacter(id,key,timeout.Token),()=>ReferenceEquals(api.Session,session));
-            if(changed)documentCastKey=null;
+            var (changed,fresh,stamp)=await Task.Run(async()=>{
+                if(cache.Read().All(project=>project.ProjectId!=id)){
+                    var remote=(await api.Projects(timeout.Token)).SingleOrDefault(project=>project.Id==id.ToString());
+                    if(remote==null||!ReferenceEquals(api.Session,session))return (false,null,default);
+                    cache.RegisterStudioProject(id,remote.Name,null,remote.Drive_folder_id,null,remote.Storage_state,[]);
+                }
+                var pulled=await ProjectCastSync.Pull(cache,id,after=>api.ListProjectCharacters(id,after,timeout.Token),
+                    key=>api.ReadProjectCharacter(id,key,timeout.Token),()=>ReferenceEquals(api.Session,session));
+                var written=CastStamp(cache);
+                return (pulled,cache.Read().SingleOrDefault(project=>project.ProjectId==id),written);
+            });
+            if(ReferenceEquals(api.Session,session)&&stamp!=default){cachedDocumentCast=fresh;documentCastKey=(session.User.Sub,id,stamp);}
             return changed;
         }catch(StudioApiException ex)when(ex.Status==404){return false;}
         finally{productionCatalogSync.Release();}

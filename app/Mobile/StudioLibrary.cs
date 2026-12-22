@@ -96,22 +96,27 @@ public partial class WorkbenchPage
  {
   var session=api.Session??throw new IOException("Inicia sesión para abrir la producción.");
   ScriptProject downloaded;
-  try{var current=await api.DownloadCurrent(row);row=current.Row;downloaded=current.Document;}
+  try{var asked=row;var current=await Task.Run(()=>api.DownloadCurrent(asked));row=current.Row;downloaded=current.Document;}
   catch(Exception ex)when(ex is HttpRequestException or OperationCanceledException or StudioApiException {Status:>=500}){
-   downloaded=ProductionDocuments(session.User.Sub).ReadDocument(row)??throw new IOException("El guion todavía no está descargado.",ex);
+   var kept=row;downloaded=await Task.Run(()=>ProductionDocuments(session.User.Sub).ReadDocument(kept))??throw new IOException("El guion todavía no está descargado.",ex);
   }
   if(!ReferenceEquals(api.Session,session))return false;
-  var existing=workspace.Read(downloaded.Id);
-  if(existing!=null&&!ProjectEquivalence.SameContent(existing,downloaded)){
+  var (existing,differs,unpublished)=await Task.Run(()=>{
+   var local=workspace.Read(downloaded.Id);
+   if(local==null||ProjectEquivalence.SameContent(local,downloaded))return (local,false,false);
    var cached=workspace.Remote(downloaded.Id);
-   if(File.Exists(workspace.PathFor(existing.Id)+".pending")||cached==null||StudioClient.Hash(ProjectCodec.Encode(existing))!=cached.Hash){
+   return (local,true,File.Exists(workspace.PathFor(local.Id)+".pending")||cached==null||StudioClient.Hash(ProjectCodec.Encode(local))!=cached.Hash);
+  });
+  if(!ReferenceEquals(api.Session,session))return false;
+  if(existing!=null&&differs){
+   if(unpublished){
     var choice=await AskChoice("Hay una copia diferente en el teléfono","Cancelar",null,"Abrir mi copia local","Respaldar local y abrir Drive");
     if(choice=="Abrir mi copia local"){if(!await Open(existing))return false;await Navigation.PopToRootAsync();await ConnectLive();return true;}
     if(choice!="Respaldar local y abrir Drive")return false;
     var backup=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery",DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+existing.Id+".cgs.json");Directory.CreateDirectory(System.IO.Path.GetDirectoryName(backup)!);ProjectStore.Save(backup,existing);
    }
   }
-  if(!await Open(downloaded))return false;workspace.RememberRemote(downloaded.Id,row);Flush();await Navigation.PopToRootAsync();await ConnectLive();return true;
+  if(!await Open(downloaded))return false;workspace.RememberRemote(downloaded.Id,row);await SaveLocal();await Navigation.PopToRootAsync();await ConnectLive();return true;
  }
 
 }
