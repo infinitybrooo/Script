@@ -47,6 +47,7 @@ public partial class MainWindow : Window
     public MainWindow(string[] args)
     {
         _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--configure-identity-client")||args.Contains("--export-production-pairs")||args.Contains("--migrate-production-api");
+        if(UsesIsolatedAccount(args))_identityAccount=new StudioAccount(Path.Combine(Path.GetTempPath(),"InfinityScript-verify-"+Guid.NewGuid().ToString("N")));
 #if INFINITY_MAINTENANCE_QA
         if (ConfigureLocalMaintenance(args) is { } maintenance)
         {

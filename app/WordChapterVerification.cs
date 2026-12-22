@@ -11,7 +11,7 @@ public partial class MainWindow
         try{
             _studioCatalog=new StudioCatalog(Path.Combine(folder,"Library"));_developmentLibrary=true;
             _productionConfigOverride=Path.Combine(folder,"no-production.json");
-            var project=Catalog.Create("Ensayo de importación");
+            var project=Catalog.Create("Ensayo de importación");UseFixtureAccount(folder,project);
             var path=Catalog.CreateDocument(project.ProjectId,"Capítulo oficial",ScriptCategory.Episode,2,"03");
             var entry=Catalog.Project(project.ProjectId).Documents.Single();var before=File.ReadAllText(path);
             var word=Path.Combine(folder,"revision.docx");

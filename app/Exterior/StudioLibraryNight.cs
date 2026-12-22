@@ -227,8 +227,9 @@ internal sealed partial class StudioLibraryView
             if(generation!=_nightGeneration||_state.Project!=project||main.ExteriorIdentity?.Sub!=owner)return;
             foreach(var chapter in chapters.Where(c=>c.ProjectId==project.ToString()))if(Guid.TryParse(chapter.DocumentId,out var id))_nightStages[id]=WorkflowState.LabelFor(chapter.Stage);
             refresh();
-            // Stages are shown first; studios without the assignment list simply show no counter.
+            // Stages are shown first; studios without the assignment list (403/404) simply show no counter; only real failures warn.
             try{var assigned=await main.NightAssignments(project,timeout.Token);if(generation!=_nightGeneration||_state.Project!=project)return;_nightAssigned=assigned;}
+            catch(WorkflowApiException ex)when(ex.Status is 403 or 404){_nightAssigned=null;}
             catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException or InvalidOperationException){_nightAssigned=null;refresh();report("Asignaciones no disponibles. Los contadores no se muestran.");return;}
             refresh();
         }catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException or System.Text.Json.JsonException){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);if(generation==_nightGeneration&&_state.Project==project)report("Etapas sin actualizar. Se muestran las últimas conocidas.");}

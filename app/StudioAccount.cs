@@ -69,7 +69,7 @@ internal sealed partial class StudioAccount
             if(response.StatusCode==HttpStatusCode.Unauthorized&&authenticated){_session=null;await _store.DeleteAsync<StudioSession>("session");throw new StudioSessionExpiredException();}
             string? reason=null;
             try{reason=(await response.Content.ReadFromJsonAsync<StudioApiError>(JsonOptions,token))?.Error;}catch(Exception ex)when(ex is JsonException or NotSupportedException){}
-            if(path.EndsWith("/season/usage")&&(response.StatusCode==HttpStatusCode.NotFound||response.StatusCode==HttpStatusCode.Forbidden)||
+            if((path.EndsWith("/season/usage")||path.EndsWith("/assignments?mine=1"))&&(response.StatusCode==HttpStatusCode.NotFound||response.StatusCode==HttpStatusCode.Forbidden)||
                path.EndsWith("/workflow/reviews")&&reason=="invalid_review_action")
                 throw new WorkflowApiException((int)response.StatusCode,reason??"");
             if(CheatGuys.Script.Core.WorkflowMessages.IsWorkflow(reason))throw new WorkflowApiException((int)response.StatusCode,reason!);
