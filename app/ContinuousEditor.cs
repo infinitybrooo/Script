@@ -17,7 +17,10 @@ public partial class MainWindow
     private ListBox? _suggestionList;
     private Guid _suggestionBlock;
     private Paragraph? _headingParagraph;
-    private static string ParagraphText(Paragraph p)=>new TextRange(p.ContentStart,p.ContentEnd).Text.Replace("\r\n","\n");
+    // Dentro de una lista, TextRange antepone la viñeta: se leen solo las partes del párrafo.
+    private static string ParagraphText(Paragraph p)=>(p.Parent is ListItem
+        ?string.Concat(p.Inlines.Select(i=>i is Run r?r.Text:i is LineBreak?"\n":new TextRange(i.ContentStart,i.ContentEnd).Text))
+        :new TextRange(p.ContentStart,p.ContentEnd).Text).Replace("\r\n","\n");
     // Textos de la última pasada: al teclear solo se relee el párrafo tocado. Ante cualquier duda se leen todos.
     private List<(Paragraph Paragraph,object? Tag,string Text)>? _readCache;
     private bool _readFull,_composing,_skipReadCheck;
@@ -54,6 +57,133 @@ public partial class MainWindow
         if(style=="Note"){paragraph.Foreground=(Brush)FindResource("Muted");paragraph.FontStyle=FontStyles.Italic;}
         return paragraph;
     }
+    private static IEnumerable<Paragraph> Paragraphs(Block block)=>block switch
+    {
+        Paragraph paragraph=>new[]{paragraph},
+        List list=>list.ListItems.SelectMany(item=>item.Blocks.SelectMany(Paragraphs)),
+        Section section=>section.Blocks.SelectMany(Paragraphs),
+        Table table=>table.RowGroups.SelectMany(g=>g.Rows).SelectMany(r=>r.Cells).SelectMany(c=>c.Blocks.SelectMany(Paragraphs)),
+        _=>[]
+    };
+    // Último dibujado COMPLETO. Si falla a medias, lo que sigue en pantalla es de otra escena y no puede escribir en el guion.
+    // Se compara por identidad: confirmar Drive sustituye el objeto del guion sin redibujar.
+    private (DocumentSession Session,Guid Project,Guid Scene)? _drawn;
+    private bool _drawFailed,_redrawing;
+    // Al escribir en una vista, la otra queda vieja: se redibuja antes de volver a enseñarla.
+    private bool _continuousStale,_blocksStale;
+    private bool DrawnCurrent=>_drawn is {} d&&d.Session==_session&&d.Project==_project.Id&&_sceneIndex>=0&&_sceneIndex<_project.Scenes.Count&&d.Scene==ActiveScene.Id;
+    private void DrawFailed()
+    {
+        _drawFailed=true;ScriptEditor.IsReadOnly=HeadingInput.IsReadOnly=true;
+        foreach(var box in _blockInputs.Values)box.IsReadOnly=true;
+        if(_redrawing){SaveStatus.Text="No se pudo mostrar la escena · editor en solo lectura. Cambia de escena para reintentarlo.";return;}
+        Dispatcher.BeginInvoke(()=>
+        {
+            if(DrawnCurrent)return;
+            _redrawing=true;
+            try{RenderAll();}catch(Exception ex){System.Diagnostics.Debug.WriteLine(ex);}
+            finally{_redrawing=false;}
+        });
+    }
+    // Redibujar sustituye el documento y las tarjetas: sin esto el cursor vuelve al inicio y lo siguiente se escribe en el encabezado.
+    private sealed record CaretMark(Guid Id,string Field,int Offset,string Text,List<Guid> Order);
+    private CaretMark? MarkCaret()
+    {
+        if(!DrawnCurrent)return null;
+        var scene=ActiveScene.Id;
+        if(_preferences.View==3)
+        {
+            // En bloques solo se restaura si se estaba escribiendo: no se roba el foco.
+            var order=BlocksHost.Children.OfType<Border>().Select(card=>(Guid)card.Tag).ToList();
+            if(HeadingInput.IsKeyboardFocused)return new(scene,"heading",HeadingInput.CaretIndex,HeadingInput.Text,order);
+            return Keyboard.FocusedElement is TextBox {Tag:BlockField field} box&&field.Id==_selected&&_blockInputs.ContainsValue(box)?new(field.Id,field.Field,box.CaretIndex,box.Text,order):null;
+        }
+        var caret=ScriptEditor.CaretPosition;
+        // Si ya se eligió otro bloque por código (ir a un resultado, insertar), el cursor no lo pisa.
+        if(caret.Paragraph is not {Tag:EditorPart tag} paragraph||tag.Id!=scene&&tag.Id!=_selected)return null;
+        return new(tag.Id,tag.Field,new TextRange(paragraph.ContentStart,caret).Text.Replace("\r\n","\n").Length,ParagraphText(paragraph),
+            ScriptEditor.Document.Blocks.SelectMany(Paragraphs).Select(p=>p.Tag).OfType<EditorPart>().Where(t=>t.Field!="heading").Select(t=>t.Id).Distinct().ToList());
+    }
+    // Lo que cambió antes del cursor lo desplaza; si el cambio lo contiene, queda al final del cambio.
+    private static int MapCaret(string before,string after,int offset)
+    {
+        var prefix=0;while(prefix<before.Length&&prefix<after.Length&&before[prefix]==after[prefix])prefix++;
+        var suffix=0;while(suffix<before.Length-prefix&&suffix<after.Length-prefix&&before[^(suffix+1)]==after[^(suffix+1)])suffix++;
+        if(offset>=before.Length-suffix)return offset+after.Length-before.Length;
+        return offset<=prefix?offset:after.Length-suffix;
+    }
+    private void RestoreCaret(CaretMark mark)
+    {
+        var (id,field,offset,text,order)=mark;var wasSelected=_selected==id;var moved=false;
+        bool Exists(Guid other)=>ActiveScene.Blocks.Any(b=>b.Id==other);
+        if(id!=ActiveScene.Id&&!Exists(id))
+        {
+            // El bloque ya no existe: final del anterior que quede o, si no, inicio del siguiente.
+            var at=order.IndexOf(id);var previous=order.Take(Math.Max(0,at)).LastOrDefault(Exists);var next=order.Skip(at+1).FirstOrDefault(Exists);
+            (id,field,offset)=previous!=default?(previous,"text",int.MaxValue):next!=default?(next,"text",0):ActiveScene.Blocks.Count>0?(ActiveScene.Blocks[0].Id,"text",0):(ActiveScene.Id,"heading",0);
+            wasSelected=moved=true;
+        }
+        if(wasSelected&&id!=ActiveScene.Id)_selected=id;
+        // Si desapareció solo el campo, el cursor va al inicio del texto del mismo bloque.
+        int Place(string now,bool sameField)=>Math.Clamp(moved?offset:sameField?MapCaret(text,now,offset):0,0,now.Length);
+        if(_preferences.View==3)
+        {
+            var box=field=="heading"?HeadingInput:_blockInputs.GetValueOrDefault((id,field));var same=box!=null;
+            box??=_blockInputs.GetValueOrDefault((id,"text"));
+            if(box==null)return;
+            box.Focus();box.CaretIndex=Place(box.Text,same);return;
+        }
+        var parts=ScriptEditor.Document.Blocks.OfType<Paragraph>().Where(p=>p.Tag is EditorPart t&&t.Id==id).ToList();
+        var target=parts.FirstOrDefault(p=>((EditorPart)p.Tag).Field==field);var found=target!=null;
+        target??=parts.FirstOrDefault(p=>((EditorPart)p.Tag).Field=="text");
+        if(target?.Inlines.FirstInline is Run run)ScriptEditor.CaretPosition=run.ContentStart.GetPositionAtOffset(Place(run.Text,found))??run.ContentEnd;
+    }
+    // La escena activa se sigue por identidad; si ya no existe, la más cercana.
+    private static (int Index,bool Gone) SameScene(ScriptProject before,int index,ScriptProject after)
+    {
+        if(index<0||index>=before.Scenes.Count)return (index,false);
+        int Find(Scene scene)=>after.Scenes.FindIndex(s=>s.Id==scene.Id);
+        var at=Find(before.Scenes[index]);if(at>=0)return (at,false);
+        foreach(var scene in before.Scenes.Take(index).Reverse().Concat(before.Scenes.Skip(index+1))){at=Find(scene);if(at>=0)return (at,true);}
+        return (Math.Clamp(index,0,after.Scenes.Count-1),true);
+    }
+    private bool Writing=>ScriptEditor.IsKeyboardFocusWithin||HeadingInput.IsKeyboardFocused||Keyboard.FocusedElement is TextBox {Tag:BlockField};
+    private void LeaveEditor(){if(!SceneList.Focus())Keyboard.ClearFocus();}
+    // Una selección que empieza o acaba fuera del texto se recorta a los textos: ningún campo pasa a otro.
+    // Devuelve false si no queda texto que editar; entonces no se toca nada.
+    private bool KeepFieldsApart(string? command=null)
+    {
+        var selection=ScriptEditor.Selection;if(selection.IsEmpty)return !JoinsFields(command);
+        var start=selection.Start;var end=selection.End;
+        // Seleccionar todo deja los extremos fuera de cualquier párrafo.
+        var first=start.Paragraph??start.GetInsertionPosition(LogicalDirection.Forward)?.Paragraph;var last=end.Paragraph??(end=end.GetInsertionPosition(LogicalDirection.Backward)??end).Paragraph;
+        if(first==null||last==null)return false;
+        if(first==last||IsText(first)&&IsText(last))return true;
+        var parts=ScriptEditor.Document.Blocks.SelectMany(Paragraphs).ToList();
+        // Seleccionar hasta el principio del renglón siguiente no lo incluye.
+        if(new TextRange(last.ContentStart,end).IsEmpty)
+        {
+            last=parts[parts.IndexOf(last)-1];end=last.ContentEnd;
+            if(first==last){selection.Select(start,end);return true;}
+        }
+        var from=parts.IndexOf(first);var texts=parts.GetRange(from,parts.IndexOf(last)-from+1).Where(IsText).ToList();
+        if(texts.Count==0)return false;
+        if(!IsText(first))start=texts[0].ContentStart;
+        if(!IsText(last))end=texts[^1].ContentEnd;
+        selection.Select(start,end);return !selection.IsEmpty;
+    }
+    private static bool IsText(Paragraph p)=>p.Tag is EditorPart {Field:"text"};
+    // Sin selección, borrar en el borde de un campo une dos párrafos: solo se permite entre dos textos.
+    private bool JoinsFields(string? command)
+    {
+        var forward=command is "Delete" or "DeleteNextWord";
+        if(!forward&&command is not ("Backspace" or "DeletePreviousWord"))return false;
+        var caret=ScriptEditor.CaretPosition;var paragraph=caret.Paragraph;
+        if(paragraph==null||!new TextRange(forward?caret:paragraph.ContentStart,forward?paragraph.ContentEnd:caret).IsEmpty)return false;
+        var parts=ScriptEditor.Document.Blocks.SelectMany(Paragraphs).ToList();var at=parts.IndexOf(paragraph);
+        var other=at<0?null:parts.ElementAtOrDefault(at+(forward?1:-1));
+        return other!=null&&!(IsText(paragraph)&&IsText(other));
+    }
     private void RenderContinuous()
     {
         _documentRendering=true;
@@ -84,16 +214,18 @@ public partial class MainWindow
                 var body=MakeParagraph(b.Id,"text",b.Text,style);if(BlockPresentation.Resource(b.Kind)){body.Background=ExteriorUi.Brush("Raised");body.BorderBrush=ExteriorUi.Brush("Accent");body.BorderThickness=new Thickness(3,0,0,0);body.Padding=new Thickness(12,8,12,8);}if(b.Kind==BlockKind.Imported&&b.ExportStyle=="Action")Label(b,"SIN CLASIFICAR");doc.Blocks.Add(body);_textParagraphs[b.Id]=body;
 
             }
-            ScriptEditor.Document=doc;
+            ScriptEditor.Document=doc;_continuousStale=false;
         }
         finally{_documentRendering=false;}
     }
     private void Continuous_TextChanged(object sender,TextChangedEventArgs e)
     {
         // Un cambio que no se procesa deja los textos recordados sin validez.
-        if(_documentRendering||_rendering||_baseCharacters==null||!CanWriteDocument()){_readCache=null;return;}
+        if(_documentRendering||_rendering||_baseCharacters==null||!CanWriteDocument()||!DrawnCurrent){_readCache=null;return;}
         var edited=EditedParagraph(e);var cache=_readCache;_readCache=null;_readFull=false;
-        var paragraphs=ScriptEditor.Document.Blocks.OfType<Paragraph>().ToList();
+        // Una lista, tabla o sección ajena no oculta sus párrafos ni autoriza a quitar bloques del guion.
+        var nested=ScriptEditor.Document.Blocks.Any(x=>x is not Paragraph);
+        var paragraphs=ScriptEditor.Document.Blocks.SelectMany(Paragraphs).ToList();
         var texts=paragraphs.Select((p,i)=>edited==null?ParagraphText(p):ReferenceEquals(p,edited)?EditedText(p):cache![i].Text).ToList();
         if(edited!=null)
         {
@@ -108,7 +240,7 @@ public partial class MainWindow
             var p=paragraphs[index];var text=texts[index];var tag=p.Tag as EditorPart;
             if(tag?.Field=="heading")
             {if(text!=ActiveScene.Heading)updates.Add(()=>{ActiveScene.Heading=text;ActiveScene.SourceHeading=null;});continue;}
-            if(tag?.Field=="label"&&text.Length==0)continue;
+            if(tag?.Field=="label"&&string.IsNullOrWhiteSpace(text))continue;
             if(tag==null||tag.Field=="label"||!old.ContainsKey(tag.Id)||!seenFields.Add((tag.Id,tag.Field)))
             {
                 var added=new ScriptBlock {Kind=BlockKind.Action,Text=text};p.Tag=new EditorPart(added.Id,"text");old[added.Id]=added;next.Add(added);_textParagraphs[added.Id]=p;continue;
@@ -141,7 +273,8 @@ public partial class MainWindow
         }
         _readCache=paragraphs.Select((p,i)=>(p,(object?)p.Tag,texts[i])).ToList();
         // Removing a body while leaving its speaker/header must remove the spoken text as well.
-        foreach(var b in next.Where(b=>ActiveScene.Blocks.Contains(b)))
+        if(nested)for(var i=0;i<ActiveScene.Blocks.Count;i++)if(!next.Contains(ActiveScene.Blocks[i]))next.Insert(Math.Min(i,next.Count),ActiveScene.Blocks[i]);
+        foreach(var b in next.Where(b=>!nested&&ActiveScene.Blocks.Contains(b)))
         {
             if(!seenFields.Contains((b.Id,"text"))&&b.Text.Length>0)updates.Add(()=>{b.Text="";b.SourceLines=null;});
             if(!seenFields.Contains((b.Id,"parenthetical"))&&b.Parenthetical.Length>0)updates.Add(()=>{b.Parenthetical="";b.SourceLines=null;});
@@ -154,8 +287,9 @@ public partial class MainWindow
         var currentTag=ScriptEditor.CaretPosition.Paragraph?.Tag as EditorPart;
         if(currentTag!=null&&next.Any(b=>b.Id==currentTag.Id))_selected=currentTag.Id;
         _documentRendering=true;_rendering=true;
-        HeadingInput.Text=ActiveScene.Heading;RefreshSceneLabels();_rendering=false;_documentRendering=false;
-        Changed();RefreshSuggestions();
+        try{HeadingInput.Text=ActiveScene.Heading;RefreshSceneLabels();}
+        finally{_rendering=false;_documentRendering=false;}
+        _blocksStale=true;Changed();RefreshSuggestions();
     }
     private void RefreshSceneLabels()
     {
@@ -182,6 +316,7 @@ public partial class MainWindow
     private void Continuous_KeyDown(object sender,KeyEventArgs e)
     {
         _composing=e.Key==Key.ImeProcessed;
+        if(!DrawnCurrent){e.Handled=e.Key is Key.Enter or Key.Tab;return;}
         if(_suggestions?.IsOpen==true&&e.Key is Key.Down or Key.Up or Key.Escape or Key.Tab or Key.Enter)
         {
             e.Handled=true;if(e.Key==Key.Escape){_suggestions.IsOpen=false;return;}
@@ -192,13 +327,15 @@ public partial class MainWindow
         {e.Handled=true;var kinds=Kinds.Where(k=>k.Key!=BlockKind.Imported).Select(k=>k.Key).ToList();var i=kinds.IndexOf(Selected?.Kind??BlockKind.Action);var n=(i+(Keyboard.Modifiers==ModifierKeys.Shift?-1:1)+kinds.Count)%kinds.Count;TypePicker.SelectedValue=kinds[n];if(Selected!=null){if(Selected.Kind==BlockKind.Dialogue)FocusSpeaker(Selected.Id);else FocusContinuous(Selected.Id);}return;}
         if(e.Key!=Key.Enter||Keyboard.Modifiers!=ModifierKeys.None)return;
         e.Handled=true;
+        if(!ScriptEditor.Selection.IsEmpty&&(!CanWriteDocument()||!KeepFieldsApart()))return;
         if(ScriptEditor.CaretPosition.Paragraph?.Tag is not EditorPart tag)return;
         if(tag.Field=="heading"){if(ActiveScene.Blocks.Count==0)InsertKind(BlockKind.Action);else FocusContinuous(ActiveScene.Blocks[0].Id);return;}
-        if(tag.Field is "speaker" or "parenthetical"){FocusContinuous(tag.Id);return;}
+        if(tag.Field is "speaker" or "parenthetical" or "cue"){FocusContinuous(tag.Id);return;}
         if(tag.Field=="label"){FocusContinuous(tag.Id);return;}
-        if(Selected is not { } block)return;
         if(!ScriptEditor.Selection.IsEmpty)ScriptEditor.Selection.Text="";
-        var para=ScriptEditor.CaretPosition.Paragraph!;
+        // Borrar la selección puede quitar bloques: se parte el que tiene ahora el cursor.
+        var para=ScriptEditor.CaretPosition.Paragraph;
+        if(para?.Tag is not EditorPart {Field:"text"} current||ActiveScene.Blocks.FirstOrDefault(b=>b.Id==current.Id) is not { } block)return;
         var tail=new TextRange(ScriptEditor.CaretPosition,para.ContentEnd).Text.Replace("\r\n","\n");
         var head=new TextRange(para.ContentStart,ScriptEditor.CaretPosition).Text.Replace("\r\n","\n");
         Mutate(()=>
