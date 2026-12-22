@@ -406,6 +406,20 @@ public partial class MainWindow
                         Check(Model()==expected,$"{name} entre {fields[i]} y {fields[i+1]} no mueve texto · «{Model()}»");
                     }
                 });
+            // Mayús+Derecha al final de un campo selecciona solo el salto: borrar no une ni quita letras.
+            foreach(var (name,command) in new[]{("Supr",EditingCommands.Delete),("Ctrl+Supr",EditingCommands.DeleteNextWord),("Retroceso",EditingCommands.Backspace),("Ctrl+Retroceso",EditingCommands.DeletePreviousWord)})
+                await Run(name+" con el salto seleccionado",async()=>
+                {
+                    await Fields();var fields=Lines().Select(p=>((EditorPart)p.Tag).Field).ToList();
+                    for(var i=0;i<fields.Count-1;i++)
+                    {
+                        if(fields[i]=="text"&&fields[i+1]=="text"||fields[i]=="label"||fields[i+1]=="label")continue;
+                        await Fields();var lines=Lines();var expected=Model();FocusContinuous(a.Id);
+                        ScriptEditor.Selection.Select(lines[i].ContentEnd.GetInsertionPosition(LogicalDirection.Backward),lines[i+1].ContentStart.GetInsertionPosition(LogicalDirection.Forward));
+                        command.Execute(null,ScriptEditor);await Idle();
+                        Check(Model()==expected,$"{name} con el salto entre {fields[i]} y {fields[i+1]} no mueve ni quita texto · «{Model()}»");
+                    }
+                });
             await Run("unir dos textos",async()=>
             {
                 await Fresh();FocusContinuous(b.Id,"text",0);EditingCommands.Backspace.Execute(null,ScriptEditor);await Idle();
