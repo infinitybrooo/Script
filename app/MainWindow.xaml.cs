@@ -96,6 +96,7 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-workflow"){await VerifyWorkflow(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-ui-refresh"){await VerifyUiRefresh(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-document-tabs"){VerifyDocumentTabs(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-typing-performance"){await VerifyTypingPerformance(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-studio-access"){await VerifyStudioAccess(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-word-chapter"){VerifyWordChapter(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
