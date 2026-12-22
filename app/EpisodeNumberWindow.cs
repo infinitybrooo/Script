@@ -95,7 +95,7 @@ internal sealed class EpisodeNumberWindow : Window
         Owner=owner;account=studio;project=projectId;season=seasonNumber;
         Title="Reorganizar y renumerar episodios";Width=1060;Height=800;MinWidth=760;MinHeight=600;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;WindowTheme.Apply(this);ExteriorUi.Apply(this);
-        var root=new DockPanel{Margin=new Thickness(24)};Content=root;
+        var root=new DockPanel{Margin=new Thickness(24)};var scroll=new ScrollViewer{Content=root,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};Content=scroll;
         var header=new StackPanel();
         ExteriorUi.Label(header,Title,24);
         ExteriorUi.Label(header,$"Temporada {season} · Edita los destinos o desplaza un intervalo para abrir espacio.",13,true);
@@ -133,6 +133,9 @@ internal sealed class EpisodeNumberWindow : Window
         grid.Columns.Add(Column("Actual","Before",100,true));grid.Columns.Add(Column("Destino","After",100,false));
         grid.Columns.Add(Column("Tipo","Category",120,true));grid.Columns.Add(Column("Guion","Title",new DataGridLength(1,DataGridLengthUnitType.Star),true));
         root.Children.Add(grid);
+        // The table keeps its minimum height: in short windows or with a long preview the whole page scrolls instead.
+        void Fit()=>root.Height=Math.Max(Math.Max(0,scroll.ActualHeight-root.Margin.Top-root.Margin.Bottom),header.ActualHeight+footer.ActualHeight+grid.MinHeight);
+        scroll.SizeChanged+=(_,_)=>Fit();header.SizeChanged+=(_,_)=>Fit();footer.SizeChanged+=(_,_)=>Fit();
         Loaded+=async (_,_)=>await Run(async()=>{await Load();await History();});
         Closed+=(_,_)=>cancellation.Cancel();
     }

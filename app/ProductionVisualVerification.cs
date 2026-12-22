@@ -200,7 +200,7 @@ public partial class MainWindow
         var numbering=new EpisodeNumberWindow(this,account,project.ProjectId,1);
         try{
             numbering.Show();
-            await Pair(numbering,"27-renumeracion",()=>fixture.HistoryLoaded&&Controls<DataGrid>(numbering).Single() is {Items.Count:6,ActualHeight:>60}&&
+            await Pair(numbering,"27-renumeracion",()=>fixture.HistoryLoaded&&Controls<DataGrid>(numbering).Single() is {Items.Count:6,ActualHeight:>=170}&&
                 ButtonNamed(numbering,"Vista previa").IsEnabled,800,680);
         }finally{numbering.Close();}
 

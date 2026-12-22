@@ -9,7 +9,7 @@ internal sealed class ProductionWindow:Window
  readonly IWorkflowService service;readonly Action<WorkflowChapter> open;readonly string? project;
  readonly DockPanel root=new(){Margin=new Thickness(26)};readonly StackPanel content=new();readonly TextBox search=new(){MinWidth=230,Margin=new Thickness(0,0,10,0)};
  readonly ComboBox projects=new(){MinWidth=170,MaxWidth=250,Margin=new Thickness(0,0,10,0),DisplayMemberPath=nameof(WorkflowProject.Name),SelectedValuePath=nameof(WorkflowProject.Id)};
- readonly ComboBox season=new(){MinWidth=130,Margin=new Thickness(0,0,10,0)};readonly ComboBox stage=new(){MinWidth=150};
+ readonly ComboBox season=new(){MinWidth=130,Margin=new Thickness(0,0,10,0)};readonly ComboBox stage=new(){MinWidth=150,Margin=new Thickness(0,0,10,0)};
  readonly TextBlock status=Text("Consultando producción…",13);readonly CancellationTokenSource stop=new();
  List<WorkflowChapter> chapters=[];List<WorkflowInboxItem> requests=[];bool inbox;int loading;
  internal ProductionWindow(IWorkflowService service,Action<WorkflowChapter> open,string? project=null)

@@ -230,6 +230,12 @@ public partial class MainWindow
                     }
                     var line=$"Contraste de texto >=4,5:1 en {screen} ({count} textos)"+(bad.Count>0?" · fallan: "+string.Join("; ",bad.Distinct().Take(12)):"");checks.Add((count>0&&bad.Count==0?"PASS ":"FAILED ")+line);
                 }
+                foreach(var (code,warns,text) in new[]{(System.Net.HttpStatusCode.OK,false,"An empty assignment list shows no warning"),(System.Net.HttpStatusCode.NotFound,false,"A studio without the assignment list shows no warning"),(System.Net.HttpStatusCode.InternalServerError,true,"A failed assignment request warns")}){
+                    var kept=_nativeAccountOverride;_nativeAccountOverride=new StudioAccount(identity,new AccessFixture(production.ProjectId,chapters:[],assignments:code));
+                    ExteriorNavigation.Project=production.ProjectId;ExteriorNavigation.Tab="Guiones";ExteriorNavigation.Season=1;ShowStudioHome();await Frame();
+                    Check(Children<TextBlock>(HomeSurface).Any(t=>t.IsVisible&&t.Text.StartsWith("Asignaciones no disponibles"))==warns,text);
+                    _nativeAccountOverride=kept;ExteriorNavigation.Season=null;
+                }
                 foreach(var (mode,accent,label) in new[]{(StudioThemeMode.Dark,StudioAccent.Lavender,"oscuro-lavanda"),(StudioThemeMode.Light,StudioAccent.Coral,"claro-coral")})
                 {
                     StudioThemeService.Set(mode,accent);
