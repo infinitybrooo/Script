@@ -126,7 +126,7 @@ public partial class WorkbenchPage
                 });
                 if(token!=generation||!Current())return;
                 ready=result.copy;
-                total.Text=$"{result.n} parlamentos · {ready?.Scenes.Count??0} escenas";
+                total.Text=$"{result.n} {(result.n==1?"parlamento":"parlamentos")} · {ready?.Scenes.Count??0} {(ready?.Scenes.Count==1?"escena":"escenas")}";
                 warnings.Text=result.warning;
                 submit.IsEnabled=ready?.Scenes.Any(s=>s.Blocks.Count>0||!string.IsNullOrWhiteSpace(s.Heading))==true;
             });

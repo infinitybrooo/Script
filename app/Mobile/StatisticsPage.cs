@@ -73,21 +73,20 @@ public partial class WorkbenchPage
             var list=new LazyBlocks(scroll,()=>Current()&&page.Body==scroll,[]){Padding=16,Spacing=14};
             string Time(TimeSpan time)=>ScriptTiming.Format(time);
             list.Add(Text($"≈ {Time(report.Estimate)}",30,Accent,true));
-            list.Add(Text($"Rango {Time(report.Low)} – {Time(report.High)}\n≈ {report.Pages} páginas · {report.Scenes.Count} escenas · {report.Words} palabras"));
+            list.Add(Text($"Rango {Time(report.Low)} – {Time(report.High)}\n≈ {report.Pages} {(report.Pages==1?"página":"páginas")} · {report.Scenes.Count} {(report.Scenes.Count==1?"escena":"escenas")} · {report.Words} palabras"));
             list.Add(Text($"Diálogo {profile.DialogueWordsPerMinute:0} y acción {profile.ActionWordsPerMinute:0} palabras/min · factor {profile.Calibration:0.###}",14,Muted));
-            list.Add(Button("Ajustar ritmo",Adjust));
-            var calibrate=Button("Calibrar con duración real",Calibrate);
-            calibrate.IsEnabled=report.Estimate>TimeSpan.Zero;list.Add(calibrate);
-            list.Add(Button("Restablecer ritmo y calibración",()=>Calculate(new(),true)));
+            list.Add(Panel(Button("Ajustar ritmo o calibrar",async()=>{
+                string[] options=report.Estimate>TimeSpan.Zero?["Cambiar palabras por minuto","Calibrar con duración real","Restablecer"]:["Cambiar palabras por minuto","Restablecer"];
+                switch(await AskChoice("Ritmo de este dispositivo","Cancelar",null,options))
+                {
+                    case "Cambiar palabras por minuto":await Adjust();break;
+                    case "Calibrar con duración real":await Calibrate();break;
+                    case "Restablecer":await Calculate(new(),true);break;
+                }
+            })));
             var items=new List<LazyBlocks.Item>();
             void Row(Func<View> view,double height=90)=>items.Add(new(new object(),view,height));
             void Section(string name)=>Row(()=>Text(name,21,Ink,true),36);
-            Section("Ritmo");
-            Row(()=>Text($"Voz · {report.DialogueRatio:P0} de la duración. Barras relativas a la escena más larga.",14));
-            double peak=Math.Max(1,report.Scenes.Select(x=>x.Duration.TotalSeconds).DefaultIfEmpty().Max());
-            foreach(var scene in report.Scenes)
-                Row(()=>Stack(Text($"Escena {scene.Index+1} · ≈ {Time(scene.Duration)}\nVoz {Time(scene.Voice)} · Acción {Time(scene.Action)} · Visible {Time(scene.Visible)}",14),
-                    new ProgressBar{Progress=scene.Duration.TotalSeconds/peak}.Paint(ProgressBar.ProgressColorProperty,Accent).Paint(BackgroundColorProperty,"Line")));
             Section("Personajes");
             foreach(var c in report.Characters)
                 Row(()=>Panel(Stack(Text(c.Id==""?"Sin asignar":c.Name,17,Ink,true),
@@ -107,6 +106,12 @@ public partial class WorkbenchPage
                     link.LineBreakMode=LineBreakMode.WordWrap;
                     return link;
                 });
+            Section("Ritmo");
+            Row(()=>Text($"Voz · {report.DialogueRatio:P0} de la duración. Barras relativas a la escena más larga.",14));
+            double peak=Math.Max(1,report.Scenes.Select(x=>x.Duration.TotalSeconds).DefaultIfEmpty().Max());
+            foreach(var scene in report.Scenes)
+                Row(()=>Stack(Text($"Escena {scene.Index+1} · ≈ {Time(scene.Duration)}\nVoz {Time(scene.Voice)} · Acción {Time(scene.Action)} · Visible {Time(scene.Visible)}",14),
+                    new ProgressBar{Progress=scene.Duration.TotalSeconds/peak}.Paint(ProgressBar.ProgressColorProperty,Accent)));
             list.SetItems(items);
             scroll.Content=list;page.Body=scroll;
             list.Settled=true;list.Cover(0,Height>0?Height:800);
