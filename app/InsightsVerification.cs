@@ -56,6 +56,10 @@ public partial class MainWindow
                 Check(ReaderArticle.Children.OfType<StackPanel>().Any(),"la lectura continua muestra escenas seguidas");
                 ReaderScroll.ScrollToEnd();await Frame();await Frame();ReaderScroll.ScrollToEnd();await Frame();
                 Check(ReaderArticle.Children.OfType<StackPanel>().Count()>ReaderChunk,"la lectura continua carga más escenas al desplazarse");
+                var reading=ReaderScenes.SelectedIndex;Check(reading>ReaderChunk,"al ir al final, el selector señala la escena visible");
+                _project.Revision++;RenderAll();await Frame();await Frame();
+                Check(ReaderScenes.SelectedIndex==reading&&ReaderScroll.VerticalOffset>0,"un cambio del guion conserva la posición de lectura");
+                _project.Revision--;RenderAll();ReaderScenes.SelectedIndex=0;await Frame();
                 ReaderCharacter.SelectedIndex=1;await Frame();CaptureWindow(Image("08-lectura-resaltada-"+theme));
                 ReaderFocus.SelectedIndex=1;await Frame();CaptureWindow(Image("09-lectura-aislada-"+theme));
                 ReaderMode.SelectedIndex=0;await Frame();

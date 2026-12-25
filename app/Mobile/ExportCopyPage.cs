@@ -110,7 +110,8 @@ public partial class WorkbenchPage
             lines.IsVisible=mode.SelectedIndex==1;
             var selection=kind==0?new ExtractOptions():options with{
                 Scenes=scope.SelectedIndex switch{1=>new HashSet<int>{active},2=>new HashSet<int>(scenes),_=>null},
-                CharacterIds=lines.IsVisible?new HashSet<string>(people):null};
+                CharacterIds=lines.IsVisible?new HashSet<string>(people):null,
+                Headings=options.Headings||kind==6};
             ready=null;submit.IsEnabled=false;warnings.Text="";total.Text="Calculando…";
             _=Run(async()=>{
                 await Task.Delay(120);

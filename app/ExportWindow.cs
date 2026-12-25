@@ -118,7 +118,7 @@ internal sealed class ExportWindow:Window
         {
             Scenes=_scope.SelectedIndex switch{1=>new HashSet<int>{_sceneIndex},2=>_scenes.Where(b=>b.IsChecked==true).Select(b=>(int)b.Tag).ToHashSet(),_=>null},
             CharacterIds=lines?_people.Where(b=>b.IsChecked==true).Select(b=>(string)b.Tag).ToHashSet():null,
-            Headings=_headings.IsChecked==true,Parentheticals=_parentheticals.IsChecked==true,
+            Headings=_headings.IsChecked==true||Formats[_format.SelectedIndex].Format==ExportFormat.LinesCsv,Parentheticals=_parentheticals.IsChecked==true,
             Actions=lines&&_actions.IsChecked==true,PreviousCue=lines&&_cue.IsChecked==true
         };
     }

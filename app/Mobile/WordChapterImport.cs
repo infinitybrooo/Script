@@ -36,7 +36,7 @@ public partial class WorkbenchPage
         if(Doc.Id!=id||ProjectCodec.Encode(Doc)!=before)throw new IOException("El capítulo cambió mientras confirmabas. Vuelve a importar para revisar su versión actual.");
         var folder=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery");Directory.CreateDirectory(folder);
         ProjectStore.Save(System.IO.Path.Combine(folder,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+id+"__"+Guid.NewGuid()+".cgs.json"),Doc);
-        Changed(p=>WordChapterUpdate.Apply(p,imported));sceneIndex=0;selected=null;
+        Changed(p=>WordChapterUpdate.Apply(p,imported,DisplayCast));sceneIndex=0;selected=null;
         Flush();RenderEditor();
         if(await AutoPublish(true))RefreshSaveIndicator();
         else await Notice("Actualización pendiente",DriveLabel()+". La copia editable y su respaldo están conservados; vuelve a intentar Guardar en Drive.","Aceptar");

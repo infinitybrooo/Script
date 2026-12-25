@@ -15,7 +15,7 @@ public static class ScriptValidation
         {
             var scene = project.Scenes[i];
             var anchor = scene.Blocks.FirstOrDefault()?.Id ?? Guid.Empty;
-            if (!Regex.IsMatch(scene.Heading, @"^\s*(?:[\p{L}\p{N}.-]+\s+·?\s*)?(?:INT\.|EXT\.|I/E\.?|EST\.)\s+\S.*\s[-–—]\s*\S", RegexOptions.IgnoreCase)
+            if (!Regex.IsMatch(scene.Heading, @"^\s*(?:[\p{L}\p{N}.-]+\s+·?\s*)?(?:INT\.?\s*/\s*EXT\.?|INT\.|EXT\.|I/E\.?|EST\.)\s+\S.*\s[-–—]\s*\S", RegexOptions.IgnoreCase)
                 || Regex.IsMatch(scene.Heading, @"\[[^\]]+\]"))
                 issues.Add(new(i, anchor, "Revisa el encabezado de escena. Indica el tipo de lugar, el lugar y el momento."));
             if (!scene.Blocks.Any(b => !string.IsNullOrWhiteSpace(b.Text)))

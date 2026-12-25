@@ -104,7 +104,7 @@ internal sealed class StatisticsWindow:Window
 
     void ApplyRhythm()
     {
-        if(!double.TryParse(_dialogue.Text,out var dialogue)||!double.TryParse(_action.Text,out var action)||dialogue is <40 or >500||action is <40 or >500)
+        if(!double.TryParse(_dialogue.Text,out var dialogue)||!double.TryParse(_action.Text,out var action)||dialogue is not (>=40 and <=500)||action is not (>=40 and <=500))
         {_message.Text="Escribe palabras por minuto entre 40 y 500.";return;}
         _message.Text="Ritmo aplicado.";
         _actions.SetProfile((_profile??new()) with{DialogueWordsPerMinute=dialogue,ActionWordsPerMinute=action});

@@ -64,7 +64,7 @@ public partial class MainWindow
         if(ProjectCodec.Encode(session.Project)!=before)throw new IOException("El capítulo cambió mientras confirmabas. Vuelve a importar para revisar la versión actual.");
         var folder=Path.Combine(Catalog.Root,"ImportBackups",entry.DocumentId.ToString());Directory.CreateDirectory(folder);
         ProjectStore.Save(Path.Combine(folder,DateTime.UtcNow.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N")+".cgs.json"),session.Project);
-        Mutate(()=>{WordChapterUpdate.Apply(session.Project,imported);_sceneIndex=0;_selected=null;});
+        Mutate(()=>{WordChapterUpdate.Apply(session.Project,imported,_characters);_sceneIndex=0;_selected=null;});
         if(!SaveNow())return false;
         return SaveProductionCopy(session);
     }

@@ -135,7 +135,7 @@ public partial class MainWindow
             if(import)
             {
                 var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar una copia a "+project.Name};if(pick.ShowDialog(this)!=true)return false;source=pick.FileName;
-                parsed=ReadForLibrary(source,project.Characters);if(parsed==null)return false;
+                parsed=ReadForLibrary(source,project.Characters,true);if(parsed==null)return false;
                 if(UpdatesChapter(source)){
                     var existing=ChooseWordChapter(out var chapter,project.ProjectId);if(existing==null)return false;
                     if(existing==true)return ImportIntoExistingChapter(parsed,source,chapter!);
@@ -147,15 +147,15 @@ public partial class MainWindow
         }
         catch(Exception ex){Error("No se pudo registrar el guion. Los originales se conservan.",ex);return false;}
     }
-    private ScriptProject? ReadForLibrary(string source,IEnumerable<Character> cast)
+    private ScriptProject? ReadForLibrary(string source,IEnumerable<Character> cast,bool studio=false)
     {
         var extension=Path.GetExtension(source).ToLowerInvariant();ScriptProject? doc;
         if(source.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase))doc=ProjectStore.Read(source);
         else if(extension is ".fdx" or ".fountain" or ".txt")
         {
-            var review=AnalyzeScreenplay(source,cast);doc=review.Project;
+            var review=ScreenplayAdapters.Analyze(source,cast);doc=review.Project;
             if(doc==null){OpenViewer(source);return null;}
-            if(!ReviewScreenplay(review,cast))return null;
+            if(!ReviewScreenplay(review,cast,studio))return null;
         }
         else if(extension==".pdf")
         {
@@ -188,24 +188,20 @@ public partial class MainWindow
         var extension=Path.GetExtension(source).ToLowerInvariant();
         return extension is ".fdx" or ".fountain"||WordFormats.Contains(extension);
     }
-    // Vincula con el reparto conocido y conserva en la copia las fichas que el texto usa.
-    private static ImportAnalysis AnalyzeScreenplay(string path,IEnumerable<Character> cast)
+    // Las fichas usadas se añaden después de resolver las dudas. En un proyecto del estudio basta el nombre: la ficha vive en el proyecto.
+    private bool ReviewScreenplay(ImportAnalysis review,IEnumerable<Character> cast,bool studio=false)
     {
-        var known=cast.ToList();var review=ScreenplayAdapters.Analyze(path,known);
-        if(review.Project is {} doc)
-        {
-            var used=doc.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();
-            doc.Characters=doc.Characters.Concat(known.Where(c=>used.Contains(c.Id))).DistinctBy(c=>c.Id).ToList();
-        }
-        return review;
+        var known=cast.ToList();
+        if(review.Questions.Count>0&&!(_reviewImport?.Invoke(review)??(new ImportReviewWindow(review,known){Owner=this}.ShowDialog()==true)))return false;
+        var doc=review.Project!;var used=doc.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();
+        doc.Characters=doc.Characters.Concat(known.Where(c=>used.Contains(c.Id)).Select(c=>studio?WordChapterUpdate.Brief(c):c)).DistinctBy(c=>c.Id).ToList();
+        return true;
     }
-    private bool ReviewScreenplay(ImportAnalysis review,IEnumerable<Character> cast)=>
-        review.Questions.Count==0||(_reviewImport?.Invoke(review)??(new ImportReviewWindow(review,cast.ToList()){Owner=this}.ShowDialog()==true));
     private bool ImportIndependentScreenplay(string path)
     {
         try
         {
-            var review=AnalyzeScreenplay(path,_characters);var doc=review.Project;
+            var review=ScreenplayAdapters.Analyze(path,_characters);var doc=review.Project;
             if(doc==null){OpenViewer(path);return true;}
             if(doc.ImportWarnings.Count>0&&!_verificationMode&&StudioDialog.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\nEl archivo original se conserva. ¿Continuar?","Revisar importación",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
             doc.SourceFileName=Path.GetFileName(path);doc.SourceSha256=LinkedProject.Fingerprint(path);

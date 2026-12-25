@@ -44,6 +44,13 @@ static class ImportChecks
         var inserted=ProjectCodec.Clone(incoming);inserted.Scenes[0].Blocks.Insert(0,new(){Text="Al principio"});
         WordChapterUpdate.Apply(chapter,inserted);
         check(chapter.Scenes[0].Blocks[2].Id==unchangedId&&ProjectCodec.Clone(chapter).Scenes.Count==1,"insertar párrafos conserva la identidad de los párrafos intactos sin IDs duplicados");
+        var other=new ScriptProject{Title="Otro",Characters=[new(){Id="a1",Name="ANA",Notes="Ficha de otro proyecto"},new(){Id="nuevo",Name="NUEVO"}],
+            Scenes=[new(){Heading="INT. A",Blocks=[new(){Kind=BlockKind.Dialogue,CharacterId="a1",Text="Hola"},new(){Kind=BlockKind.Dialogue,CharacterId="nuevo",Text="Soy"}]},new(){Heading="INT. B",DisplayNumber="9"}]};
+        var numbered=new ScriptProject{Title="Destino",Scenes=[new(){Heading="INT. A",DisplayNumber="07.15A"},new(){Heading="INT. B",DisplayNumber="8"}]};
+        WordChapterUpdate.Apply(numbered,other,[new(){Id="b1",Name="Ana",Notes="Ficha del proyecto"}]);
+        check(numbered.Scenes[0].DisplayNumber=="07.15A"&&numbered.Scenes[1].DisplayNumber=="9","actualizar sin números conserva la numeración explícita y respeta la del archivo");
+        check(numbered.Scenes[0].Blocks[0].CharacterId=="b1"&&numbered.Scenes[0].Blocks[1].CharacterId=="nuevo"&&numbered.Characters.Select(c=>c.Id).Order().SequenceEqual(["b1","nuevo"])&&numbered.Characters.All(c=>c.Notes!="Ficha de otro proyecto"&&c.Notes!="Ficha del proyecto"),"actualizar vincula con el reparto del capítulo sin copiar fichas de otro proyecto");
+        check(!ScriptValidation.Technical(new(){Scenes=[new(){Heading="INT./EXT. AUTO - DÍA",Blocks=[new(){Text="x"}]}]},[]).Any(),"INT./EXT. es un encabezado completo");
         var technical=Word("tecnico",P("01.01 INT. SALA — DÍA")+P("RECURSO SUBJETIVO")+P("Una imagen de ensayo."));
         var tech=ImportReview.Analyze(technical,cast).Project!;
         check(!tech.Scenes[0].Blocks.Any(b=>b.Kind==BlockKind.Dialogue),"un rótulo técnico no se confunde con un personaje");

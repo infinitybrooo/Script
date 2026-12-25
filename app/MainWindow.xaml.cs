@@ -481,11 +481,15 @@ public partial class MainWindow : Window
     private void OpenExport(Window owner,bool linesOnly=false)
     {
         FlushStats();
-        new ExportWindow(_project,_characters,_sceneIndex,RunExport,linesOnly){Owner=owner}.ShowDialog();
+        // La ventana elige escenas por posición: si un cambio compartido las mueve, se avisa en lugar de exportar otras.
+        var scenes=_project.Scenes.Select(s=>s.Id).ToList();
+        void Check(){if(!_project.Scenes.Select(s=>s.Id).SequenceEqual(scenes))throw new InvalidOperationException("Las escenas cambiaron mientras elegías. Cierra esta ventana y vuelve a abrirla.");}
+        new ExportWindow(_project,_characters,_sceneIndex,(path,format,options)=>{Check();RunExport(path,format,options,Check);},linesOnly){Owner=owner}.ShowDialog();
     }
-    private void RunExport(string path,ExportFormat format,ExtractOptions options)
+    private void RunExport(string path,ExportFormat format,ExtractOptions options,Action check)
     {
         if(!SaveNow())throw new IOException("Guarda una copia local antes de exportar.");
+        check();
         ExportWindow.Write(ExportWindow.Prepare(_project,_characters,options),_characters,format,path);
         SaveStatus.Text="Exportado · revisión "+_project.Revision+" · "+Path.GetFileName(path);
     }

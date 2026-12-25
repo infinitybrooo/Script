@@ -189,7 +189,7 @@ public partial class MainWindow
         var issues=ScriptValidation.Check(_project).Where(issue=>range==null||issue.Scene==range)
             .Concat(structure.Select(f=>new ScriptIssue(f.Scene,f.BlockId,f.Reason+" "+f.Excerpt))).ToList();
         var technical=ScriptValidation.Technical(_project,_characters).Where(issue=>range==null||issue.Scene==range).ToList();
-        var losses=ScreenplayExport.Losses(range is int only?ScriptExtract.Apply(_project,_characters,new(){Scenes=new HashSet<int>{only}}):_project);
+        var losses=ScreenplayExport.Losses(range is int only?new ScriptProject{Title=_project.Title,Characters=_project.Characters,Scenes=[_project.Scenes[only]]}:_project);
         if(issues.Count==0&&technical.Count==0&&losses.Count==0){StudioDialog.Show(this,"La revisión de estructura no encontró puntos pendientes en este recorrido.","Revisión de estructura");return;}
         var dialog=new Window {Title="Revisión de estructura",Width=660,Height=500,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(dialog);var root=new DockPanel {Margin=new Thickness(24)};dialog.Content=root;var heading=new TextBlock {Text=$"{issues.Count} puntos para revisar · clic doble o Enter para ir al texto",FontSize=18,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)};DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
         var rows=new List<ListBoxItem>();

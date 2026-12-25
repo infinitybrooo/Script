@@ -91,7 +91,7 @@ public partial class MainWindow
             if (rebuild || readerScene != ActiveScene.Id)
             {
                 readerScene = ActiveScene.Id;
-                ReachReaderScene(_sceneIndex, ++readerRequest);
+                ReachReaderScene(shown, ++readerRequest);
             }
             return;
         }
@@ -199,13 +199,15 @@ public partial class MainWindow
         if (!readerContinuous || !ReadingView.IsVisible || ReaderArticle.Children.Count == 0) return;
         if (readerNext < _project.Scenes.Count && ReaderScroll.VerticalOffset + ReaderScroll.ViewportHeight >= ReaderScroll.ExtentHeight - 1200)
             AppendReaderScenes();
-        if (e.VerticalChange == 0 || ReaderScroll.VerticalOffset >= ReaderScroll.ScrollableHeight - 1) return;
+        if (e.VerticalChange == 0) return;
         var current = -1;
         foreach (var panel in ReaderArticle.Children.OfType<StackPanel>())
         {
             if (!panel.IsDescendantOf(ReaderScroll) || panel.TransformToAncestor(ReaderScroll).Transform(new Point()).Y > 80) break;
             if (panel.Tag is int index) current = index;
         }
+        // Al final, las últimas escenas cortas no llegan arriba: se respeta la elegida si va más adelante.
+        if (ReaderScroll.VerticalOffset >= ReaderScroll.ScrollableHeight - 1) current = Math.Max(current, ReaderScenes.SelectedIndex);
         if (current < 0 || current == ReaderScenes.SelectedIndex) return;
         updatingReaderScenes = true;
         ReaderScenes.SelectedIndex = current;
