@@ -744,4 +744,4 @@ Por orden expresa de Ramón, que probó el acceso real con Google, se publicó c
 
 Comprobado: servidor 220 y 1 omitida, integración 118, Client.Tests 291, app/Tests 361, actualizador 22; sobre el programa final, `identity` 25, `session-recovery` 22, `document-tabs` 23 y `studio-access` 23.
 
-Sin comprobar por el equipo de desarrollo: la instalación desde el actualizador de la app y el primer acceso en una PC sin datos previos. El instalador enlazado en el README sigue siendo 1.5.0 y todavía pide el JSON.
+Sin comprobar por el equipo de desarrollo: la instalación desde el actualizador de la app y el primer acceso en una PC sin datos previos. El README enlaza ya este instalador, guardado en `downloads/`.

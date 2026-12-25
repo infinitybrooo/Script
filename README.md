@@ -12,21 +12,18 @@ Infinity Script es privado. Pide esto a la administración del estudio:
 
 1. **Una cuenta de GitHub invitada a este repositorio**, para descargar el programa. Si puedes leer esta página en GitHub, ya la tienes.
 2. **Una cuenta de Google autorizada en el estudio**, para entrar al programa.
-3. **Solo para Windows: el archivo de configuración de acceso** (termina en `.json`). Se usa una vez por computadora. Es privado: no lo compartas ni lo subas a este repositorio.
 
 ## Instalar en Windows
 
 Funciona en computadoras con Windows de 64 bits.
 
-### [⬇ Descargar para Windows](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.5.0-Setup.exe)
+### [⬇ Descargar para Windows](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.15.1-Setup.exe)
 
 1. Abre el archivo que descargaste y sigue los pasos del instalador.
 2. Abre el programa desde el escritorio. El icono se llama **CheatGuys Script**.
-3. Entra a **Mi cuenta**, pulsa **Configurar cliente Windows…** y elige el archivo `.json` que te dio la administración.
-4. Pulsa **Iniciar con Google** y elige tu cuenta autorizada.
-5. En **Mi cuenta**, abre **Actualizaciones** y pulsa **Actualizar y reiniciar**. Se cierra y se vuelve a abrir solo el programa, no la computadora.
+3. Entra a **Mi cuenta → Iniciar con Google** y elige tu cuenta autorizada.
 
-> **No te saltes el paso 5.** La descarga es una versión inicial; al actualizar recibes la más reciente.
+¡Listo! Si más adelante hay una versión nueva, la encontrarás en **Mi cuenta → Actualizaciones**. Al pulsar **Actualizar y reiniciar** se reinicia solo el programa, no la computadora.
 
 **¿Windows muestra un aviso azul que dice «Windows protegió su PC»?** Aparece porque el instalador no tiene una firma reconocida por Microsoft. Si lo descargaste de esta página, pulsa **Más información → Ejecutar de todas formas**.
 
@@ -39,7 +36,7 @@ Funciona en teléfonos y tablets de 64 bits con Android 10 o posterior. No está
 1. Abre esta página en tu teléfono, inicia sesión en GitHub y descarga el archivo.
 2. Ábrelo. Si Android te pide permiso para instalar apps desde el navegador, actívalo, regresa y pulsa **Instalar**.
 3. Abre **Infinity Script**, entra a **Mi cuenta → Iniciar con Google** y elige tu cuenta autorizada.
-4. En **Mi cuenta → Actualizaciones**, busca la versión nueva, descárgala e instálala.
+4. En **Mi cuenta → Actualizaciones**, busca la versión nueva, descárgala e instálala. No te saltes este paso: la descarga de esta página es una versión inicial.
 
 > **¿Ya tenías la app?** Actualízala desde la propia app. No la desinstales: podrías perder los borradores que aún no se han guardado en el estudio.
 
@@ -73,7 +70,7 @@ Después de la primera instalación ya no necesitas volver a esta página.
 | Qué pasa | Qué hacer |
 | --- | --- |
 | La descarga muestra un error 404 | Inicia sesión en GitHub con la cuenta invitada al repositorio. |
-| Windows dice «Primero importa el JSON del cliente OAuth Windows» | Te falta el paso 3 de la instalación: carga el archivo `.json` desde **Mi cuenta → Configurar cliente Windows…**. |
+| Windows dice «Primero importa el JSON del cliente OAuth Windows» | Tienes una versión antigua. Descarga el instalador de esta página y ejecútalo encima; no hace falta desinstalar. |
 | «Esta cuenta no está autorizada para el estudio» | Pide a la administración que autorice tu cuenta de Google. |
 | No aparecen actualizaciones | Comprueba que iniciaste sesión en **Mi cuenta**. |
 | Android no deja instalar | Activa el permiso para instalar apps desde el navegador que usaste. |

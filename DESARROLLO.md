@@ -36,7 +36,7 @@ La descarga de primera instalación del README corresponde a **0.3.0 (24)**. Usa
 
 **Windows:** desde **Mi cuenta → Actualizaciones de Windows**, comprueba la versión y elige **Actualizar y reiniciar**. Con tu sesión vigente, el programa también busca y descarga actualizaciones en segundo plano al iniciar. La descarga privada desde R2 se verifica mediante manifiesto firmado, tamaño y SHA-256. El editor cierra normalmente antes de instalar y vuelve a abrirse al terminar; no reinicia Windows.
 
-El instalador de primera instalación del README corresponde a **1.5.0**. Consulta el canal estable desde la aplicación para obtener la versión vigente. Si tu instalación no incluye el actualizador, instala una vez el paquete del README. La firma del manifiesto protege el paquete OTA, pero no sustituye una firma Authenticode ni elimina los avisos de seguridad de Windows. [Detalles del OTA](design/WINDOWS_OTA.md) · [Cola y pruebas de sincronización](design/COLA_DRIVE_1.4.7_0.2.10.md).
+El instalador de primera instalación del README corresponde a **1.15.1**. Consulta el canal estable desde la aplicación para obtener la versión vigente. Si tu instalación no incluye el actualizador, instala una vez el paquete del README. La firma del manifiesto protege el paquete OTA, pero no sustituye una firma Authenticode ni elimina los avisos de seguridad de Windows. [Detalles del OTA](design/WINDOWS_OTA.md) · [Cola y pruebas de sincronización](design/COLA_DRIVE_1.4.7_0.2.10.md).
 
 Compatibilidad: Windows x64; Android 10 o posterior de **64 bits**, con validación enfocada en dispositivos de 2023 en adelante. La APK incluye ARM64 y x86_64. No se distribuye por Google Play.
 
