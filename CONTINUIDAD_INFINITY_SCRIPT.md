@@ -762,3 +762,16 @@ Ambas se descargaron por la ruta del actualizador y son idénticas a las compila
 Comprobado: servidor 234 y 1 omitida, integración en 8 suites, Client.Tests 416, app/Tests sin fallos; ocho verificadores de Windows (433) y cuatro sobre el programa final; recorrido en vivo en Android 14 y actualización 0.13.0 → 0.13.1 con la firma original. En producción, una ficha creada por el MCP en el capítulo técnico `236a0067` (NO CANON) se guardó en Drive.
 
 Sin comprobar por el equipo de desarrollo: el corte de conexión en un teléfono real y la instalación desde el actualizador de cada app. Límite conocido: un cierre brusco entre guardar el documento y su estado, seguido de volver a escribir sin conexión exactamente el texto anterior, puede tomar la versión de la sala.
+
+## 50. Servidor: fichas originales al restaurar un hito · 25/12/2026
+
+Por orden de Ramón se desplegó `fa1d5156-690e-4fb1-ac11-e3c535ac1aba` desde `68af786`. Anterior: `74827814-1595-448d-ad62-2cc38bc18514`. Sin migraciones, sin cambios en el catálogo MCP (1.20.0) ni en Windows o Android.
+
+- **Causa:** un hito anterior a la primera edición de fichas no guarda `characters`. Al restaurarlo entero, la sala borraba las suyas y quedaban a la vista las del documento publicado, que ya eran las nuevas.
+- **Arreglo:** `castBefore` (`patch-storage.ts`) toma las fichas previas de la primera edición registrada después del hito. Sirve para hitos ya existentes. Sin registro, se conservan las vigentes y el historial anota «fichas sin cambios». Restaurar solo algunas escenas no toca las fichas.
+
+Comprobado: servidor 235 y 1 omitida, ocho suites de integración con Drive simulado y `npm run test:rollback`. Tras el despliegue, solo lecturas: salud, sesión del MCP, Drive y dos capítulos técnicos en `saved`. No se restauró ningún hito en producción.
+
+Límite: si el servidor anterior ya había restaurado un hito así, puede faltar el registro de algún tramo y se conservan las fichas vigentes.
+
+Para volver atrás: `wrangler rollback 74827814-1595-448d-ad62-2cc38bc18514`; solo recupera el defecto anterior.
