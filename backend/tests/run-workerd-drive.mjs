@@ -27,6 +27,8 @@ r=await call(path,form(doc,'older-client-base'));assert.equal(r.status,200,await
 // Cast edited through MCP: the room gains `characters`, which installed apps leave out of their fingerprint.
 const published=doc;r=await call('/__seed-work',published,false);assert.equal(r.status,200,await r.text());
 async function tool(name,args){const res=await fetch(origin+'/mcp',{method:'POST',headers:{Authorization:'Bearer mcp_'+'b'.repeat(64),'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:randomUUID(),method:'tools/call',params:{name,arguments:{projectId:project,documentId:id,...args}}})});assert.equal(res.status,200,await res.clone().text());const value=JSON.parse((await res.json()).result.content[0].text);assert.ok(!value.error||value.changeRegistered,name+' '+JSON.stringify(value));return value;}
+// Named before anybody edits the cast, so this milestone holds no `characters` of its own.
+const beforeCast=randomUUID();await tool('name_script_revision',{requestId:beforeCast,expectedFingerprint:(await tool('script_review_board',{})).fingerprint,name:'Antes de editar fichas'});
 const read=await tool('read_script',{});
 const preview=await tool('manage_script_characters',{expectedHash:read.hash,expectedFingerprint:read.fingerprint,operations:[{op:'updateCharacter',characterId:published.Characters[0].Id,fields:{Notes:'Ficha editada por MCP'}},{op:'createCharacter',characterId:'segunda',fields:{Name:'SEGUNDA'}}]});
 let review=await tool('preview_script_patch',{previewId:preview.previewId,format:'entries'});while(review.nextCursor)review=await tool('preview_script_patch',{previewId:preview.previewId,format:'entries',cursor:review.nextCursor});
@@ -54,4 +56,16 @@ for(const [label,offered] of [['pre-cast',legacy],['official',official]]){
  const again=await tool('save_script',{});assert.equal(again.guardadoDrive,true);assert.equal(again.alreadySaved,true);assert.equal(again.hash,saved.hash);assert.equal(again.fingerprint,official);
  results.push('PASS '+label+' fingerprint publishes a room with MCP profiles and confirms the official receipt');
 }
+// The new profiles are already published: restoring the older milestone must bring the original ones back.
+async function castOf(){const from=messages.length;ws.send(JSON.stringify({type:'refresh'}));const {values}=await until(m=>messages.indexOf(m)>=from&&m.type==='snapshot');return values.characters&&JSON.parse(values.characters.value).map(c=>c.Name);}
+assert.ok((await castOf()).includes('SEGUNDA'));
+const restored=await tool('restore_script_revision',{milestoneId:beforeCast,requestId:randomUUID(),expectedFingerprint:(await tool('script_review_board',{})).fingerprint});
+assert.equal(restored.status,'accepted',JSON.stringify(restored));
+assert.deepEqual(await castOf(),published.Characters.map(c=>c.Name));
+const kept=await tool('save_script',{});assert.equal(kept.guardadoDrive,true,JSON.stringify(kept));
+r=await call(path+'/cgs?hash='+kept.hash);assert.equal(r.status,200);assert.deepEqual((await r.json()).Characters,published.Characters);
+results.push('PASS restoring a milestone older than the first cast edit publishes the original profiles');
+const undone=await tool('restore_script_revision',{milestoneId:restored.backupMilestoneId,requestId:randomUUID(),expectedFingerprint:kept.fingerprint});
+assert.equal(undone.status,'accepted',JSON.stringify(undone));assert.ok((await castOf()).includes('SEGUNDA'));
+results.push('PASS the backup milestone brings the edited profiles back');
 ws.close();console.log(results.join('\n'));writeFileSync(process.argv[2]??'workerd-drive-results.txt',results.join('\n')+'\nRESULT '+results.length+' integration checks passed (local workerd, mocked Google API)\n');

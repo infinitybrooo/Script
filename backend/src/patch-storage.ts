@@ -112,6 +112,17 @@ export function planPage(sql:SqlStorage,id:string,offset:number,table:ChunkTable
 export function planData(sql:SqlStorage,id:string):Pick<PatchPlan,'entries'|'operations'|'warnings'|'generatedIds'|'provenance'>{
  return JSON.parse(planBody(sql,id));
 }
+// The cast a chapter had at a moment when its room did not hold one yet: the first later cast edit recorded it.
+export function castBefore(sql:SqlStorage,at:number):string|null{
+ const edits=sql.exec<{id:string}>('SELECT p.id FROM patch_plans p JOIN history h ON h.id=p.request WHERE h.at>=? ORDER BY h.rowid',at).toArray();
+ for(const {id} of edits){
+  const body=planBody(sql,id);
+  if(!body.includes('"key":"characters"'))continue;
+  const change=(JSON.parse(body) as ReturnType<typeof planData>).entries.find(e=>e.key==='characters');
+  if(change)return change.before;
+ }
+ return null;
+}
 // The index is built once, on demand, from the immutable legacy payload. Empty
 // sections also have a page so clients can reconstruct the exact object.
 function indexRecordPages(sql:SqlStorage,id:string){

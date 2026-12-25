@@ -5,6 +5,7 @@ import {fingerprintElements} from '../src/drive-checkpoint';
 import {reviewBoard,restoredElements} from '../src/scene-reviews';
 import {asApiError} from '../src/security';
 import type {Elements} from '../src/script-model';
+import {savePlan,setupPatchStorage} from '../src/patch-storage';
 
 const entry=(value:string)=>({value,revision:4});
 function fixture(ids:string[],text:string){
@@ -93,4 +94,46 @@ test('restaurar un hito anterior a la renumeración conserva la identidad actual
  const part=restoredElements(now,old,['s1']);
  assert.equal(part.metadata!.value,now.metadata!.value);
  assert.deepEqual(JSON.parse(part['scene:s1']!.value),{Heading:'6.01 · Antes',DisplayNumber:'6.01'});
+});
+test('restaurar un hito anterior a la primera edición de fichas devuelve las que tenía',async()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec('CREATE TABLE elements(key TEXT PRIMARY KEY,value,revision); CREATE TABLE history(id TEXT PRIMARY KEY,at,author,sub,kind,target,text)');
+ const sql={exec(q:string,...args:(SQLInputValue|ArrayBuffer)[]){
+  const rows=db.prepare(q).all(...args.map(a=>a instanceof ArrayBuffer?new Uint8Array(a):a));
+  return Object.assign(rows,{toArray:()=>rows,one:()=>rows[0]});
+ }} as any;
+ setupPatchStorage(sql);
+ const ctx={storage:{sql,transactionSync:(fn:()=>unknown)=>fn()}};
+ const workflow={assert:()=>{},state:()=>null,changed:()=>{}};
+ const actor={sessionHash:'',name:'Ana',sub:'u',project:'p',document:'d'};
+ const values=fixture(ids,'');
+ for(const id of ids)values['scene:'+id]=values['block:b'+id]=entry('{}');
+ const run=(args:Record<string,unknown>)=>reviewBoard(ctx as any,workflow as any,actor,'editor',args,()=>values,{} as D1Database) as Promise<any>;
+ const name=async()=>{const requestId=crypto.randomUUID();await run({action:'name',requestId,expectedFingerprint:await fingerprintElements(values),name:'Hito'});return requestId;};
+ const restore=async(milestoneId:string,sceneIds?:string[])=>run({action:'restore',requestId:crypto.randomUUID(),milestoneId,expectedFingerprint:await fingerprintElements(values),...(sceneIds?{sceneIds}:{})});
+ const cast=()=>db.prepare("SELECT value,revision FROM elements WHERE key='characters'").get() as {value:string;revision:number}|undefined;
+ const old='[{"Id":"a","Name":"ANA"}]',middle='[{"Id":"a","Name":"ANA B"}]',latest='[{"Id":"a","Name":"ANA C"}]';
+ let at=Date.now()+1000; // Edits come after the milestone.
+ // Text quoting the key must not pass for a cast edit.
+ const edit=(entries:unknown[])=>{
+  const plan=crypto.randomUUID(),request=crypto.randomUUID();
+  savePlan(sql,'u',plan,{entries,operations:[],warnings:[],provenance:[],generatedIds:[],hash:'',fingerprint:'',basis:'',workflowVersion:null} as any);
+  sql.exec('UPDATE patch_plans SET request=? WHERE id=?',request,plan);
+  sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',request,++at,'Ana','u','change',null,'[]');
+ };
+ const change=(before:string,after:string,beforeRevision:number)=>({key:'characters',before,after,beforeRevision,afterRevision:beforeRevision+1});
+ const first=await name();
+ edit([{key:'block:bs1',before:'{}',after:'{"Text":"\\"key\\":\\"characters\\""}',beforeRevision:4,afterRevision:5}]);
+ edit([change(old,middle,0)]);edit([change(middle,latest,1)]);
+ values.characters={value:latest,revision:2};
+ await restore(first,['s1']);assert.equal(cast(),undefined,'una escena suelta no toca las fichas');
+ const back=await restore(first);
+ assert.deepEqual({...cast()},{value:old,revision:3});
+ assert.equal(back.fingerprint,await fingerprintElements({...values,characters:{value:old,revision:3}}));
+ // Without a recorded origin the current cast stays, instead of falling back to the published document.
+ db.exec("DELETE FROM patch_plans; DELETE FROM elements");
+ db.prepare('INSERT INTO elements VALUES(?,?,?)').run('characters',latest,2);
+ await restore(first);assert.deepEqual({...cast()},{value:latest,revision:2});
+ assert.match(String((db.prepare('SELECT text FROM history ORDER BY rowid DESC LIMIT 1').get() as any).text),/fichas sin cambios/);
+ db.close();
 });

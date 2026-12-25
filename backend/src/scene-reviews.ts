@@ -4,6 +4,7 @@ import {canComment,hash,rpcError,type Role} from './security';
 import {capabilities} from './workflow-policy';
 import type {WorkflowStore} from './workflow-store';
 import type {Elements} from './script-model';
+import {castBefore} from './patch-storage';
 
 type Actor={sessionHash:string;sub:string;name:string;project:string;document:string};
 import {index,type Scene} from './scene-index';
@@ -269,7 +270,7 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
  if(action!=='restore'&&action!=='name'&&action!=='add'&&action!=='update')throw rpcError(400,'invalid_review_action');
  const key=id(args.requestId),digest=await hash(JSON.stringify(args,Object.keys(args).sort()));
  const restore=action==='restore';
- let plan:{name:string;next:Elements;fingerprint:string;count:number}|undefined;
+ let plan:{name:string;next:Elements;fingerprint:string;count:number;castKept:boolean}|undefined;
  if(restore){
   const receipt=sql.exec('SELECT actor,digest,details FROM review_events WHERE id=?',key).toArray()[0];
   if(receipt){
@@ -280,9 +281,15 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
   workflow.assert(role,actor,'edit',args.expectedWorkflowVersion);
   const milestone=id(args.milestoneId),ids=args.sceneIds??null;
   if(ids!==null&&!Array.isArray(ids))throw rpcError(422,'restore_scene_missing');
-  const next=restoredElements(values,load(sql,milestone),ids);
-  const name=sql.exec<{name:string}>('SELECT name FROM milestones WHERE id=?',milestone).one().name;
-  plan={name,next,fingerprint:await fingerprintElements(next),count:ids?new Set(ids).size:JSON.parse(next.layout!.value).length};
+  const cut=load(sql,milestone),{name,at}=sql.exec<{name:string;at:number}>('SELECT name,at FROM milestones WHERE id=?',milestone).one();
+  // Dropping the room's cast would show the published one, which may already hold the later edits.
+  let castKept=false;
+  if(ids===null&&values.characters&&!cut.characters){
+   const original=castBefore(sql,at);castKept=original===null;
+   cut.characters=original===null?values.characters:{value:original,revision:0};
+  }
+  const next=restoredElements(values,cut,ids);
+  plan={name,next,castKept,fingerprint:await fingerprintElements(next),count:ids?new Set(ids).size:JSON.parse(next.layout!.value).length};
  }
  const note=action==='add'||action==='update';
  const sub=args.assigneeSub;
@@ -310,9 +317,8 @@ export async function reviewBoard(ctx:DurableObjectState,workflow:WorkflowStore,
    if(plan){
     for(const [k,v] of Object.entries(plan.next))if(values[k]?.value!==v.value)
      sql.exec('INSERT OR REPLACE INTO elements VALUES(?,?,?)',k,v.value,v.revision);
-    if(!plan.next.characters&&values.characters)sql.exec("DELETE FROM elements WHERE key='characters'");
     sql.exec('INSERT INTO history VALUES(?,?,?,?,?,?,?)',key,at,actor.name,actor.sub,'change',args.milestoneId as string,
-     JSON.stringify([{key:'layout',before:'',after:'Restauración de «'+plan.name+'» · '+plan.count+' escenas'}]));
+     JSON.stringify([{key:'layout',before:'',after:'Restauración de «'+plan.name+'» · '+plan.count+' escenas'+(plan.castKept?' · fichas sin cambios':'')}]));
     workflow.changed();
     const result={status:'accepted',fingerprint:plan.fingerprint,backupMilestoneId:backup,restoredScenes:plan.count};
     sql.exec('INSERT INTO review_events VALUES(?,?,?,?,?,?)',key,actor.sub,digest,backup,at,JSON.stringify({action,result}));
