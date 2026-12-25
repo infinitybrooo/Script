@@ -745,3 +745,20 @@ Por orden expresa de Ramón, que probó el acceso real con Google, se publicó c
 Comprobado: servidor 220 y 1 omitida, integración 118, Client.Tests 291, app/Tests 361, actualizador 22; sobre el programa final, `identity` 25, `session-recovery` 22, `document-tabs` 23 y `studio-access` 23.
 
 Sin comprobar por el equipo de desarrollo: la instalación desde el actualizador de la app y el primer acceso en una PC sin datos previos. El README enlaza ya este instalador, guardado en `downloads/`.
+
+## 49. Entrega Windows 1.15.2, Android 0.13.1 y servidor publicada · 25/12/2026
+
+Por orden expresa de Ramón, que probó el instalador, se subió `main` (`169e418`) y se publicó con `artifacts/release-1.15.2/publicar.ps1`. Sin migraciones ni cambios en el catálogo MCP (1.20.0).
+
+- **Servidor y MCP:** `74827814-1595-448d-ad62-2cc38bc18514`, desplegado antes desde `e7688ad`; su código no cambia hasta `169e418`. Anterior: `2d929ac4-0472-4c95-ad6f-ffdef6f1a7d5`. Volver a ella recupera el 409 en capítulos con fichas compartidas.
+- **Windows 1.15.2:** publicación `e287ee13-3724-4bab-883a-abef91ca34fa`, 75420672 bytes, SHA-256 `0a140e94…78fc`. Anterior: 1.15.1, `1c4fdbe4-d88f-4696-9af0-3c8ecc58e939`. Se compiló antes del commit, por eso su ProductVersion cita `e7688ad`; el código del programa es el de `e79e77a`.
+- **Android 0.13.1 (44):** publicación `58820c46-8af3-4b80-8fde-e8ce1d0aee29`, 36454709 bytes, SHA-256 `f78c9082…4805`. Anterior: 0.13.0 (43), `67edbca0-7f50-483c-b309-b6b0dbc580de`.
+
+Ambas se descargaron por la ruta del actualizador y son idénticas a las compiladas.
+
+- **Huella unificada:** la huella del guion compartido incluye las fichas en servidor, Windows y Android. El servidor acepta también la de versiones anteriores si el documento entero coincide.
+- **Edición sin conexión:** al reconectar, Core `SharedScript.OfflineBases` decide por clave en ambas aplicaciones; el texto pendiente se conserva aunque se retire el permiso.
+
+Comprobado: servidor 234 y 1 omitida, integración en 8 suites, Client.Tests 416, app/Tests sin fallos; ocho verificadores de Windows (433) y cuatro sobre el programa final; recorrido en vivo en Android 14 y actualización 0.13.0 → 0.13.1 con la firma original. En producción, una ficha creada por el MCP en el capítulo técnico `236a0067` (NO CANON) se guardó en Drive.
+
+Sin comprobar por el equipo de desarrollo: el corte de conexión en un teléfono real y la instalación desde el actualizador de cada app. Límite conocido: un cierre brusco entre guardar el documento y su estado, seguido de volver a escribir sin conexión exactamente el texto anterior, puede tomar la versión de la sala.
