@@ -15,7 +15,7 @@ public partial class MainWindow
     private void CaptureWindow(string path)
     {
         UpdateLayout();var surface=(FrameworkElement)Content;var composite=new DrawingVisual();
-        using(var drawing=composite.RenderOpen()){var bounds=new Rect(0,0,surface.ActualWidth,surface.ActualHeight);drawing.DrawRectangle(Background,null,bounds);drawing.DrawRectangle(new VisualBrush(surface),null,bounds);}
+        using(var drawing=composite.RenderOpen()){var bounds=new Rect(0,0,surface.ActualWidth,surface.ActualHeight);drawing.DrawRectangle(Background,null,bounds);drawing.DrawRectangle(new VisualBrush(surface){ViewboxUnits=BrushMappingMode.Absolute,Viewbox=bounds},null,bounds);}
         var image=new RenderTargetBitmap((int)surface.ActualWidth,(int)surface.ActualHeight,96,96,PixelFormats.Pbgra32);image.Render(composite);
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(image));using var output=File.Create(path);encoder.Save(output);
     }

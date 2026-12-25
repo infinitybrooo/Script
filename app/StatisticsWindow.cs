@@ -85,7 +85,7 @@ internal sealed class StatisticsWindow:Window
     }
     static Grid Columns(GridLength[] widths,params string[] names)
     {
-        var grid=Row(widths,names.Select(n=>(UIElement)Cell(n,true)).ToArray());grid.Margin=new Thickness(12,0,26,4);return grid;
+        var grid=Row(widths,names.Select(n=>(UIElement)Cell(n,true)).ToArray());grid.Margin=new Thickness(13,0,11,4);return grid;
     }
     Button Command(string label,Action run)
     {
