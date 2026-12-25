@@ -13,8 +13,31 @@ static class ScriptInsightsTests
         catch (InvalidDataException e) { return e.Message.Length > 10; }
     }
 
+    static void Colors(Action<bool, string> check)
+    {
+        CharacterTiming Row(string id, int first) => new(id, id, TimeSpan.Zero, 0, 1, 1, 1, first, first, 1, 0, 0, 0);
+        var many = Enumerable.Range(0, 16).Select(i => $"p{i:00}").ToList();
+        foreach (var mode in new[] { StudioThemeMode.Dark, StudioThemeMode.Light })
+        {
+            var palette = StudioTheme.Resolve(mode, StudioTheme.DefaultAccent);
+            Character[] cast = [new() { Id="propio", AccentColor="#FFB478" }, new() { Id="nuevo" }, new() { Id="malo", AccentColor="azul" }];
+            CharacterTiming[] rows = [Row("nuevo",3), Row("propio",0), Row("malo",1), Row("",0)];
+            var colors = CharacterPalette.Assign(rows, cast, palette);
+            check(colors["propio"] is { Temporary:false } own && own.Hex==CharacterPalette.Readable("#FFB478",palette), $"El color de la ficha se conserva ({mode})");
+            check(colors["nuevo"].Temporary && colors["malo"].Temporary && !colors[""].Temporary && colors[""].Hex==palette.Control
+                && colors.Values.Select(c=>c.Hex).Distinct().Count()==4, $"Sin color propio: uno temporal y distinto ({mode})");
+            check(cast[1].AccentColor==CharacterPalette.Unassigned && cast[2].AccentColor=="azul", $"Las fichas no cambian ({mode})");
+            var grown = CharacterPalette.Assign([Row("z",9), ..rows.Reverse()], cast, palette);
+            check(rows.All(r=>grown[r.Id]==colors[r.Id]), $"El orden y los personajes nuevos no cambian colores previos ({mode})");
+            check(CharacterPalette.Assign(many.Select((id,i)=>Row(id,i)),[],palette).Values.Select(c=>c.Hex).Distinct().Count()==16, $"Dieciséis colores temporales distintos ({mode})");
+            check(CharacterPalette.Assign(Enumerable.Range(0,40).Select(i=>Row("x"+i,i)),[],palette).Count==40, $"Un reparto enorme no falla ({mode})");
+        }
+        check(!CharacterPalette.IsAssigned("#bca9dc") && !CharacterPalette.IsAssigned(null) && CharacterPalette.IsAssigned("#8ABEFF"), "El lavanda inicial cuenta como sin asignar");
+    }
+
     public static void Run(Action<bool, string> check)
     {
+        Colors(check);
         Character[] cast = [new() { Id="a", Name="ANA", Notes="privado", ReferenceImageBase64="AAAA" },
             new() { Id="b", Name="BETO" }];
         var song = Say("a", "la la la");
