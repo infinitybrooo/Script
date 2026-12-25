@@ -31,12 +31,13 @@ Funciona en computadoras con Windows de 64 bits.
 
 Funciona en teléfonos y tablets de 64 bits con Android 10 o posterior. No está en Google Play.
 
-### [⬇ Descargar para Android](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.3.0.apk)
+### [⬇ Descargar para Android](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.13.0.apk)
 
 1. Abre esta página en tu teléfono, inicia sesión en GitHub y descarga el archivo.
 2. Ábrelo. Si Android te pide permiso para instalar apps desde el navegador, actívalo, regresa y pulsa **Instalar**.
 3. Abre **Infinity Script**, entra a **Mi cuenta → Iniciar con Google** y elige tu cuenta autorizada.
-4. En **Mi cuenta → Actualizaciones**, busca la versión nueva, descárgala e instálala. No te saltes este paso: la descarga de esta página es una versión inicial.
+
+¡Listo! Las versiones nuevas aparecen en **Mi cuenta → Actualizaciones**.
 
 > **¿Ya tenías la app?** Actualízala desde la propia app. No la desinstales: podrías perder los borradores que aún no se han guardado en el estudio.
 
@@ -56,7 +57,7 @@ No tienes que conectar tu Drive personal ni conocer la contraseña de la cuenta 
 - **Crear fichas de personajes** con voz, personalidad, imagen y color.
 - **Trabajar en equipo**, con historial, comentarios y comparación de versiones.
 - **Importar guiones de Word** sin modificar el archivo original.
-- **Exportar** a Word y Markdown. En Windows también a PDF, Final Draft y Fountain.
+- **Exportar** a Word, Markdown, Final Draft y Fountain. En Windows también a PDF.
 
 ## Actualizaciones
 

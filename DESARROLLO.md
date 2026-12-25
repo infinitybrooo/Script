@@ -32,7 +32,7 @@ Si no hay conexión, conserva la copia y revisa el indicador antes de dar por pu
 
 **Android:** «Mi cuenta → Actualizaciones» consulta el canal privado y permite descargar e instalar la siguiente APK. La descarga pasa por la API autenticada desde R2 privado, con verificación de integridad y certificado. La confirmación del instalador corresponde a Android.
 
-La descarga de primera instalación del README corresponde a **0.3.0 (24)**. Usa el actualizador de la aplicación para consultar la versión vigente del canal estable.
+La descarga de primera instalación del README corresponde a **0.13.0 (43)**. Usa el actualizador de la aplicación para consultar la versión vigente del canal estable.
 
 **Windows:** desde **Mi cuenta → Actualizaciones de Windows**, comprueba la versión y elige **Actualizar y reiniciar**. Con tu sesión vigente, el programa también busca y descarga actualizaciones en segundo plano al iniciar. La descarga privada desde R2 se verifica mediante manifiesto firmado, tamaño y SHA-256. El editor cierra normalmente antes de instalar y vuelve a abrirse al terminar; no reinicia Windows.
 
