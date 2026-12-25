@@ -107,6 +107,8 @@ public partial class MainWindow
         }finally{
             _productionSync.Release();
             if(HomeSurface.Content is StudioLibraryView home)home.RefreshAfterBackgroundSync(changed);
+            // Las fichas descargadas en segundo plano pueden traer otro nombre o color.
+            if(changed)RefreshStatistics();
         }
     }
 
