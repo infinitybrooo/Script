@@ -7,7 +7,7 @@ import type {NumberBasis} from './episode-number-model';
 import {speakerChange} from './mcp-editorial';
 import {productionFiles} from './production-export';
 import {DurableObject} from 'cloudflare:workers';
-import {activeElements,fingerprintElements,matchesSharedDocument} from './drive-checkpoint';
+import {activeElements,fingerprintElements,matchesSharedDocument,publicationFingerprint} from './drive-checkpoint';
 import {applyElements,validateElements,type Elements} from './script-model';
 import {buildPatch,patchLimits,requirePatchBase,validatePatchBlocks} from './script-patch';
 import {fragmentPage} from './mcp-structural-tools';
@@ -433,7 +433,7 @@ export class ScriptRoom extends DurableObject<Env> {
   if(!await this.role(m))throw new ApiError(403,'project_not_authorized');
   return !!this.ctx.storage.sql.exec('SELECT request FROM patch_plans WHERE request IS NOT NULL LIMIT 1').toArray().length;
  }
- async checkDriveSave(m:Member,fingerprint:string,raw:string){const access=await this.role(m);if(!access||!canEdit(access))return false;const values=this.snapshot().values;return raw.length<=5*1024*1024&&Object.keys(values).length>0&&matchesSharedDocument(raw,values,m.project,m.document)&&await fingerprintElements(values)===fingerprint;}
+ async checkDriveSave(m:Member,fingerprint:string,raw:string):Promise<string|null>{const access=await this.role(m);if(!access||!canEdit(access))return null;const values=this.snapshot().values;return raw.length<=5*1024*1024&&Object.keys(values).length>0?publicationFingerprint(raw,values,m.project,m.document,fingerprint):null;}
  async confirmDriveSave(m:Member,fingerprint:string,hash:string){const access=await this.role(m);if(!access||!canEdit(access)||!/^[a-f0-9]{64}$/.test(fingerprint))return;const row=await this.env.DB.prepare('SELECT hash,updated_at FROM api_documents WHERE project_id=? AND document_id=?').bind(m.project,m.document).first<{hash:string;updated_at:number}>();if(!row||row.hash!==hash)return;this.ctx.storage.sql.exec('INSERT INTO drive_checkpoint VALUES(1,?,?,?) ON CONFLICT(slot) DO UPDATE SET hash=excluded.hash,fingerprint=excluded.fingerprint,at=excluded.at',hash,fingerprint,row.updated_at);this.ctx.storage.sql.exec('UPDATE patch_plans SET saved_hash=?,save_error=NULL WHERE result_fingerprint=? AND saved_hash IS NULL',hash,fingerprint);await this.sendAll({type:'drive',drive:{hash,fingerprint,at:row.updated_at}});}
  async role(m:Member){const u=await this.env.DB.prepare("SELECT u.role,pp.role assigned FROM users u JOIN sessions s ON s.user_sub=u.sub LEFT JOIN project_permissions pp ON pp.project_id=? AND pp.user_sub=u.sub WHERE u.sub=? AND u.active=1 AND s.token_hash=? AND s.expires_at>unixepoch()").bind(m.project,m.sub,m.sessionHash).first<{role:Role;assigned:Role|null}>();return u?projectRole(u.role,u.assigned):null;}
  snapshot(){const values:Elements={};for(const r of this.ctx.storage.sql.exec<{key:string;value:string;revision:number}>('SELECT * FROM elements'))values[r.key]={value:r.value,revision:r.revision};return {values,workflow:this.workflow.state(),workflowRevision:this.workflow.revision(),importMetadata:this.ctx.storage.sql.exec<{value:string}>('SELECT value FROM import_metadata WHERE slot=1').toArray()[0]?.value??null,drive:this.ctx.storage.sql.exec<{hash:string;fingerprint:string;at:number}>('SELECT hash,fingerprint,at FROM drive_checkpoint WHERE slot=1').toArray()[0]??null,history:this.ctx.storage.sql.exec('SELECT * FROM history ORDER BY at DESC,rowid DESC LIMIT 100').toArray()};}

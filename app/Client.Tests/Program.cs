@@ -343,6 +343,7 @@ await new PendingDriveQueue().RunOne([oversizedPath],_=>false,"author",async (pa
 var persistedSize=PendingDriveQueue.Read(oversizedPath);
 Check(sends==0&&persistedSize?.Status.Contains("5",StringComparison.Ordinal)==true&&persistedSize.Status.Contains("CGS")&&File.Exists(oversizedPath+".pending")&&ProjectStore.Read(oversizedPath).Scenes[0].Blocks.Count==6,
  "Oversized native publication survives reopening with its actionable queue error and never sends the files");
+await SharedContractTests.Run(root,Check);
 await WorkflowTests.Run(root,Check);
 await PendingDriveTests.Run(root,Check);
 SyncInventoryTests.Run(root,Check);
@@ -353,6 +354,7 @@ ThemeTests.Run(Check);
 SeasonSearchTests.Run(Check);
 await DriveConflictTests.Run(Check,root);
 await SelectiveResolutionTests.Run(root,Check);
+await SharedCastTests.Run(root,Check);
 await WindowsSignInTests.Run(Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 

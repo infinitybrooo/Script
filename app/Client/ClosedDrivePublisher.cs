@@ -31,10 +31,12 @@ public sealed class ClosedDrivePublisher(StudioClient api,Func<ScriptProject,IRe
   await link.Connect(account,doc,token);
   while(true){
    JsonElement msg;try{msg=await incoming.Reader.ReadAsync(token);}catch(ChannelClosedException ex){throw new IOException("Colaboración desconectada; se reintentará",ex);}Guard();var updated=await link.Accept(msg,doc,File.Exists(path+".pending"));
-   if(updated!=null){Guard();diskHash=repository.Save(path,updated,diskHash);doc=updated;PendingDriveQueue.Track(path,doc,account.User.Sub);}
+   if(updated!=null){Guard();diskHash=repository.Save(path,updated,diskHash);doc=updated;link.Settle(doc);PendingDriveQueue.Track(path,doc,account.User.Sub);}
    if(link.Conflict){File.WriteAllText(path+".conflict","Conflicto colaborativo; ambas versiones conservadas");throw new DriveHoldException(DriveHold.Person,"conflict","Conflicto por revisar");}
    if(link.Rejection!=null)throw new IOException(link.Rejection);
    if(!link.Ready)continue;await link.Flush(doc);if(!link.Pending)break;
+   // Nothing else will arrive for a cast that cannot be sent: wait for its author instead of timing out.
+   if(link.CastBlocked)throw new DriveHoldException(DriveHold.Person,"cast_too_large",SharedScript.CharactersTooLarge);
   }
   Guard();var fingerprint=link.Fingerprint(doc);var stamp=DriveSaveState.Content(doc);state.Observe(stamp,DateTimeOffset.UtcNow);
   RemoteDocument? row=null;

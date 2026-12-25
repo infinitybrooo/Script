@@ -24,7 +24,9 @@ public static class ScriptReviewOperations
   JsonObject Value(string key)=>JsonNode.Parse(values.GetProperty(key).GetProperty("value").GetString()!)!.AsObject();
   foreach(var field in Value("metadata"))doc[field.Key]=field.Value?.DeepClone();
   var layout=JsonNode.Parse(values.GetProperty("layout").GetProperty("value").GetString()!)!.AsArray();var scenes=new JsonArray();
-  foreach(var item in layout){var id=item!["Id"]!.GetValue<string>();var scene=Value("scene:"+id);scene["Id"]=id;var blocks=new JsonArray();foreach(var b in item["Blocks"]!.AsArray())blocks.Add(Value("block:"+b!.GetValue<string>()));scene["Blocks"]=blocks;scenes.Add(scene);}doc["Scenes"]=scenes;return doc;
+  foreach(var item in layout){var id=item!["Id"]!.GetValue<string>();var scene=Value("scene:"+id);scene["Id"]=id;var blocks=new JsonArray();foreach(var b in item["Blocks"]!.AsArray())blocks.Add(Value("block:"+b!.GetValue<string>()));scene["Blocks"]=blocks;scenes.Add(scene);}doc["Scenes"]=scenes;
+  if(values.TryGetProperty(SharedScript.CharactersKey,out var cast))doc["Characters"]=JsonNode.Parse(cast.GetProperty("value").GetString()!);
+  return doc;
  }
  public static async Task Audit(string folder)
  {
@@ -41,7 +43,7 @@ public static class ScriptReviewOperations
  }
  static Dictionary<string,string> Active(JsonElement snapshot)
  {
-  var values=snapshot.GetProperty("values");var result=new Dictionary<string,string>();void Add(string key)=>result[key]=values.GetProperty(key).GetProperty("value").GetString()!;Add("metadata");Add("layout");foreach(var s in JsonNode.Parse(result["layout"])!.AsArray()){Add("scene:"+s!["Id"]!.GetValue<string>());foreach(var b in s["Blocks"]!.AsArray())Add("block:"+b!.GetValue<string>());}return result;
+  var values=snapshot.GetProperty("values");var result=new Dictionary<string,string>();void Add(string key)=>result[key]=values.GetProperty(key).GetProperty("value").GetString()!;foreach(var key in SharedScript.SingletonKeys)if(key!=SharedScript.CharactersKey||values.TryGetProperty(key,out _))Add(key);foreach(var s in JsonNode.Parse(result["layout"])!.AsArray()){Add("scene:"+s!["Id"]!.GetValue<string>());foreach(var b in s["Blocks"]!.AsArray())Add("block:"+b!.GetValue<string>());}return result;
  }
  static bool Same(string a,string b)=>JsonNode.DeepEquals(JsonNode.Parse(a),JsonNode.Parse(b));
  public static async Task Apply(string folder,string? only=null)
@@ -57,6 +59,8 @@ public static class ScriptReviewOperations
     var snapshot=await Next(m=>m.TryGetProperty("type",out var t)&&t.GetString()=="snapshot");var current=Reconstruct(original,snapshot);var expectedRead=JsonNode.Parse(await File.ReadAllTextAsync(Path.Combine(audit,"current.cgs.json")));if(!JsonNode.DeepEquals(current,expectedRead))throw new IOException("El guion compartido cambió desde la revisión; no se reemplaza.");
     async Task<JsonElement> Send(object command,string label){var op=JsonSerializer.SerializeToElement(command);var opId=op.GetProperty("opId").GetString()!;Write(Path.Combine(output,label+"-command.json"),op);await socket.Send(command);var ack=await Next(m=>m.TryGetProperty("type",out var t)&&t.GetString()=="ack"&&m.TryGetProperty("opId",out var oid)&&oid.GetString()==opId);Write(Path.Combine(output,label+"-ack.json"),ack);if(ack.GetProperty("status").GetString() is not ("accepted" or "duplicate" or "exists"))throw new IOException("Cambio no confirmado: "+ack.GetProperty("status").GetString());return ack;}
     if(!snapshot.GetProperty("values").EnumerateObject().Any()){snapshot=await Send(new{type="init",opId=Guid.NewGuid().ToString(),workflowVersion=version,values=Elements(JsonNode.Parse(original)!.AsObject())},"00-init");if(!JsonNode.DeepEquals(Reconstruct(original,snapshot),expectedRead))throw new IOException("La sala se inició con otra base; detener.");}
+    // A new profile added only to the document would never match a room that already holds the cast.
+    if(plan["addCharacters"] is JsonArray{Count:>0}&&snapshot.GetProperty("values").TryGetProperty(SharedScript.CharactersKey,out _))throw new IOException("La sala ya tiene fichas compartidas; añade el personaje desde su ficha y vuelve a preparar el plan sin addCharacters.");
     var expected=Active(snapshot);var changes=plan["changes"]!.AsArray().OrderBy(c=>c!["key"]!.GetValue<string>()=="layout"?1:0).ToArray();
     // Validate every existing node and revision before the first editorial mutation.
     foreach(var c in changes){var key=c!["key"]!.GetValue<string>();var before=c["before"];var exists=snapshot.GetProperty("values").TryGetProperty(key,out var entry);if(before==null){if(exists)throw new IOException("El ID nuevo ya existe.");}else if(!exists||!Same(entry.GetProperty("value").GetString()!,before.ToJsonString()))throw new IOException("Cambió un bloque revisado.");if((exists?entry.GetProperty("revision").GetInt64():0)!=c["base"]!.GetValue<long>())throw new IOException("Cambió la revisión del bloque; releer.");expected[key]=c["after"]!.ToJsonString();}

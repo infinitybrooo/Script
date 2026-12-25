@@ -1,0 +1,729 @@
+{
+  "singletonKeys": [
+    "metadata",
+    "layout",
+    "characters"
+  ],
+  "vectors": [
+    {
+      "name": "local-cast-only",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        }
+      },
+      "fingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "legacyFingerprint": null,
+      "matches": true
+    },
+    {
+      "name": "compact",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[{\"Id\":\"pilot\",\"Name\":\"Lía\",\"FullName\":\"\",\"VoiceT1\":\"\",\"SourceUrl\":\"\",\"BibleProfile\":\"\",\"WorkingProfile\":\"\",\"Notes\":\"\",\"AccentColor\":\"#BCA9DC\",\"ReferenceImageBase64\":null,\"ProfileFields\":{},\"Favorite\":false}]",
+          "revision": 5
+        }
+      },
+      "fingerprint": "cac4222457249cdd555682aeafb3448b160ebd59531442b889947d4f6e55068b",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": true
+    },
+    {
+      "name": "indented-crlf",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[\r\n  {\r\n    \"Id\": \"pilot\",\r\n    \"Name\": \"Lía\",\r\n    \"FullName\": \"\",\r\n    \"VoiceT1\": \"\",\r\n    \"SourceUrl\": \"\",\r\n    \"BibleProfile\": \"\",\r\n    \"WorkingProfile\": \"\",\r\n    \"Notes\": \"\",\r\n    \"AccentColor\": \"#BCA9DC\",\r\n    \"ReferenceImageBase64\": null,\r\n    \"ProfileFields\": {},\r\n    \"Favorite\": false\r\n  }\r\n]",
+          "revision": 5
+        }
+      },
+      "fingerprint": "cff03b1095007eb81cdedf601d4b013dde2a812816d1b44ca10c737de9c861af",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": true
+    },
+    {
+      "name": "escaped-unicode-and-emoji",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "🚀",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[{\"Id\":\"pilot\",\"Name\":\"L\\u00eda\",\"FullName\":\"\",\"VoiceT1\":\"\",\"SourceUrl\":\"\",\"BibleProfile\":\"\",\"WorkingProfile\":\"\",\"Notes\":\"🚀\",\"AccentColor\":\"#BCA9DC\",\"ReferenceImageBase64\":null,\"ProfileFields\":{},\"Favorite\":false}]",
+          "revision": 5
+        }
+      },
+      "fingerprint": "2317c8c9a931279b89740fcd896c36a236c3610f04cc20ab7f940487d1e86bb3",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": true
+    },
+    {
+      "name": "reordered-fields",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[{\"Favorite\":false,\"ProfileFields\":{},\"ReferenceImageBase64\":null,\"AccentColor\":\"#BCA9DC\",\"Notes\":\"\",\"WorkingProfile\":\"\",\"BibleProfile\":\"\",\"SourceUrl\":\"\",\"VoiceT1\":\"\",\"FullName\":\"\",\"Name\":\"Lía\",\"Id\":\"pilot\"}]",
+          "revision": 5
+        }
+      },
+      "fingerprint": "8b7b7f4bcb03cf14b8be3f6592b7cb25ccc9855c0f98a5f3982c1397cca1910f",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": true
+    },
+    {
+      "name": "omitted-defaults",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[{\"Id\":\"pilot\",\"Name\":\"Lía\"}]",
+          "revision": 5
+        }
+      },
+      "fingerprint": "33763ad2d8a95c95c374d5d3c5e4d05251e048939e74292cca2d82f4e6a8015a",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": true
+    },
+    {
+      "name": "inactive-block",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[{\"Id\":\"pilot\",\"Name\":\"Lía\",\"FullName\":\"\",\"VoiceT1\":\"\",\"SourceUrl\":\"\",\"BibleProfile\":\"\",\"WorkingProfile\":\"\",\"Notes\":\"\",\"AccentColor\":\"#BCA9DC\",\"ReferenceImageBase64\":null,\"ProfileFields\":{},\"Favorite\":false}]",
+          "revision": 5
+        },
+        "block:00000000-0000-4000-8000-000000000005": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000005\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"Borrado\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 6
+        }
+      },
+      "fingerprint": "cac4222457249cdd555682aeafb3448b160ebd59531442b889947d4f6e55068b",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": true
+    },
+    {
+      "name": "changed-profile",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera gira.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[{\"Id\":\"pilot\",\"Name\":\"Lía\",\"FullName\":\"\",\"VoiceT1\":\"\",\"SourceUrl\":\"\",\"BibleProfile\":\"\",\"WorkingProfile\":\"\",\"Notes\":\"Cambio remoto\",\"AccentColor\":\"#BCA9DC\",\"ReferenceImageBase64\":null,\"ProfileFields\":{},\"Favorite\":false}]",
+          "revision": 5
+        }
+      },
+      "fingerprint": "31eaa9b3106570d0cb77c081700a7046a1ef147e31c5cf54ed32981edf7472bc",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": false
+    },
+    {
+      "name": "changed-block",
+      "document": {
+        "SchemaVersion": 5,
+        "Id": "00000000-0000-4000-8000-000000000002",
+        "Identity": {
+          "ProjectId": "00000000-0000-4000-8000-000000000001",
+          "Category": "Episode",
+          "Season": 1,
+          "Episode": "01"
+        },
+        "Title": "Prueba orbital",
+        "Authors": "QA",
+        "Season": 1,
+        "Episode": "01",
+        "SceneNumberOffset": 0,
+        "Characters": [
+          {
+            "Id": "pilot",
+            "Name": "Lía",
+            "FullName": "",
+            "VoiceT1": "",
+            "SourceUrl": "",
+            "BibleProfile": "",
+            "WorkingProfile": "",
+            "Notes": "",
+            "AccentColor": "#BCA9DC",
+            "ReferenceImageBase64": null,
+            "ProfileFields": {},
+            "Favorite": false
+          }
+        ],
+        "Scenes": [
+          {
+            "Id": "00000000-0000-4000-8000-000000000003",
+            "Heading": "INT. LAB - DIA",
+            "SourceHeading": null,
+            "Blocks": [
+              {
+                "Id": "00000000-0000-4000-8000-000000000004",
+                "Kind": "Action",
+                "CharacterId": null,
+                "Mode": "Spoken",
+                "Parenthetical": "",
+                "Text": "La esfera se detiene.",
+                "Cue": "",
+                "SpeakerCue": null,
+                "ExportStyle": "Action",
+                "SourceLines": null
+              }
+            ]
+          }
+        ]
+      },
+      "room": {
+        "metadata": {
+          "value": "{\"Title\":\"Prueba orbital\",\"Authors\":\"QA\",\"Season\":1,\"Episode\":\"01\",\"SceneNumberOffset\":0}",
+          "revision": 1
+        },
+        "layout": {
+          "value": "[{\"Id\":\"00000000-0000-4000-8000-000000000003\",\"Blocks\":[\"00000000-0000-4000-8000-000000000004\"]}]",
+          "revision": 2
+        },
+        "scene:00000000-0000-4000-8000-000000000003": {
+          "value": "{\"Heading\":\"INT. LAB - DIA\",\"SourceHeading\":null}",
+          "revision": 3
+        },
+        "block:00000000-0000-4000-8000-000000000004": {
+          "value": "{\"Id\":\"00000000-0000-4000-8000-000000000004\",\"Kind\":\"Action\",\"CharacterId\":null,\"Mode\":\"Spoken\",\"Parenthetical\":\"\",\"Text\":\"La esfera gira.\",\"Cue\":\"\",\"SpeakerCue\":null,\"ExportStyle\":\"Action\",\"SourceLines\":null}",
+          "revision": 4
+        },
+        "characters": {
+          "value": "[{\"Id\":\"pilot\",\"Name\":\"Lía\",\"FullName\":\"\",\"VoiceT1\":\"\",\"SourceUrl\":\"\",\"BibleProfile\":\"\",\"WorkingProfile\":\"\",\"Notes\":\"\",\"AccentColor\":\"#BCA9DC\",\"ReferenceImageBase64\":null,\"ProfileFields\":{},\"Favorite\":false}]",
+          "revision": 5
+        }
+      },
+      "fingerprint": "cac4222457249cdd555682aeafb3448b160ebd59531442b889947d4f6e55068b",
+      "legacyFingerprint": "48d1523d331b4b8bbf63c91a0b46d361e130229810f87087c1a8b49551faa5eb",
+      "matches": false
+    }
+  ]
+}

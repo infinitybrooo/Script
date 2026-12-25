@@ -33,7 +33,7 @@ public partial class WorkbenchPage
   if(await Task.Run(()=>link.Fingerprint(copy))!=receipt.Fingerprint||live!=link||workspace.Document?.Id!=doc.Id||state.Current!=signature||!Eligible())return;
   state.Confirm(signature,DateTimeOffset.FromUnixTimeSeconds(receipt.At));ShowSaveIndicator();
  }
- string DriveLabel()=>workspace.Document is not {Identity.ProjectId:not null} doc?workspace.Status:SaveStatusPresentation.Describe(workspace.Dirty,liveDocument==doc.Id&&live?.Ready==true,live?.Pending??true,live?.Conflict==true,DriveState(doc));
+ string DriveLabel()=>workspace.Document is not {Identity.ProjectId:not null} doc?workspace.Status:SaveStatusPresentation.Describe(workspace.Dirty,liveDocument==doc.Id&&live?.Ready==true,live?.Pending??true,live?.Conflict==true,DriveState(doc))+(liveDocument==doc.Id&&live?.CastNotice is {} notice?"\n"+notice:"");
  void RefreshSaveIndicator(){_=ApplyDriveReceipt();ShowSaveIndicator();}
  void ShowSaveIndicator(){var label=DriveLabel();var changed=saveLabel.Text!=label;saveLabel.Text=label;if(homeSaveStatus!=null&&homeSaveId==workspace.Document?.Id)homeSaveStatus.Text=label;saveLabel.Paint(Label.TextColorProperty,workspace.Document?.Identity?.ProjectId==null?Muted:DriveState(Doc).Pending?"Pending":"Success");if(changed)refreshHistory?.Invoke();}
 
@@ -66,6 +66,7 @@ public partial class WorkbenchPage
    await FlushLive();
    if(live.Conflict)throw new IOException("conflicto; conserva ambas versiones");
    if(live.Rejection!=null)throw new IOException(live.Rejection);
+   if(live.CastBlocked)throw new IOException(SharedScript.CharactersTooLarge);
    if(live.Pending)throw new IOException("esperando confirmación compartida");
    var link=live;var snapshot=workspace.Snapshot();var signature=state.Current;
    var fingerprint=await Task.Run(()=>link.Fingerprint(snapshot));

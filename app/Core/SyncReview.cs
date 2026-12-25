@@ -31,14 +31,39 @@ public sealed record SyncReview(string LocalFingerprint,string RemoteFingerprint
 {
  public static SyncReview Create(ScriptProject local,Dictionary<string,string> remote,Dictionary<string,string>? baseline=null)
  {
-  var current=SharedScript.Elements(local);var active=SharedScript.Elements(SharedScript.Apply(local,remote));
-  var rows=current.Keys.Union(active.Keys).Where(k=>!Equal(current.GetValueOrDefault(k),active.GetValueOrDefault(k)))
-   .Select(k=>new SyncDifference(k,k=="layout"?"Orden y estructura de escenas":k=="metadata"?"Título y datos del capítulo":Label(local,k),Display(current.GetValueOrDefault(k),local,current),Display(active.GetValueOrDefault(k),local,active),baseline!=null&&baseline.TryGetValue(k,out var original)?Display(original,local,current):null)).ToArray();
+  var current=SharedScript.Elements(local,remote);var active=SharedScript.Elements(SharedScript.Apply(local,remote),remote);
+  var rows=current.Keys.Union(active.Keys).Where(k=>!SharedScript.Same(k,current.GetValueOrDefault(k),active.GetValueOrDefault(k)))
+   .Select(k=>{string Show(string? raw,string? other,Dictionary<string,string> values)=>k==SharedScript.CharactersKey?Cast(raw,other):Display(raw,local,values);var mine=current.GetValueOrDefault(k);var theirs=active.GetValueOrDefault(k);
+    return new SyncDifference(k,k=="layout"?"Orden y estructura de escenas":k=="metadata"?"Título y datos del capítulo":k==SharedScript.CharactersKey?"Personajes del capítulo":Label(local,k),Show(mine,theirs,current),Show(theirs,mine,active),baseline!=null&&baseline.TryGetValue(k,out var original)?Show(original,mine,current):null);}).ToArray();
   return new(SharedScript.Fingerprint(current),SharedScript.Fingerprint(remote),rows);
  }
- public bool IsCurrent(ScriptProject local,Dictionary<string,string> remote)=>LocalFingerprint==SharedScript.Fingerprint(SharedScript.Elements(local))&&RemoteFingerprint==SharedScript.Fingerprint(remote);
+ public bool IsCurrent(ScriptProject local,Dictionary<string,string> remote)=>LocalFingerprint==SharedScript.Fingerprint(SharedScript.Elements(local,remote))&&RemoteFingerprint==SharedScript.Fingerprint(remote);
  public static bool Equal(string? a,string? b){if(a==b)return true;if(a==null||b==null)return false;try{using var x=JsonDocument.Parse(a);using var y=JsonDocument.Parse(b);return JsonElement.DeepEquals(x.RootElement,y.RootElement);}catch(JsonException){return false;}}
  static string Label(ScriptProject doc,string key){for(var i=0;i<doc.Scenes.Count;i++){var scene=doc.Scenes[i];if(key=="scene:"+scene.Id)return $"Escena {i+1:00} · encabezado";var block=scene.Blocks.FindIndex(b=>key=="block:"+b.Id);if(block>=0)return $"Escena {i+1:00} · bloque {block+1:00}";}return "Elemento añadido en la versión compartida";}
+ // Only the profiles that differ from the other side, as names and text fields; never the image data.
+ static string Cast(string? raw,string? other){
+  if(raw==null)return "No está en esta versión";
+  try{
+   var mine=Profiles(raw);var theirs=other==null?[]:Profiles(other);
+   var rows=mine.Keys.Union(theirs.Keys).Where(id=>!mine.TryGetValue(id,out var a)||!theirs.TryGetValue(id,out var b)||Exact(a)!=Exact(b))
+    .Select(id=>mine.TryGetValue(id,out var person)?Profile(person):Title(theirs[id])+": no está en esta versión").ToArray();
+   return rows.Length==0?"Las mismas fichas en otro orden":string.Join("\n\n",rows);
+  }catch(Exception ex)when(ex is JsonException or ArgumentException or NotSupportedException){return "Fichas que no se pueden mostrar";}
+  static Dictionary<string,Character> Profiles(string json)=>JsonSerializer.Deserialize<List<Character>>(json,ProjectCodec.Options)!.ToDictionary(c=>c.Id);
+  static string Exact(Character c)=>JsonSerializer.Serialize(c,ProjectCodec.Options);
+  static string Title(Character c)=>!string.IsNullOrEmpty(c.FullName)?c.FullName:!string.IsNullOrEmpty(c.Name)?c.Name:c.Id;
+  static string Profile(Character c){
+   var lines=new List<string>{Title(c)};
+   void Add(string label,string? value){if(!string.IsNullOrWhiteSpace(value))lines.Add(label+": "+value);}
+   Add("Nombre",c.Name);Add("Voz",c.VoiceT1);Add("Fuente",c.SourceUrl);Add("Perfil de la biblia",c.BibleProfile);Add("Perfil de trabajo",c.WorkingProfile);Add("Notas",c.Notes);Add("Color",c.AccentColor);
+   foreach(var field in c.ProfileFields??[])Add(field.Key,field.Value);
+   foreach(var field in c.AdditionalFields??[])Add(field.Key,field.Value.ValueKind==JsonValueKind.String?field.Value.GetString():field.Value.GetRawText());
+   if(c.Favorite)lines.Add("Favorito: sí");
+   // A short mark tells two different images apart without printing them.
+   if(!string.IsNullOrEmpty(c.ReferenceImageBase64))lines.Add("Imagen de referencia: "+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(c.ReferenceImageBase64)))[..8]);
+   return string.Join("\n",lines);
+  }
+ }
  static string Display(string? raw,ScriptProject doc,Dictionary<string,string> values){
   if(raw==null)return "No está en esta versión";
   try{using var json=JsonDocument.Parse(raw);var root=json.RootElement;

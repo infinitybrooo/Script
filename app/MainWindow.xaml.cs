@@ -201,7 +201,8 @@ public partial class MainWindow : Window
         SaveStatus.Text = "Cambios locales · guardado pendiente…";
         RevisionStatus.Text = $"Escena {_sceneIndex+1} / {_project.Scenes.Count} · {Kinds.FirstOrDefault(k=>k.Key==(Selected?.Kind??BlockKind.Action)).Value}";
         _autosave.Stop(); _autosave.Start();
-        CaptureLiveChanges(_session);RefreshTabs();
+        // Typing never edits the cast (that goes through Mutate), so it is not serialized per keystroke.
+        CaptureLiveChanges(_session,render);RefreshTabs();
         // Las cifras se recalculan al dejar de escribir; guardar, exportar o cambiar de pestaña las adelantan.
         if (render) RenderAll(); else { _statsTimer.Stop(); _statsTimer.Start(); }
     }

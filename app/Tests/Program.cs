@@ -3,6 +3,7 @@ using CheatGuys.Script.Core;
 
 int checks=0;
 void Check(bool value,string name){if(!value)throw new Exception("FAILED: "+name);checks++;Console.WriteLine("PASS: "+name);}
+SharedContractTests.Run(Check);
 ProductionTests.Run(Check);
 SearchPerformanceTests.Run(Check);
 EditorAssignmentsTests.Run(Check);

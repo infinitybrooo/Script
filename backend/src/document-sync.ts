@@ -32,20 +32,22 @@ export async function documentSync(request:Request,env:Env,user:User,path:string
   permit=await authority.beginWorkflowPublish(member,digest,await cgs.text());
   const effectiveShared=shared??permit.bootstrapFingerprint;if(effectiveShared)room=authority;
   if(permit.version>0&&!effectiveShared)throw new ApiError(409,'workflow_shared_snapshot_required');
-  if(room&&!await room.checkDriveSave(member,effectiveShared,await cgs.text()))throw new ApiError(409,'shared_document_changed');
+  // Receipts keep the room's official fingerprint, never the one an installed app offered.
+  let official='';
+  if(room){const checked=await room.checkDriveSave(member,effectiveShared,await cgs.text());if(!checked)throw new ApiError(409,'shared_document_changed');official=checked;}
   let generated:Awaited<ReturnType<typeof authority.renderProductionDelivery>>|null=null;
   const final=permit.stage==='final';let deliveryKey:string|null=null;
   if(final){
    deliveryKey=await hash([DELIVERY_PROFILE,DELIVERY_EXPORTER,permit.version,permit.revision,digest].join(':'));
    const current=await currentDelivery(env,project,id,{workflow:{stage:'final',version:permit.version},revision:permit.revision},digest);
    const previous=await env.DB.prepare('SELECT * FROM api_documents WHERE project_id=? AND document_id=?').bind(project,id).first<any>();
-   if(current&&previous?.hash===digest&&current.cgs_id===previous.cgs_id&&current.word_id===previous.word_id){await authority.validateWorkflowPublish(member,permit.token);await room!.confirmDriveSave(member,effectiveShared,digest);return response({...previous,delivery:deliveryReceipt(current)});}
+   if(current&&previous?.hash===digest&&current.cgs_id===previous.cgs_id&&current.word_id===previous.word_id){await authority.validateWorkflowPublish(member,permit.token);await room!.confirmDriveSave(member,official,digest);return response({...previous,delivery:deliveryReceipt(current)});}
    // Heavy PDF/font work runs in the room's DO, not in the Free HTTP Worker CPU slice.
    generated=await authority.renderProductionDelivery(member,permit.token,await cgs.text());
    word=new File([new Uint8Array(generated.word)],id+'.docx');
    doc=JSON.parse(await cgs.text());validateDocument(doc,project,id);
   }
-  const confirm=async()=>{if(room)try{await room.confirmDriveSave(member,effectiveShared,digest);}catch{console.warn('drive_receipt_pending');}};
+  const confirm=async()=>{if(room)try{await room.confirmDriveSave(member,official,digest);}catch{console.warn('drive_receipt_pending');}};
   const episode=String(doc.Episode??doc.Identity?.Episode??'').slice(0,40),category=typeof doc.Identity?.Category==='number'?(['Episode','Minisode','Special','Unnumbered','Film'][doc.Identity.Category]??'Unnumbered'):String(doc.Identity?.Category??'Episode').slice(0,40);
   const details=()=>env.DB.prepare('INSERT INTO document_details VALUES(?,?,?,?,?) ON CONFLICT(project_id,document_id) DO UPDATE SET hash=excluded.hash,episode=excluded.episode,category=excluded.category').bind(project,id,digest,episode,category);
   const previous=await env.DB.prepare('SELECT * FROM api_documents WHERE project_id=? AND document_id=?').bind(project,id).first<any>();

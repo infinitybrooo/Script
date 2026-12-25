@@ -67,9 +67,10 @@ public partial class MainWindow
    for(var n=0;n<100&&live?.Ready!=true;n++)await Task.Delay(100);
    if(live?.Ready!=true)throw new IOException("sin conexión; se reintentará");
    await FlushLive(live);
-   for(var n=0;n<100&&(live.Pending!=null||live.Bases.Count>0)&&!live.Conflict;n++)await Task.Delay(100);
+   for(var n=0;n<100&&(live.Pending!=null||live.Bases.Count>0)&&!live.Conflict&&!live.CastBlocked;n++)await Task.Delay(100);
    if(live.Conflict)throw new IOException("conflicto; conserva ambas versiones");
    if(live.Rejection!=null)throw new IOException(live.Rejection);
+   if(live.CastBlocked)throw new IOException(SharedScript.CharactersTooLarge);
    if(live.Pending!=null||live.Bases.Count>0)throw new IOException("esperando confirmación compartida");
    var stamp=state.Current;var snapshot=ProjectCodec.Clone(session.Project);var signature=SharedScript.Fingerprint(LiveWireElements(live,snapshot));
    Directory.CreateDirectory(folder);var cgs=Path.Combine(folder,id+".cgs.json");var word=Path.Combine(folder,id+".docx");var cast=PublicationCast(snapshot);await Task.Run(()=>{ProjectStore.Save(cgs,snapshot);ScriptExport.Docx(snapshot,cast,word);});
