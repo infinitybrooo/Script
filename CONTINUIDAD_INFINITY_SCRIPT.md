@@ -714,3 +714,22 @@ Por orden expresa de Ramón, que probó en su Poco X7 un APK de prueba con el mi
 Comprobado: app/Tests 283, Client.Tests 270; recorridos QA en Android 14 y 15 y ancho de tableta; actualización 0.12.0 → 0.12.1 en Android 14 con un guion local conservado. Sin comprobar por el equipo de desarrollo: la instalación desde el actualizador de la propia app.
 
 Las ramas de trabajo, ya contenidas en `main`, se eliminaron.
+
+## 47. Entrega Windows 1.15.0 y Android 0.13.0 publicada · 24/12/2026
+
+Por orden expresa de Ramón, que probó el ensayo, se subió `main` (`bafe8a1`) y se publicó con `artifacts/release-1.15.0/publicar.ps1`. El servidor (`f04be6aa`) no cambia y el formato del guion tampoco.
+
+- **Windows 1.15.0:** publicación `871269b1-8c24-4456-acf4-a149c3fedc06`, 75420444 bytes, SHA-256 `9d77f614…2e7b`. Anterior: 1.14.2, `4690e1ae-1671-48d5-8a57-22d7bdba9f4a`.
+- **Android 0.13.0 (43):** publicación `67edbca0-7f50-483c-b309-b6b0dbc580de`, 36434229 bytes, SHA-256 `91d2f1b3…434f`. Anterior: 0.12.1 (42), `95bafab7-9c3b-4acc-a304-61d3424570df`.
+
+Ambas se descargaron por la ruta del actualizador y son idénticas a las compiladas.
+
+- **Formatos:** importar y exportar Final Draft (`FdxReader`, `ScreenplayExport`) y Fountain (`FountainReader`).
+- **Estadísticas:** duración estimada con ritmo calibrable (`ScriptTiming`), mapa del capítulo y color por personaje (`CharacterPalette`). El temporal nunca se guarda en la ficha; el lavanda inicial `#BCA9DC` cuenta como «sin color».
+- **Exportación y lectura:** solo las líneas de los personajes elegidos (`ScriptExtract`) y lectura continua con resaltar o aislar.
+
+Comprobado: app/Tests y Client.Tests (275) sin fallos, actualizador 22; `ui-refresh` 144 (Debug) y seis verificadores sobre el programa final; actualización 0.12.1 → 0.13.0 en emulador con la firma original.
+
+Sin comprobar por el equipo de desarrollo: abrir un FDX exportado en Final Draft real, la instalación desde el actualizador de cada app, las funciones nuevas en un capítulo compartido con cuenta y TalkBack. Una pasada de `--verify-insights` avisó una vez de que el guion de ensayo había cambiado; no se repitió y la comprobación anota ahora la diferencia.
+
+Aplazado por Ramón: modo de grabación y hoja de doblaje.
