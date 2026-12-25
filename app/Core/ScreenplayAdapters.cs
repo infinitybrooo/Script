@@ -112,7 +112,7 @@ internal sealed class ScreenplayImport
             people.Add(name,id);
             Project.Characters.Add(new(){Id=id,Name=name,FullName=name});
         }
-        var block=Add(BlockKind.Dialogue,text,fresh && reviewCast?$"Revisa el personaje nuevo «{name}».":null);
+        var block=Add(BlockKind.Dialogue,text,fresh && reviewCast?$"{ImportReview.NewPerson}«{name}».":null);
         block.CharacterId=id;
         block.Parenthetical=parenthetical;
         block.Mode=singing?VoiceMode.Singing:mode;

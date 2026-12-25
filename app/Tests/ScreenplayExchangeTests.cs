@@ -62,6 +62,8 @@ static class ScreenplayExchangeTests
             var analysis=ScreenplayAdapters.Analyze(path,[new(){Id="a",Name="Ana",FullName="Aná"}]);
             p=ProjectCodec.Clone(analysis.Project!);
             check(p.Characters.Single().Id==ScreenplayAdapters.Read(path).Characters.Last().Id && p.Characters[0].Id.StartsWith("imported:") && p.Scenes[0].Blocks[0].CharacterId=="a" && analysis.Questions.Single().BlockId==p.Scenes[0].Blocks[1].Id,"Reparto exacto y duda estable del primer parlamento");
+            ImportReview.Resolve(p,analysis.Questions.Single(),ImportRole.Dialogue,"a");
+            check(p.Scenes[0].Blocks.All(b=>b.CharacterId=="a" && b.Text is "Sí" or "Uno" or "Dos") && !p.Characters.Any(c=>c.Id.StartsWith("imported:")),"Vincular un nombre nuevo alcanza todas sus líneas y no deja duplicado");
             File.WriteAllText(xml,"""
                 <FinalDraft><Content><Paragraph Type="Scene Heading" Number="2B"><Text>EXT. SOL</Text></Paragraph>
                 <Paragraph><DualDialogue><Paragraph Type="Character"><Text>ANA</Text></Paragraph>

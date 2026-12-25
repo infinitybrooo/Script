@@ -1,4 +1,4 @@
-﻿using CheatGuys.Script.Core;
+using CheatGuys.Script.Core;
 using InfinityScript.Client;
 using System.Text;
 using Character=CheatGuys.Script.Core.Character;
@@ -139,6 +139,14 @@ public partial class WorkbenchPage
   if(document.ImportWarnings.Count>0)await Notice("Avisos de importación",string.Join("\n",document.ImportWarnings),"Continuar");
   foreach(var question in analysis.Questions)
   {
+   if(ImportReview.Newcomer(document,question) is {} person)
+   {
+    if(await AskChoice($"«{person.Name}» no está en el reparto","Es un personaje nuevo",null,"Ya existe con otro nombre")!="Ya existe con otro nombre")continue;
+    var known=document.Characters.Where(c=>c.Id!=person.Id).ToList();
+    var match=await AskChoiceIndex($"¿Quién es «{person.Name}»?","Dejarlo como nuevo",null,ChoiceLabels.Unique(known,c=>c.FullName,c=>c.Id,"personaje"));
+    if(match>=0)ImportReview.Resolve(document,question,ImportRole.Dialogue,known[match].Id);
+    continue;
+   }
    var role=await AskChoice("Revisar texto importado: "+question.OriginalText[..Math.Min(180,question.OriginalText.Length)],"Conservar sin clasificar",null,"Acción","Diálogo","Nota");
    var kind=role=="Acción"?ImportRole.Action:role=="Diálogo"?ImportRole.Dialogue:role=="Nota"?ImportRole.Note:ImportRole.Unclassified;
    string? speaker=null;

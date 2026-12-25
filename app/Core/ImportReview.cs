@@ -27,6 +27,10 @@ public static class ImportReview
             }
         return new(project,questions);
     }
+    internal const string NewPerson="Revisa el personaje nuevo ";
+    /// <summary>Personaje que el guion importado nombra y el reparto no conoce; null en las demás dudas.</summary>
+    public static Character? Newcomer(ScriptProject project,ImportQuestion question)=>!question.Reason.StartsWith(NewPerson,StringComparison.Ordinal)?null:
+        project.Characters.FirstOrDefault(c=>c.Id==project.Scenes.SelectMany(s=>s.Blocks).First(b=>b.Id==question.BlockId).CharacterId);
     public static void Resolve(ScriptProject project,ImportQuestion question,ImportRole role,string? characterId=null,string? newCharacter=null)
     {
         var block=project.Scenes.SelectMany(s=>s.Blocks).Single(b=>b.Id==question.BlockId);
@@ -60,6 +64,13 @@ public static class ImportReview
         if(role==ImportRole.Subjective&&string.IsNullOrWhiteSpace(characterId))throw new InvalidOperationException("Elige el personaje de la subjetiva.");
         if(role is ImportRole.Subjective or ImportRole.Hud or ImportRole.ObjectText or ImportRole.VisibleText){block.Kind=role switch {ImportRole.Subjective=>BlockKind.Subjective,ImportRole.Hud=>BlockKind.Hud,ImportRole.ObjectText=>BlockKind.ObjectText,_=>BlockKind.Screen};block.CharacterId=role==ImportRole.Hud?"akane":characterId;block.SourceLines=null;block.SpeakerCue=null;return;}
         var wasDialogue=block.Kind==BlockKind.Dialogue;
+        // La duda es quién es ese nombre: la respuesta vale para todas sus líneas.
+        if(role==ImportRole.Dialogue&&Newcomer(project,question) is {} person&&person.Id!=characterId)
+        {
+            foreach(var line in project.Scenes.SelectMany(s=>s.Blocks).Where(b=>b.CharacterId==person.Id))line.CharacterId=characterId;
+            project.Characters.Remove(person);
+            return;
+        }
         block.SourceLines=null;
         if(role==ImportRole.Dialogue){block.Kind=BlockKind.Dialogue;block.CharacterId=characterId;block.SpeakerCue=null;if(!wasDialogue)block.Text=question.OriginalText;}
         else
