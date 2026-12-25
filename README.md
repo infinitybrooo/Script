@@ -17,7 +17,7 @@ Infinity Script es privado. Pide esto a la administración del estudio:
 
 Funciona en computadoras con Windows de 64 bits.
 
-### [⬇ Descargar para Windows](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.15.1-Setup.exe)
+### [⬇ Descargar para Windows](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Brothers-Script-Editor-1.15.2-Setup.exe)
 
 1. Abre el archivo que descargaste y sigue los pasos del instalador.
 2. Abre el programa desde el escritorio. El icono se llama **CheatGuys Script**.
@@ -31,7 +31,7 @@ Funciona en computadoras con Windows de 64 bits.
 
 Funciona en teléfonos y tablets de 64 bits con Android 10 o posterior. No está en Google Play.
 
-### [⬇ Descargar para Android](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.13.0.apk)
+### [⬇ Descargar para Android](https://github.com/infinitybrooo/Script/raw/refs/heads/main/downloads/Infinity-Script-Android-0.13.1.apk)
 
 1. Abre esta página en tu teléfono, inicia sesión en GitHub y descarga el archivo.
 2. Ábrelo. Si Android te pide permiso para instalar apps desde el navegador, actívalo, regresa y pulsa **Instalar**.

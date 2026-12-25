@@ -23,3 +23,5 @@ da4e5e4a7b8fe351a4e2d2638c5f5410771e6319ac36bb26782b55037fe37109  Infinity-Broth
 06642a321117b22f7f631b4c96404745e86c1b9fd22a8e34643fa103b43619f0  Infinity-Script-Android-0.3.0.apk
 f7b702fdf7f1636f705423194335206878f7ba219045cd8a92eae729f3c11e20  Infinity-Brothers-Script-Editor-1.15.1-Setup.exe
 91d2f1b3abdb0b0dbc991776ddd1adbbfecfcddbe06c7574c0498a71c7fc434f  Infinity-Script-Android-0.13.0.apk
+0a140e94d5ea5260619ffb415b32eb3a1e304563087393ddf1db3863229178fc  Infinity-Brothers-Script-Editor-1.15.2-Setup.exe
+f78c9082d1da1a05d010b632c5304104a751c4a8388cec27896ff30f7dad4805  Infinity-Script-Android-0.13.1.apk
