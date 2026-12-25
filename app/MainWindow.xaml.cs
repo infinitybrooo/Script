@@ -46,7 +46,7 @@ public partial class MainWindow : Window
 
     public MainWindow(string[] args)
     {
-        _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--configure-identity-client")||args.Contains("--export-production-pairs")||args.Contains("--migrate-production-api");
+        _verificationMode=args.Contains("--ui-self-test")||args.Contains("--export-fixture")||args.Contains("--export-project")||args.Any(a=>a.StartsWith("--verify-"))||args.Contains("--design-preview")||args.Contains("--preview-studio")||args.Contains("--export-production-pairs")||args.Contains("--migrate-production-api");
         if(UsesIsolatedAccount(args))_identityAccount=new StudioAccount(Path.Combine(Path.GetTempPath(),"InfinityScript-verify-"+Guid.NewGuid().ToString("N")));
 #if INFINITY_MAINTENANCE_QA
         if (ConfigureLocalMaintenance(args) is { } maintenance)
@@ -126,7 +126,6 @@ public partial class MainWindow : Window
             if(args.Length==3&&args[0]=="--verify-real-pair-close"){await ResumeRealPairClose(args[1],args[2]);Close();return;}
             if(args.Contains("--verify-real-peer"))return;
             if(args.Length==2&&args[0]=="--verify-identity"){await RunIdentityChecks(args[1]);Close();return;}
-            if(args.Length==3&&args[0]=="--configure-identity-client"){try{await _identityAccount.ImportClient(args[1]);File.WriteAllText(args[2],"Configuración de identidad importada y protegida para el usuario de Windows. Sin sesión ni acceso a Drive concedidos.");}catch(Exception){File.WriteAllText(args[2],"FAILED: no se pudo importar la configuración de identidad.");}Close();return;}
             if(args.Length==2&&args[0]=="--preview-studio"){_studioCatalog=new StudioCatalog(args[1]);var sample=Catalog.Create("Proyecto de prueba · sin producción");var path=Catalog.CreateDocument(sample.ProjectId,"CheatSad!",ScriptCategory.Minisode,4,"14");OpenProject(path);ShowStudioHome();return;}
             if(args.Length==3&&args[0]=="--verify-studio"){RunStudioChecks(args[1],args[2]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-blocks"){RunBlockChecks(args[1],args[2]);Close();return;}

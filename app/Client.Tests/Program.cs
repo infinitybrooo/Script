@@ -353,6 +353,7 @@ ThemeTests.Run(Check);
 SeasonSearchTests.Run(Check);
 await DriveConflictTests.Run(Check,root);
 await SelectiveResolutionTests.Run(root,Check);
+await WindowsSignInTests.Run(Check);
 Console.WriteLine($"{checks} checks passed; temporary fixtures: {root}");
 
 sealed class FixtureHandler(byte[] bytes):HttpMessageHandler

@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using CheatGuys.Script.Core;
-using Microsoft.Win32;
 using Symbol=Wpf.Ui.Controls.SymbolRegular;
 using static CheatGuys.Script.ExteriorUi;
 namespace CheatGuys.Script;
@@ -29,7 +28,7 @@ internal sealed class ExteriorAccountWindow:Window
         _body.Children.Add(Card(Text(status,13,true)));
         if(profile!=null){Label(_body,"PERMISOS DEL ESTUDIO",12,true);foreach(var permission in profile.Permissions??[])Label(_body,"✓  "+permission,15);var job=Search("Cargo en el estudio");job.Text=profile.Job_title??"";job.MaxLength=100;job.Margin=new Thickness(0,16,0,8);_body.Children.Add(job);_body.Children.Add(Button("Guardar cargo",Symbol.Checkmark24,async()=>await Run(async()=>{await _account.UpdateJob(job.Text);await Refresh();})));if(profile.Role=="administrator")_body.Children.Add(Button("Administración del estudio",Symbol.People24,()=>{Close();_admin();}));}
         var actions=new WrapPanel{Margin=new Thickness(0,20,0,8)};_body.Children.Add(actions);actions.Children.Add(Button(profile==null?"Iniciar con Google":"Usar otra cuenta Google",Symbol.Person24,async()=>await Run(SignIn),profile==null));if(profile!=null)actions.Children.Add(Button("Cerrar sesión",Symbol.ArrowLeft24,async()=>await Run(async()=>{await _account.SignOut(_closed.Token);await Refresh();})));
-        _body.Children.Add(Button(mode=="failed"?"Reintentar":"Actualizar estado",Symbol.ArrowClockwise24,async()=>await Run(Refresh)));var options=Button("Configurar cliente Windows…",Symbol.Settings24,async()=>await Run(async()=>{var pick=new OpenFileDialog{Filter="Configuración OAuth|*.json"};if(pick.ShowDialog(this)==true){await _account.ImportClient(pick.FileName);await Refresh();}}));_body.Children.Add(options);Label(_body,"Los archivos locales y la sesión del estudio se conservan por separado.",12,true);
+        _body.Children.Add(Button(mode=="failed"?"Reintentar":"Actualizar estado",Symbol.ArrowClockwise24,async()=>await Run(Refresh)));Label(_body,"Los archivos locales y la sesión del estudio se conservan por separado.",12,true);
     }
     static string Role(string role)=>role switch{"administrator"=>"Administrador","editor"=>"Editor","commenter"=>"Comentarista","reader"=>"Lector",_=>role};
     Task Photo(StudioIdentity profile,Border avatar)=>AccountPhoto.Load(profile.Picture_url,avatar,_closed.Token);

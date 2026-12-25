@@ -4,17 +4,14 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Google.Apis.Auth.OAuth2;
 
 namespace CheatGuys.Script;
 internal sealed class StudioSessionExpiredException():IOException("Tu sesión terminó. Vuelve a entrar desde Cuenta del estudio; tus archivos locales siguen disponibles.");
 internal sealed record StudioUser(string Sub,string DisplayName,string Role);
 internal sealed record StudioSession(string Session,long ExpiresAt,StudioUser User,bool FoundersReady);
-internal sealed record LoginChallenge(string ChallengeId,string Nonce,string ClientId,int ExpiresIn);
 internal sealed record StudioIdentity(string Sub,string DisplayName,string Role,bool FoundersReady,string? Picture_url=null,string? Job_title=null,List<string>? Permissions=null);
 internal sealed record AdminUser(string Sub,string Email,string Display_name,string Role,int Active,long Verified_at);
 internal sealed record StudioInvitation(string Email,string Role,string Status,long Created_at,long Expires_at);
@@ -104,21 +101,12 @@ internal sealed partial class StudioAccount
 
     // Separate staging API; no route or credential of the public CheatGuys site.
     internal static readonly Uri Endpoint=new("https://infinity-script-api-staging.ramonhern11.workers.dev/");
-    const string ExpectedClient="942199313029-2aprtaacn915sgmqebu03dcu89gj10kb.apps.googleusercontent.com";
     readonly HttpClient _http;
     readonly ProtectedTokenStore _store;
     internal StudioAccount(string? folder=null,HttpMessageHandler? handler=null,Uri? testEndpoint=null)
     {_http=new HttpClient(handler??new HttpClientHandler()){BaseAddress=testEndpoint??Endpoint,Timeout=TimeSpan.FromMinutes(3)};_store=new(folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"InfinityBrothersScriptEditor","Identity"));}
     StudioSession? _session;
     static readonly JsonSerializerOptions JsonOptions=new(){PropertyNameCaseInsensitive=true};
-    internal async Task<bool> HasClient()=>await _store.GetAsync<ClientSecrets>("identity-client") is not null;
-    public async Task ImportClient(string path)
-    {
-        if(new FileInfo(path).Length>1024*1024)throw new IOException("Archivo de configuración demasiado grande.");
-        var client=DriveConnection.ValidateClient(await File.ReadAllTextAsync(path));
-        if(client.ClientId!=ExpectedClient)throw new IOException("La configuración no corresponde al cliente Windows del editor.");
-        await _store.StoreAsync("identity-client",client);
-    }
     async Task<StudioSession?> Session()
     {
         _session??=await _store.GetAsync<StudioSession>("session");
@@ -195,44 +183,23 @@ internal sealed partial class StudioAccount
     internal async Task SignIn(CancellationToken token,Action<bool>? onReturn=null)
     {
         _returnPage?.Cancel();_returnPage=null;
-        var client=await _store.GetAsync<ClientSecrets>("identity-client");if(client==null)throw new IOException("Primero importa el JSON del cliente OAuth Windows. Se protege para tu usuario y queda fuera de los guiones.");
-        var challenge=await Request<LoginChallenge>(HttpMethod.Post,"v1/auth/challenge",new{},token,false);
-        if(challenge.ClientId!=ExpectedClient||client.ClientId!=challenge.ClientId)throw new IOException("Configuración de identidad no coincidente.");
-        var probe=new TcpListener(IPAddress.Loopback,0);probe.Start();var port=((IPEndPoint)probe.LocalEndpoint).Port;probe.Stop();
-        var redirect=$"http://127.0.0.1:{port}/";var listener=new HttpListener();var serving=false;
-        try{
-        listener.Prefixes.Add(redirect);listener.Start();
-        using var cancel=token.Register(()=>listener.Stop());
-        static string B64(byte[] b)=>Convert.ToBase64String(b).TrimEnd('=').Replace('+','-').Replace('/','_');
-        var verifier=B64(RandomNumberGenerator.GetBytes(32));var state=B64(RandomNumberGenerator.GetBytes(32));
-        var values=new Dictionary<string,string>{{"client_id",client.ClientId},{"redirect_uri",redirect},{"response_type","code"},{"scope","openid email profile"},{"state",state},{"nonce",challenge.Nonce},{"code_challenge",B64(SHA256.HashData(Encoding.ASCII.GetBytes(verifier)))},{"code_challenge_method","S256"},{"prompt","select_account"}};
-        var authorize="https://accounts.google.com/o/oauth2/v2/auth?"+string.Join("&",values.Select(p=>Uri.EscapeDataString(p.Key)+"="+Uri.EscapeDataString(p.Value)));
-        var browser=new OAuthBrowserWindow(authorize);
-        HttpListenerContext context;
-        try{context=await listener.GetContextAsync().WaitAsync(token);}catch(HttpListenerException)when(token.IsCancellationRequested){throw new OperationCanceledException(token);}
-        var accepted=context.Request.QueryString["state"]==state&&context.Request.QueryString["error"]==null;
-        var code=context.Request.QueryString["code"];
+        OAuthBrowserWindow? browser=null;
         var pageTitle="Infinity Script · Acceso "+Guid.NewGuid().ToString("N");
-        async Task FinishPage(bool success){
-            var key=onReturn==null?null:B64(RandomNumberGenerator.GetBytes(32));
-            var html=Encoding.UTF8.GetBytes(GoogleReturnPage(pageTitle,success,key));
-            context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=success?200:400;context.Response.Headers["Cache-Control"]="no-store";context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html);context.Response.Close();
-            if(key!=null){
-                var lifetime=_returnPage=new CancellationTokenSource(TimeSpan.FromMinutes(30));serving=true;
-                _=ServeReturn(listener,key,!success,async retry=>{await browser.CloseVerified(pageTitle);onReturn!(retry);},lifetime.Token);
-            }
-            if(success)await browser.CloseVerified(pageTitle);
-        }
-        try{
-        if(!accepted||string.IsNullOrEmpty(code))throw new IOException("Se canceló el acceso o el retorno no es válido.");
-        using var exchange=new HttpRequestMessage(HttpMethod.Post,"https://oauth2.googleapis.com/token"){Content=new FormUrlEncodedContent(new Dictionary<string,string>{{"code",code},{"client_id",client.ClientId},{"client_secret",client.ClientSecret},{"redirect_uri",redirect},{"grant_type","authorization_code"},{"code_verifier",verifier}})};
-        using var result=await _http.SendAsync(exchange,token);if(!result.IsSuccessStatusCode)throw new IOException("Google no completó la autorización. Comprueba el cliente OAuth y la cuenta elegida.");
-        using var identity=JsonDocument.Parse(await result.Content.ReadAsStringAsync(token));var idToken=identity.RootElement.GetProperty("id_token").GetString()!;
-        var sessionResult=await Request<StudioSession>(HttpMethod.Post,"v1/session",new {idToken,challengeId=challenge.ChallengeId,nonce=challenge.Nonce},token,false);
-        await _store.StoreAsync("session",sessionResult);_session=sessionResult;
-        }catch{await FinishPage(false);throw;}
-        await FinishPage(true);
-        }finally{if(!serving)listener.Close();}
+        await WindowsSignIn.Run(_http,url=>browser=new OAuthBrowserWindow(url),
+            async value=>{var session=value.Deserialize<StudioSession>(JsonOptions)!;await _store.StoreAsync("session",session);_session=session;},
+            async(listener,context,success)=>
+            {
+                var key=onReturn==null?null:Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+                var html=Encoding.UTF8.GetBytes(GoogleReturnPage(pageTitle,success,key));
+                context.Response.ContentType="text/html; charset=utf-8";context.Response.StatusCode=success?200:400;context.Response.Headers["Cache-Control"]="no-store";context.Response.Headers["Referrer-Policy"]="no-referrer";context.Response.ContentLength64=html.Length;await context.Response.OutputStream.WriteAsync(html);context.Response.Close();
+                if(key!=null)
+                {
+                    var lifetime=_returnPage=new CancellationTokenSource(TimeSpan.FromMinutes(30));
+                    _=ServeReturn(listener,key,!success,async retry=>{await browser!.CloseVerified(pageTitle);onReturn!(retry);},lifetime.Token);
+                }
+                if(success)await browser!.CloseVerified(pageTitle);
+                return key!=null;
+            },token);
     }
     internal async Task SignOut(CancellationToken token)
     {try{if(await Session()!=null)await Request<JsonElement>(HttpMethod.Post,"v1/logout",new{},token);}finally{_session=null;await _store.DeleteAsync<StudioSession>("session");}}

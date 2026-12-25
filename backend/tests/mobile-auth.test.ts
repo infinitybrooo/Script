@@ -98,3 +98,72 @@ test('the web admin return requires an administrator and sends the session only 
   assert.equal(payload.user.role,'administrator');
  } finally {f.db.close();}
 });
+
+async function windowsLogin(f:Awaited<ReturnType<typeof setup>>,port=50123){
+ const r=await f.call('/v1/mobile/start',{proofHash:await hash(f.proof),returnToWindows:port});assert.equal(r.status,200);
+ const {id,url}=await r.json() as {id:string;url:string};const authorization=new NodeURL(url);f.identity.nonce=authorization.searchParams.get('nonce')!;
+ const state=authorization.searchParams.get('state')!;
+ const callback=(extra:Record<string,string>={code:'fixture'})=>f.call('/v1/drive/oauth/callback?'+new URLSearchParams({state,...extra}));
+ return {id,state,callback};
+}
+const redirected=(r:Response)=>{assert.equal(r.status,302);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal(r.headers.get('Referrer-Policy'),'no-referrer');return new URL(r.headers.get('Location')!);};
+
+test('Windows returns to its loopback port with a ticket that poll requires before delivering or deleting',async()=>{
+ const f=await setup();try{const s=await windowsLogin(f);
+  assert.match(s.state,/^mobile\.windows\.50123\.[a-f0-9]{64}$/);
+  const to=redirected(await s.callback());
+  assert.equal(to.origin,'http://127.0.0.1:50123');assert.equal(to.pathname,'/');
+  assert.deepEqual([...to.searchParams.keys()],['login_id','status','ticket']);
+  assert.equal(to.searchParams.get('login_id'),s.id);assert.equal(to.searchParams.get('status'),'complete');
+  const ticket=to.searchParams.get('ticket')!;assert.match(ticket,/^[a-f0-9]{64}$/);
+  const poll=(extra:object)=>f.call('/v1/mobile/poll',{id:s.id,proof:f.proof,...extra});
+  for(const retainResult of [true,false]){
+   assert.equal((await poll({retainResult})).status,401);
+   assert.equal((await poll({retainResult,ticket:'b'.repeat(64)})).status,401);
+  }
+  assert.equal((await f.call('/v1/mobile/poll',{id:s.id,proof:'b'.repeat(64),ticket,retainResult:true})).status,401);
+  const result=await (await poll({ticket,retainResult:true})).json() as {session:string;user:{sub:string}};
+  assert.match(result.session,/^[a-f0-9]{64}$/);assert.equal(result.user.sub,'member');assert.equal('ticketHash' in result,false);
+  assert.ok(!to.href.includes(result.session));
+  assert.equal((await f.call('/v1/mobile/ack',{id:s.id,proof:f.proof})).status,200);
+  assert.equal((await poll({ticket,retainResult:true})).status,401);
+  const once=await windowsLogin(f);const onceTicket=redirected(await once.callback()).searchParams.get('ticket');
+  const take=()=>f.call('/v1/mobile/poll',{id:once.id,proof:f.proof,ticket:onceTicket});
+  const taken=await take();assert.equal(taken.status,200);assert.equal('ticketHash' in (await taken.json() as object),false);
+  assert.equal((await take()).status,401);
+ }finally{f.db.close();}
+});
+
+test('Windows ports are bounded integers and exclude the other destinations',async()=>{
+ const f=await setup();try{const proofHash=await hash(f.proof);
+  for(const returnToWindows of [1023,65536,0,-1,1024.5,'50123',null,true])
+   assert.equal((await f.call('/v1/mobile/start',{proofHash,returnToWindows})).status,400,String(returnToWindows));
+  for(const flag of [{returnToAdmin:true},{returnToApp:true}])
+   assert.equal((await f.call('/v1/mobile/start',{proofHash,returnToWindows:50123,...flag})).status,400);
+  assert.equal(f.db.prepare('SELECT count(*) n FROM mobile_logins').get()!.n,0);
+  for(const port of [1024,65535])assert.equal(redirected(await (await windowsLogin(f,port)).callback()).port,String(port));
+ }finally{f.db.close();}
+});
+
+test('a failed Windows login returns without ticket and poll explains why',async()=>{
+ const f=await setup();try{
+  const run=async(extra:Record<string,string>,reason:string)=>{const s=await windowsLogin(f);const to=redirected(await s.callback(extra));
+   assert.equal(to.searchParams.get('status'),'failed');assert.equal(to.searchParams.has('ticket'),false);
+   const r=await f.call('/v1/mobile/poll',{id:s.id,proof:f.proof});assert.equal(r.status,403);assert.deepEqual(await r.json(),{error:reason});};
+  await run({error:'access_denied'},'login_cancelled');
+  f.identity.sub='stranger';f.identity.email='stranger@example.test';
+  await run({code:'fixture'},'user_not_authorized');
+  assert.equal(f.db.prepare('SELECT count(*) n FROM sessions').get()!.n,0);
+ }finally{f.db.close();}
+});
+
+test('an expired, used or invented Windows state never redirects to a port',async()=>{
+ const f=await setup();try{
+  const refused=async(r:Response)=>{assert.equal(r.status,400);assert.equal(r.headers.get('Location'),null);const html=await r.text();assert.match(html,/GOOGLE EN WINDOWS/);assert.match(html,/Iniciar con Google/);assert.doesNotMatch(html,/127\.0\.0\.1|teléfono|class="btn/);};
+  const used=await windowsLogin(f);redirected(await used.callback());await refused(await used.callback());
+  const old=await windowsLogin(f);f.db.exec('UPDATE mobile_logins SET expires_at=0');await refused(await old.callback());
+  assert.equal((await f.call('/v1/mobile/poll',{id:old.id,proof:f.proof})).status,401);
+  await refused(await f.call('/v1/drive/oauth/callback?'+new URLSearchParams({state:'mobile.windows.50123.'+'a'.repeat(64),code:'x'})));
+  const real=await windowsLogin(f);await refused(await f.call('/v1/drive/oauth/callback?'+new URLSearchParams({state:real.state.replace('.50123.','.50124.'),code:'x'})));
+ }finally{f.db.close();}
+});

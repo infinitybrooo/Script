@@ -4,7 +4,6 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using CheatGuys.Script.Core;
-using Microsoft.Win32;
 using Symbol=Wpf.Ui.Controls.SymbolRegular;
 namespace CheatGuys.Script;
 internal sealed class StudioAccountWindow:Window
@@ -37,7 +36,7 @@ internal sealed class StudioAccountWindow:Window
         _signIn=Action(_actions,"Iniciar con Google",SignIn);
         Action(_actions,"Actualizar",Refresh);
         Action(_actions,"Actualizaciones",()=>{(Owner as MainWindow)?.ShowWindowsUpdates();return Task.CompletedTask;});
-        var settings=ExteriorUi.Button("Opciones",Symbol.Settings24,()=>{});settings.ToolTip="Cuenta y configuración de acceso";var menu=new ContextMenu();var import=new MenuItem {Header="Configurar cliente Windows…"};import.Click+=async(_,_)=>await Run(async()=>{var pick=new OpenFileDialog {Filter="Configuración OAuth|*.json",Title="Cliente Windows · configuración protegida"};if(pick.ShowDialog(this)==true){await _account.ImportClient(pick.FileName);await Refresh();}});menu.Items.Add(import);var switchAccount=new MenuItem {Header="Usar otra cuenta Google"};switchAccount.Click+=async(_,_)=>await Run(SignIn);menu.Items.Add(switchAccount);var signOut=new MenuItem {Header="Cerrar sesión"};signOut.Click+=async(_,_)=>await Run(async()=>{await _account.SignOut(_closed.Token);await Refresh();});menu.Items.Add(signOut);settings.ContextMenu=menu;settings.Click+=(_,_)=>{menu.PlacementTarget=settings;menu.IsOpen=true;};_actions.Children.Add(settings);
+        var settings=ExteriorUi.Button("Opciones",Symbol.Settings24,()=>{});settings.ToolTip="Cuenta y configuración de acceso";var menu=new ContextMenu();var switchAccount=new MenuItem {Header="Usar otra cuenta Google"};switchAccount.Click+=async(_,_)=>await Run(SignIn);menu.Items.Add(switchAccount);var signOut=new MenuItem {Header="Cerrar sesión"};signOut.Click+=async(_,_)=>await Run(async()=>{await _account.SignOut(_closed.Token);await Refresh();});menu.Items.Add(signOut);settings.ContextMenu=menu;settings.Click+=(_,_)=>{menu.PlacementTarget=settings;menu.IsOpen=true;};_actions.Children.Add(settings);
         var template=new ControlTemplate(typeof(TabControl));var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetBinding(ContentPresenter.ContentProperty,new Binding("SelectedContent"){RelativeSource=new RelativeSource(RelativeSourceMode.TemplatedParent)});template.VisualTree=presenter;_tabs.Template=template;main.Children.Add(_tabs);
         _tabs.SelectionChanged+=(_,_)=>SyncNavigation();Loaded+=async(_,_)=>await Run(Refresh);Closed+=(_,_)=>_closed.Cancel();
     }
@@ -69,13 +68,13 @@ internal sealed class StudioAccountWindow:Window
         catch(Exception ex){if(!_closed.IsCancellationRequested)_status.Text=ex.Message;}
         finally{_busy=false;_actions.IsEnabled=true;_tabs.IsEnabled=true;_navigation.IsEnabled=true;}
     }
-    async Task SignIn(){using var timeout=CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);timeout.CancelAfter(TimeSpan.FromMinutes(3));_status.Text="Elige tu cuenta en el navegador…";await _account.SignIn(timeout.Token,Returned);await Refresh();}
+    async Task SignIn(){_status.Text="Elige tu cuenta en el navegador…";await _account.SignIn(_closed.Token,Returned);await Refresh();}
     async void Returned(bool retry){if(ExteriorUi.BringToFront(this,_closed.IsCancellationRequested)&&retry)await Run(SignIn);}
     internal async Task Refresh()
     {
         var selected=(_tabs.SelectedItem as TabItem)?.Header?.ToString();_tabs.Items.Clear();_navigation.Children.Clear();_navButtons.Clear();
         _signIn.Visibility=Visibility.Visible;var identity=await _account.Current(_closed.Token);if(identity!=null)_signIn.Visibility=Visibility.Collapsed;
-        if(identity==null){_identityName.Text="Invitado";_identityCaption.Text="Documentos locales disponibles";_status.Text=await _account.HasClient()?"Inicia con Google para administrar el estudio.":"Configura el cliente Windows una sola vez desde Opciones e inicia con Google.";var welcome=Tab("Mi cuenta");Text(welcome,"Bienvenido al estudio",28);Text(welcome,"Crea proyectos, organiza sus carpetas y reúne al equipo de cada producción.",16,true);SelectSection("Mi cuenta");return;}
+        if(identity==null){_identityName.Text="Invitado";_identityCaption.Text="Documentos locales disponibles";_status.Text="Inicia con Google para administrar el estudio.";var welcome=Tab("Mi cuenta");Text(welcome,"Bienvenido al estudio",28);Text(welcome,"Crea proyectos, organiza sus carpetas y reúne al equipo de cada producción.",16,true);SelectSection("Mi cuenta");return;}
         _identityName.Text=identity.DisplayName;_identityCaption.Text=(Roles.FirstOrDefault(r=>r.Value==identity.Role)?.Label??identity.Role)+(identity.FoundersReady?"":"\nVerificación de la segunda cuenta pendiente");_status.Text="Conectado al estudio.";
         if(identity.Role!="administrator"){Text(Tab("Mi cuenta"),"Tu administrador gestiona las autorizaciones y los proyectos a los que puedes acceder.");SelectSection("Mi cuenta");return;}
         _drive=await _account.DriveStatus(_closed.Token);
