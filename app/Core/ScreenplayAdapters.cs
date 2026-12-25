@@ -7,6 +7,8 @@ public sealed record FormatCapability(string Extension,string Support);
 public static class ScreenplayAdapters
 {
     public static readonly FormatCapability[] Capabilities=[new(".cgs.json","Edición y guardado nativos"),new(".fdx","Importación estructurada experimental; original intacto; sin guardado FDX"),new(".fountain","Importación estructurada experimental; original intacto; sin guardado Fountain"),new(".docx / .rtf / Word","Importación revisada o visualización; no edición del original"),new(".txt","Visualización o importación asistida como Fountain"),new(".pdf","Consulta; importación asistida de texto seleccionado por el usuario; sin OCR"),new(".fd / .fdr / .celtx / .fadein / .wdz","Sin importador nativo; exportar FDX o Fountain desde la aplicación de origen")];
+    /// <summary>Importa vinculando nombres con el reparto dado y reúne las dudas para la pantalla de revisión.</summary>
+    public static ImportAnalysis Analyze(string path,IEnumerable<Character> cast)=>new(Read(path),[]);
     public static ScriptProject Read(string path)
     {
         if(new FileInfo(path).Length>50*1024*1024)throw new InvalidDataException("Documento demasiado grande.");

@@ -12,6 +12,8 @@ ScriptStatisticsTests.Run(Check);
 TextEncodingTests.Run(Check);
 StudioThemeTests.Run(Check);
 DialogSpecTests.Run(Check);
+ScreenplayExchangeTests.Run(Check);
+ScriptInsightsTests.Run(Check);
 var cast=new[]{new Character {Id="akane",Name="AKANE"},new Character {Id="momo",Name="MOMO"}};
 var p=new ScriptProject {Title="Ensayo ñ 日本語 💜",Scenes=[new Scene {Blocks=[
     new() {Kind=BlockKind.Dialogue,CharacterId="akane",Text="Uno.\nDos.\nTres.",Parenthetical="pausa"},

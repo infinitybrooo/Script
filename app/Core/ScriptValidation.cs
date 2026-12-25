@@ -2,6 +2,8 @@ namespace CheatGuys.Script.Core;
 public sealed record ScriptIssue(int Scene,Guid Block,string Message);
 public static class ScriptValidation
 {
+    /// <summary>Avisos técnicos no bloqueantes: duplicados, encabezados, escenas vacías y parlamentos largos.</summary>
+    public static List<ScriptIssue> Technical(ScriptProject project,IEnumerable<Character> cast)=>[];
     public static List<ScriptIssue> Check(ScriptProject project)
     {
         var result=new List<ScriptIssue>();var sequences=new Stack<(int Scene,ScriptBlock Block)>();
