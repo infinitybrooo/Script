@@ -15,8 +15,8 @@ public partial class WorkbenchPage
         int? range=scope=="Escena actual"?sceneIndex:null;
         var structure=ScriptStructure.Check(doc,range);
         var findings=structure.Select(f=>new DeliveryFinding(f.Scene,f.BlockId,f.Reason+" "+f.Excerpt,false,f.SceneId)).ToList();
-        foreach(var issue in ScriptValidation.Check(doc).Where(i=>range==null||i.Scene==range))
-            findings.Add(new(issue.Scene,issue.Block,issue.Message,false,doc.Scenes[issue.Scene].Id));
+        foreach(var issue in ScriptValidation.Check(doc).Concat(ScriptValidation.Technical(doc,DisplayCast)).Where(i=>range==null||i.Scene==range))
+            findings.Add(new(issue.Scene,issue.Block==Guid.Empty?null:issue.Block,issue.Message,false,doc.Scenes.ElementAtOrDefault(issue.Scene)?.Id??Guid.Empty));
         await ReviewFindings(doc.Title,findings,false,async finding=>{
             if(workspace.Document?.Id!=doc.Id)return;
             if(CanEdit && structure.Any(f=>f.BlockId==finding.Block && f.Conversion==BlockKind.Transition) &&
@@ -72,7 +72,7 @@ public partial class WorkbenchPage
             $"{findings.Count} puntos para revisar. Toca uno para ir al texto.",15));
         var list=new CollectionView{ItemsSource=findings,SelectionMode=SelectionMode.Single};
         list.ItemTemplate=new DataTemplate(()=>{
-            var label=OutsideText("",15);label.Margin=new Thickness(0,8);
+            var label=OutsideText("",15);label.MinimumHeightRequest=44;label.Margin=new Thickness(0,8);
             label.SetBinding(Label.TextProperty,nameof(DeliveryFinding.Label));return label;
         });
         list.SelectionChanged+=async (_,e)=>{

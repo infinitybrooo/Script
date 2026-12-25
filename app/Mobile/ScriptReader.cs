@@ -8,6 +8,27 @@ public partial class WorkbenchPage
     ScrollView? readerScroll;
     Guid? readerSceneId;
     string? readerSign;
+    bool continuousReading, isolateReading;
+    string? readerCharacter;
+    TimingProfile readerRhythm=new();
+
+    async Task ReadingFilter()
+    {
+        var source=Doc;
+        var snapshot=workspace.Snapshot();
+        var cast=DisplayCast;
+        var choices=await Task.Run(()=>SpeechChoices(snapshot,cast));
+        if(!ReferenceEquals(source,workspace.Document)||!reading)return;
+        var index=await AskChoiceIndex("Personaje","Cancelar",null,["Todos",..choices.Select(c=>c.Label)]);
+        if(index<0)return;
+        var mode=index==0?"Todos":await AskChoice("Lectura","Cancelar",null,"Resaltar","Aislar");
+        if(mode is not ("Todos" or "Resaltar" or "Aislar")||!ReferenceEquals(source,workspace.Document))return;
+        readerCharacter=index==0?null:choices[index-1].Id;
+        isolateReading=mode=="Aislar";
+        readerSceneId=null;
+        RenderReading();
+    }
+
     (Guid? Block, int Cursor, int Length) readingSelection;
 
     async Task ToggleReading()
@@ -81,26 +102,115 @@ public partial class WorkbenchPage
         bar.Add(close, 3);
         Add(bar, 0);
 
-        readerSign = ReadingSign();
+        readerRhythm=LocalRhythm();
+        var sceneJson=System.Text.Json.JsonSerializer.Serialize(Scene);
+        readerSign=ReadingSign(sceneJson);
         var scroll = new ScrollView();
         var article = new LazyBlocks(scroll, () => ReferenceEquals(readerScroll, scroll) && route == "editor" && reading, [])
         {
             Spacing = 22, MaximumWidthRequest = 740, Padding = new Thickness(20, 24, 20, 48)
         };
-        var heading = Stack(Text(Doc.Title, 13, Accent, true), Text(ScriptText.Heading(Doc, sceneIndex), 21, Ink, true));
-        heading.Spacing = 6;
-        article.Add(heading);
-        var width = Math.Max(200, Math.Min(Width > 0 ? Width : 400, 740) - 40);
-        LazyBlocks.Item Slot(ReadingItem item) => new(new object(), () => ReadingBlock(item),
-            item.Lines.Sum(line => EstimateText(line.Text, Math.Max(17, scriptSize), width)) + (item.Kind == ReadingKind.Action ? 0 : 30));
-        article.SetItems(ScriptReading.Compose(Scene, DisplayCast).Select(Slot).ToList());
-        article.Cover(offset - 100, offset + (Height > 0 ? Height : 800));
-        if (next.IsEnabled) article.Add(Button("Escena siguiente   →", () => ReadScene(sceneIndex + 1)));
-        scroll.Content = article;
-        readerScroll = scroll;
-        if (offset > 0) scroll.Loaded += async (_, _) => { await scroll.ScrollToAsync(0, offset, false); article.Settled = true; };
-        else article.Settled = true;
-        Add(scroll, 1);
+        article.Add(Text(Doc.Title,13,Accent,true));
+        article.Add(Button(readerCharacter==null?"Personaje · Todos":isolateReading?"Personaje · Aislado":"Personaje · Resaltado",ReadingFilter));
+        article.Add(OptionRow("Lectura continua",continuousReading,value=>{
+            continuousReading=value;readerSceneId=null;RenderReading();
+        }));
+        var loading=Text("Preparando lectura…",14,Muted);
+        article.Add(loading);
+        scroll.Content=article;
+        readerScroll=scroll;
+        Add(scroll,1);
+        // In single-scene mode copy only the scene already captured by ReadingSign.
+        var first=continuousReading?sceneIndex:0;
+        var full=continuousReading?workspace.Snapshot():null;
+        var firstHeading=ScriptText.Heading(Doc,sceneIndex);
+        var cast=DisplayCast;
+        var end=full?.Scenes.Count??1;
+        var focus=readerCharacter;
+        var solo=isolateReading;
+        var rhythm=readerRhythm;
+        var width=Math.Max(200,Math.Min(Width>0?Width:400,740)-40);
+        var size=Math.Max(17,scriptSize);
+        bool Current()=>ReferenceEquals(scroll,readerScroll)&&route=="editor"&&reading;
+        _=Run(async()=>{
+            var snapshot=full??await Task.Run(()=>new ScriptProject{
+                Scenes=[System.Text.Json.JsonSerializer.Deserialize<Scene>(sceneJson)!]
+            });
+            var times=await Task.Run(()=>ScriptTiming.Calculate(snapshot,cast,rhythm));
+            if(!Current())return;
+            var items=new List<LazyBlocks.Item>();
+            List<LazyBlocks.Item> Compose(int start,int until)
+            {
+                var result=new List<LazyBlocks.Item>();
+                for(int i=start;i<until;i++)
+                {
+                    var scene=snapshot.Scenes[i];
+                    var title=(i==first?firstHeading:ScriptText.Heading(snapshot,i))+" · ≈ "+ScriptTiming.Format(times.Scenes[i].Duration);
+                    result.Add(new(scene.Id,()=>Text(title,21,Ink,true),EstimateText(title,21,width)));
+                    // Keep adjacent source lines together for the reader's chat and insert grouping.
+                    var run=new Scene{Blocks=[]};
+                    bool match=false;
+                    void FinishRun()
+                    {
+                        if(run.Blocks.Count==0)return;
+                        var highlighted=match;
+                        foreach(var item in ScriptReading.Compose(run,cast))
+                            result.Add(new(new object(),()=>ReadingView(item,highlighted),
+                                item.Lines.Sum(line=>EstimateText(line.Text,size,width))+(item.Kind==ReadingKind.Action?0:30)));
+                        run.Blocks.Clear();
+                    }
+                    foreach(var block in scene.Blocks)
+                    {
+                        var selectedLine=focus!=null&&block.Kind==BlockKind.Dialogue&&(block.CharacterId??"")==focus;
+                        if(solo&&!selectedLine)continue;
+                        if(match!=selectedLine)FinishRun();
+                        match=selectedLine;
+                        run.Blocks.Add(block);
+                    }
+                    FinishRun();
+                }
+                return result;
+            }
+            int cursor=first;
+            bool busy=false;
+            async Task Append()
+            {
+                if(busy||cursor>=end||!Current())return;
+                busy=true;
+                try
+                {
+                    int until=Math.Min(end,cursor+8);
+                    var chunk=await Task.Run(()=>Compose(cursor,until));
+                    if(!Current())return;
+                    cursor=until;
+                    items.AddRange(chunk);
+                    article.SetItems(items);
+                }
+                finally{busy=false;}
+            }
+            article.Remove(loading);
+            do{await Append();}
+            while(Current()&&cursor<end&&items.Sum(x=>x.Estimate+article.Spacing)<offset+Math.Max(800,Height)*2);
+            if(!Current())return;
+            scroll.Scrolled+=(_,e)=>{
+                if(e.ScrollY+scroll.Height*3>=scroll.ContentSize.Height)_=Run(Append);
+            };
+            article.Cover(offset-100,offset+(Height>0?Height:800));
+            if(!continuousReading&&next.IsEnabled)article.Add(Button("Escena siguiente   →",()=>ReadScene(sceneIndex+1)));
+            if(offset>0)
+            {
+                await Task.Yield();
+                if(Current())await scroll.ScrollToAsync(0,offset,false);
+            }
+            article.Settled=true;
+        });
+    }
+
+    View ReadingView(ReadingItem item,bool highlighted)
+    {
+        var view=ReadingBlock(item);
+        if(!highlighted)return view;
+        return Panel(view,new Thickness(10)).Paint(BackgroundColorProperty,"Selected");
     }
 
     View ReadingBlock(ReadingItem item)

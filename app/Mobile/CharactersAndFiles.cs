@@ -78,6 +78,80 @@ public partial class WorkbenchPage
   return Convert.ToBase64String(result.ToArray());
  }
  async Task CharacterAppearance(Character c){var page=Sheet("Imagen y color de diálogo");var body=new VerticalStackLayout{Spacing=18,Padding=24};var color=Color.FromArgb(c.AccentColor);var preview=Text("PERSONAJE\nAsí se distinguirá su diálogo.",20,StudioThemeService.Character(c.AccentColor),true);var rgb=new[]{(double)(color.Red*255),(double)(color.Green*255),(double)(color.Blue*255)};var hex=new Entry{Text=c.AccentColor,MaxLength=7};var sliders=new List<Slider>();bool updating=false;void Update(){var result=Color.FromRgb((int)rgb[0],(int)rgb[1],(int)rgb[2]);updating=true;hex.Text=result.ToHex().Substring(0,7);preview.Paint(Label.TextColorProperty,StudioThemeService.Character(hex.Text));updating=false;}body.Add(preview);foreach(var i in Enumerable.Range(0,3)){body.Add(Text(new[]{"Rojo","Verde","Azul"}[i],15));var value=Text(Math.Round(rgb[i]).ToString(),12,Muted);var slider=new Slider{Minimum=0,Maximum=255,Value=rgb[i]};slider.ValueChanged+=(_,e)=>{rgb[i]=e.NewValue;value.Text=Math.Round(e.NewValue).ToString();Update();};sliders.Add(slider);body.Add(slider);body.Add(value);}body.Add(Text("Color hexadecimal",13,Muted));body.Add(hex);hex.TextChanged+=(_,e)=>{if(updating||!System.Text.RegularExpressions.Regex.IsMatch(e.NewTextValue??"",@"^#[a-fA-F0-9]{6}$"))return;var parsed=Color.FromArgb(e.NewTextValue);rgb[0]=parsed.Red*255;rgb[1]=parsed.Green*255;rgb[2]=parsed.Blue*255;updating=true;for(var i=0;i<3;i++)sliders[i].Value=rgb[i];updating=false;preview.Paint(Label.TextColorProperty,StudioThemeService.Character(e.NewTextValue));};body.Add(Button("Subir imagen de referencia",async()=>{var image=await PickCharacterReference();if(image==null)return;ChangeCharacter(c,current=>current.ReferenceImageBase64=image);Flush();body.Add(Text("Imagen guardada en el guion.",13,Muted));}));body.Add(Button("Quitar imagen",()=>{ChangeCharacter(c,current=>current.ReferenceImageBase64=null);Flush();return Task.CompletedTask;}));body.Add(Button("Guardar color",async()=>{if(!System.Text.RegularExpressions.Regex.IsMatch(hex.Text??"",@"^#[a-fA-F0-9]{6}$"))throw new IOException("Escribe un color como #C2ACFF.");ChangeCharacter(c,current=>current.AccentColor=hex.Text!);Flush();await Navigation.PopAsync();},true));page.Body=Scroll(body);await Navigation.PushAsync(page);}
- async Task Import(){var file=await FilePicker.PickAsync(new PickOptions{PickerTitle="Abrir editable CGS, DOCX, MD o TXT"});if(file==null)return;var temp=System.IO.Path.Combine(FileSystem.CacheDirectory,Guid.NewGuid()+System.IO.Path.GetExtension(file.FileName));using(var input=await file.OpenReadAsync())using(var output=File.Create(temp)){var buffer=new byte[65536];long total=0;int n;while((n=await input.ReadAsync(buffer))>0){total+=n;if(total>50*1024*1024)throw new IOException("El archivo supera 50 MB.");await output.WriteAsync(buffer.AsMemory(0,n));}}try{var ext=System.IO.Path.GetExtension(file.FileName).ToLowerInvariant();ScriptProject? document=null;if(file.FileName.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase))document=ProjectStore.Read(temp);else if(ext==".docx"){try{var analysis=await Task.Run(()=>ImportReview.Analyze(temp,catalog));if(analysis.Project==null){await ViewText(file.FileName,string.Join("\n\n",DocxImporter.ReadParagraphs(temp).Select(p=>p.Text)));return;}document=analysis.Project;document.Characters=catalog.Concat(document.Characters).DistinctBy(c=>c.Id).ToList();foreach(var question in analysis.Questions){var role=await AskChoice("Revisar texto importado: "+question.OriginalText[..Math.Min(180,question.OriginalText.Length)],"Conservar sin clasificar",null,"Acción","Diálogo","Nota");var kind=role=="Acción"?ImportRole.Action:role=="Diálogo"?ImportRole.Dialogue:role=="Nota"?ImportRole.Note:ImportRole.Unclassified;string? speaker=null;if(kind==ImportRole.Dialogue){var name=await AskChoice("¿Quién habla?","Conservar sin clasificar",null,document.Characters.Select(c=>c.FullName).ToArray());speaker=document.Characters.FirstOrDefault(c=>c.FullName==name)?.Id;if(speaker==null)kind=ImportRole.Unclassified;}ImportReview.Resolve(document,question,kind,speaker);}}catch(ComplexWordDocumentException){await Notice("Word con tablas o imágenes","Este archivo se abrirá con un visor compatible del teléfono para conservar su composición.","Abrir");await Launcher.OpenAsync(new OpenFileRequest{File=new ReadOnlyFile(temp,"application/vnd.openxmlformats-officedocument.wordprocessingml.document")});return;}}else if(ext is ".md" or ".txt"){await ViewText(file.FileName,await File.ReadAllTextAsync(temp));return;}else throw new IOException("Abre un editable .cgs.json, un DOCX, MD o TXT. El formato Word antiguo .doc requiere un visor externo.");if(document==null)return;if(ext==".docx"){document.SourceFileName=file.FileName;if(await ChooseWordChapter(document))return;}if(File.Exists(workspace.PathFor(document.Id))&&!await Confirm("Editable ya existente","¿Reemplazar la copia del dispositivo con este archivo? Se conserva el archivo de origen.","Reemplazar copia","Cancelar",true))return;if(!await Open(document))return;Flush();RefreshSaveIndicator();}finally{if(File.Exists(temp)&&System.IO.Path.GetExtension(file.FileName).ToLowerInvariant()!=".docx")File.Delete(temp);}}
+ async Task Import()
+ {
+  var file=await FilePicker.PickAsync(new PickOptions{PickerTitle="Abrir CGS, DOCX, FDX, Fountain, MD o TXT"});
+  if(file==null)return;
+  var ext=System.IO.Path.GetExtension(file.FileName).ToLowerInvariant();
+  var temp=System.IO.Path.Combine(FileSystem.CacheDirectory,Guid.NewGuid()+ext);
+  var external=false;
+  try
+  {
+   using(var input=await file.OpenReadAsync())
+   using(var output=File.Create(temp))
+   {
+    var buffer=new byte[65536];long total=0;int n;
+    while((n=await input.ReadAsync(buffer))>0)
+    {
+     total+=n;
+     if(total>50*1024*1024)throw new IOException("El archivo supera 50 MB.");
+     await output.WriteAsync(buffer.AsMemory(0,n));
+    }
+   }
+   ScriptProject? document;
+   if(file.FileName.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase))
+    document=await Task.Run(()=>ProjectStore.Read(temp));
+   else if(ext is ".docx" or ".fdx" or ".fountain")
+   {
+    try{document=await ReviewImport(temp,file.FileName,ext==".docx");}
+    catch(ComplexWordDocumentException) when(ext==".docx")
+    {
+     await Notice("Word con tablas o imágenes","Este archivo se abrirá con un visor compatible del teléfono para conservar su composición.","Abrir");
+     external=await Launcher.OpenAsync(new OpenFileRequest{File=new ReadOnlyFile(temp,"application/vnd.openxmlformats-officedocument.wordprocessingml.document")});
+     return;
+    }
+    if(document==null||await ChooseWordChapter(document))return;
+   }
+   else if(ext is ".md" or ".txt"){await ViewText(file.FileName,await File.ReadAllTextAsync(temp));return;}
+   else throw new IOException("Abre un editable .cgs.json, DOCX, FDX, Fountain, MD o TXT. El formato Word antiguo .doc requiere un visor externo.");
+   if(document==null)return;
+   if(File.Exists(workspace.PathFor(document.Id))&&!await Confirm("Editable ya existente","¿Reemplazar la copia del dispositivo con este archivo? Se conserva el archivo de origen.","Reemplazar copia","Cancelar",true))return;
+   if(!await Open(document))return;
+   Flush();RefreshSaveIndicator();
+  }
+  finally{if(!external&&File.Exists(temp))File.Delete(temp);}
+ }
+
+ async Task<ScriptProject?> ReviewImport(string temp,string name,bool word)
+ {
+  var analysis=await Task.Run(()=>word?ImportReview.Analyze(temp,catalog):ScreenplayAdapters.Analyze(temp,catalog));
+  var document=analysis.Project;
+  if(document==null)
+  {
+   if(!word)throw new IOException("No se pudo interpretar el guion.");
+   await ViewText(name,await Task.Run(()=>string.Join("\n\n",DocxImporter.ReadParagraphs(temp).Select(p=>p.Text))));
+   return null;
+  }
+  document.SourceFileName=name;
+  if(string.IsNullOrWhiteSpace(document.Title)||document.Title==System.IO.Path.GetFileNameWithoutExtension(temp)||document.Title==System.IO.Path.GetFileName(temp))
+   document.Title=System.IO.Path.GetFileNameWithoutExtension(name);
+  document.Characters=catalog.Concat(document.Characters).DistinctBy(c=>c.Id).ToList();
+  if(document.ImportWarnings.Count>0)await Notice("Avisos de importación",string.Join("\n",document.ImportWarnings),"Continuar");
+  foreach(var question in analysis.Questions)
+  {
+   var role=await AskChoice("Revisar texto importado: "+question.OriginalText[..Math.Min(180,question.OriginalText.Length)],"Conservar sin clasificar",null,"Acción","Diálogo","Nota");
+   var kind=role=="Acción"?ImportRole.Action:role=="Diálogo"?ImportRole.Dialogue:role=="Nota"?ImportRole.Note:ImportRole.Unclassified;
+   string? speaker=null;
+   if(kind==ImportRole.Dialogue)
+   {
+    var index=await AskChoiceIndex("¿Quién habla?","Conservar sin clasificar",null,ChoiceLabels.Unique(document.Characters,c=>c.FullName,c=>c.Id,"personaje"));
+    if(index>=0)speaker=document.Characters[index].Id;
+    else kind=ImportRole.Unclassified;
+   }
+   ImportReview.Resolve(document,question,kind,speaker);
+  }
+  return document;
+ }
+
  async Task ViewText(string title,string text){var page=Sheet(title+" · lectura");var label=Text(text,17);label.FontFamily="monospace";page.Body=Scroll(Padded(Stack(Text("VISUALIZACIÓN DE TEXTO",11,Muted),label)));await Navigation.PushAsync(page);}
 }

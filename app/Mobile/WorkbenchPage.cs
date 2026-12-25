@@ -156,7 +156,7 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
  var opening=document;var drive=await Task.Run(()=>ReadDriveState(opening));
  await workspace.OpenAsync(document);
  document=Doc;
- if(liveDocument!=document.Id){live?.Dispose();live=null;liveDocument=null;}driveStates[document.Id]=drive;LoadCachedWorkflow();sceneIndex=0;selected=document.Scenes[0].Blocks.FirstOrDefault()?.Id;reading=false;RenderEditor();Dispatcher.Dispatch(async()=>{try{if(workspace.Document?.Id!=document.Id)return;await RefreshDocumentWorkflow();try{if(await RefreshDocumentCast()&&workspace.Document?.Id==document.Id&&route=="editor")RefreshEditor();}
+ if(liveDocument!=document.Id){live?.Dispose();live=null;liveDocument=null;}driveStates[document.Id]=drive;LoadCachedWorkflow();sceneIndex=0;selected=document.Scenes[0].Blocks.FirstOrDefault()?.Id;reading=false;readerCharacter=null;isolateReading=false;continuousReading=false;RenderEditor();Dispatcher.Dispatch(async()=>{try{if(workspace.Document?.Id!=document.Id)return;await RefreshDocumentWorkflow();try{if(await RefreshDocumentCast()&&workspace.Document?.Id==document.Id&&route=="editor")RefreshEditor();}
  catch(Exception ex)when(ex is IOException or HttpRequestException or OperationCanceledException){System.Diagnostics.Debug.WriteLine(ex.GetType().Name);}
  if(workspace.Document?.Id==document.Id&&api.HasSession&&document.Identity?.ProjectId!=null&&workspace.Remote(document.Id)!=null){if(live==null)await ConnectLive();for(var i=0;i<100&&live?.Ready!=true;i++)await Task.Delay(100);}}catch{saveLabel.Text="Revisión pendiente · copia local conservada";}});return true;}finally{switchingDocument=false;}}
 
@@ -364,7 +364,20 @@ if(api.Session!=null&&!api.HasSession)api.Invalidate(api.Session);if(loadingMess
   if(workspace.Document?.Id!=snapshot.Id||Doc.Identity?.ProjectId!=snapshot.Identity?.ProjectId||!ReferenceEquals(session,api.Session)||Navigation.NavigationStack.LastOrDefault()!=origin)return;
   await Share.RequestAsync(new ShareFileRequest{Title="Estadísticas CSV",File=new ShareFile(path,"text/csv")});
  }
- async Task Export(){Flush();if(documentWorkflow?.Workflow?.Stage=="final"&&Doc.Identity?.ProjectId is Guid production){await ProductionDeliveryPage(new(production.ToString(),"Producción del estudio",Doc.Id.ToString(),Doc.Title,Doc.Season,Doc.Episode,"final",documentWorkflow.Version??0,documentWorkflow.Revision,documentWorkflow.Hash??"",[]));return;}var format=await AskChoice("Exportar una copia","Cancelar",null,"Editable CGS","Word DOCX","Markdown para IA","Estadísticas CSV");if(format=="Estadísticas CSV"){await ShareStatistics();return;}if(format==null||format=="Cancelar")return;var ext=format=="Editable CGS"?".cgs.json":format=="Word DOCX"?".docx":".md";var path=System.IO.Path.Combine(FileSystem.CacheDirectory,"Export",Doc.Id+ext);Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);var snapshot=ProjectCodec.Clone(Doc);var cast=DisplayCast;await Task.Run(()=>{if(ext==".docx")DocxWriter.Docx(snapshot,cast,path);else File.WriteAllText(path,ext==".md"?MarkdownExport.Write(snapshot,cast):ProjectCodec.Encode(snapshot),Encoding.UTF8);});await Share.RequestAsync(new ShareFileRequest{Title="Exportar "+Doc.Title,File=new ShareFile(path)});}
+ async Task Export()
+ {
+  Flush();
+  if(documentWorkflow?.Workflow?.Stage=="final"&&Doc.Identity?.ProjectId is Guid production)
+  {
+   var source=Doc;
+   var choice=await AskChoice("Guion final","Cancelar",null,"Entrega a producción","Extraer líneas o copia de trabajo");
+   if(!ReferenceEquals(workspace.Document,source))return;
+   if(choice=="Entrega a producción")
+    await ProductionDeliveryPage(new(production.ToString(),"Producción del estudio",Doc.Id.ToString(),Doc.Title,Doc.Season,Doc.Episode,"final",documentWorkflow.Version??0,documentWorkflow.Revision,documentWorkflow.Hash??"",[]));
+   if(choice!="Extraer líneas o copia de trabajo")return;
+  }
+  await ExportCopy();
+ }
 
  void HistoryStep(bool redo){if(!CanEdit)return;if(redo?workspace.Redo():workspace.Undo()){MarkDriveChanged();CaptureLive();RefreshSaveIndicator();}RenderEditor();}
  bool coveredByDialog;

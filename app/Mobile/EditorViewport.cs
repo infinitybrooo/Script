@@ -28,7 +28,7 @@ public partial class WorkbenchPage
   return string.Join('\u001f',block.Kind,BlockLabel(block,c,cast),c?.AccentColor,block.Parenthetical,active?"*":block.Text);
  }
  string FrameSign()=>string.Join('\u001f',Doc.Title,sceneIndex,Doc.Scenes.Count,CheatGuys.Script.Core.ScriptText.Heading(Doc,sceneIndex),CanEdit,Scene.Blocks.Count==0);
- string ReadingSign()=>FrameSign()+System.Text.Json.JsonSerializer.Serialize(Scene)+string.Join('|',DisplayCast.Select(c=>c.Id+c.Name+c.AccentColor));
+ string ReadingSign(string? sceneJson=null)=>FrameSign()+$"{continuousReading}|{readerCharacter is null}|{readerCharacter}|{isolateReading}|{readerRhythm}|{(continuousReading?Doc.Revision:0)}|"+(sceneJson??System.Text.Json.JsonSerializer.Serialize(Scene))+string.Join('|',DisplayCast.Select(c=>c.Id+c.Name+c.AccentColor));
  void PermissionsChanged(){if(route=="editor"&&!reading&&workspace.Document!=null&&renderedFrame.Length>0&&renderedFrame!=FrameSign())RefreshEditor();}
  // Un cambio que no hizo el autor en esta pantalla: solo se sustituyen los bloques distintos.
  void RefreshEditor()
