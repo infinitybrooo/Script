@@ -733,3 +733,15 @@ Comprobado: app/Tests y Client.Tests (275) sin fallos, actualizador 22; `ui-refr
 Sin comprobar por el equipo de desarrollo: abrir un FDX exportado en Final Draft real, la instalación desde el actualizador de cada app, las funciones nuevas en un capítulo compartido con cuenta y TalkBack. Una pasada de `--verify-insights` avisó una vez de que el guion de ensayo había cambiado; no se repitió y la comprobación anota ahora la diferencia.
 
 Aplazado por Ramón: modo de grabación y hoja de doblaje.
+
+## 48. Entrega Windows 1.15.1 publicada · 24/12/2026
+
+Por orden expresa de Ramón, que probó el acceso real con Google, se publicó con `artifacts/release-1.15.1/publicar.ps1` desde el commit local `85f0c78` de `feature/acceso-windows`. Al publicarse, `main` en GitHub no incluía todavía este código. Android sigue en 0.13.0.
+
+- **Windows 1.15.1:** publicación `1c4fdbe4-d88f-4696-9af0-3c8ecc58e939`, 75412772 bytes, SHA-256 `f7b702fd…1e20`, descargada por la ruta del actualizador e idéntica a la compilada. Anterior: 1.15.0, `871269b1-8c24-4456-acf4-a149c3fedc06`.
+- **Servidor:** `2d929ac4-0472-4c95-ad6f-ffdef6f1a7d5`, desplegado antes desde `e297fb5`. Anterior: `f04be6aa-3313-4bd8-a88a-0966ea68bfb0`. Volver a la anterior impide iniciar sesión en Windows 1.15.1. Sin migraciones.
+- **Acceso:** Windows entra con Google mediante `/v1/mobile/*` con `returnToWindows` (`WindowsSignIn`), sin importar el JSON del cliente OAuth. El retorno local lleva un ticket de un solo uso. `/v1/auth/challenge` y `/v1/session` se conservan para las versiones anteriores.
+
+Comprobado: servidor 220 y 1 omitida, integración 118, Client.Tests 291, app/Tests 361, actualizador 22; sobre el programa final, `identity` 25, `session-recovery` 22, `document-tabs` 23 y `studio-access` 23.
+
+Sin comprobar por el equipo de desarrollo: la instalación desde el actualizador de la app y el primer acceso en una PC sin datos previos. El instalador enlazado en el README sigue siendo 1.5.0 y todavía pide el JSON.
