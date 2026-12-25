@@ -1,6 +1,7 @@
 using CheatGuys.Script.Core;using InfinityScript.Client;using System.Text.Json;using System.IO.Compression;
 var root=Path.Combine(Path.GetTempPath(),"ibs-android-test-"+Guid.NewGuid());Directory.CreateDirectory(root);int checks=0;
 void Check(bool ok,string description){if(!ok)throw new Exception(description);checks++;Console.WriteLine("PASS "+description);}
+await OfflineEditTests.Run(root,Check);
 var cast=new[]{new Character{Id="fixture",Name="PRUEBA",FullName="Personaje de prueba",AccentColor="#AA77FF"}};
 var p=DocumentWorkspace.New("Ensayo técnico · no canon",cast);p.Authors="Prueba";p.Scenes[0].Blocks[0].Text="Acción con ñ, tildes y 🙂";var w=new DocumentWorkspace(root);w.Open(p);w.Flush();Check(File.Exists(w.PathFor(p.Id)),"New editable saved in application workspace");
 w.Change(d=>{foreach(var kind in Enum.GetValues<BlockKind>())d.Scenes[0].Blocks.Add(new(){Kind=kind,CharacterId="fixture",Text="Texto de "+kind,Parenthetical="con pausa"});});w.Flush();var saved=ProjectStore.Read(w.PathFor(p.Id));Check(saved.Id==p.Id&&saved.Scenes[0].Id==p.Scenes[0].Id,"Document and scene identities preserved");Check(saved.Scenes[0].Blocks.Count==Enum.GetValues<BlockKind>().Length+1,"All existing block kinds round trip");Check(w.Undo()&&w.Document!.Scenes[0].Blocks.Count==1,"Undo preserves previous scene");Check(w.Redo()&&w.Document!.Scenes[0].Blocks.Count>1,"Redo restores block set");

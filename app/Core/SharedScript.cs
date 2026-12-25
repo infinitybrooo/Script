@@ -56,7 +56,12 @@ public static class SharedScript
     // Mark of the cast's meaning: neither key order nor omitted defaults change it; the order of profiles does.
     public static string CastMark(string raw)
     {
-        using var output=new MemoryStream();using(var writer=new Utf8JsonWriter(output))Sorted(writer,JsonSerializer.SerializeToElement(Characters(raw),ProjectCodec.Options));
+        return Mark(JsonSerializer.SerializeToElement(Characters(raw),ProjectCodec.Options));
+    }
+    public static string ElementMark(string raw)=>Mark(JsonSerializer.Deserialize<JsonElement>(raw));
+    static string Mark(JsonElement element)
+    {
+        using var output=new MemoryStream();using(var writer=new Utf8JsonWriter(output))Sorted(writer,element);
         return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(output.ToArray())).ToLowerInvariant();
         static void Sorted(Utf8JsonWriter writer,JsonElement value)
         {
@@ -95,6 +100,68 @@ public static class SharedScript
     public static bool DropsWithCast(JsonElement operation,Func<string,int> revision)
     {
         var cast=false;foreach(var change in operation.GetProperty("changes").EnumerateArray()){var key=change.GetProperty("key").GetString()!;if(key==CharactersKey)cast=true;else if(change.GetProperty("base").GetInt32()!=revision(key))return false;}return cast;
+    }
+    // Only the layout retires nodes. Rooms may retain their values long after removal.
+    public static Dictionary<string,(int Revision,string? Original)> OfflineBases(
+        IReadOnlyDictionary<string,string> local,IReadOnlyDictionary<string,string> room,
+        IReadOnlyDictionary<string,int> bases,Func<string,int> revision,Func<string,string?> known,
+        IReadOnlyDictionary<string,string>? marks=null,JsonElement? operation=null,Action? conflict=null,bool layoutOnly=false)
+    {
+        var added=new Dictionary<string,(int,string?)>();
+        // A replay owns its keys until its ack, even when an older cache omitted their bases.
+        if(operation is {} pending)foreach(var change in pending.GetProperty("changes").EnumerateArray()){
+            var key=change.GetProperty("key").GetString()!;
+            if(key!=CharactersKey&&!bases.ContainsKey(key))
+                added[key]=(change.TryGetProperty("base",out var rev)?rev.GetInt32():0,null);
+        }
+        void Ask(string key){
+            added[key]=(0,known(key));
+            if(!room.ContainsKey(key))return;
+            // A saved operation replays its own base, independently of the next batch.
+            var current=revision(key);
+            if(current==0||operation is {} replay&&replay.GetProperty("changes").EnumerateArray().Any(c=>
+                c.GetProperty("key").GetString()==key&&c.TryGetProperty("base",out var basis)&&basis.GetInt32()==current))
+                conflict?.Invoke();
+        }
+        bool Matches(string key,string value)=>known(key) is {} prior?Same(key,prior,value):
+            marks!=null&&marks.TryGetValue(key,out var mark)&&ElementMark(value)==mark;
+        if(!layoutOnly)foreach(var (key,mine) in local){
+            if(key==CharactersKey||bases.ContainsKey(key)||added.ContainsKey(key))continue;
+            var other=room.GetValueOrDefault(key);
+            if(Same(key,mine,other)||Matches(key,mine))continue;
+            if(other!=null&&Matches(key,other))added[key]=(revision(key),known(key)??other);else Ask(key);
+        }
+        if(Same("layout",local["layout"],room["layout"]))return added;
+        var active=ActiveNodes(room);
+        // Never hide a pending edit behind a remote deletion, or silently delete a changed node.
+        bool Node(string key)=>key.StartsWith("block:")||key.StartsWith("scene:");
+        if(!bases.ContainsKey("layout")&&!added.ContainsKey("layout")&&
+            local.Keys.Any(k=>Node(k)&&!active.Contains(k)&&(bases.ContainsKey(k)||added.ContainsKey(k))))
+            Ask("layout");
+        if((bases.ContainsKey("layout")||added.ContainsKey("layout"))&&active.Any(k=>!local.ContainsKey(k)&&
+            room.TryGetValue(k,out var value)&&(!bases.ContainsKey("layout")||known(k)!=null||marks?.ContainsKey(k)==true)&&!Matches(k,value)))
+            Ask("layout");
+        if(bases.ContainsKey("layout")||added.ContainsKey("layout"))
+            foreach(var key in local.Keys.Where(k=>Node(k)&&!room.ContainsKey(k)&&!bases.ContainsKey(k)&&!added.ContainsKey(k)))
+                added[key]=(0,known(key));
+        return added;
+    }
+    static HashSet<string> ActiveNodes(IReadOnlyDictionary<string,string> room)
+    {
+        using var layout=JsonDocument.Parse(room["layout"]);
+        var active=new HashSet<string>();
+        foreach(var scene in layout.RootElement.EnumerateArray()){
+            active.Add("scene:"+scene.GetProperty("Id").GetGuid());
+            foreach(var block in scene.GetProperty("Blocks").EnumerateArray())active.Add("block:"+block.GetGuid());
+        }
+        return active;
+    }
+    // A replay confirms the old operation, not the continued presence of its nodes.
+    public static bool MissingPendingNode(IReadOnlyDictionary<string,string> local,IReadOnlyDictionary<string,string> room,IEnumerable<string> pending)
+    {
+        if(Same("layout",local["layout"],room["layout"]))return false;
+        var active=ActiveNodes(room);
+        return pending.Any(k=>(k.StartsWith("block:")||k.StartsWith("scene:"))&&local.ContainsKey(k)&&!active.Contains(k));
     }
     public static ScriptProject Apply(ScriptProject source,Dictionary<string,string> values)
     {
