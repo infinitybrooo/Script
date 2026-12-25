@@ -49,7 +49,7 @@ public partial class WorkbenchPage
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("signed-out" or "visual-dialog" or "scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-export" or "visual-statistics" or "visual-continuous" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending" or "mock-home" or "mock-home-two" or "mock-board" or "mock-approve" or "mock-observation" or "mock-confirm" or "mock-error" or "mock-info")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("signed-out" or "visual-dialog" or "scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-export" or "visual-statistics" or "visual-statistics-long" or "visual-statistics-empty" or "visual-continuous" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending" or "mock-home" or "mock-home-two" or "mock-board" or "mock-approve" or "mock-observation" or "mock-confirm" or "mock-error" or "mock-info")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
         if(scenario=="signed-out"){Home();return true;}
@@ -144,6 +144,7 @@ public partial class WorkbenchPage
             }catch(Exception ex){checks.Add("FAILED "+ex);Home();}
             File.WriteAllLines(System.IO.Path.Combine(FileSystem.AppDataDirectory,"character-reference-checks.txt"),checks);return true;
         }
+        if(scenario.StartsWith("visual-statistics",StringComparison.Ordinal)){await StatisticsFixture(scenario);return true;}
         catalog=[new Character{Id="visual-a",Name="ELENA",FullName="Elena Ríos",VoiceT1="Habla con calma y frases breves.",ProfileFields=new(){["hierarchy"]="Protagonista"}},new Character{Id="visual-b",Name="BRUNO",FullName="Bruno Vidal",ProfileFields=new(){["hierarchy"]="Principal"}}];
         var titles=new[]{"El mapa del regreso","Una señal en el bosque","La puerta del observatorio","Kilómetros de silencio","Lo que queda del viaje","Antes del amanecer"};
         for(var i=5;i>=0;i--)
@@ -152,7 +153,7 @@ public partial class WorkbenchPage
             document.Id=Guid.Parse($"90222222-2222-4222-8222-{i+1:000000000000}");
             document.Season=1;document.Episode=(i+1).ToString("00");document.Authors="Estudio · datos de ensayo";
             document.Scenes=[new(){Heading="EXT. ESTACIÓN — AMANECER",Blocks=[new(){Kind=BlockKind.Action,Text="La primera luz atraviesa los cristales del andén. Elena despliega un mapa sobre el banco."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-a",Text="Si la señal vuelve a aparecer, estaremos listos."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-b",Text="Entonces será mejor no perder el próximo tren."}]}];
-            if (scenario is "visual-reader" or "visual-export" or "visual-statistics" or "visual-continuous")
+            if (scenario is "visual-reader" or "visual-export" or "visual-continuous")
             {
                 document.Scenes[0].Blocks.AddRange([
                     new() { Kind=BlockKind.Dialogue, Mode=VoiceMode.Written, CharacterId="visual-a", Text="¿Ves esa luz?" },
@@ -169,9 +170,8 @@ public partial class WorkbenchPage
         }
         Home();
         if(scenario=="visual-library")await LocalLibrary();
-        if(scenario is "visual-editor" or "visual-reader" or "visual-export" or "visual-statistics" or "visual-continuous")await Open(Doc);
+        if(scenario is "visual-editor" or "visual-reader" or "visual-export" or "visual-continuous")await Open(Doc);
         if(scenario=="visual-export")await ExportCopy(true);
-        if(scenario=="visual-statistics")await StatisticsPage();
         if(scenario=="visual-continuous"){continuousReading=true;readerCharacter="visual-a";await ToggleReading();}
         if(scenario=="visual-characters")await ExteriorCharacters();
         return true;
@@ -182,6 +182,52 @@ public partial class WorkbenchPage
     }
 
 #if DEBUG
+    // Capítulo ficticio de la maqueta de Estadísticas: lugar, palabras habladas por personaje, palabras de acción y segundos de texto visible.
+    async Task StatisticsFixture(string scenario)
+    {
+        (string Place,int[] Words,int Action,int Visible)[] scenes=[
+            ("EXT. ESTACIÓN — AMANECER",[38,0,0,0],168,8),("INT. ANDÉN — DÍA",[96,82,0,0],74,0),
+            ("INT. TAQUILLA — DÍA",[54,0,61,0],62,6),("INT. SALA DE ESPERA — DÍA",[112,94,38,0],88,0),
+            ("EXT. VÍAS — DÍA",[0,66,0,0],142,0),("INT. OFICINA DEL JEFE — DÍA",[0,88,0,124],70,9),
+            ("INT. ANDÉN — TARDE",[74,0,58,0],81,0),("INT. VAGÓN DETENIDO — TARDE",[148,136,52,0],176,14),
+            ("EXT. PUENTE — ATARDECER",[0,0,0,0],196,0),("INT. TÚNEL — NOCHE",[62,58,0,0],154,5),
+            ("INT. CASETA DE SEÑALES — NOCHE",[0,72,44,86],66,21),("INT. SALA DE ESPERA — NOCHE",[86,0,78,0],58,0),
+            ("EXT. ANDÉN — NOCHE",[104,98,0,42],118,0),("INT. TREN — NOCHE",[46,34,0,0],92,12)];
+        var large=scenario.EndsWith("long",StringComparison.Ordinal);
+        string[] names=large?["Elena","Bruno","Mara","Iván","Jefa Ruiz","Tomás","La voz","Niña","Revisor"]:["Elena","Bruno","Mara","Iván"];
+        var cast=names.Select((name,i)=>new Character{Id="qa-stat-"+i,Name=name,FullName=name,AccentColor=i==0?"#F7A8D8":i==2?"#9DDFB4":CharacterPalette.Unassigned}).ToList();
+        if(large)scenes=[..Enumerable.Range(0,62).Select(i=>{
+            var from=scenes[i*5%14];var factor=.22+i*7%11/16d;var words=new int[names.Length];
+            for(var j=0;j<from.Words.Length;j++)
+            {
+                var to=j==0?0:j==1?i%5==3?4:1:j==2?i%4==1?5:i%7==2?7:2:i%3==0?6:i%5==1?8:3;
+                words[to]+=(int)Math.Round(from.Words[j]*factor,MidpointRounding.AwayFromZero);
+            }
+            return (from.Place,words,(int)Math.Round(from.Action*factor,MidpointRounding.AwayFromZero),i%6==0?6:0);
+        })];
+        catalog=cast;
+        var empty=scenario.EndsWith("empty",StringComparison.Ordinal);
+        var document=DocumentWorkspace.New(empty?"Capítulo sin texto":"El andén vacío",cast);
+        document.Id=Guid.Parse(large?"90555555-5555-4555-8555-000000000002":empty?"90555555-5555-4555-8555-000000000003":"90555555-5555-4555-8555-000000000001");
+        document.Season=1;document.Episode="02";document.Authors="Estudio · datos de ensayo";
+        static string Words(string word,int count)=>string.Join(' ',Enumerable.Repeat(word,count));
+        document.Scenes=empty?[new(){Heading="INT. ANDÉN — DÍA",Blocks=[new(){Kind=BlockKind.Action}]}]:[..scenes.Select(scene=>{
+            var blocks=new List<ScriptBlock>{new(){Kind=BlockKind.Action,Text=Words("caminando",scene.Action)}};
+            for(var j=0;j<scene.Words.Length;j++)
+            {
+                var total=scene.Words[j];if(total==0)continue;
+                var turns=Math.Max(1,(int)Math.Round(total/11d,MidpointRounding.AwayFromZero));
+                for(var t=0;t<turns;t++)blocks.Add(new(){Kind=BlockKind.Dialogue,CharacterId=cast[j].Id,Text=Words("estaciones",total/turns+(t<total%turns?1:0))});
+            }
+            if(scene.Visible>0)blocks.Add(new(){Kind=BlockKind.Screen,Text=Words("vía",(int)Math.Round(scene.Visible/.3))});
+            return new Scene{Heading=scene.Place,Blocks=blocks};
+        })];
+        if(large)foreach(var (who,mode) in new[]{(0,VoiceMode.AudibleThought),(0,VoiceMode.Written),(2,VoiceMode.Singing),(3,VoiceMode.Written)})
+            document.Scenes[who].Blocks.Add(new(){Kind=BlockKind.Dialogue,CharacterId=cast[who].Id,Mode=mode,Text="Hasta mañana."});
+        workspace.Open(document);
+        Home();await Open(Doc);await StatisticsPage();
+    }
+
     // Datos de ensayo iguales a los de las maquetas aprobadas, para comparar pantalla contra pantalla.
     async Task MockupFixture(string scenario)
     {
