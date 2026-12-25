@@ -1,77 +1,128 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
-using System.Xml.Linq;
+
 namespace CheatGuys.Script.Core;
 
 public sealed record FormatCapability(string Extension,string Support);
 public static class ScreenplayAdapters
 {
-    public static readonly FormatCapability[] Capabilities=[new(".cgs.json","Edición y guardado nativos"),new(".fdx","Importación estructurada experimental; original intacto; sin guardado FDX"),new(".fountain","Importación estructurada experimental; original intacto; sin guardado Fountain"),new(".docx / .rtf / Word","Importación revisada o visualización; no edición del original"),new(".txt","Visualización o importación asistida como Fountain"),new(".pdf","Consulta; importación asistida de texto seleccionado por el usuario; sin OCR"),new(".fd / .fdr / .celtx / .fadein / .wdz","Sin importador nativo; exportar FDX o Fountain desde la aplicación de origen")];
-    /// <summary>Importa vinculando nombres con el reparto dado y reúne las dudas para la pantalla de revisión.</summary>
-    public static ImportAnalysis Analyze(string path,IEnumerable<Character> cast)=>new(Read(path),[]);
-    public static ScriptProject Read(string path)
+    internal const int Limit=50*1024*1024;
+    public static readonly FormatCapability[] Capabilities=[
+        new(".cgs.json","Edición y guardado nativos"),
+        new(".fdx","Importación y exportación. Apertura en Final Draft sin comprobar."),
+        new(".fountain","Importación y exportación. Apertura en programas externos sin comprobar."),
+        new(".docx / .rtf / Word","Importación revisada o visualización; no edición del original"),
+        new(".txt","Visualización o importación asistida como Fountain"),
+        new(".pdf","Consulta; importación asistida de texto seleccionado por el usuario; sin OCR"),
+        new(".fd / .fdr / .celtx / .fadein / .wdz","Sin importador nativo; exportar FDX o Fountain desde la aplicación de origen")];
+
+    public static ImportAnalysis Analyze(string path,IEnumerable<Character> cast)
     {
-        if(new FileInfo(path).Length>50*1024*1024)throw new InvalidDataException("Documento demasiado grande.");
-        return Path.GetExtension(path).ToLowerInvariant()==".fdx"?Fdx(path):Fountain(File.ReadAllText(path),Path.GetFileNameWithoutExtension(path));
-    }
-    static ScriptProject Empty(string title)=>new(){Title=title,Identity=new(),Scenes=[],Characters=[]};
-    static string Person(ScriptProject p,string name)
-    {
-        var c=p.Characters.FirstOrDefault(c=>c.Name==name);if(c!=null)return c.Id;
-        c=new(){Id=Guid.NewGuid().ToString("N"),Name=name,FullName=name};p.Characters.Add(c);return c.Id;
-    }
-    static void Add(ScriptProject p,BlockKind kind,string text,string? speaker=null)
-    {
-        if(p.Scenes.Count==0)p.Scenes.Add(new(){Heading="[ENCABEZADO POR REVISAR]",Blocks=[]});
-        p.Scenes[^1].Blocks.Add(new(){Kind=kind,Text=text,CharacterId=speaker});
-    }
-    static ScriptProject Fdx(string path)
-    {
-        using var reader=XmlReader.Create(path,new XmlReaderSettings {DtdProcessing=DtdProcessing.Prohibit,XmlResolver=null,MaxCharactersInDocument=50*1024*1024});
-        var xml=XDocument.Load(reader,LoadOptions.PreserveWhitespace);if(xml.Root?.Name.LocalName!="FinalDraft")throw new InvalidDataException("No es un documento Final Draft XML.");
-        var p=Empty(Path.GetFileNameWithoutExtension(path));string? speaker=null;string parenthetical="";
-        var content=xml.Root.Elements().FirstOrDefault(e=>e.Name.LocalName=="Content")??throw new InvalidDataException("FDX sin contenido de guion.");
-        foreach(var para in content.Elements())
+        if(new FileInfo(path).Length>Limit)throw new InvalidDataException("El documento supera los 50 MB.");
+        var import=new ScreenplayImport(Path.GetFileNameWithoutExtension(path),cast);
+        if(Path.GetExtension(path).Equals(".fdx",StringComparison.OrdinalIgnoreCase))
         {
-            var text=string.Concat(para.Descendants().Where(e=>e.Name.LocalName=="Text").Select(e=>e.Value));var type=(string?)para.Attribute("Type")??"";
-            switch(type)
-            {
-                case "Scene Heading":p.Scenes.Add(new(){Heading=text,Blocks=[]});speaker=null;break;
-                case "Character":speaker=Person(p,text);parenthetical="";break;
-                case "Parenthetical":parenthetical=text.Trim('(',')');break;
-                case "Dialogue":Add(p,BlockKind.Dialogue,text,speaker);p.Scenes[^1].Blocks[^1].Parenthetical=parenthetical;parenthetical="";break;
-                case "Transition":Add(p,BlockKind.Transition,text);speaker=null;break;
-                case "Action":Add(p,BlockKind.Action,text);speaker=null;break;
-                default:Add(p,BlockKind.Imported,text);p.ImportWarnings.Add("Elemento FDX conservado como recurso importado: "+type);break;
-            }
+            try { FdxReader.Read(path,import); }
+            catch(XmlException ex){throw new InvalidDataException($"XML de Final Draft no válido o no permitido en la línea {ex.LineNumber}.",ex);}
         }
-        if(p.Scenes.Count==0)p.Scenes.Add(new());
-        p.ImportWarnings.Add("FDX experimental: estilos enriquecidos, revisiones, notas, metadatos y diálogo dual no se reproducen íntegramente. El original permanece intacto; no hay guardado directo FDX.");return p;
+        else
+        {
+            var bytes=File.ReadAllBytes(path);
+            string text;
+            try { text=new UTF8Encoding(false,true).GetString(bytes); }
+            catch(DecoderFallbackException)
+            {
+                text=CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetString(bytes);
+            }
+            FountainReader.Read(text,import);
+        }
+        return import.Finish();
     }
+
+    public static ScriptProject Read(string path)=>Analyze(path,[]).Project!;
     public static ScriptProject Fountain(string text,string title)
     {
-        var p=Empty(title);string? speaker=null;string parenthetical="";bool blank=true;
-        foreach(var raw in text.Replace("\r\n","\n").Split('\n'))
+        var import=new ScreenplayImport(title,[]);
+        FountainReader.Read(text,import);
+        return import.Finish().Project!;
+    }
+}
+
+internal sealed class ScreenplayImport
+{
+    internal readonly ScriptProject Project;
+    readonly Dictionary<string,string> people=new(StringComparer.OrdinalIgnoreCase);
+    readonly bool reviewCast;
+    readonly List<ImportQuestion> questions=[];
+    readonly Dictionary<string,int> warnings=[];
+    internal const string Dual="Diálogos simultáneos convertidos en parlamentos seguidos";
+    internal ScreenplayImport(string title,IEnumerable<Character> cast)
+    {
+        Project=new(){Title=string.IsNullOrWhiteSpace(title)?"Sin título":title,Authors="",Identity=new(),Scenes=[]};
+        foreach(var c in cast)people.TryAdd(c.Name,c.Id);
+        reviewCast=people.Count>0;
+    }
+    internal void Warn(string reason)=>warnings[reason]=warnings.GetValueOrDefault(reason)+1;
+    internal void Scene(string heading,string? number=null)
+    {
+        if(Project.Scenes.Count>=10000)throw new InvalidDataException("El guion supera las 10 000 escenas.");
+        if(number!=null && (number.Length>40 || !Regex.IsMatch(number,@"^[\p{L}\p{N}]+(?:[.-][\p{L}\p{N}]+)*\z")))
         {
-            var line=raw.Trim();if(line.Length==0){speaker=null;blank=true;continue;}
-            if(p.Scenes.Count==0&&line.StartsWith("Title:",StringComparison.OrdinalIgnoreCase)){p.Title=line[6..].Trim();continue;}
-            if(Regex.IsMatch(line,@"^(INT\.?|EXT\.?|INT\.?/EXT\.?|I/E\.?)\s",RegexOptions.IgnoreCase)||line.StartsWith('.')&&!line.StartsWith(".."))
-            {p.Scenes.Add(new(){Heading=line.TrimStart('.'),Blocks=[]});speaker=null;blank=false;continue;}
-            if(line.StartsWith('>')&&!line.EndsWith('<')||line.EndsWith("TO:",StringComparison.Ordinal))
-            {Add(p,BlockKind.Transition,line.TrimStart('>').Trim());speaker=null;blank=false;continue;}
-            if(line.StartsWith('@')||blank&&line.Length<70&&line.Any(char.IsLetter)&&line==line.ToUpperInvariant()&&!line.StartsWith('!')&&!line.StartsWith('#')&&!line.StartsWith("[["))
-            {speaker=Person(p,line.TrimStart('@'));blank=false;continue;}
-            if(speaker!=null&&line.StartsWith('(')&&line.EndsWith(')')){parenthetical=line.Trim('(',')');continue;}
-            if(speaker!=null)
-            {
-                var previous=p.Scenes.LastOrDefault()?.Blocks.LastOrDefault();
-                if(previous is {Kind:BlockKind.Dialogue}&&previous.CharacterId==speaker&&parenthetical.Length==0)previous.Text+="\n"+raw;
-                else{Add(p,BlockKind.Dialogue,raw,speaker);p.Scenes[^1].Blocks[^1].Parenthetical=parenthetical;parenthetical="";}
-            }
-            else Add(p,BlockKind.Action,raw.TrimStart('!'));
-            blank=false;
+            heading+=" #"+number+"#";
+            number=null;
         }
-        if(p.Scenes.Count==0)p.Scenes.Add(new());
-        p.ImportWarnings.Add("Fountain experimental: revisar clasificación. Énfasis, página de título, secciones, notas, letras y diálogo dual requieren revisión; el original se conserva. Sin guardado directo Fountain.");return p;
+        Project.Scenes.Add(new(){Heading=heading,DisplayNumber=number});
+    }
+    internal ScriptBlock Add(BlockKind kind,string text,string? reason=null)
+    {
+        if(Project.Scenes.Count==0)Scene("[ENCABEZADO POR REVISAR]");
+        var scene=Project.Scenes[^1];
+        if(scene.Blocks.Count>=100000 || text.Length>2000000)throw new InvalidDataException("La escena o el texto de un bloque supera el límite permitido.");
+        var block=new ScriptBlock{Kind=kind,Text=text};
+        scene.Blocks.Add(block);
+        if(reason!=null)questions.Add(new(block.Id,reason,scene.Heading,text));
+        return block;
+    }
+
+    internal void Dialogue(string cue,string text,string parenthetical,bool singing=false)
+    {
+        var remaining=cue.AsSpan().Trim();
+        var mode=VoiceMode.Spoken;
+        var unknown=new Stack<string>();
+        while(!remaining.IsEmpty && remaining[^1]==')')
+        {
+            var start=remaining.LastIndexOf('(');
+            if(start<=0)break;
+            var suffix=remaining[start..].ToString();
+            var key=suffix.Replace(".","").Replace(" ","").Replace("’","'").ToUpperInvariant();
+            var voice=key=="(OC)"?VoiceMode.OffScreen:DialoguePresentation.FromCue(suffix);
+            if(voice!=VoiceMode.Spoken)mode=voice;
+            else if(key is not ("(CONT'D)" or "(CONT)"))unknown.Push(suffix);
+            remaining=remaining[..start].TrimEnd();
+        }
+        var name=remaining.ToString();
+        if(name.Length==0){ Add(BlockKind.Action,text); return; }
+        var fresh=!people.TryGetValue(name,out var id);
+        if(fresh)
+        {
+            if(Project.Characters.Count>=10000)throw new InvalidDataException("El guion supera los 10 000 personajes.");
+            id="imported:"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name.ToUpperInvariant())))[..12];
+            people.Add(name,id);
+            Project.Characters.Add(new(){Id=id,Name=name,FullName=name});
+        }
+        var block=Add(BlockKind.Dialogue,text,fresh && reviewCast?$"Revisa el personaje nuevo «{name}».":null);
+        block.CharacterId=id;
+        block.Parenthetical=parenthetical;
+        block.Mode=singing?VoiceMode.Singing:mode;
+        if(unknown.Count>0)block.SpeakerCue=name+" "+string.Join(" ",unknown);
+    }
+    internal ImportAnalysis Finish()
+    {
+        if(Project.Scenes.Count==0)throw new InvalidDataException("El documento no contiene un guion.");
+        foreach(var (reason,count) in warnings)Project.ImportWarnings.Add($"{reason} ({count}).");
+        StudioCatalog.Validate(Project.Title,Project.Identity!.Category,null,"");
+        return new(Project,questions);
     }
 }
