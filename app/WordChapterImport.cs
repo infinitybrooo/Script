@@ -14,12 +14,12 @@ public partial class MainWindow
         selected = null;
         if(_wordChapterChoice!=null){var choice=_wordChapterChoice();selected=choice.Chapter;return choice.Mode;}
         if (_verificationMode || _chooseImportTarget != null) return false;
-        var window = new Window {Owner=this, Title="Importar Word", Width=720, Height=540,
+        var window = new Window {Owner=this, Title="Importar guion", Width=720, Height=540,
             WindowStartupLocation=WindowStartupLocation.CenterOwner};
         WindowTheme.Apply(window); ExteriorUi.Apply(window);
         var panel = new StackPanel {Margin=new Thickness(24)}; window.Content=panel;
         ExteriorUi.Label(panel,"¿Cómo quieres integrar este guion?",24);
-        ExteriorUi.Label(panel,"El Word original se conserva. Actualizar un capítulo mantiene su identificador y guarda una copia de recuperación.",13,true);
+        ExteriorUi.Label(panel,"El archivo original se conserva. Actualizar un capítulo mantiene su identificador y guarda una copia de recuperación.",13,true);
         bool? mode=null; CatalogDocument? picked=null;
         panel.Children.Add(ExteriorUi.Button("Capítulo nuevo · crear editable",Symbol.DocumentAdd24,()=>{mode=false;window.DialogResult=true;},true));
         ExteriorUi.Label(panel,"Actualizar un capítulo existente",17);

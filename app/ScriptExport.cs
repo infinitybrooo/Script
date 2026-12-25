@@ -126,4 +126,10 @@ public static class ScriptExport
         =>Publish(path,temp=>File.WriteAllText(temp,MarkdownExport.Write(project,characters),new UTF8Encoding(false)));
     public static void Csv(ScriptProject p,IEnumerable<Character> characters,string path)
         =>Publish(path,temp=>File.WriteAllBytes(temp,StatisticsCsv.Write(p,characters)));
+    public static void Fdx(ScriptProject project,IEnumerable<Character> characters,string path)
+        =>Publish(path,temp=>File.WriteAllText(temp,ScreenplayExport.Fdx(project,characters),new UTF8Encoding(false)));
+    public static void Fountain(ScriptProject project,IEnumerable<Character> characters,string path)
+        =>Publish(path,temp=>File.WriteAllText(temp,ScreenplayExport.Fountain(project,characters),new UTF8Encoding(false)));
+    public static void LinesCsv(ScriptProject extract,IEnumerable<Character> characters,string path)
+        =>Publish(path,temp=>File.WriteAllBytes(temp,ScriptExtract.LinesCsv(extract,characters)));
 }

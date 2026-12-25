@@ -104,6 +104,7 @@ public partial class MainWindow : Window
             if(args.Length==2&&args[0]=="--verify-studio-access"){await VerifyStudioAccess(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-word-chapter"){VerifyWordChapter(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--export-production-pairs"){_productionConfigOverride=args[2];_studioCatalog=new StudioCatalog(Path.Combine(Path.GetDirectoryName(args[2])!,"Library"));ExportProductionPairs(args[1]);Close();return;}
+            if(args.Length==2&&args[0]=="--verify-insights"){await VerifyInsights(args[1]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-presentation"){await VerifyPresentation(args[1]);Close();return;}
             if(args.Length==3&&args[0]=="--verify-windows-updater"){await VerifyWindowsUpdates(args[1],args[2]);Close();return;}
             if(args.Length==2&&args[0]=="--verify-windows-ota-live"){await VerifyLiveWindowsOta(args[1]);return;}
@@ -332,10 +333,13 @@ public partial class MainWindow : Window
         _statsTimer.Stop();
         if(_characters==null)return;
         var stats=ScriptStatistics.Calculate(_project,_characters);
-        var shown=(string.Join("\n",stats.Select(s=>$"{s.Name}\t{s.Spoken}\t{s.Words}\t{s.Scenes}\t{s.Thoughts}\t{s.Songs}\t{s.Written}")),FindResource("Muted"));
+        var timing=Timing();
+        var duration=DurationLine(timing);
+        RefreshStatistics();
+        var shown=(string.Join("\n",stats.Select(s=>$"{s.Name}\t{s.Spoken}\t{s.Words}\t{s.Scenes}\t{s.Thoughts}\t{s.Songs}\t{s.Written}"))+"\n"+duration,FindResource("Muted"));
         if(onlyIfChanged&&_statsShown==shown)return;
         _statsShown=shown;
-        StatsSummary.Text=$"{stats.Sum(s=>s.Spoken)} parlamentos hablados · {stats.Sum(s=>s.Words)} palabras\n{stats.Sum(s=>s.Thoughts)} pensamientos audibles · {stats.Sum(s=>s.Songs)} cantos · {stats.Sum(s=>s.Written)} mensajes";
+        StatsSummary.Text=$"{stats.Sum(s=>s.Spoken)} parlamentos hablados · {stats.Sum(s=>s.Words)} palabras\n{stats.Sum(s=>s.Thoughts)} pensamientos audibles · {stats.Sum(s=>s.Songs)} cantos · {stats.Sum(s=>s.Written)} mensajes\n{duration}";
         StatsSummary.FontSize=13;
         StatsHost.Children.Clear();
         foreach(var row in stats)
@@ -472,17 +476,19 @@ public partial class MainWindow : Window
     private void Drive_Click(object sender,RoutedEventArgs e)=>CreateDriveFolderWindow().ShowDialog();
     private void AdvancedDrive()=>new DriveWindow(()=>{if(!SaveNow())throw new IOException("Guarda una copia local antes de respaldar.");return ProjectCodec.Clone(_project);},project=>OpenRestoredProject(project)){Owner=this}.ShowDialog();
     private static string SafeFileName(string value)=>string.Concat(value.Select(c=>Path.GetInvalidFileNameChars().Contains(c)?'_':c));
-    private void Export_Click(object sender,RoutedEventArgs e){FlushStats();if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}new ExportWindow(_project.Title,(path,format,sceneOnly)=>
+    private void Export_Click(object sender,RoutedEventArgs e){FlushStats();if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}OpenExport(this);}
+    // Copia de trabajo sobre el guion abierto; la entrega oficial de la etapa Final no pasa por aquí.
+    private void OpenExport(Window owner,bool linesOnly=false)
+    {
+        FlushStats();
+        new ExportWindow(_project,_characters,_sceneIndex,RunExport,linesOnly){Owner=owner}.ShowDialog();
+    }
+    private void RunExport(string path,ExportFormat format,ExtractOptions options)
     {
         if(!SaveNow())throw new IOException("Guarda una copia local antes de exportar.");
-        var snapshot=ProjectCodec.Clone(_project);
-        if(sceneOnly){snapshot.Scenes=[snapshot.Scenes[_sceneIndex]];snapshot.SceneNumberOffset+=_sceneIndex;}
-        if(format==0)ScriptExport.Docx(snapshot,_characters,path);
-        else if(format==1)ScriptExport.Pdf(snapshot,_characters,path);
-        else if(format==2)ScriptExport.Markdown(snapshot,_characters,path);
-        else ScriptExport.Csv(snapshot,_characters,path);
-        SaveStatus.Text="Exportado · revisión "+snapshot.Revision+" · "+Path.GetFileName(path);
-    }){Owner=this}.ShowDialog();}
+        ExportWindow.Write(ExportWindow.Prepare(_project,_characters,options),_characters,format,path);
+        SaveStatus.Text="Exportado · revisión "+_project.Revision+" · "+Path.GetFileName(path);
+    }
     private void Print_Click(object sender,RoutedEventArgs e)
     {
         if(_session.Workflow?.Workflow?.Stage=="final"){OpenProductionDownload();return;}
@@ -500,7 +506,7 @@ public partial class MainWindow : Window
 
         if (ReadingView.IsVisible)
         {
-            if (e.Key == Key.Escape && !ReaderScenes.IsDropDownOpen)
+            if (e.Key == Key.Escape && !ReaderScenes.IsDropDownOpen && !ReaderMode.IsDropDownOpen && !ReaderCharacter.IsDropDownOpen && !ReaderFocus.IsDropDownOpen)
             {
                 Reading_Click(this, new());
                 e.Handled = true;

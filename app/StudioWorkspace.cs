@@ -41,7 +41,7 @@ public partial class MainWindow
         foreach(var k in Kinds.Where(k=>k.Key!=BlockKind.Imported)){var kind=k.Key;_paletteCommands.Add(("Insertar "+k.Value,()=>InsertKind(kind)));}
         foreach(var t in Transitions){var transition=t;_paletteCommands.Add(("Transición · "+t,()=>InsertTransition(transition)));}
         foreach(var name in new[]{"MONTAJE","SERIE DE PLANOS","INTERCALADO","FLASHBACK","FLASHFORWARD"}){var kind=name;_paletteCommands.Add(("Secuencia · "+name,()=>InsertSequence(kind)));}
-        _paletteCommands.AddRange([("Buscar y reemplazar",ShowFind),("Datos del guion",ShowMetadata),("Revisar estructura del guion",ShowValidation),("Resolver texto importado o ambiguo",ReviewPendingText),("Fusionar escenas",()=>MergeScenes_Click(this,new())),("Dividir escena en el elemento activo",SplitScene),("Duplicar escena",DuplicateScene),("Personajes",()=>SetWorkspace("people")),("Referencias",()=>SetWorkspace("references")),("Carpeta de Drive",()=>Drive_Click(this,new())),("Exportar",()=>Export_Click(this,new()))]);
+        _paletteCommands.AddRange([("Buscar y reemplazar",ShowFind),("Datos del guion",ShowMetadata),("Revisar estructura del guion",ShowValidation),("Resolver texto importado o ambiguo",ReviewPendingText),("Fusionar escenas",()=>MergeScenes_Click(this,new())),("Dividir escena en el elemento activo",SplitScene),("Duplicar escena",DuplicateScene),("Personajes",()=>SetWorkspace("people")),("Referencias",()=>SetWorkspace("references")),("Carpeta de Drive",()=>Drive_Click(this,new())),("Exportar",()=>Export_Click(this,new())),("Exportar líneas de personajes",()=>OpenExport(this,true)),("Estadísticas y duración",ShowStatistics)]);
     }
     private void ScriptWorkspace_Click(object sender,RoutedEventArgs e){if(ScriptEditor!=null&&!_workspaceRendering){_preferences.View=_preferences.EditorView;_viewRendering=true;ViewPicker.SelectedIndex=_preferences.View;_viewRendering=false;SetWorkspace("script");}}
     private void StructureWorkspace_Click(object sender,RoutedEventArgs e){if(ScriptEditor!=null&&!_workspaceRendering)SetWorkspace("structure");}
@@ -188,12 +188,23 @@ public partial class MainWindow
         var structure=ScriptStructure.Check(_project,range);
         var issues=ScriptValidation.Check(_project).Where(issue=>range==null||issue.Scene==range)
             .Concat(structure.Select(f=>new ScriptIssue(f.Scene,f.BlockId,f.Reason+" "+f.Excerpt))).ToList();
-        if(issues.Count==0){StudioDialog.Show(this,"La revisión de estructura no encontró puntos pendientes en este recorrido.","Revisión de estructura");return;}
-        var dialog=new Window {Title="Revisión de estructura",Width=660,Height=500,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(dialog);var root=new DockPanel {Margin=new Thickness(24)};dialog.Content=root;var heading=new TextBlock {Text=$"{issues.Count} puntos para revisar · doble clic para ir al texto",FontSize=18,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)};DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);var list=new ListBox {ItemsSource=issues.Select(i=>new ListBoxItem {Content=$"Escena {i.Scene+1} · {i.Message}",Tag=i})};root.Children.Add(list);list.MouseDoubleClick+=(_,_)=>{if(list.SelectedItem is ListBoxItem {Tag:ScriptIssue issue}){dialog.Close();_sceneIndex=issue.Scene;_selected=issue.Block;
+        var technical=ScriptValidation.Technical(_project,_characters).Where(issue=>range==null||issue.Scene==range).ToList();
+        var losses=ScreenplayExport.Losses(range is int only?ScriptExtract.Apply(_project,_characters,new(){Scenes=new HashSet<int>{only}}):_project);
+        if(issues.Count==0&&technical.Count==0&&losses.Count==0){StudioDialog.Show(this,"La revisión de estructura no encontró puntos pendientes en este recorrido.","Revisión de estructura");return;}
+        var dialog=new Window {Title="Revisión de estructura",Width=660,Height=500,Owner=this,WindowStartupLocation=WindowStartupLocation.CenterOwner};WindowTheme.Apply(dialog);var root=new DockPanel {Margin=new Thickness(24)};dialog.Content=root;var heading=new TextBlock {Text=$"{issues.Count} puntos para revisar · clic doble o Enter para ir al texto",FontSize=18,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,18)};DockPanel.SetDock(heading,Dock.Top);root.Children.Add(heading);
+        var rows=new List<ListBoxItem>();
+        void Section(string title)=>rows.Add(new ListBoxItem {Content=new TextBlock {Text=title,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap},Focusable=false,IsHitTestVisible=false});
+        void Point(string text,ScriptIssue? issue)=>rows.Add(new ListBoxItem {Content=new TextBlock {Text=text,TextWrapping=TextWrapping.Wrap},Tag=issue});
+        foreach(var issue in issues)Point($"Escena {issue.Scene+1} · {issue.Message}",issue);
+        if(technical.Count>0){Section($"Avisos técnicos · {technical.Count} · no bloquean");foreach(var issue in technical)Point($"Escena {issue.Scene+1} · {issue.Message}",issue);}
+        if(losses.Count>0){Section("Al exportar a Final Draft o Fountain · informativo");foreach(var loss in losses)Point(loss,null);}
+        var list=new ListBox {ItemsSource=rows};root.Children.Add(list);
+        void Go(){if(list.SelectedItem is ListBoxItem {Tag:ScriptIssue issue}){dialog.Close();_sceneIndex=issue.Scene;_selected=issue.Block==Guid.Empty?null:issue.Block;
             var block=_project.Scenes[issue.Scene].Blocks.Find(b=>b.Id==issue.Block);
             if(block!=null && CanWriteDocument() && structure.Any(f=>f.BlockId==block.Id && f.Conversion==BlockKind.Transition) &&
                StudioDialog.Show(this,"¿Convertir el bloque seleccionado en una transición?","Revisar estructura",MessageBoxButton.YesNo)==MessageBoxResult.Yes)
                 Mutate(()=>ScriptStructure.ConvertCut(block));
-            SetWorkspace("script");RenderAll();FocusContinuous(issue.Block);}};dialog.ShowDialog();
+            SetWorkspace("script");RenderAll();if(block!=null)FocusContinuous(block.Id);}}
+        list.MouseDoubleClick+=(_,_)=>Go();list.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;Go();}};dialog.ShowDialog();
     }
 }

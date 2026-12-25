@@ -22,6 +22,22 @@ internal sealed class DesktopPreferences
     public string? Theme {get;set;}="system";
     [System.Text.Json.Serialization.JsonConverter(typeof(TolerantTextConverter))]
     public string? Accent {get;set;}="lavender";
+    [System.Text.Json.Serialization.JsonConverter(typeof(TolerantTimingConverter))]
+    public TimingProfile? Timing {get;set;}
+}
+// Un valor dañado en desktop.json vuelve al ritmo predeterminado sin descartar las demás preferencias.
+internal sealed class TolerantTimingConverter:System.Text.Json.Serialization.JsonConverter<TimingProfile>
+{
+    public override TimingProfile? Read(ref Utf8JsonReader reader,Type type,JsonSerializerOptions options)
+    {
+        using var document=JsonDocument.ParseValue(ref reader);var root=document.RootElement;
+        if(root.ValueKind!=JsonValueKind.Object)return null;
+        var standard=new TimingProfile();
+        double Number(string name,double fallback,double min,double max)=>root.TryGetProperty(name,out var value)&&value.ValueKind==JsonValueKind.Number&&value.TryGetDouble(out var number)&&number>=min&&number<=max?number:fallback;
+        return new(Number(nameof(TimingProfile.DialogueWordsPerMinute),standard.DialogueWordsPerMinute,40,500),
+            Number(nameof(TimingProfile.ActionWordsPerMinute),standard.ActionWordsPerMinute,40,500),Number(nameof(TimingProfile.Calibration),standard.Calibration,.05,20));
+    }
+    public override void Write(Utf8JsonWriter writer,TimingProfile value,JsonSerializerOptions options)=>JsonSerializer.Serialize(writer,value);
 }
 public partial class MainWindow
 {

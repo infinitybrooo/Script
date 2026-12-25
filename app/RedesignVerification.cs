@@ -84,7 +84,7 @@ public partial class MainWindow
             var snapshot=ProjectCodec.Encode(_project);ViewPicker.SelectedIndex=1;ViewPicker.SelectedIndex=0;Check(ProjectCodec.Encode(_project)==snapshot,"cambiar lectura y escritura no altera datos");
             _sceneIndex=0;RenderAll();UpdateLayout();CaptureWindow(Path.Combine(folder,"guion.png"));
             var home=CreateHome();home.Show();CaptureOther(home,Path.Combine(folder,"inicio.png"));home.Close();
-            var export=new ExportWindow(_project.Title,(_,_,_)=>{}){Owner=this};export.Show();CaptureOther(export,Path.Combine(folder,"exportar.png"));export.Close();
+            var export=new ExportWindow(_project,_characters,_sceneIndex,(_,_,_)=>{}){Owner=this};export.Show();CaptureOther(export,Path.Combine(folder,"exportar.png"));export.Close();
             Check(SaveNow(),"guardado final de la copia de prueba");Check(Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(source)))==hash,"Word de origen permanece idéntico tras todas las pruebas");
             checks.Add($"RESULT: {checks.Count} redesign checks passed. No live Drive sync or physical DPI setting changes tested.");
         }

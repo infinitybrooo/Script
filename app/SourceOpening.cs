@@ -18,7 +18,7 @@ public partial class MainWindow
     private string? ChooseImportTarget(ImportAnalysis analysis)
     {
         if(_chooseImportTarget!=null)return _chooseImportTarget(analysis);
-        var dialog=new SaveFileDialog {Title="¿Dónde guardar el proyecto convertido? · El Word se conserva",Filter="Proyecto CheatGuys|*.cgs.json",DefaultExt=".cgs.json",FileName=SafeFileName(analysis.Project!.Title)+".cgs.json",InitialDirectory=Directory.Exists(_preferences.WorkFolder)?_preferences.WorkFolder:Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),OverwritePrompt=true};
+        var dialog=new SaveFileDialog {Title="¿Dónde guardar el proyecto convertido? · El original se conserva",Filter="Proyecto CheatGuys|*.cgs.json",DefaultExt=".cgs.json",FileName=SafeFileName(analysis.Project!.Title)+".cgs.json",InitialDirectory=Directory.Exists(_preferences.WorkFolder)?_preferences.WorkFolder:Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),OverwritePrompt=true};
         return dialog.ShowDialog(this)==true?dialog.FileName:null;
     }
     private bool CommitImport(ImportAnalysis analysis,string source,string destination)

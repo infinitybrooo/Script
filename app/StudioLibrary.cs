@@ -62,6 +62,7 @@ public partial class MainWindow
         CollaborationBadge.Visibility=Visibility.Collapsed;
         if(PeopleHost.Content is CharacterPanel panel&&!panel.CanLeave())return;
         if(!_verificationMode){Catalog.EnsureCheatGuys(_baseCharacters);DiscoverProductionCopies();}
+        _statistics?.Close();
         HomeSurface.Content=new StudioLibraryView(this,Catalog,_developmentLibrary,enabled=>_developmentLibrary=enabled,
             path=>OpenProject(path),()=>New_Click(this,new()),OpenFiles,
             (project,import)=>CreateLibraryDocument(project,import),ShowProjectCharacters,
@@ -135,7 +136,7 @@ public partial class MainWindow
             {
                 var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar una copia a "+project.Name};if(pick.ShowDialog(this)!=true)return false;source=pick.FileName;
                 parsed=ReadForLibrary(source,project.Characters);if(parsed==null)return false;
-                if(WordFormats.Contains(Path.GetExtension(source).ToLowerInvariant())){
+                if(UpdatesChapter(source)){
                     var existing=ChooseWordChapter(out var chapter,project.ProjectId);if(existing==null)return false;
                     if(existing==true)return ImportIntoExistingChapter(parsed,source,chapter!);
                 }
@@ -150,7 +151,12 @@ public partial class MainWindow
     {
         var extension=Path.GetExtension(source).ToLowerInvariant();ScriptProject? doc;
         if(source.EndsWith(".cgs.json",StringComparison.OrdinalIgnoreCase))doc=ProjectStore.Read(source);
-        else if(extension is ".fdx" or ".fountain" or ".txt")doc=ScreenplayAdapters.Read(source);
+        else if(extension is ".fdx" or ".fountain" or ".txt")
+        {
+            var review=AnalyzeScreenplay(source,cast);doc=review.Project;
+            if(doc==null){OpenViewer(source);return null;}
+            if(!ReviewScreenplay(review,cast))return null;
+        }
         else if(extension==".pdf")
         {
             OpenViewer(source);var dialog=new AssistedImportWindow {Owner=this};if(dialog.ShowDialog()!=true)return null;doc=ScreenplayAdapters.Fountain(dialog.Text,Path.GetFileNameWithoutExtension(source));
@@ -177,20 +183,46 @@ public partial class MainWindow
         var target=(StudioProject)list.SelectedItem;var metadata=new LibraryMetadataWindow(target.Name,_project){Owner=this};if(metadata.ShowDialog()!=true)return;
         try{var path=Catalog.Import(target.ProjectId,_project,_path,metadata.DocumentTitle,metadata.Category,metadata.Season,metadata.Episode);OpenProject(path);}catch(Exception ex){Error("No se pudo incorporar el documento.",ex);}
     }
+    private static bool UpdatesChapter(string source)
+    {
+        var extension=Path.GetExtension(source).ToLowerInvariant();
+        return extension is ".fdx" or ".fountain"||WordFormats.Contains(extension);
+    }
+    // Vincula con el reparto conocido y conserva en la copia las fichas que el texto usa.
+    private static ImportAnalysis AnalyzeScreenplay(string path,IEnumerable<Character> cast)
+    {
+        var known=cast.ToList();var review=ScreenplayAdapters.Analyze(path,known);
+        if(review.Project is {} doc)
+        {
+            var used=doc.Scenes.SelectMany(s=>s.Blocks).Select(b=>b.CharacterId).ToHashSet();
+            doc.Characters=doc.Characters.Concat(known.Where(c=>used.Contains(c.Id))).DistinctBy(c=>c.Id).ToList();
+        }
+        return review;
+    }
+    private bool ReviewScreenplay(ImportAnalysis review,IEnumerable<Character> cast)=>
+        review.Questions.Count==0||(_reviewImport?.Invoke(review)??(new ImportReviewWindow(review,cast.ToList()){Owner=this}.ShowDialog()==true));
     private bool ImportIndependentScreenplay(string path)
     {
         try
         {
-            var doc=ScreenplayAdapters.Read(path);if(StudioDialog.Show(this,string.Join("\n",doc.ImportWarnings)+"\n\nSe guardará un editable independiente. ¿Continuar?","Importación experimental",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
-            doc.SourceFileName=Path.GetFileName(path);doc.SourceSha256=LinkedProject.Fingerprint(path);var review=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(review);return target!=null&&CommitImport(review,path,target);
+            var review=AnalyzeScreenplay(path,_characters);var doc=review.Project;
+            if(doc==null){OpenViewer(path);return true;}
+            if(doc.ImportWarnings.Count>0&&!_verificationMode&&StudioDialog.Show(this,string.Join("\n",doc.ImportWarnings.Take(8))+"\n\nEl archivo original se conserva. ¿Continuar?","Revisar importación",MessageBoxButton.OKCancel)!=MessageBoxResult.OK)return false;
+            doc.SourceFileName=Path.GetFileName(path);doc.SourceSha256=LinkedProject.Fingerprint(path);
+            var existing=ChooseWordChapter(out var chapter);if(existing==null)return false;
+            if(!ReviewScreenplay(review,_characters))return false;
+            if(existing==true)return ImportIntoExistingChapter(doc,path,chapter!);
+            var target=ChooseImportTarget(review);return target!=null&&CommitImport(review,path,target);
         }
         catch(Exception ex){Error("No se pudo importar. El original se conserva.",ex);return false;}
     }
     private void ImportIndependent()
     {
         var pick=new OpenFileDialog {Filter=SourceFilter,Title="Importar guion independiente · original intacto"};if(pick.ShowDialog(this)!=true)return;
-        try{var doc=ReadForLibrary(pick.FileName,[]);if(doc==null)return;
-            if(WordFormats.Contains(Path.GetExtension(pick.FileName).ToLowerInvariant())){var existing=ChooseWordChapter(out var chapter);if(existing==null)return;if(existing==true){ImportIntoExistingChapter(doc,pick.FileName,chapter!);return;}}
+        // Los formatos de guion vinculan sus nombres con el reparto abierto, igual que al abrirlos.
+        var screenplay=Path.GetExtension(pick.FileName).ToLowerInvariant() is ".fdx" or ".fountain" or ".txt";
+        try{var doc=ReadForLibrary(pick.FileName,screenplay?_characters:[]);if(doc==null)return;
+            if(UpdatesChapter(pick.FileName)){var existing=ChooseWordChapter(out var chapter);if(existing==null)return;if(existing==true){ImportIntoExistingChapter(doc,pick.FileName,chapter!);return;}}
             var metadata=new LibraryMetadataWindow("Documento independiente",doc,pick.FileName){Owner=this};if(metadata.ShowDialog()!=true)return;doc.Title=metadata.DocumentTitle;doc.Identity=new(){Category=metadata.Category,Season=metadata.Season,Episode=metadata.Episode};doc.Season=metadata.Season??1;doc.Episode=metadata.Episode;var analysis=new ImportAnalysis(doc,[]);var target=ChooseImportTarget(analysis);if(target!=null)CommitImport(analysis,pick.FileName,target);}
         catch(Exception ex){Error("No se pudo importar una copia.",ex);}
     }
