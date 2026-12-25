@@ -90,7 +90,7 @@ public partial class WorkbenchPage
             Section("Personajes");
             foreach(var c in report.Characters)
                 Row(()=>Panel(Stack(Text(c.Id==""?"Sin asignar":c.Name,17,Ink,true),
-                    Text($"{c.Speeches} parlamentos · {c.Share:P1} · ≈ {Time(c.Voice)}\n{c.Words} palabras · {c.Scenes} escenas · máximo {c.LongestWords} palabras\nPensamientos {c.Thoughts} · Canciones {c.Songs} · Escritos {c.Written}",14))),155);
+                    Text($"{c.Speeches} {(c.Speeches==1?"parlamento":"parlamentos")} · {c.Share:P1} · ≈ {Time(c.Voice)}\n{c.Words} {(c.Words==1?"palabra":"palabras")} · {c.Scenes} {(c.Scenes==1?"escena":"escenas")} · máximo {c.LongestWords} palabras\nPensamientos {c.Thoughts} · Canciones {c.Songs} · Escritos {c.Written}",14))),155);
             Section("Escenas");
             foreach(var scene in report.Scenes)
                 Row(()=>{
