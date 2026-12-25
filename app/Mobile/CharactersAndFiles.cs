@@ -141,7 +141,7 @@ public partial class WorkbenchPage
   {
    if(ImportReview.Newcomer(document,question) is {} person)
    {
-    if(await AskChoice($"«{person.Name}» no está en el reparto","Es un personaje nuevo",null,"Ya existe con otro nombre")!="Ya existe con otro nombre")continue;
+    if(await AskChoice($"«{person.Name}» no está en el reparto","Decidir después",null,"Es un personaje nuevo","Ya existe con otro nombre")!="Ya existe con otro nombre")continue;
     var known=document.Characters.Where(c=>c.Id!=person.Id).ToList();
     var match=await AskChoiceIndex($"¿Quién es «{person.Name}»?","Dejarlo como nuevo",null,ChoiceLabels.Unique(known,c=>c.FullName,c=>c.Id,"personaje"));
     if(match>=0)ImportReview.Resolve(document,question,ImportRole.Dialogue,known[match].Id);
