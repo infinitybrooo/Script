@@ -49,7 +49,7 @@ public partial class WorkbenchPage
     {
 #if DEBUG
         var scenario=Platform.CurrentActivity?.Intent?.GetStringExtra("ibs-qa-scenario");
-        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("signed-out" or "visual-dialog" or "scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending" or "mock-home" or "mock-home-two" or "mock-board" or "mock-approve" or "mock-observation" or "mock-confirm" or "mock-error" or "mock-info")) return false;
+        if(!AppInfo.PackageName.EndsWith(".qa",StringComparison.Ordinal)||DeviceInfo.DeviceType!=DeviceType.Virtual||scenario is not ("signed-out" or "visual-dialog" or "scene-reviews" or "sync-panel" or "visual-home" or "visual-library" or "visual-editor" or "visual-reader" or "visual-export" or "visual-statistics" or "visual-continuous" or "visual-characters" or "character-references" or "project-cast" or "workflow-board" or "workflow-editor" or "workflow-detail" or "workflow-delivery" or "workflow-delivery-pending" or "mock-home" or "mock-home-two" or "mock-board" or "mock-approve" or "mock-observation" or "mock-confirm" or "mock-error" or "mock-info")) return false;
         // QA package + emulator only. Never initialize a studio session or access production.
         api.Session=null;
         if(scenario=="signed-out"){Home();return true;}
@@ -152,7 +152,7 @@ public partial class WorkbenchPage
             document.Id=Guid.Parse($"90222222-2222-4222-8222-{i+1:000000000000}");
             document.Season=1;document.Episode=(i+1).ToString("00");document.Authors="Estudio · datos de ensayo";
             document.Scenes=[new(){Heading="EXT. ESTACIÓN — AMANECER",Blocks=[new(){Kind=BlockKind.Action,Text="La primera luz atraviesa los cristales del andén. Elena despliega un mapa sobre el banco."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-a",Text="Si la señal vuelve a aparecer, estaremos listos."},new(){Kind=BlockKind.Dialogue,CharacterId="visual-b",Text="Entonces será mejor no perder el próximo tren."}]}];
-            if (scenario == "visual-reader")
+            if (scenario is "visual-reader" or "visual-export" or "visual-statistics" or "visual-continuous")
             {
                 document.Scenes[0].Blocks.AddRange([
                     new() { Kind=BlockKind.Dialogue, Mode=VoiceMode.Written, CharacterId="visual-a", Text="¿Ves esa luz?" },
@@ -169,7 +169,10 @@ public partial class WorkbenchPage
         }
         Home();
         if(scenario=="visual-library")await LocalLibrary();
-        if(scenario is "visual-editor" or "visual-reader")await Open(Doc);
+        if(scenario is "visual-editor" or "visual-reader" or "visual-export" or "visual-statistics" or "visual-continuous")await Open(Doc);
+        if(scenario=="visual-export")await ExportCopy(true);
+        if(scenario=="visual-statistics")await StatisticsPage();
+        if(scenario=="visual-continuous"){continuousReading=true;readerCharacter="visual-a";await ToggleReading();}
         if(scenario=="visual-characters")await ExteriorCharacters();
         return true;
 #else

@@ -7,7 +7,7 @@ public partial class WorkbenchPage
     // true means the import was handled (or cancelled); false continues import-as-new.
     async Task<bool> ChooseWordChapter(ScriptProject imported)
     {
-        var mode=await AskChoice("Integrar guion de Word","Cancelar",null,
+        var mode=await AskChoice("Integrar guion importado","Cancelar",null,
             "Capítulo nuevo","Actualizar capítulo existente");
         if(mode=="Capítulo nuevo")return false;
         if(mode!="Actualizar capítulo existente")return true;
@@ -32,7 +32,7 @@ public partial class WorkbenchPage
         await FlushLive();
         if(live.Conflict||live.Pending)throw new IOException("Resuelve primero los cambios compartidos pendientes del capítulo.");
         var before=ProjectCodec.Encode(Doc);
-        if(!await Confirm("Actualizar capítulo",destination.Label+"\n\nSe reemplazará su contenido por el Word importado, conservando el identificador y una copia de recuperación.","Actualizar capítulo","Cancelar"))return true;
+        if(!await Confirm("Actualizar capítulo",destination.Label+"\n\nSe reemplazará su contenido por el guion importado, conservando el identificador y una copia de recuperación.","Actualizar capítulo","Cancelar"))return true;
         if(Doc.Id!=id||ProjectCodec.Encode(Doc)!=before)throw new IOException("El capítulo cambió mientras confirmabas. Vuelve a importar para revisar su versión actual.");
         var folder=System.IO.Path.Combine(FileSystem.AppDataDirectory,"Recovery");Directory.CreateDirectory(folder);
         ProjectStore.Save(System.IO.Path.Combine(folder,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()+"__"+id+"__"+Guid.NewGuid()+".cgs.json"),Doc);
